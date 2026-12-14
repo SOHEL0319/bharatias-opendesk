@@ -1,0 +1,965 @@
+[
+  {
+    "id": "osm-7099949",
+    "name": "Altadighi National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.1791,
+    "lon": 88.8634,
+    "wikidata": null
+  },
+  {
+    "id": "osm-11278141",
+    "name": "Anamalai Tiger Reserve",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 10.3897,
+    "lon": 77.0838,
+    "wikidata": "Q1661434"
+  },
+  {
+    "id": "osm-15036911",
+    "name": "Anamudi Shola National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 10.2087,
+    "lon": 77.1992,
+    "wikidata": "Q3333420"
+  },
+  {
+    "id": "osm-110534256",
+    "name": "Balphakram National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.2753,
+    "lon": 90.8073,
+    "wikidata": "Q2979712"
+  },
+  {
+    "id": "osm-15694340",
+    "name": "Bandhavgarh National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 23.6444,
+    "lon": 80.9859,
+    "wikidata": "Q806310"
+  },
+  {
+    "id": "osm-159049291",
+    "name": "Bandipur National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 11.7871,
+    "lon": 76.5461,
+    "wikidata": "Q665110"
+  },
+  {
+    "id": "osm-8124064",
+    "name": "Bannerghatta National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.5837,
+    "lon": 77.5599,
+    "wikidata": "Q2588520"
+  },
+  {
+    "id": "osm-667664511",
+    "name": "Betla National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 23.7168,
+    "lon": 84.1462,
+    "wikidata": "Q2663264"
+  },
+  {
+    "id": "osm-19153509",
+    "name": "Bhagwan Mahaveer National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 15.3393,
+    "lon": 74.2827,
+    "wikidata": "Q2397554"
+  },
+  {
+    "id": "osm-86162261",
+    "name": "Bhitarkanika National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 20.7196,
+    "lon": 86.8699,
+    "wikidata": "Q2580141"
+  },
+  {
+    "id": "osm-143357444",
+    "name": "Blackbuck National Park Velavadar",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 22.0419,
+    "lon": 72.0584,
+    "wikidata": "Q880724"
+  },
+  {
+    "id": "osm-134485840",
+    "name": "Buxa National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.6471,
+    "lon": 89.6154,
+    "wikidata": "Q2340037"
+  },
+  {
+    "id": "osm-20256538",
+    "name": "Campbell Bay National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 7.1088,
+    "lon": 93.7657,
+    "wikidata": "Q2979693"
+  },
+  {
+    "id": "osm-21656435",
+    "name": "Chandoli National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 17.1911,
+    "lon": 73.7917,
+    "wikidata": "Q3696259"
+  },
+  {
+    "id": "osm-126704884",
+    "name": "Dachigam National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 34.133,
+    "lon": 75.0239,
+    "wikidata": "Q1156717"
+  },
+  {
+    "id": "osm-8334694",
+    "name": "Desert National Park (Thar)",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.3512,
+    "lon": 70.5245,
+    "wikidata": "Q3058213"
+  },
+  {
+    "id": "osm-120851795",
+    "name": "Dibru-Saikhowa National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.6854,
+    "lon": 95.359,
+    "wikidata": "Q1209353"
+  },
+  {
+    "id": "osm-666336356",
+    "name": "Dinosaur National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 22.3428,
+    "lon": 74.7794,
+    "wikidata": "Q135111713"
+  },
+  {
+    "id": "osm-136086033",
+    "name": "Dudhwa National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 28.5076,
+    "lon": 80.7102,
+    "wikidata": "Q253455"
+  },
+  {
+    "id": "osm-4148317",
+    "name": "Eravikulam National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 10.2287,
+    "lon": 77.0658,
+    "wikidata": "Q1194252"
+  },
+  {
+    "id": "osm-20256455",
+    "name": "Galathea National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 6.9148,
+    "lon": 93.8365,
+    "wikidata": "Q2979723"
+  },
+  {
+    "id": "osm-2713675",
+    "name": "Gangotri National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 31.091,
+    "lon": 79.1287,
+    "wikidata": "Q2281202"
+  },
+  {
+    "id": "osm-1267088172",
+    "name": "Garden of Caves",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.312,
+    "lon": 91.7608,
+    "wikidata": null
+  },
+  {
+    "id": "osm-17086554",
+    "name": "Ghughua Fossil National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 23.1129,
+    "lon": 80.6144,
+    "wikidata": "Q5557523"
+  },
+  {
+    "id": "osm-21061186",
+    "name": "Gir National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 21.0906,
+    "lon": 70.7668,
+    "wikidata": "Q337028"
+  },
+  {
+    "id": "osm-683079843",
+    "name": "Gorumara National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.747,
+    "lon": 88.813,
+    "wikidata": "Q2985148"
+  },
+  {
+    "id": "osm-8777786",
+    "name": "Govind Pashu Vihar National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 31.1558,
+    "lon": 78.283,
+    "wikidata": "Q5589844"
+  },
+  {
+    "id": "osm-8815513",
+    "name": "Great Himalayan National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 31.797,
+    "lon": 77.611,
+    "wikidata": "Q1544213"
+  },
+  {
+    "id": "osm-678195218",
+    "name": "Gugamal National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 21.3762,
+    "lon": 77.1012,
+    "wikidata": "Q3364450"
+  },
+  {
+    "id": "osm-25006292",
+    "name": "Guindy National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.9992,
+    "lon": 80.228,
+    "wikidata": "Q648548"
+  },
+  {
+    "id": "osm-415570",
+    "name": "Gulf of Mannar Marine National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 9.0366,
+    "lon": 78.7166,
+    "wikidata": "Q5617576"
+  },
+  {
+    "id": "osm-666683432",
+    "name": "Guru Ghasidas National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 23.6797,
+    "lon": 82.2054,
+    "wikidata": "Q131465770"
+  },
+  {
+    "id": "osm-114783253",
+    "name": "Hemis Naional Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 33.6575,
+    "lon": 77.372,
+    "wikidata": "Q1604804"
+  },
+  {
+    "id": "osm-21878902",
+    "name": "Hkakaborazi National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 28.0875,
+    "lon": 97.7994,
+    "wikidata": null
+  },
+  {
+    "id": "osm-666695328",
+    "name": "Inderkilla National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 32.2686,
+    "lon": 77.3127,
+    "wikidata": "Q31708488"
+  },
+  {
+    "id": "osm-2123530",
+    "name": "Indravati National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 19.1323,
+    "lon": 80.5028,
+    "wikidata": "Q1427976"
+  },
+  {
+    "id": "osm-8756010",
+    "name": "Intangki National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.5914,
+    "lon": 93.4612,
+    "wikidata": "Q3091771"
+  },
+  {
+    "id": "osm-9462851",
+    "name": "Jaldapara National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.688,
+    "lon": 89.3273,
+    "wikidata": "Q3350362"
+  },
+  {
+    "id": "osm-16831555",
+    "name": "Jim Corbett National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 29.5586,
+    "lon": 78.8794,
+    "wikidata": "Q949297"
+  },
+  {
+    "id": "osm-666664869",
+    "name": "Kalesar National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 30.382,
+    "lon": 77.5387,
+    "wikidata": "Q2985156"
+  },
+  {
+    "id": "osm-680051181",
+    "name": "Kanger Valley (Ghati) National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 18.834,
+    "lon": 82.0138,
+    "wikidata": "Q1723746"
+  },
+  {
+    "id": "osm-15588876",
+    "name": "Kanha Nationalpark",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 22.2379,
+    "lon": 80.7611,
+    "wikidata": "Q1480481"
+  },
+  {
+    "id": "osm-28268610",
+    "name": "Kasu Brahmananda Reddy National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 17.4202,
+    "lon": 78.4201,
+    "wikidata": "Q969593"
+  },
+  {
+    "id": "osm-9483703",
+    "name": "Kaziranga National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.6425,
+    "lon": 93.3,
+    "wikidata": "Q192764"
+  },
+  {
+    "id": "osm-666320344",
+    "name": "Keibul Lamjao National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 24.4846,
+    "lon": 93.8464,
+    "wikidata": "Q1737898"
+  },
+  {
+    "id": "osm-15743640",
+    "name": "Keoladeo National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.1652,
+    "lon": 77.5266,
+    "wikidata": "Q235878"
+  },
+  {
+    "id": "osm-3895850",
+    "name": "Khangchendzonga National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.6558,
+    "lon": 88.3345,
+    "wikidata": "Q2605019"
+  },
+  {
+    "id": "osm-678579869",
+    "name": "Khirganga National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 32.0461,
+    "lon": 77.603,
+    "wikidata": "Q31708713"
+  },
+  {
+    "id": "osm-126673985",
+    "name": "Kishtwar National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 33.5671,
+    "lon": 76.0016,
+    "wikidata": "Q727091"
+  },
+  {
+    "id": "osm-9482054",
+    "name": "Kudremukh National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 13.2543,
+    "lon": 75.2118,
+    "wikidata": "Q123439915"
+  },
+  {
+    "id": "osm-679236704",
+    "name": "Madhav National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.492,
+    "lon": 77.7641,
+    "wikidata": "Q2604975"
+  },
+  {
+    "id": "osm-158489327",
+    "name": "Mahatma Gandhi Marine National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 11.4991,
+    "lon": 92.5878,
+    "wikidata": "Q3364527"
+  },
+  {
+    "id": "osm-9447947",
+    "name": "Mahavir Harina Vanasthali National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 17.361,
+    "lon": 78.6078,
+    "wikidata": "Q3092314"
+  },
+  {
+    "id": "osm-126713905",
+    "name": "Manas National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.7225,
+    "lon": 91.0225,
+    "wikidata": "Q506511"
+  },
+  {
+    "id": "osm-8334753",
+    "name": "Marine (Gulf of Kachchh) National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 22.4541,
+    "lon": 69.6737,
+    "wikidata": "Q2724481"
+  },
+  {
+    "id": "osm-666719511",
+    "name": "Mathikettan Shola National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 9.986,
+    "lon": 77.247,
+    "wikidata": "Q3091867"
+  },
+  {
+    "id": "osm-520269554",
+    "name": "Middle Button Island National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.2767,
+    "lon": 93.0259,
+    "wikidata": "Q3364465"
+  },
+  {
+    "id": "osm-679428455",
+    "name": "Mouling National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 28.5894,
+    "lon": 94.8586,
+    "wikidata": "Q3143047"
+  },
+  {
+    "id": "osm-9282503",
+    "name": "Mount Harriett National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 11.8074,
+    "lon": 92.7571,
+    "wikidata": "Q3091762"
+  },
+  {
+    "id": "osm-12490378",
+    "name": "Mrugavani National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 17.359,
+    "lon": 78.3393,
+    "wikidata": "Q3092307"
+  },
+  {
+    "id": "osm-159049306",
+    "name": "Mudumalai National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 11.6197,
+    "lon": 76.5578,
+    "wikidata": "Q2372700"
+  },
+  {
+    "id": "osm-9477404",
+    "name": "Mukundra Hills NP",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 24.9685,
+    "lon": 75.7891,
+    "wikidata": "Q5224247"
+  },
+  {
+    "id": "osm-21130861",
+    "name": "Mukurthi National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 11.2884,
+    "lon": 76.4993,
+    "wikidata": "Q2985390"
+  },
+  {
+    "id": "osm-662891522",
+    "name": "Murlen National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 23.6096,
+    "lon": 93.2881,
+    "wikidata": "Q3334361"
+  },
+  {
+    "id": "osm-12154449",
+    "name": "Nagarhole National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.0603,
+    "lon": 76.141,
+    "wikidata": "Q1520200"
+  },
+  {
+    "id": "osm-126752611",
+    "name": "Namdapha National Park / Tiger Reserve",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.4718,
+    "lon": 96.5664,
+    "wikidata": "Q1815612"
+  },
+  {
+    "id": "osm-679536244",
+    "name": "Nameri National Park/Tiger Reserve",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.9477,
+    "lon": 92.8088,
+    "wikidata": "Q2989157"
+  },
+  {
+    "id": "osm-126758723",
+    "name": "Nanda Devi National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 30.4022,
+    "lon": 79.8536,
+    "wikidata": "Q1648266"
+  },
+  {
+    "id": "osm-307541594",
+    "name": "Nawegaon National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 20.9596,
+    "lon": 80.1842,
+    "wikidata": "Q763034"
+  },
+  {
+    "id": "osm-666282774",
+    "name": "Neora Valley National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.0534,
+    "lon": 88.7524,
+    "wikidata": "Q2985788"
+  },
+  {
+    "id": "osm-110534257",
+    "name": "Nokrek National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.4754,
+    "lon": 90.3755,
+    "wikidata": "Q3174875"
+  },
+  {
+    "id": "osm-520270036",
+    "name": "North Button Island National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.3173,
+    "lon": 93.0683,
+    "wikidata": "Q3364468"
+  },
+  {
+    "id": "osm-1665597",
+    "name": "Orang National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.5422,
+    "lon": 92.3282,
+    "wikidata": "Q2989176"
+  },
+  {
+    "id": "osm-11279545",
+    "name": "Pambadum Shola National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 10.1428,
+    "lon": 77.2598,
+    "wikidata": "Q3330156"
+  },
+  {
+    "id": "osm-160695615",
+    "name": "Panna National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 24.6135,
+    "lon": 79.9421,
+    "wikidata": "Q1858071"
+  },
+  {
+    "id": "osm-9282307",
+    "name": "Papikonda National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 17.4826,
+    "lon": 81.4469,
+    "wikidata": "Q18129185"
+  },
+  {
+    "id": "osm-155466998",
+    "name": "Pench National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 21.694,
+    "lon": 79.2258,
+    "wikidata": "Q2720864"
+  },
+  {
+    "id": "osm-21656429",
+    "name": "Periyar National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 9.4655,
+    "lon": 77.1028,
+    "wikidata": "Q548153"
+  },
+  {
+    "id": "osm-21656430",
+    "name": "Periyar National Park & Tiger Reserve",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 9.4383,
+    "lon": 77.3183,
+    "wikidata": "Q548153"
+  },
+  {
+    "id": "osm-663504914",
+    "name": "Phawngpui Blue Mountain National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 22.6523,
+    "lon": 93.0499,
+    "wikidata": "Q15266124"
+  },
+  {
+    "id": "osm-114792469",
+    "name": "Pin Valley National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 31.9669,
+    "lon": 77.8807,
+    "wikidata": "Q14229383"
+  },
+  {
+    "id": "osm-8815465",
+    "name": "Rajaji National Park/Tiger Reserve",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 30.0628,
+    "lon": 78.13,
+    "wikidata": "Q181933"
+  },
+  {
+    "id": "osm-278769809",
+    "name": "Rajiv Gandhi National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 14.7257,
+    "lon": 78.5593,
+    "wikidata": "Q96401141"
+  },
+  {
+    "id": "osm-680484087",
+    "name": "Rani Jhansi Marine National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.1542,
+    "lon": 93.0559,
+    "wikidata": "Q1544313"
+  },
+  {
+    "id": "osm-3494941",
+    "name": "Ranthambhore National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 26.0311,
+    "lon": 76.4844,
+    "wikidata": "Q1466242"
+  },
+  {
+    "id": "osm-5085505155",
+    "name": "Ratapani National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 22.9252,
+    "lon": 77.6158,
+    "wikidata": "Q7295480"
+  },
+  {
+    "id": "osm-9282556",
+    "name": "Saddle Peak National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 13.1625,
+    "lon": 93.0187,
+    "wikidata": "Q775202"
+  },
+  {
+    "id": "osm-6245228",
+    "name": "Sanjay Gandhi National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 19.2406,
+    "lon": 72.9206,
+    "wikidata": "Q648907"
+  },
+  {
+    "id": "osm-9268491",
+    "name": "Sanjay National Park/Tiger Reserve",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 23.9155,
+    "lon": 81.9744,
+    "wikidata": "Q3092341"
+  },
+  {
+    "id": "osm-159294905",
+    "name": "Sariska National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.3262,
+    "lon": 76.4472,
+    "wikidata": "Q2572177"
+  },
+  {
+    "id": "osm-669356834",
+    "name": "Satpura National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 22.4829,
+    "lon": 78.2314,
+    "wikidata": "Q733659"
+  },
+  {
+    "id": "osm-19877145",
+    "name": "Sikhwna Jwhwlao National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 26.7591,
+    "lon": 90.3469,
+    "wikidata": null
+  },
+  {
+    "id": "osm-21130741",
+    "name": "Silent Valley National Park",
+    "state": "India",
+    "designation": "protected_area",
+    "lat": 11.1389,
+    "lon": 76.4359,
+    "wikidata": "Q176792"
+  },
+  {
+    "id": "osm-666725799",
+    "name": "Simbalbara National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 30.4327,
+    "lon": 77.5114,
+    "wikidata": "Q22080908"
+  },
+  {
+    "id": "osm-1396527952",
+    "name": "Simlipal National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 21.8048,
+    "lon": 86.3798,
+    "wikidata": "Q61529"
+  },
+  {
+    "id": "osm-9258262",
+    "name": "Singalila National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.1252,
+    "lon": 88.034,
+    "wikidata": "Q2985193"
+  },
+  {
+    "id": "osm-678447674",
+    "name": "Sirohi National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 25.0995,
+    "lon": 94.4594,
+    "wikidata": "Q3364480"
+  },
+  {
+    "id": "osm-520270439",
+    "name": "South Button Island National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 12.2237,
+    "lon": 93.0204,
+    "wikidata": "Q770855"
+  },
+  {
+    "id": "osm-21123057",
+    "name": "Sri Venkateswara National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 13.7961,
+    "lon": 79.3232,
+    "wikidata": "Q3174893"
+  },
+  {
+    "id": "osm-21132682",
+    "name": "Sultanpur National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 28.4605,
+    "lon": 76.8902,
+    "wikidata": "Q2985097"
+  },
+  {
+    "id": "osm-13617703",
+    "name": "Sunderbans National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 21.7391,
+    "lon": 88.9015,
+    "wikidata": "Q532440"
+  },
+  {
+    "id": "osm-679249389",
+    "name": "Tadoba Andhari National Park/Tiger Reserve",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 20.2669,
+    "lon": 79.4285,
+    "wikidata": "Q2639563"
+  },
+  {
+    "id": "osm-129547191",
+    "name": "Valley of Flowers National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 30.7422,
+    "lon": 79.6235,
+    "wikidata": "Q605897"
+  },
+  {
+    "id": "osm-2640059",
+    "name": "Valmiki National park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 27.4067,
+    "lon": 84.1201,
+    "wikidata": "Q2428291"
+  },
+  {
+    "id": "osm-44417026",
+    "name": "Van Vihar National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 23.2298,
+    "lon": 77.3654,
+    "wikidata": "Q3092357"
+  },
+  {
+    "id": "osm-143366077",
+    "name": "Vansda National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 20.779,
+    "lon": 73.4613,
+    "wikidata": "Q2669063"
+  },
+  {
+    "id": "osm-1574109380",
+    "name": "Yarlong River National Park",
+    "state": "India",
+    "designation": "national_park",
+    "lat": 29.599,
+    "lon": 94.8314,
+    "wikidata": "Q19742"
+  }
+]

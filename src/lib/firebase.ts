@@ -1,0 +1,483 @@
+import { FirebaseApp, initializeApp } from 'firebase/app';
+import {
+  Auth,
+  getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  Firestore,
+  getDoc,
+  getDocs,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
+import { DayProgressRecord, MalpracticeLogEntry, StudentCadreProfile, WeeklyMockRecord } from '../types/curriculum';
+import {
+  DEFAULT_CADRE_PROFILE,
+  resolveAspirantDisplayName,
+  sanitizeCadreProfile,
+} from '../utils/cadreProfile';
+
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
+
+const requiredFirebaseConfig = [
+  ['VITE_FIREBASE_API_KEY', firebaseConfig.apiKey],
+  ['VITE_FIREBASE_AUTH_DOMAIN', firebaseConfig.authDomain],
+  ['VITE_FIREBASE_PROJECT_ID', firebaseConfig.projectId],
+  ['VITE_FIREBASE_STORAGE_BUCKET', firebaseConfig.storageBucket],
+  ['VITE_FIREBASE_MESSAGING_SENDER_ID', firebaseConfig.messagingSenderId],
+  ['VITE_FIREBASE_APP_ID', firebaseConfig.appId],
+] as const;
+const missingFirebaseVariables = requiredFirebaseConfig
+  .filter(([, value]) => !value?.trim())
+  .map(([name]) => name);
+const hasPlaceholderConfig = requiredFirebaseConfig.some(([, value]) =>
+  /your_(api_key|project_id|auth_domain|app_id)/i.test(value ?? ''),
+);
+
+if (missingFirebaseVariables.length > 0) {
+  console.warn(
+    `[BharatIAS Firebase] Missing required .env setting(s): ${missingFirebaseVariables.join(', ')}. Google Sign-In requires all VITE_FIREBASE_* settings.`,
+  );
+}
+
+export const isFirebaseConfigured = missingFirebaseVariables.length === 0 && !hasPlaceholderConfig;
+
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+let db: Firestore | null = null;
+
+if (isFirebaseConfigured) {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  // Offline persistence so rural aspirants can keep studying even when internet drops
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
+  });
+}
+
+export { auth, db, getRedirectResult, onAuthStateChanged };
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+const OAUTH_REDIRECT_TS_KEY = 'bharatias_oauth_redirect_ts_v1';
+
+export interface StudentProfile {
+  uid: string;
+  aspirantRollId: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+  unlockedUpToDay: number;
+  currentDay: number;
+  completedDays: number[];
+  totalStudyMinutes: number;
+  cadre: StudentCadreProfile;
+}
+
+export async function saveCadreProfile(uid: string, cadre: StudentCadreProfile): Promise<void> {
+  if (!db) throw new Error('Firestore is not configured.');
+  // Only sanitized cadre fields are written. uid, email and aspirantRollId are never included.
+  const clean = sanitizeCadreProfile({
+    ...cadre,
+    profileUpdatedAt: cadre.profileUpdatedAt || new Date().toISOString(),
+  });
+  const payload: Record<string, unknown> = {
+    academicStage: clean.academicStage,
+    institutionName: clean.institutionName,
+    streamOrClass: clean.streamOrClass ?? '',
+    homeState: clean.homeState,
+    district: clean.district ?? '',
+    targetAttemptYear: clean.targetAttemptYear,
+    optionalSubject: clean.optionalSubject,
+    examMedium: clean.examMedium,
+    dailyTargetHours: clean.dailyTargetHours,
+    careerGoalNote: clean.careerGoalNote ?? '',
+    profileUpdatedAt: clean.profileUpdatedAt ?? new Date().toISOString(),
+    cadreUpdatedAt: serverTimestamp(),
+    lastActiveAt: serverTimestamp(),
+  };
+  if (clean.displayName && clean.displayName.length >= 2) {
+    payload.displayName = clean.displayName;
+  }
+  await setDoc(doc(db, 'users', uid, 'profile', 'main'), payload, { merge: true });
+}
+
+export interface StudentCloudHydration {
+  profile: StudentProfile;
+  dayProgress: Record<number, DayProgressRecord>;
+  weeklyMocks: Record<number, WeeklyMockRecord>;
+  microNotes: Record<number, string>;
+  mainsAnswers: Record<number, string>;
+  bookChecklist: Record<string, boolean>;
+}
+
+export type GoogleSignInResult =
+  | { kind: 'signed-in'; profile: StudentProfile }
+  | { kind: 'redirecting' };
+
+export async function consumeGoogleRedirectResult(): Promise<{
+  user: User;
+  profile: StudentProfile;
+} | null> {
+  if (!auth || !db) return null;
+  try {
+    const result = await getRedirectResult(auth);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(OAUTH_REDIRECT_TS_KEY);
+    }
+    if (!result?.user) return null;
+    const profile = await ensureStudentRecord(result.user);
+    return { user: result.user, profile };
+  } catch (error) {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(OAUTH_REDIRECT_TS_KEY);
+    }
+    throw error;
+  }
+}
+
+function wasRecentRedirectAttempt(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.sessionStorage.getItem(OAUTH_REDIRECT_TS_KEY);
+    if (!raw) return false;
+    const elapsed = Date.now() - Number(raw);
+    return Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 45_000;
+  } catch {
+    return false;
+  }
+}
+
+function markRedirectAttempt(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(OAUTH_REDIRECT_TS_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function loginWithGoogle(): Promise<GoogleSignInResult> {
+  if (!auth || !db) {
+    throw new Error(
+      'Firebase is not configured yet. Add your VITE_FIREBASE_* keys in .env to enable Google Sign-In.'
+    );
+  }
+  try {
+    const credential = await signInWithPopup(auth, googleProvider);
+    return { kind: 'signed-in', profile: await ensureStudentRecord(credential.user) };
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String(error.code)
+        : '';
+
+    const shouldTryRedirect =
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      (code === 'auth/internal-error' && !wasRecentRedirectAttempt());
+
+    if (shouldTryRedirect) {
+      markRedirectAttempt();
+      await signInWithRedirect(auth, googleProvider);
+      return { kind: 'redirecting' };
+    }
+    throw error;
+  }
+}
+
+export async function logoutStudent(): Promise<void> {
+  if (!auth) return;
+  if (auth.currentUser) {
+    await signOut(auth);
+  }
+}
+
+// Guarantees returning students (e.g., Day 30) load their saved day while new students start at Day 1
+export async function ensureStudentRecord(user: User): Promise<StudentProfile> {
+  if (!db) {
+    throw new Error('Firestore not initialized');
+  }
+
+  const profileRef = doc(db, 'users', user.uid, 'profile', 'main');
+  const progressRef = doc(db, 'users', user.uid, 'progress', 'state');
+
+  const [profileSnap, progressSnap] = await Promise.all([
+    getDoc(profileRef),
+    getDoc(progressRef),
+  ]);
+
+  if (!profileSnap.exists() || !progressSnap.exists()) {
+    const rollId = `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`;
+    const newProfile = {
+      uid: user.uid,
+      aspirantRollId: rollId,
+      displayName: resolveAspirantDisplayName(user.displayName, user.email),
+      email: user.email || '',
+      photoURL: user.photoURL || '',
+      createdAt: serverTimestamp(),
+      lastActiveAt: serverTimestamp(),
+    };
+    const initialProgress = {
+      unlockedUpToDay: 1,
+      currentDay: 1,
+      completedDays: [] as number[],
+      totalStudyMinutes: 0,
+      streakDays: 1,
+      bookChecklist: {} as Record<string, boolean>,
+      updatedAt: serverTimestamp(),
+    };
+
+    await Promise.all([
+      setDoc(profileRef, newProfile),
+      setDoc(progressRef, initialProgress),
+    ]);
+
+    return {
+      uid: user.uid,
+      aspirantRollId: rollId,
+      displayName: newProfile.displayName,
+      email: newProfile.email,
+      photoURL: newProfile.photoURL,
+      unlockedUpToDay: 1,
+      currentDay: 1,
+      completedDays: [],
+      totalStudyMinutes: 0,
+      cadre: DEFAULT_CADRE_PROFILE,
+    };
+  }
+
+  const pData = profileSnap.data();
+  const sData = progressSnap.data();
+  await setDoc(profileRef, { lastActiveAt: serverTimestamp() }, { merge: true });
+
+  const resolvedName = resolveAspirantDisplayName(
+    pData.displayName || user.displayName,
+    pData.email || user.email,
+  );
+  return {
+    uid: user.uid,
+    aspirantRollId: pData.aspirantRollId,
+    displayName: resolvedName,
+    email: pData.email || '',
+    photoURL: pData.photoURL || '',
+    unlockedUpToDay: sData.unlockedUpToDay ?? 1,
+    currentDay: sData.currentDay ?? sData.unlockedUpToDay ?? 1,
+    completedDays: Array.isArray(sData.completedDays) ? sData.completedDays : [],
+    totalStudyMinutes: sData.totalStudyMinutes ?? 0,
+    cadre: sanitizeCadreProfile({
+      ...(pData as Partial<StudentCadreProfile>),
+      displayName: resolvedName,
+    }),
+  };
+}
+
+export async function loadStudentHydration(user: User): Promise<StudentCloudHydration> {
+  const profile = await ensureStudentRecord(user);
+  if (!db) {
+    return {
+      profile,
+      dayProgress: {},
+      weeklyMocks: {},
+      microNotes: {},
+      mainsAnswers: {},
+      bookChecklist: {},
+    };
+  }
+
+  const progressRef = doc(db, 'users', user.uid, 'progress', 'state');
+  const quizCol = collection(db, 'users', user.uid, 'quiz_attempts');
+  const mocksCol = collection(db, 'users', user.uid, 'weekly_mocks');
+  const notesCol = collection(db, 'users', user.uid, 'micro_notes');
+
+  const [progressSnap, quizSnaps, mockSnaps, noteSnaps] = await Promise.all([
+    getDoc(progressRef),
+    getDocs(quizCol),
+    getDocs(mocksCol),
+    getDocs(notesCol),
+  ]);
+
+  const progressData = progressSnap.exists() ? progressSnap.data() : {};
+  const dayProgress: Record<number, DayProgressRecord> = {};
+  if (progressData.dayProgress && typeof progressData.dayProgress === 'object') {
+    Object.assign(dayProgress, progressData.dayProgress);
+  }
+
+  quizSnaps.forEach((snap) => {
+    const d = snap.data();
+    if (typeof d.day === 'number') {
+      const existing = dayProgress[d.day];
+      dayProgress[d.day] = {
+        completed: Boolean(d.passed || existing?.completed),
+        bestScorePercent: Math.max(existing?.bestScorePercent ?? 0, d.percentage ?? 0),
+        lastScorePercent: d.percentage ?? existing?.lastScorePercent ?? 0,
+        attempts: d.attempts ?? existing?.attempts ?? 1,
+        completedAt: existing?.completedAt,
+        slotChecks: existing?.slotChecks ?? {
+          slot1: false,
+          slot2: false,
+          slot3: false,
+          slot4: Boolean(d.passed),
+        },
+      };
+    }
+  });
+
+  const weeklyMocks: Record<number, WeeklyMockRecord> = {};
+  mockSnaps.forEach((snap) => {
+    const m = snap.data();
+    if (typeof m.weekNumber === 'number') {
+      weeklyMocks[m.weekNumber] = {
+        weekNumber: m.weekNumber,
+        scoreOutOf250: m.scoreOutOf250 ?? 0,
+        accuracyPercent: m.accuracyPercent ?? 0,
+        correctCount: m.correctCount ?? 0,
+        wrongCount: m.wrongCount ?? 0,
+        unattemptedCount: m.unattemptedCount ?? 0,
+        passed: Boolean(m.passed),
+        attemptedAt: m.attemptedAt ?? new Date().toISOString(),
+      };
+    }
+  });
+
+  const microNotes: Record<number, string> = {};
+  const mainsAnswers: Record<number, string> = {};
+  noteSnaps.forEach((snap) => {
+    const n = snap.data();
+    if (typeof n.day === 'number') {
+      if (typeof n.contentMarkdown === 'string') microNotes[n.day] = n.contentMarkdown;
+      if (typeof n.mainsAnswer === 'string') mainsAnswers[n.day] = n.mainsAnswer;
+    }
+  });
+
+  return {
+    profile,
+    dayProgress,
+    weeklyMocks,
+    microNotes,
+    mainsAnswers,
+    bookChecklist: (progressData.bookChecklist as Record<string, boolean>) ?? {},
+  };
+}
+
+export async function syncStudentProgressState(
+  uid: string,
+  payload: {
+    unlockedUpToDay: number;
+    currentDay: number;
+    completedDays: number[];
+    totalStudyMinutes: number;
+    streakDays: number;
+    dayProgress: Record<number, DayProgressRecord>;
+    bookChecklist: Record<string, boolean>;
+  }
+): Promise<void> {
+  if (!db) return;
+  const progressRef = doc(db, 'users', uid, 'progress', 'state');
+  await setDoc(
+    progressRef,
+    {
+      ...payload,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function syncQuizAttemptToCloud(
+  uid: string,
+  attempt: {
+    day: number;
+    scoreOutOf30: number;
+    subjectScores: Array<{ subject: string; correct: number; total: number }>;
+    percentage: number;
+    passed: boolean;
+    weakTags: string[];
+    timeTakenSec: number;
+    attempts: number;
+    warningCount?: number;
+    malpracticeLogs?: MalpracticeLogEntry[];
+    terminatedByMalpractice?: boolean;
+  }
+): Promise<void> {
+  if (!db) return;
+  const ref = doc(db, 'users', uid, 'quiz_attempts', `day_${String(attempt.day).padStart(3, '0')}`);
+  await setDoc(
+    ref,
+    {
+      ...attempt,
+      attemptedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function syncWeeklyMockToCloud(
+  uid: string,
+  mock: WeeklyMockRecord & {
+    totalQuestions?: number;
+    timeTakenSec?: number;
+    subjectBreakdown?: unknown;
+  }
+): Promise<void> {
+  if (!db) return;
+  const ref = doc(
+    db,
+    'users',
+    uid,
+    'weekly_mocks',
+    `week_${String(mock.weekNumber).padStart(3, '0')}`
+  );
+  await setDoc(
+    ref,
+    {
+      totalQuestions: 250,
+      ...mock,
+    },
+    { merge: true }
+  );
+}
+
+export async function syncMicroNoteToCloud(
+  uid: string,
+  note: {
+    day: number;
+    subject: string;
+    contentMarkdown?: string;
+    mainsAnswer?: string;
+  }
+): Promise<void> {
+  if (!db) return;
+  const ref = doc(db, 'users', uid, 'micro_notes', `day_${String(note.day).padStart(3, '0')}`);
+  await setDoc(
+    ref,
+    {
+      ...note,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+

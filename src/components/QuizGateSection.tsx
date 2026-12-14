@@ -1,0 +1,456 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Award, CheckCircle2, Play, ShieldCheck, Trophy } from 'lucide-react';
+import { buildAssessmentQuestions } from '../data/quizzes/questionSelector';
+import { getLevelExamSpec } from '../data/rankSystem';
+import { MalpracticeLogEntry, QuizQuestion, RotationSubjectUnit } from '../types/curriculum';
+import { evaluateDayQuiz, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
+import {
+  CbtScorecardData,
+  enterBrowserFullscreen,
+  exitBrowserFullscreen,
+  FullScreenCbtExam,
+  ProctoringTelemetry,
+} from './FullScreenCbtExam';
+
+interface QuizGateSectionProps {
+  dayNumber: number;
+  masterLevel?: number | null;
+  aspirantRollId: string;
+  studentName: string;
+  studentPhotoUrl?: string | null;
+  attemptsCount: number;
+  questions: QuizQuestion[];
+  rotationSubjects: RotationSubjectUnit[];
+  unlockedUpToDay: number;
+  unlockedMasterLevel?: number;
+  bestScorePercent: number;
+  alreadyCompleted: boolean;
+  onQuizEvaluated: (
+    scorePercent: number,
+    passed: boolean,
+    nextUnlockedDay: number,
+    weakConcepts: string[],
+    details: {
+      scoreOutOf30: number;
+      subjectScores: Array<{ subject: string; correct: number; total: number }>;
+      timeTakenSec: number;
+      warningCount?: number;
+      malpracticeLogs?: MalpracticeLogEntry[];
+      terminatedByMalpractice?: boolean;
+    }
+  ) => void;
+  onMasterEvaluated?: (
+    masterLevel: number,
+    scorePercent: number,
+    passed: boolean,
+    terminatedByMalpractice?: boolean
+  ) => void;
+  onAdvanceToDay: (day: number) => void;
+  onProceedToNextLevel?: (nextLevel: number) => void;
+  onExamOpenChange?: (open: boolean) => void;
+  launchSignal?: number;
+  streakCount?: number;
+  darkMode: boolean;
+}
+
+export function QuizGateSection({
+  dayNumber,
+  masterLevel = null,
+  aspirantRollId,
+  studentName,
+  studentPhotoUrl,
+  attemptsCount,
+  questions: dailyQuestions,
+  rotationSubjects,
+  unlockedUpToDay,
+  unlockedMasterLevel = 0,
+  bestScorePercent,
+  alreadyCompleted,
+  onQuizEvaluated,
+  onMasterEvaluated,
+  onAdvanceToDay,
+  onProceedToNextLevel,
+  onExamOpenChange,
+  launchSignal,
+  streakCount = 1,
+  darkMode,
+}: QuizGateSectionProps) {
+  const examSpec = useMemo(
+    () => getLevelExamSpec(dayNumber, masterLevel),
+    [dayNumber, masterLevel]
+  );
+
+  const examQuestions = useMemo(
+    () => buildAssessmentQuestions(examSpec, dailyQuestions),
+    [examSpec, dailyQuestions]
+  );
+
+  const [launched, setLaunched] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(examSpec.durationSeconds);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [markedForReview, setMarkedForReview] = useState<Record<number, boolean>>({});
+  const [scorecard, setScorecard] = useState<CbtScorecardData | null>(null);
+
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+
+  const secondsLeftRef = useRef(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
+
+  useEffect(() => {
+    setSecondsLeft(examSpec.durationSeconds);
+  }, [examSpec.durationSeconds]);
+
+  useEffect(() => {
+    onExamOpenChange?.(launched);
+  }, [launched, onExamOpenChange]);
+
+  useEffect(() => {
+    return () => {
+      onExamOpenChange?.(false);
+    };
+  }, [onExamOpenChange]);
+
+  const subjectNames = useMemo(() => {
+    if (examSpec.kind === 'DAILY_30Q') {
+      const names = rotationSubjects.map((u) => u.subject);
+      if (names.length > 0) return names;
+    }
+    return Array.from(
+      new Set(
+        examQuestions
+          .map((q) => q.subjectCategory)
+          .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      )
+    );
+  }, [examSpec.kind, rotationSubjects, examQuestions]);
+
+  const requiredMarksDisplay = examSpec.negativeMarking
+    ? `${Number(((examQuestions.length * PASS_THRESHOLD_PERCENT) / 100).toFixed(1))}/${examQuestions.length}`
+    : `${Math.ceil((examQuestions.length * PASS_THRESHOLD_PERCENT) / 100)}/${examQuestions.length}`;
+
+  const durationMins = Math.round(examSpec.durationSeconds / 60);
+
+  const submitEvaluation = useCallback(
+    (proctoring?: ProctoringTelemetry) => {
+      const currentAnswers = answersRef.current;
+      let correctCount = 0;
+      let wrongCount = 0;
+      let unattemptedCount = 0;
+      const weakConcepts: string[] = [];
+      const subjMap = new Map<
+        string,
+        { correct: number; wrong: number; unattempted: number; total: number }
+      >();
+
+      examQuestions.forEach((q, idx) => {
+        const cat = q.subjectCategory ?? 'General Studies';
+        if (!subjMap.has(cat)) {
+          subjMap.set(cat, { correct: 0, wrong: 0, unattempted: 0, total: 0 });
+        }
+        const bucket = subjMap.get(cat)!;
+        bucket.total += 1;
+
+        const chosen = currentAnswers[idx];
+        if (chosen === undefined) {
+          unattemptedCount += 1;
+          bucket.unattempted += 1;
+          weakConcepts.push(q.conceptTag);
+        } else if (chosen === q.correctIndex) {
+          correctCount += 1;
+          bucket.correct += 1;
+        } else {
+          wrongCount += 1;
+          bucket.wrong += 1;
+          weakConcepts.push(q.conceptTag);
+        }
+      });
+
+      const totalQ = Math.max(1, examQuestions.length);
+      const netScore = examSpec.negativeMarking
+        ? Math.max(0, Number((correctCount - wrongCount * 0.33).toFixed(2)))
+        : correctCount;
+
+      const exactPercent = (netScore / totalQ) * 100;
+      const roundedPercent = Math.round(exactPercent);
+      const terminatedByMalpractice = Boolean(proctoring?.terminatedByMalpractice);
+
+      const subjectScores = Array.from(subjMap.entries()).map(([subject, stats]) => ({
+        subject,
+        correct: stats.correct,
+        wrong: stats.wrong,
+        unattempted: stats.unattempted,
+        total: stats.total,
+        ...(examSpec.negativeMarking
+          ? {
+              netMarks: Math.max(
+                0,
+                Number((stats.correct - stats.wrong * 0.33).toFixed(2))
+              ),
+            }
+          : {}),
+      }));
+
+      const elapsed = Math.max(1, examSpec.durationSeconds - secondsLeftRef.current);
+
+      const attemptedDateLabel = new Intl.DateTimeFormat('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }).format(new Date());
+
+      if (examSpec.kind === 'MASTER_EXAM' && examSpec.masterLevel) {
+        const masterPassed = !terminatedByMalpractice && exactPercent >= PASS_THRESHOLD_PERCENT;
+        setScorecard({
+          passed: masterPassed,
+          terminatedByMalpractice,
+          warningCount: proctoring?.warningCount ?? 0,
+          malpracticeLogs: proctoring?.malpracticeLogs ?? [],
+          scoreDisplay: `${netScore}/${totalQ}`,
+          scoreNumerator: netScore,
+          scoreDenominator: totalQ,
+          scorePercent: roundedPercent,
+          passingScoreDisplay: requiredMarksDisplay,
+          attemptedDateLabel,
+          timeTakenSec: elapsed,
+          subjectScores,
+          weakConcepts: Array.from(new Set(weakConcepts)),
+          correctCount,
+          wrongCount,
+          unattemptedCount,
+        });
+
+        onMasterEvaluated?.(
+          examSpec.masterLevel,
+          roundedPercent,
+          masterPassed,
+          terminatedByMalpractice
+        );
+        return;
+      }
+
+      const evaluation = evaluateDayQuiz(
+        dayNumber,
+        examSpec.negativeMarking ? netScore : correctCount,
+        totalQ,
+        unlockedUpToDay,
+        weakConcepts
+      );
+
+      const effectivePassed = !terminatedByMalpractice && evaluation.passed;
+      const effectiveNextUnlockedDay = terminatedByMalpractice
+        ? unlockedUpToDay
+        : evaluation.nextUnlockedDay;
+
+      setScorecard({
+        passed: effectivePassed,
+        terminatedByMalpractice,
+        warningCount: proctoring?.warningCount ?? 0,
+        malpracticeLogs: proctoring?.malpracticeLogs ?? [],
+        scoreDisplay: examSpec.negativeMarking ? `${netScore}/${totalQ}` : `${correctCount}/${totalQ}`,
+        scoreNumerator: examSpec.negativeMarking ? netScore : correctCount,
+        scoreDenominator: totalQ,
+        scorePercent: evaluation.scorePercent,
+        passingScoreDisplay: requiredMarksDisplay,
+        attemptedDateLabel,
+        timeTakenSec: elapsed,
+        subjectScores,
+        weakConcepts: evaluation.weakConcepts,
+        correctCount,
+        wrongCount,
+        unattemptedCount,
+      });
+
+      onQuizEvaluated(
+        evaluation.scorePercent,
+        effectivePassed,
+        effectiveNextUnlockedDay,
+        evaluation.weakConcepts,
+        {
+          scoreOutOf30: correctCount,
+          subjectScores: subjectScores.map(({ subject, correct, total }) => ({
+            subject,
+            correct,
+            total,
+          })),
+          timeTakenSec: elapsed,
+          warningCount: proctoring?.warningCount ?? 0,
+          malpracticeLogs: proctoring?.malpracticeLogs ?? [],
+          terminatedByMalpractice,
+        }
+      );
+    },
+    [
+      dayNumber,
+      examQuestions,
+      examSpec,
+      requiredMarksDisplay,
+      unlockedUpToDay,
+      onQuizEvaluated,
+      onMasterEvaluated,
+    ]
+  );
+
+  // Strict countdown timer with auto-submit at 00:00
+  useEffect(() => {
+    if (!launched || scorecard) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [launched, scorecard]);
+
+  useEffect(() => {
+    if (launched && !scorecard && secondsLeft === 0) {
+      submitEvaluation();
+    }
+  }, [launched, scorecard, secondsLeft, submitEvaluation]);
+
+  const handleLaunch = useCallback(() => {
+    enterBrowserFullscreen();
+    setAnswers({});
+    setMarkedForReview({});
+    setScorecard(null);
+    setSecondsLeft(examSpec.durationSeconds);
+    setLaunched(true);
+  }, [examSpec.durationSeconds]);
+
+  const lastLaunchSignalRef = useRef(launchSignal ?? 0);
+  useEffect(() => {
+    if (launchSignal && launchSignal > lastLaunchSignalRef.current) {
+      lastLaunchSignalRef.current = launchSignal;
+      handleLaunch();
+    }
+  }, [launchSignal, handleLaunch]);
+
+  if (!launched) {
+    const rank = examSpec.rankTier;
+    const isBossOrMaster = examSpec.kind !== 'DAILY_30Q';
+
+    return (
+      <section
+        className={`rounded-xl border border-l-4 ${rank.panelBorderClass} p-5 sm:p-6 ${
+          darkMode
+            ? 'border-slate-700 bg-slate-900'
+            : 'border-slate-200 bg-white shadow-xs'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono-code text-[11px] font-extrabold ${
+                  darkMode ? rank.darkBadgeClass : rank.badgeClass
+                }`}
+              >
+                {rank.id === 'master' || isBossOrMaster ? (
+                  <Trophy className="h-3.5 w-3.5" />
+                ) : (
+                  <Award className="h-3.5 w-3.5" />
+                )}
+                <span>{rank.name.toUpperCase()}</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>
+                  {examSpec.examTypeLabel.toUpperCase()} • ≥{PASS_THRESHOLD_PERCENT}% ({requiredMarksDisplay})
+                </span>
+              </span>
+
+              {alreadyCompleted && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  CLEARED ★ (BEST: {bestScorePercent}%)
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-editorial mt-2.5 text-xl font-bold text-[#0F172A] dark:text-white sm:text-2xl">
+              {examSpec.title} ({durationMins} Mins)
+            </h3>
+
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
+              <strong>Topic Scope:</strong> {examSpec.topicScopeSummary}{' '}
+              {examSpec.kind === 'DAILY_30Q' && subjectNames.length > 0 && (
+                <>
+                  ({subjectNames.map((s, idx) => `10 Qs ${s}${idx < subjectNames.length - 1 ? ' + ' : ''}`).join('')})
+                </>
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLaunch}
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#0F172A] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1E293B] active:scale-[0.99] dark:bg-[#B45309] dark:hover:bg-amber-700"
+          >
+            <Play className="h-4 w-4 text-amber-400 dark:text-white" />
+            <span>Launch Proctored CBT Exam →</span>
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const canAdvance =
+    examSpec.kind === 'MASTER_EXAM' && examSpec.masterLevel
+      ? unlockedMasterLevel > examSpec.masterLevel || Boolean(scorecard?.passed)
+      : unlockedUpToDay > dayNumber || Boolean(scorecard?.passed);
+
+  return (
+    <FullScreenCbtExam
+      examTitle={examSpec.title}
+      infoTooltip={`${examSpec.rankTier.name} • ${examSpec.examTypeLabel} (${examQuestions.length} MCQs • ${durationMins} Mins). ${examSpec.topicScopeSummary} Score ≥ ${PASS_THRESHOLD_PERCENT}% (${requiredMarksDisplay}) to pass.`}
+      aspirantRollId={aspirantRollId}
+      studentName={studentName}
+      studentPhotoUrl={studentPhotoUrl}
+      attemptNumber={attemptsCount}
+      questions={examQuestions}
+      subjectTabs={subjectNames}
+      allTabLabel={`All ${examQuestions.length}`}
+      secondsLeft={secondsLeft}
+      answers={answers}
+      markedForReview={markedForReview}
+      scorecard={scorecard}
+      dayNumber={dayNumber}
+      canProceedNextDay={canAdvance}
+      isMegaExam={examSpec.negativeMarking}
+      masterLevel={masterLevel}
+      rankBadgeLabel={`${examSpec.rankTier.shortLabel} RANK`}
+      examTypeLabel={examSpec.examTypeLabel}
+      streakCount={streakCount}
+      darkMode={darkMode}
+      onSelectAnswer={(idx, optIdx) => {
+        if (!scorecard) {
+          setAnswers((prev) => ({ ...prev, [idx]: optIdx }));
+        }
+      }}
+      onToggleReview={(idx) =>
+        setMarkedForReview((prev) => ({ ...prev, [idx]: !prev[idx] }))
+      }
+      onSubmitExam={submitEvaluation}
+      onRetakeExam={handleLaunch}
+      onBackToWorkspace={() => {
+        exitBrowserFullscreen();
+        setLaunched(false);
+      }}
+      onAdvanceToNextDay={() => {
+        exitBrowserFullscreen();
+        setLaunched(false);
+        (onProceedToNextLevel ?? onAdvanceToDay)(dayNumber + 1);
+      }}
+      onProceedToNextLevel={(nextLevel) => {
+        exitBrowserFullscreen();
+        setLaunched(false);
+        (onProceedToNextLevel ?? onAdvanceToDay)(nextLevel);
+      }}
+    />
+  );
+}

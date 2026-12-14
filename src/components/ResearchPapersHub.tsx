@@ -1,0 +1,432 @@
+import { useMemo, useState } from 'react';
+import {
+  BookOpenCheck,
+  ExternalLink,
+  FileText,
+  Globe2,
+  Landmark,
+  Quote,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import {
+  OFFICIAL_POLICY_PORTALS,
+  POLICY_DOMAINS,
+  PolicyDomain,
+  UPSC_POLICY_BRIEFS,
+} from '../data/policyHubData';
+import { RESEARCH_PAPERS } from '../data/researchPapers';
+import { sanitizeHttpsUrl } from '../utils/security';
+
+const PAPER_ID_ALIAS_MAP: Record<string, string> = {
+  'sarkaria-commission': 'sarkaria-punchhi',
+  'second-arc-ethics': 'arc-4',
+};
+
+interface ResearchPapersHubProps {
+  highlightedPaperId?: string | null;
+  darkMode: boolean;
+}
+
+export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPapersHubProps) {
+  const [search, setSearch] = useState('');
+  const [domainFilter, setDomainFilter] = useState<'ALL' | PolicyDomain>('ALL');
+  const [gsFilter, setGsFilter] = useState<string>('ALL');
+
+  const resolvedHighlightedId = highlightedPaperId
+    ? PAPER_ID_ALIAS_MAP[highlightedPaperId] ?? highlightedPaperId
+    : null;
+
+  const filteredPortals = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return OFFICIAL_POLICY_PORTALS.filter((portal) => {
+      if (domainFilter !== 'ALL' && portal.domain !== domainFilter) return false;
+      if (!q) return true;
+      return (
+        portal.name.toLowerCase().includes(q) ||
+        portal.domain.toLowerCase().includes(q) ||
+        portal.coverage.toLowerCase().includes(q) ||
+        portal.upscUsageGuide.toLowerCase().includes(q)
+      );
+    });
+  }, [domainFilter, search]);
+
+  const filteredBriefs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return UPSC_POLICY_BRIEFS.filter((brief) => {
+      if (domainFilter !== 'ALL' && brief.domain !== domainFilter) return false;
+      if (gsFilter !== 'ALL' && !brief.gsTags.includes(gsFilter as 'GS-I' | 'GS-II' | 'GS-III' | 'GS-IV')) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        brief.title.toLowerCase().includes(q) ||
+        brief.domain.toLowerCase().includes(q) ||
+        brief.ministryOrBody.toLowerCase().includes(q) ||
+        brief.constitutionalOrStatutoryLinkage.toLowerCase().includes(q) ||
+        brief.mainsApplication.toLowerCase().includes(q) ||
+        brief.keyProvisions.some((p) => p.toLowerCase().includes(q))
+      );
+    });
+  }, [domainFilter, gsFilter, search]);
+
+  const filteredGovtReports = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return RESEARCH_PAPERS.filter((paper) => {
+      if (domainFilter !== 'ALL' && paper.domain !== domainFilter) return false;
+      if (gsFilter !== 'ALL' && !paper.gsTags.includes(gsFilter)) return false;
+      if (!q) return true;
+      return (
+        paper.title.toLowerCase().includes(q) ||
+        paper.domain.toLowerCase().includes(q) ||
+        paper.issuingBody.toLowerCase().includes(q) ||
+        paper.coreFocus.toLowerCase().includes(q) ||
+        paper.keyRecommendations.some((r) => r.toLowerCase().includes(q)) ||
+        paper.prelimsFacts.some((f) => f.toLowerCase().includes(q))
+      );
+    });
+  }, [domainFilter, gsFilter, search]);
+
+  const totalMatches = filteredPortals.length + filteredBriefs.length + filteredGovtReports.length;
+
+  return (
+    <div className="space-y-6">
+      <section
+        className={`rounded-2xl border p-5 ${
+          darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300">
+              <Landmark className="h-3.5 w-3.5" />
+              Official Primary Portals ({OFFICIAL_POLICY_PORTALS.length}) • Flagship Briefs ({UPSC_POLICY_BRIEFS.length}) • Commission Digests ({RESEARCH_PAPERS.length})
+            </span>
+            <h2 className="font-editorial mt-2 text-2xl font-bold">
+              Government of India Policy &amp; Governance Repository
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Authoritative Bills &amp; Acts, Constitutional Amendments, Economic &amp; Fiscal Benchmarks, Flagship Schemes, Supreme Court landmarks &amp; Government Commission Digests—100% curated for Prelims &amp; Mains.
+            </p>
+          </div>
+        </div>
+
+        {/* Domain Filter Tabs & Search */}
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {POLICY_DOMAINS.map((domain) => (
+                <button
+                  key={domain}
+                  type="button"
+                  onClick={() => setDomainFilter(domain)}
+                  className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    domainFilter === domain
+                      ? 'bg-[#0F172A] text-white dark:bg-[#B45309] dark:text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {domain === 'ALL' ? 'All Domains' : domain}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search Act, scheme, portal or commission..."
+                className={`min-h-[38px] w-full rounded-xl border pl-9 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#B45309] ${
+                  darkMode
+                    ? 'border-slate-700 bg-slate-950 text-slate-100'
+                    : 'border-slate-200 bg-slate-50 text-slate-900'
+                }`}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              GS Paper:
+            </span>
+            {['ALL', 'GS-I', 'GS-II', 'GS-III', 'GS-IV'].map((gs) => (
+              <button
+                key={gs}
+                type="button"
+                onClick={() => setGsFilter(gs)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  gsFilter === gs
+                    ? 'bg-[#B45309] text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {gs === 'ALL' ? 'All Papers' : gs}
+              </button>
+            ))}
+            <span className="ml-auto font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+              {totalMatches} matching resources
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {totalMatches === 0 && (
+        <div className={`rounded-2xl border p-8 text-center text-xs ${darkMode ? 'border-slate-700 bg-slate-900 text-slate-400' : 'border-slate-200 bg-white text-slate-500'}`}>
+          No policy portals, statutory briefs, or commission reports match your active filter. Reset domain or search query to inspect the full repository.
+        </div>
+      )}
+
+      {/* 1. Official Primary Government & Statutory Portals */}
+      {filteredPortals.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Globe2 className="h-4 w-4 text-[#B45309]" />
+            Verified Official Primary Portals ({filteredPortals.length})
+          </h3>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {filteredPortals.map((portal) => {
+              const primaryUrl = sanitizeHttpsUrl(portal.primaryUrl);
+              const secondaryUrl = sanitizeHttpsUrl(portal.secondaryUrl);
+              return (
+                <article
+                  key={portal.id}
+                  className={`flex flex-col justify-between rounded-xl border p-4 ${
+                    darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                  }`}
+                >
+                  <div>
+                    <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {portal.domain}
+                    </span>
+                    <h4 className="font-editorial mt-2 text-sm font-bold leading-snug">
+                      {portal.name}
+                    </h4>
+                    <p className="mt-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      {portal.coverage}
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                      {portal.upscUsageGuide}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                    {primaryUrl && (
+                      <a
+                        href={primaryUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-800 dark:bg-[#B45309] dark:hover:bg-amber-700"
+                      >
+                        <span>Visit Portal</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    {secondaryUrl && portal.secondaryLabel && (
+                      <a
+                        href={secondaryUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <span>{portal.secondaryLabel}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. High-Yield UPSC Statutory & Flagship Policy Dossiers */}
+      {filteredBriefs.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <FileText className="h-4 w-4 text-[#B45309]" />
+            High-Yield Statutory &amp; Flagship Policy Dossiers ({filteredBriefs.length})
+          </h3>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {filteredBriefs.map((brief) => {
+              const officialUrl = sanitizeHttpsUrl(brief.officialUrl);
+              return (
+                <article
+                  key={brief.id}
+                  className={`rounded-2xl border p-5 ${
+                    darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-amber-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300">
+                        {brief.domain}
+                      </span>
+                      {brief.gsTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    {officialUrl && (
+                      <a
+                        href={officialUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline dark:text-amber-400"
+                      >
+                        <span>Official Portal</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+
+                  <h4 className="font-editorial mt-2 text-lg font-bold leading-snug">
+                    {brief.title}
+                  </h4>
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {brief.ministryOrBody}
+                  </p>
+
+                  <div className="mt-2.5 rounded-xl border border-slate-200 bg-[#FAF9F6] p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+                    <strong className="text-[#0F172A] dark:text-amber-300">
+                      Constitutional / Statutory Linkage:
+                    </strong>{' '}
+                    <span className="text-slate-700 dark:text-slate-300">
+                      {brief.constitutionalOrStatutoryLinkage}
+                    </span>
+                  </div>
+
+                  <div className="mt-3">
+                    <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Key Provisions &amp; Institutional Targets
+                    </h5>
+                    <ul className="mt-1.5 space-y-1.5 text-xs leading-relaxed">
+                      {brief.keyProvisions.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B45309]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
+                    <strong className="font-bold">Mains GS Application: </strong>
+                    {brief.mainsApplication}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 3. Core Official Commission & Policy Digests */}
+      {filteredGovtReports.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <BookOpenCheck className="h-4 w-4 text-[#B45309]" />
+            Core Official Policy &amp; Commission Digests ({filteredGovtReports.length})
+          </h3>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {filteredGovtReports.map((paper) => {
+              const isHighlighted = resolvedHighlightedId === paper.id;
+              const officialPortalUrl = sanitizeHttpsUrl(paper.officialPortal);
+              return (
+                <article
+                  key={paper.id}
+                  id={`paper-${paper.id}`}
+                  className={`rounded-2xl border p-5 transition ${
+                    isHighlighted
+                      ? 'border-[#B45309] ring-2 ring-[#B45309]/40'
+                      : darkMode
+                        ? 'border-slate-700 bg-slate-900'
+                        : 'border-slate-200 bg-white shadow-sm'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono-code rounded bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white dark:bg-[#B45309] dark:text-white">
+                        #{paper.number}
+                      </span>
+                      <span className="rounded bg-amber-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300">
+                        {paper.domain}
+                      </span>
+                      {paper.gsTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    {officialPortalUrl && (
+                      <a
+                        href={officialPortalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline dark:text-amber-400"
+                      >
+                        <span>Official Source</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+
+                  <h4 className="font-editorial mt-2 text-lg font-bold leading-snug">
+                    {paper.title}
+                  </h4>
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {paper.issuingBody}
+                  </p>
+
+                  <p className="mt-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                    {paper.coreFocus}
+                  </p>
+
+                  <div className="mt-3">
+                    <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Key Policy Recommendations
+                    </h5>
+                    <ul className="mt-1.5 space-y-1.5 text-xs leading-relaxed">
+                      {paper.keyRecommendations.map((rec, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                          <span>{rec}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-3 rounded-xl bg-emerald-50/70 p-3 text-xs dark:bg-emerald-950/30">
+                    <p className="flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-300">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Prelims Anchors
+                    </p>
+                    <ul className="mt-1 space-y-1 text-emerald-950 dark:text-emerald-200">
+                      {paper.prelimsFacts.map((fact, idx) => (
+                        <li key={idx}>• {fact}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 text-xs italic text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
+                    <Quote className="mb-1 h-3.5 w-3.5 text-amber-600" />
+                    {paper.mainsQuoteOrKeyword}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

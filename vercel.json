@@ -1,0 +1,43 @@
+{
+  "rewrites": [
+    {
+      "source": "/__/auth/(.*)",
+      "destination": "https://bharatias-opendesk.firebaseapp.com/__/auth/$1"
+    },
+    {
+      "source": "/__/firebase/(.*)",
+      "destination": "https://bharatias-opendesk.firebaseapp.com/__/firebase/$1"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://*.firebaseapp.com https://bharatias-opendesk.web.app; script-src-elem 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://*.firebaseapp.com https://bharatias-opendesk.web.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.google.com https://*.firebaseio.com https://*.firebaseapp.com https://bharatias-opendesk.web.app wss://*.firebaseio.com https:; frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://bharatias-opendesk.web.app https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'"
+        }
+      ]
+    }
+  ]
+}

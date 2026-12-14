@@ -1,0 +1,305 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isVerifiedAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "REPLACE_WITH_VITE_ADMIN_EMAIL";
+    }
+
+    function isNumber(value) {
+      return value is int || value is float;
+    }
+
+    function validProfile(uid) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'uid', 'aspirantRollId', 'displayName', 'email', 'photoURL',
+          'createdAt', 'lastActiveAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'aspirantRollId', 'displayName', 'email', 'photoURL',
+          'createdAt', 'lastActiveAt',
+          'academicStage', 'institutionName', 'streamOrClass', 'homeState',
+          'district', 'targetAttemptYear', 'optionalSubject', 'examMedium',
+          'dailyTargetHours', 'careerGoalNote', 'profileUpdatedAt', 'cadreUpdatedAt'
+        ])
+        && data.uid == uid
+        && data.email == request.auth.token.email
+        && (resource == null || (
+          data.uid == resource.data.uid
+          && data.email == resource.data.email
+          && data.aspirantRollId == resource.data.aspirantRollId
+        ))
+        && data.aspirantRollId is string
+        && data.aspirantRollId.size() <= 64
+        && data.displayName is string
+        && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() <= 254
+        && data.photoURL is string
+        && data.photoURL.size() <= 2048
+        && (data.photoURL == '' || data.photoURL.matches('^https://.*$'))
+        && data.createdAt is timestamp
+        && data.lastActiveAt is timestamp
+        && (!('academicStage' in data) || data.academicStage in ['class-10-12', 'ug-early', 'ug-final'])
+        && (!('institutionName' in data) || (data.institutionName is string && data.institutionName.size() <= 120))
+        && (!('streamOrClass' in data) || (data.streamOrClass is string && data.streamOrClass.size() <= 60))
+        && (!('homeState' in data) || (data.homeState is string && data.homeState.size() <= 60))
+        && (!('district' in data) || (data.district is string && data.district.size() <= 60))
+        && (!('targetAttemptYear' in data) || (data.targetAttemptYear is string && data.targetAttemptYear.size() <= 10))
+        && (!('optionalSubject' in data) || (data.optionalSubject is string && data.optionalSubject.size() <= 80))
+        && (!('examMedium' in data) || data.examMedium in ['English', 'Hindi', 'Regional'])
+        && (!('dailyTargetHours' in data) || (isNumber(data.dailyTargetHours) && data.dailyTargetHours >= 2 && data.dailyTargetHours <= 6))
+        && (!('careerGoalNote' in data) || (data.careerGoalNote is string && data.careerGoalNote.size() <= 140))
+        && (!('profileUpdatedAt' in data) || (data.profileUpdatedAt is string && data.profileUpdatedAt.size() <= 40))
+        && (!('cadreUpdatedAt' in data) || data.cadreUpdatedAt is timestamp);
+    }
+
+    function validProgress() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'unlockedUpToDay', 'currentDay', 'completedDays', 'totalStudyMinutes',
+          'streakDays', 'dayProgress', 'bookChecklist', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'unlockedUpToDay', 'currentDay', 'completedDays', 'totalStudyMinutes',
+          'streakDays', 'dayProgress', 'bookChecklist', 'updatedAt'
+        ])
+        && data.unlockedUpToDay is int
+        && data.unlockedUpToDay >= 1 && data.unlockedUpToDay <= 730
+        && data.currentDay is int
+        && data.currentDay >= 1 && data.currentDay <= data.unlockedUpToDay
+        && data.completedDays is list
+        && data.completedDays.size() <= 730
+        && isNumber(data.totalStudyMinutes)
+        && data.totalStudyMinutes >= 0
+        && data.streakDays is int
+        && data.streakDays >= 0 && data.streakDays <= 100000
+        && data.dayProgress is map
+        && data.dayProgress.size() <= 735
+        && data.bookChecklist is map
+        && data.bookChecklist.size() <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function validQuizAttempt() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'day', 'scoreOutOf30', 'subjectScores', 'percentage', 'passed',
+          'weakTags', 'timeTakenSec', 'attempts', 'attemptedAt'
+        ])
+        && data.keys().hasOnly([
+          'day', 'scoreOutOf30', 'subjectScores', 'percentage', 'passed',
+          'weakTags', 'timeTakenSec', 'attempts', 'warningCount',
+          'malpracticeLogs', 'terminatedByMalpractice', 'attemptedAt'
+        ])
+        && data.day is int && data.day >= 1 && data.day <= 735
+        && isNumber(data.scoreOutOf30) && data.scoreOutOf30 >= 0 && data.scoreOutOf30 <= 30
+        && data.subjectScores is list && data.subjectScores.size() <= 10
+        && isNumber(data.percentage) && data.percentage >= 0 && data.percentage <= 100
+        && data.passed is bool
+        && data.weakTags is list && data.weakTags.size() <= 100
+        && data.timeTakenSec is int && data.timeTakenSec >= 0 && data.timeTakenSec <= 86400
+        && data.attempts is int && data.attempts >= 1 && data.attempts <= 100000
+        && data.attemptedAt is string && data.attemptedAt.size() <= 40
+        && (!('warningCount' in data) || (data.warningCount is int && data.warningCount >= 0))
+        && (!('malpracticeLogs' in data) || (data.malpracticeLogs is list && data.malpracticeLogs.size() <= 100))
+        && (!('terminatedByMalpractice' in data) || data.terminatedByMalpractice is bool);
+    }
+
+    function validWeeklyMock() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'weekNumber', 'scoreOutOf250', 'accuracyPercent', 'correctCount',
+          'wrongCount', 'unattemptedCount', 'passed', 'attemptedAt', 'totalQuestions'
+        ])
+        && data.keys().hasOnly([
+          'weekNumber', 'scoreOutOf250', 'accuracyPercent', 'correctCount',
+          'wrongCount', 'unattemptedCount', 'passed', 'attemptedAt',
+          'totalQuestions', 'timeTakenSec', 'subjectBreakdown', 'warningCount',
+          'malpracticeLogs', 'terminatedByMalpractice'
+        ])
+        && data.weekNumber is int && data.weekNumber >= 1 && data.weekNumber <= 105
+        && isNumber(data.scoreOutOf250) && data.scoreOutOf250 >= 0 && data.scoreOutOf250 <= 250
+        && isNumber(data.accuracyPercent) && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 250
+        && data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 250
+        && data.unattemptedCount is int && data.unattemptedCount >= 0 && data.unattemptedCount <= 250
+        && data.passed is bool
+        && data.attemptedAt is string && data.attemptedAt.size() <= 40
+        && data.totalQuestions is int && data.totalQuestions == 250
+        && (!('timeTakenSec' in data) || (data.timeTakenSec is int && data.timeTakenSec >= 0 && data.timeTakenSec <= 86400))
+        && (!('subjectBreakdown' in data) || data.subjectBreakdown is map || data.subjectBreakdown is list)
+        && (!('warningCount' in data) || (data.warningCount is int && data.warningCount >= 0))
+        && (!('malpracticeLogs' in data) || (data.malpracticeLogs is list && data.malpracticeLogs.size() <= 100))
+        && (!('terminatedByMalpractice' in data) || data.terminatedByMalpractice is bool);
+    }
+
+    function validMicroNote() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['day', 'subject', 'updatedAt'])
+        && data.keys().hasOnly(['day', 'subject', 'contentMarkdown', 'mainsAnswer', 'updatedAt'])
+        && data.day is int && data.day >= 1 && data.day <= 735
+        && data.subject is string && data.subject.size() <= 160
+        && data.updatedAt is string && data.updatedAt.size() <= 40
+        && (!('contentMarkdown' in data) || (data.contentMarkdown is string && data.contentMarkdown.size() <= 20000))
+        && (!('mainsAnswer' in data) || (data.mainsAnswer is string && data.mainsAnswer.size() <= 20000));
+    }
+
+    function validUserDocument(collectionName, documentId) {
+      return (collectionName == 'profile' && documentId == 'main' && validProfile(request.auth.uid))
+        || (collectionName == 'progress' && documentId == 'state' && validProgress())
+        || (collectionName == 'quiz_attempts' && validQuizAttempt())
+        || (collectionName == 'weekly_mocks' && validWeeklyMock())
+        || (collectionName == 'micro_notes' && validMicroNote());
+    }
+
+    function validPodcast() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'title', 'speaker', 'videoId', 'embedUrl', 'isLive', 'isActive', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'speaker', 'videoId', 'embedUrl', 'isLive', 'isActive', 'createdAt'
+        ])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && data.speaker is string && data.speaker.size() <= 120
+        && data.videoId is string && data.videoId.matches('^[a-zA-Z0-9_-]{11}$')
+        && data.embedUrl is string
+        && data.embedUrl.matches('^https://www\\.youtube-nocookie\\.com/embed/[a-zA-Z0-9_-]{11}$')
+        && data.embedUrl.matches('.*' + data.videoId + '$')
+        && data.isLive is bool
+        && data.isActive is bool
+        && data.createdAt is timestamp;
+    }
+
+    function validTopicOverride() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'levelId', 'topicId', 'topicTitle', 'videoUrl', 'videoId', 'videoTitle',
+          'bookTitle', 'bookAuthor', 'bookChapter', 'bookUrl', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'levelId', 'topicId', 'topicTitle', 'videoUrl', 'videoId', 'videoTitle',
+          'bookTitle', 'bookAuthor', 'bookChapter', 'bookUrl', 'updatedBy', 'updatedAt'
+        ])
+        && data.levelId is string && data.levelId.size() > 0 && data.levelId.size() <= 40
+        && data.topicId is string && data.topicId.size() > 0 && data.topicId.size() <= 160
+        && data.topicTitle is string && data.topicTitle.size() <= 300
+        && data.videoId is string
+        && (data.videoId == '' || data.videoId.matches('^[a-zA-Z0-9_-]{11}$'))
+        && data.videoUrl is string && data.videoUrl.size() <= 2048
+        && (data.videoUrl == '' || data.videoUrl.matches('^https://.+$'))
+        && ((data.videoId == '' && data.videoUrl == '') || (data.videoId.matches('^[a-zA-Z0-9_-]{11}$') && data.videoUrl.matches('^https://.+$')))
+        && data.videoTitle is string && data.videoTitle.size() <= 300
+        && data.bookTitle is string && data.bookTitle.size() <= 300
+        && data.bookAuthor is string && data.bookAuthor.size() <= 300
+        && data.bookChapter is string && data.bookChapter.size() <= 500
+        && data.bookUrl is string && data.bookUrl.size() <= 2048
+        && (data.bookUrl == '' || data.bookUrl.matches('^https://.+$'))
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function validPresence(uid) {
+      let data = request.resource.data;
+      return data.keys().size() <= 12
+        && data.keys().hasAll([
+          'uid', 'displayName', 'email', 'rollId', 'currentDay', 'rankTier', 'status', 'lastSeen'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'rollId', 'currentDay', 'rankTier', 'status', 'lastSeen'
+        ])
+        && data.uid == uid
+        && data.email is string && data.email == request.auth.token.email && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.rollId is string && data.rollId.size() <= 64
+        && data.currentDay is int && data.currentDay >= 1 && data.currentDay <= 735
+        && data.rankTier is string && data.rankTier.size() <= 80
+        && data.status in ['online', 'offline']
+        && data.lastSeen is timestamp;
+    }
+
+    function validTicket() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'uid', 'studentName', 'studentEmail', 'category', 'pageContext',
+          'subject', 'description', 'status', 'adminNote', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'studentName', 'studentEmail', 'rollId', 'category', 'pageContext',
+          'subject', 'description', 'status', 'adminNote', 'createdAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.studentName is string && data.studentName.size() <= 120
+        && data.studentEmail is string
+        && data.studentEmail.size() <= 254
+        && (
+          !('email' in request.auth.token)
+          || request.auth.token.email == null
+          || data.studentEmail == request.auth.token.email
+        )
+        && (!('rollId' in data) || (data.rollId is string && data.rollId.size() <= 64))
+        && data.category in ['content_mistake', 'portal_bug', 'ai_eval_issue', 'other']
+        && data.pageContext is string && data.pageContext.size() <= 500
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.status == 'open'
+        && data.adminNote == ''
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{uid}/{collectionName}/{documentId} {
+      allow read: if isOwner(uid)
+        && ((collectionName == 'profile' && documentId == 'main')
+          || (collectionName == 'progress' && documentId == 'state')
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
+      allow create, update: if isOwner(uid) && validUserDocument(collectionName, documentId);
+      allow delete: if isOwner(uid)
+        && ((collectionName == 'profile' && documentId == 'main')
+          || (collectionName == 'progress' && documentId == 'state')
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
+    }
+
+    match /active_students/{uid} {
+      allow get, list: if isVerifiedAdmin();
+      allow create, update: if isOwner(uid) && validPresence(uid);
+      allow delete: if isOwner(uid);
+    }
+
+    match /ias_podcasts/{documentId} {
+      allow read: if request.auth != null;
+      allow create, update: if isVerifiedAdmin() && validPodcast();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /topic_overrides/{documentId} {
+      allow read: if request.auth != null;
+      allow create, update: if isVerifiedAdmin() && validTopicOverride();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /student_tickets/{ticketId} {
+      allow create: if request.auth != null && validTicket();
+      allow read: if isVerifiedAdmin()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isVerifiedAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
+        && request.resource.data.status in ['open', 'in_progress', 'resolved']
+        && request.resource.data.adminNote is string
+        && request.resource.data.adminNote.size() <= 2000
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

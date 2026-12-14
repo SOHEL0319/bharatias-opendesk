@@ -1,0 +1,393 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 11mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .marks-card-backdrop,
+  .marks-card-backdrop * {
+    visibility: visible !important;
+  }
+
+  .marks-card-backdrop {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .marks-card-modal-panel {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .marks-card-actions {
+    display: none !important;
+  }
+
+  .marks-card-print-root {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .marks-card-print-root article {
+    width: 100% !important;
+    max-width: none !important;
+    border-color: #b45309 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .marks-card-print-root img {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .marks-card-print-root section,
+  .marks-card-ledger tr {
+    break-inside: avoid;
+  }
+
+  .marks-card-ledger {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed;
+    font-size: 7pt !important;
+  }
+
+  .marks-card-ledger th,
+  .marks-card-ledger td {
+    overflow-wrap: anywhere;
+    padding: 4px !important;
+  }
+}
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Merriweather', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --navy-primary: #0F172A;
+    --navy-secondary: #1E293B;
+    --paper-white: #FFFFFF;
+    --warm-ivory: #FAF9F6;
+    --cool-slate: #F8FAFC;
+    --antique-gold: #B45309;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--warm-ivory);
+    color: var(--navy-primary);
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes riverFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-river-flow {
+  stroke-dasharray: 8 6;
+  animation: riverFlow 1.4s linear infinite;
+}
+
+@keyframes iasRiverFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+.ias-river-flow {
+  animation: iasRiverFlow 1.35s linear infinite;
+}
+
+@keyframes iasCorridorFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.ias-corridor-flow {
+  animation: iasCorridorFlow 1.8s linear infinite;
+}
+
+@keyframes iasZonePulse {
+  0%,
+  100% {
+    fill-opacity: 0.2;
+    stroke-opacity: 0.8;
+  }
+  50% {
+    fill-opacity: 0.36;
+    stroke-opacity: 1;
+  }
+}
+
+.ias-zone-pulse {
+  animation: iasZonePulse 3.6s ease-in-out infinite;
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.45;
+  }
+}
+
+.animate-map-pin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulseRing 2.2s ease-in-out infinite;
+}
+
+/* Executive thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Executive Leaflet GIS Map Styling */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #e2e8f0;
+  z-index: 1;
+}
+
+.dark .leaflet-container {
+  background: #0b1120;
+}
+
+.ias-state-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #334155;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.dark .ias-state-label {
+  color: #cbd5e1;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.95);
+}
+
+.leaflet-tooltip.ias-region-label {
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.leaflet-tooltip.ias-region-label::before {
+  display: none;
+}
+
+.dark .leaflet-tooltip.ias-region-label {
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.leaflet-tooltip.ias-site-label {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
+}
+
+.leaflet-tooltip.ias-site-label::before {
+  display: none;
+}
+
+.dark .leaflet-tooltip.ias-site-label {
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.leaflet-tooltip.ias-site-label-capital {
+  background: #0f172a;
+  color: #fef3c7;
+  border: 1px solid #d97706;
+  font-size: 10px;
+}
+
+.ias-zoom-far .leaflet-tooltip.ias-site-label {
+  opacity: 0.35;
+}
+
+/* Smooth cubic-bezier Leaflet zoom animation & scale-dependent label clarity */
+.leaflet-zoom-anim .leaflet-zoom-animated {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.ias-state-label,
+.leaflet-tooltip.ias-region-label {
+  transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ias-zoom-far .ias-state-label,
+.ias-zoom-far .leaflet-tooltip.ias-region-label {
+  opacity: 0.25;
+}
+
+.ias-zoom-close .leaflet-tooltip.ias-region-label {
+  opacity: 1;
+  border-color: rgba(180, 83, 9, 0.55);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
+}
+
+@keyframes iasBtnRipple {
+  0% {
+    box-shadow: 0 0 0 0 rgba(180, 83, 9, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(180, 83, 9, 0);
+  }
+}
+
+.ias-zoom-ripple {
+  animation: iasBtnRipple 0.42s ease-out;
+}
+
+/* Antique Parchment Paper Historical Atlas Theme */
+.ias-parchment-map .leaflet-container {
+  background: #d9e3e8;
+}
+
+.dark .ias-parchment-map .leaflet-container {
+  background: #101924;
+}
+
+.ias-parchment-grain {
+  background-image:
+    radial-gradient(rgba(139, 111, 71, 0.08) 1px, transparent 0),
+    radial-gradient(rgba(120, 90, 50, 0.05) 1px, transparent 0);
+  background-size: 24px 24px, 13px 13px;
+  background-position: 0 0, 6px 8px;
+}
+
+.leaflet-tooltip.ias-site-label.ias-parchment-site-label {
+  background: rgba(253, 248, 238, 0.94);
+  color: #3b2814;
+  border-color: #b8a992;
+  font-family: var(--font-serif);
+  font-size: 9px;
+}
+
+.leaflet-tooltip.ias-site-label.ias-parchment-site-label.ias-site-label-capital {
+  background: #2b1d0e;
+  color: #fde68a;
+  border-color: #b45309;
+  font-size: 9.5px;
+}
+
+.dark .leaflet-tooltip.ias-site-label.ias-parchment-site-label {
+  background: rgba(30, 24, 18, 0.94);
+  color: #f3e8d2;
+  border-color: #8b6f47;
+}
+
+.leaflet-tooltip.ias-map-tooltip {
+  background: rgba(15, 23, 42, 0.94);
+  color: #ffffff;
+  border: 1px solid #b45309;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
+}
+
+.leaflet-tooltip.ias-map-tooltip::before {
+  display: none;
+}

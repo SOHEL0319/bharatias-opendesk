@@ -1,0 +1,24 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+coverage/
+tsconfig.tsbuildinfo
+
+# Firebase / Vercel Local Caches & Temp Files
+.firebase/
+.vercel/
+.tmp.*
+
+# Environment Variables & Local Secrets
+.env
+.env.local
+.env.*
+!.env.example
+
+# Service Account & Private Keys
+*serviceAccount*.json
+*service-account*.json
+*-adminsdk-*.json
+firebase-adminsdk*.json
+serviceAccountKey*.json
+*.pem

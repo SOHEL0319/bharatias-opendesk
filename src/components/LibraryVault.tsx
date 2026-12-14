@@ -1,6 +1,17 @@
-import { useMemo, useState } from 'react';
-import { BookMarked, CheckSquare, ExternalLink, Search, Square } from 'lucide-react';
-import { LIBRARY_BOOKS, LibraryLayerCategory, LibraryPaperTag } from '../data/libraryBooks';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  BookMarked,
+  BookOpen,
+  CheckCircle2,
+  CheckSquare,
+  ExternalLink,
+  FilterX,
+  Search,
+  Square,
+  X,
+} from 'lucide-react';
+import { LIBRARY_BOOKS, LibraryBookEntry, LibraryLayerCategory } from '../data/libraryBooks';
 import { TopicOverride } from '../services/topicOverrideService';
 import { sanitizeHttpsUrl } from '../utils/security';
 
@@ -11,10 +22,19 @@ interface LibraryVaultProps {
   topicOverrides?: Record<string, TopicOverride>;
 }
 
-const LAYER_BADGE_MAP: Record<
-  LibraryLayerCategory,
-  { label: string; badgeClass: string }
-> = {
+type LibraryPartId =
+  | 'all'
+  | 'ncert'
+  | 'gs1'
+  | 'gs2'
+  | 'gs3'
+  | 'gs4'
+  | 'csat_essay'
+  | 'reports';
+
+type LibraryTierId = 'all' | 'gold' | 'platinum' | 'diamond' | 'heroic';
+
+const LAYER_BADGE_MAP: Record<LibraryLayerCategory, { label: string; badgeClass: string }> = {
   ncert: {
     label: 'NCERT 6–12',
     badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
@@ -29,77 +49,219 @@ const LAYER_BADGE_MAP: Record<
   },
 };
 
-export function LibraryVault({ bookChecklist, onToggleChapter, darkMode, topicOverrides = {} }: LibraryVaultProps) {
-  const [layerFilter, setLayerFilter] = useState<'all' | LibraryLayerCategory>('all');
-  const [paperFilter, setPaperFilter] = useState<'ALL' | LibraryPaperTag>('ALL');
+const PART_QUICK_FILTERS: Array<{
+  id: LibraryPartId;
+  label: string;
+  matches: (book: LibraryBookEntry) => boolean;
+}> = [
+  {
+    id: 'all',
+    label: 'All Free Resources',
+    matches: () => true,
+  },
+  {
+    id: 'ncert',
+    label: 'NCERT Foundation (Class 6–12)',
+    matches: (book) => book.layer === 'ncert',
+  },
+  {
+    id: 'gs1',
+    label: 'GS-I (History, Art & Geography)',
+    matches: (book) => book.gsPaper === 'GS-I',
+  },
+  {
+    id: 'gs2',
+    label: 'GS-II (Polity, Governance & IR)',
+    matches: (book) => book.gsPaper === 'GS-II',
+  },
+  {
+    id: 'gs3',
+    label: 'GS-III (Economy, Environment & Sci-Tech)',
+    matches: (book) => book.gsPaper === 'GS-III',
+  },
+  {
+    id: 'gs4',
+    label: 'GS-IV (Ethics & Case Studies)',
+    matches: (book) => book.gsPaper === 'GS-IV',
+  },
+  {
+    id: 'csat_essay',
+    label: 'CSAT & Essay',
+    matches: (book) => book.gsPaper === 'CSAT' || book.gsPaper === 'Essay',
+  },
+  {
+    id: 'reports',
+    label: 'Current Affairs & Govt Reports (PIB / PRS / Budget)',
+    matches: (book) => book.gsPaper === 'Compendium',
+  },
+];
+
+const TIER_FILTERS: Array<{ id: LibraryTierId; label: string; min: number; max: number }> = [
+  { id: 'all', label: 'All Tiers', min: 1, max: 730 },
+  { id: 'gold', label: 'Gold (Lv 1–180)', min: 1, max: 180 },
+  { id: 'platinum', label: 'Platinum (Lv 181–420)', min: 181, max: 420 },
+  { id: 'diamond', label: 'Diamond (Lv 421–570)', min: 421, max: 570 },
+  { id: 'heroic', label: 'Heroic (Lv 571–730)', min: 571, max: 730 },
+];
+
+function parseLevelRangeBounds(levelRange: string): [number, number] {
+  const match = levelRange.match(/(\d+)\s*[–-]\s*(\d+)/);
+  if (!match) return [1, 730];
+  const min = Number(match[1]);
+  const max = Number(match[2]);
+  return [Math.min(min, max), Math.max(min, max)];
+}
+
+function matchesTierRange(levelRange: string, tierId: LibraryTierId): boolean {
+  if (tierId === 'all') return true;
+  const tier = TIER_FILTERS.find((t) => t.id === tierId);
+  if (!tier) return true;
+  const [start, end] = parseLevelRangeBounds(levelRange);
+  return start <= tier.max && end >= tier.min;
+}
+
+export function LibraryVault({
+  bookChecklist,
+  onToggleChapter,
+  darkMode,
+  topicOverrides = {},
+}: LibraryVaultProps) {
+  const [partFilter, setPartFilter] = useState<LibraryPartId>('all');
+  const [tierFilter, setTierFilter] = useState<LibraryTierId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [readerBook, setReaderBook] = useState<LibraryBookEntry | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!readerBook) return;
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setReaderBook(null);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [readerBook]);
 
   const allChaptersCount = useMemo(
     () => LIBRARY_BOOKS.reduce((sum, b) => sum + b.chapters.length, 0),
-    []
+    [],
   );
   const completedChaptersCount = useMemo(
     () =>
       LIBRARY_BOOKS.reduce(
         (sum, b) => sum + b.chapters.filter((c) => bookChecklist[c.id]).length,
-        0
+        0,
       ),
-    [bookChecklist]
+    [bookChecklist],
   );
 
-  const layerCounts = useMemo(
-    () => ({
+  const partCounts = useMemo(() => {
+    const counts: Record<LibraryPartId, number> = {
       all: LIBRARY_BOOKS.length,
-      ncert: LIBRARY_BOOKS.filter((b) => b.layer === 'ncert').length,
-      standard: LIBRARY_BOOKS.filter((b) => b.layer === 'standard').length,
-      compendium: LIBRARY_BOOKS.filter((b) => b.layer === 'compendium').length,
-    }),
-    []
-  );
+      ncert: 0,
+      gs1: 0,
+      gs2: 0,
+      gs3: 0,
+      gs4: 0,
+      csat_essay: 0,
+      reports: 0,
+    };
+    for (const part of PART_QUICK_FILTERS) {
+      counts[part.id] = LIBRARY_BOOKS.filter(part.matches).length;
+    }
+    return counts;
+  }, []);
+
+  const hasActiveFilters =
+    partFilter !== 'all' || tierFilter !== 'all' || searchQuery.trim().length > 0;
 
   const filteredBooks = useMemo(() => {
+    const activePart = PART_QUICK_FILTERS.find((p) => p.id === partFilter) ?? PART_QUICK_FILTERS[0];
     const q = searchQuery.trim().toLowerCase();
+    const levelNumberMatch = q.match(/^(?:level|lvl|lv)?\s*(\d{1,3})$/i);
+    const queriedLevel = levelNumberMatch ? Number(levelNumberMatch[1]) : null;
+
     return LIBRARY_BOOKS.filter((book) => {
-      if (layerFilter !== 'all' && book.layer !== layerFilter) return false;
-      if (paperFilter !== 'ALL' && book.gsPaper !== paperFilter) return false;
+      if (!activePart.matches(book)) return false;
+      if (!matchesTierRange(book.levelRange, tierFilter)) return false;
       if (!q) return true;
+
+      if (queriedLevel !== null && queriedLevel >= 1 && queriedLevel <= 730) {
+        const [minLv, maxLv] = parseLevelRangeBounds(book.levelRange);
+        if (queriedLevel >= minLv && queriedLevel <= maxLv) return true;
+      }
+
       return (
         book.subject.toLowerCase().includes(q) ||
+        book.gsPaper.toLowerCase().includes(q) ||
+        book.levelRange.toLowerCase().includes(q) ||
         book.bookTitle.toLowerCase().includes(q) ||
         book.editionAndAuthor.toLowerCase().includes(q) ||
         book.upscRelevance.toLowerCase().includes(q) ||
         book.freeAlternative.toLowerCase().includes(q) ||
-        book.chapters.some((c) => c.title.toLowerCase().includes(q) || c.summary.toLowerCase().includes(q))
+        book.chapters.some(
+          (c) => c.title.toLowerCase().includes(q) || c.summary.toLowerCase().includes(q),
+        )
       );
     });
-  }, [layerFilter, paperFilter, searchQuery]);
+  }, [partFilter, tierFilter, searchQuery]);
 
   const overridesWithBooks = Object.values(topicOverrides).filter(
-    (override) => override.bookTitle || override.bookAuthor || override.bookChapter || override.bookUrl,
+    (override) =>
+      override.bookTitle || override.bookAuthor || override.bookChapter || override.bookUrl,
   );
 
+  const handleSelectPart = (id: LibraryPartId) => {
+    setPartFilter(id);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      window.setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
+
+  const handleClearFilters = () => {
+    setPartFilter('all');
+    setTierFilter('all');
+    setSearchQuery('');
+  };
+
+  const handleToggleWholeBook = (book: LibraryBookEntry) => {
+    const allDone = book.chapters.every((c) => Boolean(bookChecklist[c.id]));
+    for (const ch of book.chapters) {
+      const checked = Boolean(bookChecklist[ch.id]);
+      if (allDone ? checked : !checked) {
+        onToggleChapter(ch.id);
+      }
+    }
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5 overflow-x-hidden">
+      {/* Header + 100% Free Access Guarantee + Quick-Select Controls */}
       <section
-        className={`rounded-2xl border p-5 ${
+        className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${
           darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <BookMarked className="h-3.5 w-3.5 shrink-0" />
-              <span>100% Free Open-Access UPSC Curriculum — Zero Paid Books or Subscriptions Required</span>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex max-w-full items-start gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold leading-snug break-words text-emerald-800 sm:items-center sm:rounded-full dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <BookMarked className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0" />
+              <span className="min-w-0 break-words">
+                100% Free Open-Access UPSC Curriculum — Zero Paid Books or Subscriptions Required
+              </span>
             </span>
-            <h2 className="font-editorial mt-2 text-2xl font-bold">
+            <h2 className="font-editorial mt-2.5 break-words text-xl font-bold sm:text-2xl">
               NCERT Foundation (Classes 6–12) + Standard UPSC References
             </h2>
             <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Every General Studies paper pairs free official NCERT textbooks (`ncert.nic.in` / `ePathshala`), IGNOU eGyanKosh, NIOS, India Code Bare Acts, CCRT, MoEFCC, RBI, and Union Budget archives directly with your Level 1–730 checklists.
+              Jump straight to any UPSC paper, NCERT module, or government archive below—every resource includes built-in revision notes and free official links.
             </p>
           </div>
 
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-center dark:border-emerald-900 dark:bg-emerald-950/30">
+          <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-center dark:border-emerald-900 dark:bg-emerald-950/30">
             <p className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
               Modules Completed
             </p>
@@ -109,93 +271,158 @@ export function LibraryVault({ bookChecklist, onToggleChapter, darkMode, topicOv
           </div>
         </div>
 
-        <div className="mt-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'all' as const, label: `All Titles (${layerCounts.all})` },
-                { id: 'ncert' as const, label: `NCERT 6–12 (${layerCounts.ncert})` },
-                { id: 'standard' as const, label: `Standard & Open Univ. (${layerCounts.standard})` },
-                { id: 'compendium' as const, label: `Official Compendiums (${layerCounts.compendium})` },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setLayerFilter(tab.id)}
-                  className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                    layerFilter === tab.id
-                      ? 'bg-[#0F172A] text-white dark:bg-[#B45309] dark:text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search book, author, GS paper or topic..."
-                className={`min-h-[38px] w-full rounded-xl border pl-9 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#B45309] ${
-                  darkMode
-                    ? 'border-slate-700 bg-slate-950 text-slate-100'
-                    : 'border-slate-200 bg-slate-50 text-slate-900'
-                }`}
-              />
-            </div>
+        {/* 1. Prominent Part / Category Quick-Selector Bar */}
+        <div className="mt-5 space-y-3 border-t border-slate-200/80 pt-4 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+              Quick-Jump by Part / Category
+            </span>
+            <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Showing {filteredBooks.length} of {LIBRARY_BOOKS.length} volumes
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Paper Filter:
-            </span>
-            {(['ALL', 'GS-I', 'GS-II', 'GS-III', 'GS-IV', 'CSAT', 'Compendium'] as const).map((paper) => (
-              <button
-                key={paper}
-                type="button"
-                onClick={() => setPaperFilter(paper)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                  paperFilter === paper
-                    ? 'bg-[#B45309] text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-              >
-                {paper === 'ALL' ? 'All Papers' : paper === 'Compendium' ? 'Official Portals' : paper}
-              </button>
-            ))}
-            <span className="ml-auto font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
-              Showing {filteredBooks.length} of {LIBRARY_BOOKS.length} titles
-            </span>
+          <div className="flex flex-wrap gap-2">
+            {PART_QUICK_FILTERS.map((part) => {
+              const active = partFilter === part.id;
+              return (
+                <button
+                  key={part.id}
+                  type="button"
+                  onClick={() => handleSelectPart(part.id)}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-bold break-words transition ${
+                    active
+                      ? 'border-[#0F172A] bg-[#0F172A] text-white shadow-xs dark:border-[#B45309] dark:bg-[#B45309] dark:text-white'
+                      : 'border-slate-200 bg-[#FAF9F6] text-slate-800 hover:border-[#B45309]/60 hover:bg-amber-50/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <span className="break-words">{part.label}</span>
+                  <span
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold ${
+                      active
+                        ? 'bg-amber-400/20 text-amber-200 dark:bg-black/25 dark:text-white'
+                        : 'bg-slate-200/80 text-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    {partCounts[part.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 2. Tier / Stage Filter Row + Search Input + One-Tap Clear Filters */}
+          <div className="flex flex-col gap-3 pt-1 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono-code mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Tier Stage:
+              </span>
+              {TIER_FILTERS.map((tier) => {
+                const active = tierFilter === tier.id;
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    onClick={() => setTierFilter(tier.id)}
+                    className={`inline-flex min-h-[44px] items-center rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? 'border-[#B45309] bg-[#B45309] text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {tier.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
+              <div className="relative min-w-0 flex-1 sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by Book, Topic, or Level (e.g. 45)..."
+                  className={`min-h-[44px] w-full rounded-xl border pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#B45309] ${
+                    darkMode
+                      ? 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
+                      : 'border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-500'
+                  }`}
+                />
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  <FilterX className="h-4 w-4 shrink-0" />
+                  <span>Clear Filters</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
       {overridesWithBooks.length > 0 && (
-        <section className={`rounded-xl border p-4 sm:p-5 ${darkMode ? 'border-[#B45309]/50 bg-slate-900' : 'border-[#B45309]/40 bg-white shadow-xs'}`}>
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2 dark:border-slate-700">
-            <div>
-              <p className="font-mono-code text-[9px] font-bold uppercase tracking-wider text-[#B45309]">Live Curriculum Updates</p>
-              <h2 className="mt-0.5 text-sm font-extrabold text-[#0F172A] dark:text-white">Admin-Prescribed Topic References</h2>
+        <section
+          className={`min-w-0 rounded-xl border p-4 sm:p-5 ${
+            darkMode ? 'border-[#B45309]/50 bg-slate-900' : 'border-[#B45309]/40 bg-white shadow-xs'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2 dark:border-slate-700">
+            <div className="min-w-0">
+              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309]">
+                Live Curriculum Updates
+              </p>
+              <h2 className="mt-0.5 text-sm font-extrabold text-[#0F172A] dark:text-white">
+                Admin-Prescribed Topic References
+              </h2>
             </div>
-            <span className="font-mono-code text-[10px] font-bold text-slate-500">{overridesWithBooks.length} topics</span>
+            <span className="font-mono-code text-[10px] font-bold text-slate-500">
+              {overridesWithBooks.length} topics
+            </span>
           </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {overridesWithBooks.map((override) => {
               const safeOverrideUrl = sanitizeHttpsUrl(override.bookUrl);
               return (
-                <article key={override.overrideKey} className="min-w-0 border border-slate-200 bg-[#FAF9F6] p-3 dark:border-slate-700 dark:bg-slate-950">
-                  <p className="line-clamp-2 text-xs font-bold text-[#0F172A] dark:text-white">{override.topicTitle}</p>
-                  <p className="mt-0.5 font-mono-code text-[9px] uppercase text-[#B45309]">{override.levelId.replace('-', ' ')} · {override.topicId}</p>
-                  {override.bookTitle && <p className="mt-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200">{override.bookTitle}</p>}
-                  {override.bookAuthor && <p className="mt-0.5 text-[10px] text-slate-600 dark:text-slate-400">{override.bookAuthor}</p>}
-                  {override.bookChapter && <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-400">{override.bookChapter}</p>}
+                <article
+                  key={override.overrideKey}
+                  className="min-w-0 rounded-lg border border-slate-200 bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-slate-950"
+                >
+                  <p className="break-words text-sm font-bold text-[#0F172A] dark:text-white">
+                    {override.topicTitle}
+                  </p>
+                  <p className="mt-0.5 font-mono-code text-[10px] uppercase text-[#B45309]">
+                    {override.levelId.replace('-', ' ')} · {override.topicId}
+                  </p>
+                  {override.bookTitle && (
+                    <p className="mt-2 break-words text-sm font-semibold text-slate-800 dark:text-slate-200">
+                      {override.bookTitle}
+                    </p>
+                  )}
+                  {override.bookAuthor && (
+                    <p className="mt-0.5 break-words text-xs text-slate-600 dark:text-slate-400">
+                      {override.bookAuthor}
+                    </p>
+                  )}
+                  {override.bookChapter && (
+                    <p className="mt-1 break-words text-xs text-slate-600 dark:text-slate-400">
+                      {override.bookChapter}
+                    </p>
+                  )}
                   {safeOverrideUrl && (
-                    <a href={safeOverrideUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309] underline underline-offset-2">
-                      Open reference <ExternalLink className="h-3 w-3" />
+                    <a
+                      href={safeOverrideUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-[#B45309] underline underline-offset-2"
+                    >
+                      Open reference <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
                 </article>
@@ -205,30 +432,58 @@ export function LibraryVault({ bookChecklist, onToggleChapter, darkMode, topicOv
         </section>
       )}
 
-      {filteredBooks.length === 0 ? (
-        <div className={`rounded-2xl border p-8 text-center text-xs ${darkMode ? 'border-slate-700 bg-slate-900 text-slate-400' : 'border-slate-200 bg-white text-slate-500'}`}>
-          No Open Library volumes match your active filters. Try clearing the search or selecting All Papers.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {filteredBooks.map((book) => {
-            const doneCount = book.chapters.filter((c) => bookChecklist[c.id]).length;
-            const layerMeta = LAYER_BADGE_MAP[book.layer];
-            const primaryUrl = sanitizeHttpsUrl(book.officialUrl);
-            const secondaryUrl = sanitizeHttpsUrl(book.secondaryPortalUrl);
-
-            return (
-              <article
-                key={book.id}
-                className={`flex flex-col justify-between rounded-2xl border p-5 ${
-                  darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
-                }`}
+      {/* Results Container */}
+      <div id="library-results" ref={resultsRef} className="min-w-0 scroll-mt-4">
+        {filteredBooks.length === 0 ? (
+          <div
+            className={`rounded-2xl border p-8 text-center ${
+              darkMode
+                ? 'border-slate-700 bg-slate-900 text-slate-300'
+                : 'border-slate-200 bg-white text-slate-600'
+            }`}
+          >
+            <p className="text-sm font-semibold">
+              No Open Library volumes match your active filters.
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Try clearing your search or resetting the Part and Tier filters to view all free UPSC volumes.
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 dark:bg-[#B45309]"
               >
-                <div>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
+                <FilterX className="h-4 w-4" />
+                <span>Clear Filters &amp; Show All ({LIBRARY_BOOKS.length})</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredBooks.map((book) => {
+              const doneCount = book.chapters.filter((c) => bookChecklist[c.id]).length;
+              const isAllDone = book.chapters.length > 0 && doneCount === book.chapters.length;
+              const layerMeta = LAYER_BADGE_MAP[book.layer];
+              const primaryUrl = sanitizeHttpsUrl(book.officialUrl);
+              const secondaryUrl = sanitizeHttpsUrl(book.secondaryPortalUrl);
+
+              return (
+                <article
+                  key={book.id}
+                  className={`flex min-w-0 flex-col justify-between rounded-2xl border p-4 sm:p-5 ${
+                    darkMode
+                      ? 'border-slate-700 bg-slate-900'
+                      : 'border-slate-200 bg-white shadow-sm'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-3">
+                    {/* Stacked Card Badges above Book Title */}
+                    <div className="flex flex-col gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${layerMeta.badgeClass}`}>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${layerMeta.badgeClass}`}
+                        >
                           {layerMeta.label}
                         </span>
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -238,92 +493,284 @@ export function LibraryVault({ bookChecklist, onToggleChapter, darkMode, topicOv
                           {book.levelRange}
                         </span>
                       </div>
-                      <h3 className="font-editorial mt-2 text-lg font-bold leading-snug">{book.bookTitle}</h3>
-                      <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {book.editionAndAuthor}
+
+                      <div className="min-w-0">
+                        <h3 className="font-editorial break-words text-base font-bold leading-snug sm:text-lg">
+                          {book.bookTitle}
+                        </h3>
+                        <p className="mt-0.5 break-words text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {book.editionAndAuthor}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* UPSC Relevance & Free Access Box */}
+                    <div className="rounded-xl border border-amber-200/70 bg-[#FAF9F6] p-3 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                      <p className="break-words">
+                        <strong className="text-[#B45309] dark:text-amber-400">
+                          UPSC Relevance:
+                        </strong>{' '}
+                        {book.upscRelevance}
+                      </p>
+                      <p className="mt-1.5 break-words text-xs text-slate-600 dark:text-slate-400">
+                        <strong>Free Access:</strong> {book.freeAlternative}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      {primaryUrl && (
-                        <a
-                          href={primaryUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-[#B45309] dark:hover:bg-amber-700"
-                        >
-                          <span>Official Source</span>
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                      {secondaryUrl && book.secondaryPortalLabel && (
-                        <a
-                          href={secondaryUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                        >
-                          <span>{book.secondaryPortalLabel}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
+                    {/* Interactive Chapter Checklist */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <span>Chapter &amp; Concept Checklist</span>
+                        <span className="font-mono-code">
+                          {doneCount}/{book.chapters.length} Done
+                        </span>
+                      </div>
+                      {book.chapters.map((ch) => {
+                        const checked = Boolean(bookChecklist[ch.id]);
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            onClick={() => onToggleChapter(ch.id)}
+                            className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                              checked
+                                ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
+                                : darkMode
+                                  ? 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
+                                  : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100'
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                            ) : (
+                              <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`break-words text-sm font-bold leading-snug ${
+                                  checked ? 'line-through opacity-75' : ''
+                                }`}
+                              >
+                                {ch.title}
+                              </p>
+                              <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                                {ch.summary}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-xl border border-amber-200/70 bg-[#FAF9F6] p-2.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                    <p>
-                      <strong className="text-[#B45309] dark:text-amber-400">UPSC Relevance:</strong> {book.upscRelevance}
-                    </p>
-                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      <strong>Free Access:</strong> {book.freeAlternative}
-                    </p>
-                  </div>
+                  {/* Card Footer Action Buttons (Full-width stacked on Mobile, Wrap on Desktop) */}
+                  <div className="mt-4 flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:flex-wrap dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setReaderBook(book)}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                    >
+                      <BookOpen className="h-4 w-4 shrink-0 text-amber-300" />
+                      <span>Read Free Notes</span>
+                    </button>
 
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                      <span>Chapter &amp; Concept Checklist</span>
-                      <span className="font-mono-code">
-                        {doneCount}/{book.chapters.length} Done
+                    {primaryUrl && (
+                      <a
+                        href={primaryUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B45309]/50 bg-amber-50/80 px-3.5 py-2 text-xs font-bold text-[#B45309] transition hover:bg-amber-100 sm:w-auto dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                      >
+                        <span className="truncate">Official NCERT / Govt PDF</span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      </a>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleWholeBook(book)}
+                      className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:w-auto ${
+                        isAllDone
+                          ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{isAllDone ? 'Completed ✓' : 'Mark Completed'}</span>
+                    </button>
+
+                    {secondaryUrl && book.secondaryPortalLabel && (
+                      <a
+                        href={secondaryUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:w-auto dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <span>{book.secondaryPortalLabel}</span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Built-In Responsive Chapter Notes & Resource Preview Modal */}
+      {readerBook &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${readerBook.bookTitle} Free Chapter Notes`}
+            className={`fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/75 p-3 ${
+              darkMode ? 'dark' : ''
+            }`}
+            onClick={() => setReaderBook(null)}
+          >
+            <div
+              className="relative max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-300 bg-[#FAF9F6] text-[#0F172A] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Sticky Modal Header */}
+              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
+                      {readerBook.gsPaper} · {readerBook.levelRange}
+                    </span>
+                    <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      100% Free Open Notes
+                    </span>
+                  </div>
+                  <h3 className="font-editorial mt-1.5 break-words text-base font-bold leading-snug sm:text-xl">
+                    {readerBook.bookTitle}
+                  </h3>
+                  <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400">
+                    {readerBook.editionAndAuthor}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Close reader modal"
+                  onClick={() => setReaderBook(null)}
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body (14px-16px Readable Mobile Typography) */}
+              <div className="space-y-4 p-4 sm:p-6">
+                <div className="rounded-xl border border-amber-200 bg-white p-4 text-sm leading-relaxed sm:text-base dark:border-slate-800 dark:bg-slate-950">
+                  <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                    UPSC Examination Relevance &amp; Coverage
+                  </p>
+                  <p className="mt-1.5 break-words">{readerBook.upscRelevance}</p>
+                  <p className="mt-2 break-words text-sm text-slate-600 dark:text-slate-400">
+                    <strong>Free Official Access:</strong> {readerBook.freeAlternative}
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
+                      Chapter-Wise Revision Notes ({readerBook.chapters.length} Units)
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleWholeBook(readerBook)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>
+                        {readerBook.chapters.every((c) => bookChecklist[c.id])
+                          ? 'Completed ✓ (Unmark All)'
+                          : 'Mark All Chapters Completed'}
                       </span>
-                    </div>
-                    {book.chapters.map((ch) => {
-                      const checked = Boolean(bookChecklist[ch.id]);
-                      return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          onClick={() => onToggleChapter(ch.id)}
-                          className={`flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
-                            checked
-                              ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
-                              : darkMode
-                                ? 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
-                                : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100'
-                          }`}
-                        >
-                          {checked ? (
-                            <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                          ) : (
-                            <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                          )}
-                          <div>
-                            <p className={`text-xs font-bold ${checked ? 'line-through opacity-75' : ''}`}>
-                              {ch.title}
+                    </button>
+                  </div>
+
+                  {readerBook.chapters.map((ch, idx) => {
+                    const checked = Boolean(bookChecklist[ch.id]);
+                    return (
+                      <article
+                        key={ch.id}
+                        className={`rounded-xl border p-4 transition ${
+                          checked
+                            ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30'
+                            : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950'
+                        }`}
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
+                              Unit 0{idx + 1}
                             </p>
-                            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                            <h5 className="font-editorial mt-0.5 break-words text-base font-bold text-[#0F172A] dark:text-white">
+                              {ch.title}
+                            </h5>
+                            <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-700 sm:text-base dark:text-slate-300">
                               {ch.summary}
                             </p>
                           </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+
+                          <button
+                            type="button"
+                            onClick={() => onToggleChapter(ch.id)}
+                            className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                              checked
+                                ? 'border-emerald-400 bg-emerald-600 text-white'
+                                : 'border-slate-300 bg-[#FAF9F6] text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="h-4 w-4" />
+                            ) : (
+                              <Square className="h-4 w-4" />
+                            )}
+                            <span>{checked ? 'Done' : 'Mark Done'}</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+
+                {/* Official Source Links Footer */}
+                <div className="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
+                  {sanitizeHttpsUrl(readerBook.officialUrl) && (
+                    <a
+                      href={sanitizeHttpsUrl(readerBook.officialUrl)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto dark:bg-[#B45309]"
+                    >
+                      <span>Open Official NCERT / Govt PDF</span>
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  )}
+                  {sanitizeHttpsUrl(readerBook.secondaryPortalUrl) &&
+                    readerBook.secondaryPortalLabel && (
+                      <a
+                        href={sanitizeHttpsUrl(readerBook.secondaryPortalUrl)!}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        <span>Open {readerBook.secondaryPortalLabel}</span>
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

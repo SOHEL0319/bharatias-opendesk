@@ -4,7 +4,7 @@ export interface LibraryChapter {
   summary: string;
 }
 
-export type LibraryPaperTag = 'GS-I' | 'GS-II' | 'GS-III' | 'GS-IV' | 'CSAT' | 'Compendium';
+export type LibraryPaperTag = 'GS-I' | 'GS-II' | 'GS-III' | 'GS-IV' | 'CSAT' | 'Essay' | 'Compendium';
 export type LibraryLayerCategory = 'ncert' | 'standard' | 'compendium';
 
 export interface LibraryBookEntry {
@@ -471,6 +471,42 @@ export const LIBRARY_BOOKS: LibraryBookEntry[] = [
   // =========================================================================
   // C. OFFICIAL GOVERNMENT COMPENDIUMS & PRIMARY REPOSITORIES
   // =========================================================================
+  {
+    id: 'std-essay-perspectives',
+    layer: 'standard',
+    subject: 'UPSC Essay Paper & Philosophical Themes',
+    gsPaper: 'Essay',
+    levelRange: 'Levels 421–730',
+    bookTitle: 'Essay Mastery Compendium: Society, Ethics, Federalism & Governance Reflections',
+    editionAndAuthor: 'IGNOU Philosophical Perspectives + Yojana / Kurukshetra Archives',
+    upscRelevance: 'Structures 1,000–1,200 word UPSC Mains Essays using multi-dimensional PESTLE flow, constitutional anchors, and balanced philosophical quotations.',
+    freeAlternative: '100% Free Official Downloads via IGNOU eGyanKosh & Publications Division',
+    officialUrl: 'https://egyankosh.ac.in/',
+    secondaryPortalLabel: 'Publications Div.',
+    secondaryPortalUrl: 'https://www.publicationsdivision.nic.in/',
+    chapters: [
+      { id: 'sessay-1', title: 'Philosophical & Abstract Essay Deconstruction', summary: 'Opening anecdotes, thesis framing, dialectical counter-perspectives & constitutional synthesis.' },
+      { id: 'sessay-2', title: 'India-Centric Governance, Inclusion & Tech Futures', summary: 'Linking women-led development, climate justice, DPI & cooperative federalism seamlessly.' },
+    ],
+  },
+  {
+    id: 'comp-pib-prs',
+    layer: 'compendium',
+    subject: 'PIB, PRS Legislative & Cabinet Briefs',
+    gsPaper: 'Compendium',
+    levelRange: 'Levels 1–730',
+    bookTitle: 'PIB Daily Releases, PRS Bill Summaries & Cabinet Policy Archives',
+    editionAndAuthor: 'Press Information Bureau (GoI) + PRS Legislative Research',
+    upscRelevance: 'Authoritative primary current affairs tracking Bills, Parliamentary Standing Committee briefs, Cabinet schemes & official data without coaching noise.',
+    freeAlternative: '100% Free Official Government Briefings (pib.gov.in & prsindia.org)',
+    officialUrl: 'https://pib.gov.in/',
+    secondaryPortalLabel: 'PRS India',
+    secondaryPortalUrl: 'https://prsindia.org/',
+    chapters: [
+      { id: 'cpib-1', title: 'PIB Flagship Schemes & Cabinet Decisions', summary: 'Verified Ministry guidelines, constitutional/statutory launches, PLI & welfare metrics.' },
+      { id: 'cpib-2', title: 'PRS Parliament Bills & Standing Committee Briefs', summary: 'Legislative intent, key clauses, federal impact & committee scrutiny for GS-II/III.' },
+    ],
+  },
   {
     id: 'comp-budget-survey',
     layer: 'compendium',

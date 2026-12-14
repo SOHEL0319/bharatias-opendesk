@@ -181,10 +181,10 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="hidden min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#B45309] bg-[#1E293B] px-2.5 text-[10px] font-extrabold text-amber-300 transition hover:bg-slate-700 lg:inline-flex"
+                className="hidden min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#B45309] bg-[#1E293B] px-3 text-xs font-extrabold text-amber-300 transition hover:bg-slate-700 lg:inline-flex"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                Admin Desk
+                <span>Admin Control</span>
               </button>
             )}
 
@@ -241,8 +241,16 @@ export function Navbar({
                 </div>
               </button>
               {admin && (
-                <button type="button" onClick={onOpenAdmin} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#B45309] bg-amber-500/10 px-2.5 text-[10px] font-bold text-amber-300">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Admin Desk
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAdmin();
+                    setDrawerOpen(false);
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#B45309] bg-amber-500/15 px-3 text-xs font-extrabold text-amber-300 transition hover:bg-amber-500/25"
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>Admin Control</span>
                 </button>
               )}
               <button type="button" onClick={onSignOut} aria-label="Sign out" className="inline-flex h-9 w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-slate-700 text-slate-300">
@@ -284,6 +292,19 @@ export function Navbar({
                   </div>
                 );
               })}
+              {admin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAdmin();
+                    setDrawerOpen(false);
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#B45309] bg-amber-500/15 px-3 text-left text-xs font-extrabold text-amber-300 sm:col-span-2 md:col-span-3"
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>Admin Control Dashboard</span>
+                </button>
+              )}
             </nav>
           </div>
         )}

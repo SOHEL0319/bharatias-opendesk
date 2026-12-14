@@ -585,9 +585,28 @@ export function DailyWorkspace({
               </p>
             )}
           </div>
-          {activeMasterOverride.videoId && (
-            <div className="aspect-video bg-[#0F172A] sm:aspect-[16/7]">
-              <iframe title={`${activeMasterOverride.videoTitle || activeMasterOverride.topicTitle} lecture`} src={buildYouTubeEmbedUrl(activeMasterOverride.videoId) ?? undefined} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" allowFullScreen />
+          {(activeMasterOverride.videoUrl || activeMasterOverride.videoId) && (
+            <div className="px-4 py-3">
+              {(() => {
+                const masterWatchHref = resolveDirectYouTubeWatchUrl(
+                  activeMasterOverride.videoUrl,
+                  activeMasterOverride.videoId,
+                );
+                return masterWatchHref ? (
+                  <a
+                    href={masterWatchHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1E293B] dark:bg-[#B45309] dark:hover:bg-amber-700"
+                  >
+                    <Youtube className="h-4 w-4 text-amber-300 dark:text-white" />
+                    <span>
+                      Watch Concept Video{activeMasterOverride.videoTitle ? ` · ${activeMasterOverride.videoTitle}` : ''}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : null;
+              })()}
             </div>
           )}
         </section>

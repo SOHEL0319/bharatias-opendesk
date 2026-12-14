@@ -311,6 +311,8 @@ export function App() {
         {activeView === 'interview' && (
           <InterviewBoardSimulator
             unlocked={Boolean(state.dayProgress[730]?.completed || state.unlockedMasterLevel > 0)}
+            studentProfile={studentProfile}
+            onOpenProfile={() => setShowProfile(true)}
           />
         )}
       </main>

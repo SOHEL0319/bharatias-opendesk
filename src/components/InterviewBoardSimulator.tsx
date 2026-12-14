@@ -1,4 +1,5 @@
 ﻿import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
   Award,
@@ -6,33 +7,37 @@ import {
   CameraOff,
   CheckCircle2,
   Clock,
-  Crown,
+  Edit3,
   GraduationCap,
   Landmark,
   LoaderCircle,
-  LockKeyhole,
   MessageSquareText,
   Mic,
   MicOff,
-  Presentation,
   RotateCcw,
   Send,
   ShieldCheck,
   Sparkles,
+  UserCheck,
   Video,
   Volume2,
   VolumeX,
   WifiOff,
 } from 'lucide-react';
+import { auth, db, StudentProfile } from '../lib/firebase';
 import { generateGeminiText } from '../services/geminiFreeTier';
 import { getConfiguredApiKeyPool } from '../services/mainsExaminerAgent';
 
 interface DafProfile {
   aspirantName: string;
   homeState: string;
-  graduationStream: string;
+  district: string;
+  streamOrClass: string;
+  institutionName: string;
   optionalSubject: string;
-  hobbies: string;
+  careerGoalNote: string;
+  examMedium: string;
+  targetAttemptYear: string;
 }
 
 interface BoardAssessment {
@@ -69,63 +74,62 @@ interface InterviewPayload {
 }
 
 type InterviewMode = 'live_av' | 'text_only';
-type PracticeStageId = 'stage_1' | 'stage_2' | 'stage_3' | 'stage_4_final';
+type InterviewDifficultyId = 'easy' | 'mid' | 'hard';
 
-interface PracticeStageConfig {
-  id: PracticeStageId;
+interface DifficultyConfig {
+  id: InterviewDifficultyId;
   badge: string;
-  title: string;
-  subtitle: string;
+  title: 'Easy' | 'Mid' | 'Hard';
+  subtitleTag: string;
+  description: string;
   turnsCount: number;
-  requiresAllLevels: boolean;
   focusAreas: string;
   personaInstruction: string;
+  rubricDirective: string;
 }
 
-const PRACTICE_STAGES: PracticeStageConfig[] = [
+const INTERVIEW_DIFFICULTIES: DifficultyConfig[] = [
   {
-    id: 'stage_1',
-    badge: 'Stage 1 Â· Open Practice',
-    title: 'Stage & Lecture Confidence',
-    subtitle: '3 Turns Â· Overcome stage fear, structure introductions, and speak with calm clarity',
+    id: 'easy',
+    badge: 'Easy · Foundation & Confidence',
+    title: 'Easy',
+    subtitleTag: 'Foundation & Confidence · 3 Turns',
+    description:
+      'Warm, encouraging panel; focuses on self-introduction, clear communication, basic current affairs, and overcoming stage hesitation.',
     turnsCount: 3,
-    requiresAllLevels: false,
-    focusAreas: 'Self-introduction, 60-second lecture delivery, and handling audience Q&A',
+    focusAreas: 'Self-introduction, clarity of thought, basic current affairs & calm delivery',
     personaInstruction:
-      'You are an encouraging Communication & Public Speaking Mentor preparing a student for college lectures, seminars, and stage events. Ask supportive, practical 3-turn prompts (1: crisp self-introduction & motivation; 2: explaining a topic from their graduation/hobbies clearly as if addressing a live auditorium; 3: handling an unexpected audience question calmly without panic).',
+      'DIFFICULTY = EASY (Foundation & Confidence, 3 Turns). Adopt a warm, supportive, encouraging UPSC mentor/panelist tone that helps the candidate overcome stage hesitation. Keep questions accessible and conversational across 3 turns: (1) crisp self-introduction, motivation, and home-region pride; (2) explaining one core concept from their academic stream or optional subject simply; (3) one foundational current affairs or civic-awareness question with encouraging follow-up.',
+    rubricDirective:
+      'Grade encouragingly while reinforcing clear 3-point structure, steady pacing, and confidence.',
   },
   {
-    id: 'stage_2',
-    badge: 'Stage 2 Â· Open Practice',
-    title: 'Analytical & Public Debate',
-    subtitle: '4 Turns Â· Structured arguments, balanced viewpoints, and Q&A composure',
-    turnsCount: 4,
-    requiresAllLevels: false,
-    focusAreas: '3-point policy arguments, countering objections politely, and closing takeaways',
-    personaInstruction:
-      'You are a Seminar Chair & Policy Moderator testing a studentâ€™s stage presence, analytical structuring, and ability to handle counter-questions across 4 turns (1: home-state development challenge; 2: connecting their academic stream to real-world problem solving; 3: politely countering a skeptical audience objection; 4: delivering a crisp 45-second closing takeaway).',
-  },
-  {
-    id: 'stage_3',
-    badge: 'Stage 3 Â· Open Practice',
-    title: 'UPSC Practice Board',
-    subtitle: '5 Turns Â· Full practice interview on DAF, ethics, and administrative judgment',
+    id: 'mid',
+    badge: 'Mid · Analytical & Policy Board',
+    title: 'Mid',
+    subtitleTag: 'Analytical & Policy Board · 5 Turns',
+    description:
+      'Balanced UPSC board tone; focuses on structured 3-point policy arguments, DAF background questions, optional subject basics, and ethical dilemmas.',
     turnsCount: 5,
-    requiresAllLevels: false,
-    focusAreas: 'DAF depth, constitutional neutrality, administrative ethics, and composure',
+    focusAreas: 'Structured 3-point policy arguments, DAF background, optional basics & ethical dilemmas',
     personaInstruction:
-      'You are a realistic UPSC Civil Services Personality Test practice board at Dholpur House conducting a respectful, probing 5-turn practice interview covering home state, situational judgment/ethics, graduation/optional subject, hobbies/leadership, and current affairs.',
+      'DIFFICULTY = MID (Analytical & Policy Board, 5 Turns). Conduct a balanced, probing Dholpur House UPSC interview across 5 turns covering: (1) home-state / district governance priority and solution framing; (2) connecting their academic stream & institution background to public administration; (3) optional subject core fundamentals applied to policy; (4) ethical dilemma testing constitutional neutrality and empathy; (5) balanced 3-point national policy view handling a polite counter-perspective.',
+    rubricDirective:
+      'Expect structured 3-point policy reasoning, practical administrative balance, and specific DAF linkage.',
   },
   {
-    id: 'stage_4_final',
-    badge: 'Final Graduation Â· All 730 Levels',
-    title: 'Official Real UPSC Final Board',
-    subtitle: '7 Turns Â· Full-length formal Dholpur House assessment unlocked after completing all 730 levels',
+    id: 'hard',
+    badge: 'Hard · Dholpur House Stress & Final Board',
+    title: 'Hard',
+    subtitleTag: 'Dholpur House Stress & Final Board · 7 Turns',
+    description:
+      'Rigorous, high-pressure UPSC interview simulation; deep cross-questioning on DAF, constitutional neutrality, administrative crisis handling, and counter-arguments.',
     turnsCount: 7,
-    requiresAllLevels: true,
-    focusAreas: 'Full-spectrum DAF interrogation, constitutional dilemmas, crisis leadership & rapid cross-questioning',
+    focusAreas: 'Deep DAF interrogation, constitutional neutrality, crisis handling & stress counter-arguments',
     personaInstruction:
-      'You are the Chairperson and Senior Members of the Official UPSC Civil Services Final Personality Test Board at Dholpur House conducting the candidateâ€™s culminating 7-turn real interview after completing their full 730-level preparation. Conduct an authentic, rigorous, dignified 7-turn board interview covering: (1) Opening & Home-State Structural Governance, (2) District Collector Crisis & Political Pressure Ethics, (3) Graduation Discipline Applied to Public Administration, (4) Optional Subject Theoretical-to-Field Depth, (5) Hobbies & Leadership Temperament, (6) National Security / Federalism / Foreign Policy Current Affairs, and (7) Final Rapid-Fire Stress Cross-Examination on their previous answers.',
+      'DIFFICULTY = HARD (Dholpur House Stress & Final Board, 7 Turns). Act as the senior UPSC Chairperson & Board Members at Dholpur House conducting a rigorous, high-pressure 7-turn Final Personality Test. Directly probe weaknesses or generalizations in the candidate’s previous answers across 7 turns: (1) tough structural & fiscal governance scrutiny on their home state/district; (2) high-stakes District Collector crisis with political pressure & statutory limits; (3) rigorous academic stream interrogation; (4) optional subject theoretical-to-field cross-examination; (5) ethical integrity & career-goal accountability; (6) national security / federalism / foreign policy analytical trap; (7) rapid-fire stress counter-argument testing composure.',
+    rubricDirective:
+      'Apply strict UPSC Dholpur House standards: challenge vague answers, verify constitutional precision, and evaluate stress composure rigorously.',
   },
 ];
 
@@ -171,150 +175,158 @@ function analyzeSpeechTelemetry(answerText: string, durationSec: number): TurnTe
   };
 }
 
-function buildOfflineStageQuestion(
-  stage: PracticeStageId,
+function buildOfflineDifficultyQuestion(
+  difficulty: InterviewDifficultyId,
   turnNumber: number,
   profile: DafProfile,
   previousAnswer?: string,
 ): { questioner: string; question: string } {
   const name = profile.aspirantName.trim() || 'Candidate';
-  const state = normalizeStateName(profile.homeState) || 'your home state';
-  const stream = profile.graduationStream.trim() || 'your field of study';
-  const optional = profile.optionalSubject.trim() || 'your core subject';
-  const hobby = profile.hobbies.trim() || 'your co-curricular activities';
+  const state = normalizeStateName(profile.homeState) || 'India';
+  const locationLabel = profile.district ? `${profile.district}, ${state}` : state;
+  const stream = profile.streamOrClass.trim() || 'your academic discipline';
+  const institution = profile.institutionName.trim();
+  const streamWithInst = institution ? `${stream} (${institution})` : stream;
+  const optional = profile.optionalSubject.trim() || 'General Studies';
+  const goal = profile.careerGoalNote.trim() || 'civil services leadership';
 
   const followUpCue =
     previousAnswer && previousAnswer.trim().length > 20
       ? 'Building on what you just outlined, '
       : '';
 
-  if (stage === 'stage_1') {
-    const stage1Prompts: Array<{ questioner: string; question: string }> = [
+  if (difficulty === 'easy') {
+    const easyPrompts: Array<{ questioner: string; question: string }> = [
       {
-        questioner: 'Stage Mentor Â· Opening',
-        question: `Welcome to the stage, ${name}. Imagine you are standing before 200 students at a college seminar. Introduce yourself, your background in ${stream}, and one goal that drives youâ€”in a calm, confident 45-second opening.`,
+        questioner: 'Chairperson · Warm Opening',
+        question: `Welcome to the board, ${name}. Please introduce yourself briefly, tell us about your academic journey in ${streamWithInst}, and share what inspires your goal of ${goal}.`,
       },
       {
-        questioner: 'Stage Mentor Â· Lecture Delivery',
-        question: `${followUpCue}explain one key concept from ${stream} or ${optional} as if you are teaching a beginner audience on stage. Keep it structured in three clear points.`,
+        questioner: 'Board Member 1 · Core Concept',
+        question: `${followUpCue}explain one fundamental concept from ${stream} or ${optional} in simple, everyday language as if briefing citizens at a district gram sabha.`,
       },
       {
-        questioner: 'Audience Q&A Â· Composure Check',
-        question: `Suppose someone in the audience asks a tough question you did not prepare for during your presentation. Demonstrate right now how you would acknowledge their question gracefully and respond with confidence.`,
-      },
-    ];
-    return stage1Prompts[Math.max(0, Math.min(stage1Prompts.length - 1, turnNumber - 1))];
-  }
-
-  if (stage === 'stage_2') {
-    const stage2Prompts: Array<{ questioner: string; question: string }> = [
-      {
-        questioner: 'Seminar Moderator Â· Policy Framing',
-        question: `Welcome, ${name}. Looking at ${state}, present one major youth or infrastructure opportunity and outline a structured three-step roadmap as if addressing a policy symposium.`,
-      },
-      {
-        questioner: 'Panelist Â· Interdisciplinary Application',
-        question: `${followUpCue}how can skills from ${stream} and ${hobby} help young leaders solve real community problems effectively?`,
-      },
-      {
-        questioner: 'Panelist Â· Counter-Perspective',
-        question: `A critic on stage argues that technology-led solutions often leave rural or non-technical citizens behind. How do you address that concern constructively while defending balanced innovation?`,
-      },
-      {
-        questioner: 'Seminar Moderator Â· Closing Takeaway',
-        question: `Imagine the moderator signals that you have 45 seconds left on stage. Deliver a memorable closing statement summarizing your vision for responsible leadership.`,
+        questioner: 'Board Member 2 · Home State & Current Affairs',
+        question: `Looking at ${locationLabel}, what is one positive development initiative or civic awareness issue in the news recently, and why does it matter to young citizens?`,
       },
     ];
-    return stage2Prompts[Math.max(0, Math.min(stage2Prompts.length - 1, turnNumber - 1))];
+    return easyPrompts[Math.max(0, Math.min(easyPrompts.length - 1, turnNumber - 1))];
   }
 
-  const boardPrompts: Array<{ questioner: string; question: string }> = [
+  if (difficulty === 'mid') {
+    const midPrompts: Array<{ questioner: string; question: string }> = [
+      {
+        questioner: 'Chairperson · DAF & Regional Governance',
+        question: `Welcome, ${name}. Drawing on your familiarity with ${locationLabel}, identify one key public-service or livelihood priority there and present a structured three-point policy roadmap.`,
+      },
+      {
+        questioner: 'Board Member 1 · Academic & Optional Link',
+        question: `${followUpCue}how can analytical principles from ${stream} and ${optional} improve evidence-based district planning without neglecting citizen empathy?`,
+      },
+      {
+        questioner: 'Board Member 2 · Ethical Dilemma',
+        question: `Suppose an eligible citizen approaches your office late in the evening without complete digital documentation for an urgent welfare benefit. How do you balance procedural rules with compassionate administration?`,
+      },
+      {
+        questioner: 'Board Member 3 · Counter-Perspective',
+        question: `A critique suggests that digital public infrastructure sometimes excludes elderly or rural citizens. How do you defend technological modernization while safeguarding last-mile inclusion?`,
+      },
+      {
+        questioner: 'Chairperson · Administrative Vision',
+        question: `With your target set on ${goal}, outline three personal administrative values you will uphold consistently over the next decade of public service.`,
+      },
+    ];
+    return midPrompts[Math.max(0, Math.min(midPrompts.length - 1, turnNumber - 1))];
+  }
+
+  const hardPrompts: Array<{ questioner: string; question: string }> = [
     {
-      questioner: 'Chairperson',
-      question: `Welcome, ${name}. Looking at your background in ${state}, identify one structural governance bottleneck your district still faces and how an IAS officer can coordinate state and local institutions to improve outcomes.`,
+      questioner: 'Chairperson · DAF Structural Scrutiny',
+      question: `Welcome to the Final Board, ${name}. In ${locationLabel}, what persistent structural bottleneck—fiscal, ecological, or institutional—holds back outcomes despite high headline spending, and what hard trade-off would you recommend?`,
     },
     {
-      questioner: 'Board Member 1 (Ethics & Situational Judgment)',
-      question: `${followUpCue}suppose an influential local representative pressures you as District Collector to alter beneficiary priority lists during flood relief. Walk us through your constitutional duty, communication tone, and documented action.`,
+      questioner: 'Board Member 1 · Crisis & Political Pressure',
+      question: `${followUpCue}if an influential elected representative demands that you as District Magistrate prioritize non-verified beneficiaries during flood relief, cite your exact constitutional duty, statutory authority, and immediate 24-hour action.`,
     },
     {
-      questioner: 'Board Member 2 (Academic & Optional Domain)',
-      question: `How can analytical tools from ${stream} and ${optional} strengthen evidence-based public policy delivery without losing citizen empathy at the grassroots?`,
+      questioner: 'Board Member 2 · Stream Under Pressure',
+      question: `Critics argue specialists from ${streamWithInst} often over-rely on rigid models when facing messy human realities on the ground. Why shouldn’t the board consider your training too theoretical for grassroots administration?`,
     },
     {
-      questioner: 'Board Member 3 (Hobbies & Leadership)',
-      question: `Your DAF highlights ${hobby}. Share one disciplined habit from it that directly prepares you to handle sustained multi-stakeholder pressure in civil administration.`,
+      questioner: 'Board Member 3 · Optional Subject Cross-Exam',
+      question: `Take one contested debate inside ${optional} and justify both sides dispassionately—then defend which administrative stance best aligns with Constitutional morality.`,
     },
     {
-      questioner: 'Board Member 4 (Current Affairs & Federalism)',
-      question: `In balancing rapid digital public infrastructure expansion with rural last-mile inclusion, how should district administrations safeguard citizens who face digital exclusion?`,
+      questioner: 'Board Member 4 · Federalism & National Policy',
+      question: `When state priorities diverge from Centrally Sponsored Scheme guidelines on fiscal devolution or environmental clearances, how should an All-India Service officer maintain cooperative federalism without friction?`,
     },
     {
-      questioner: 'Board Member 5 (Fiscal & Institutional Accountability)',
-      question: `As District Magistrate, if a flagship welfare scheme shows 95% fund utilization on paper but weak ground outcomes in social audits, what concrete administrative corrective steps will you take within 30 days?`,
+      questioner: 'Board Member 5 · Social Audit Accountability',
+      question: `A flagship scheme reports 96% fund utilization on paper, yet independent social audits show severe delivery gaps. What concrete institutional accountability steps will you execute in 30 days?`,
     },
     {
-      questioner: 'Chairperson (Final Cross-Examination)',
-      question: `Finally, ${name}, if your proposed administrative reforms face resistance from both lower bureaucracy and local interest groups simultaneously, how will you sustain momentum without exceeding statutory bounds?`,
+      questioner: 'Chairperson · Final Stress Cross-Examination',
+      question: `Finally, ${name}, if both lower bureaucracy and vested local groups resist your reform simultaneously—and media scrutiny intensifies—how do you sustain reform while remaining strictly within statutory bounds?`,
     },
   ];
 
-  return boardPrompts[Math.max(0, Math.min(boardPrompts.length - 1, turnNumber - 1))];
+  return hardPrompts[Math.max(0, Math.min(hardPrompts.length - 1, turnNumber - 1))];
 }
 
-function buildOfflineStageAssessment(
-  stage: PracticeStageId,
+function buildOfflineDifficultyAssessment(
+  difficulty: InterviewDifficultyId,
   answerText: string,
   question: string,
   profile: DafProfile,
 ): BoardAssessment {
   const clean = answerText.trim();
-  const words = clean ? clean.split(/\s+/).length : 0;
+  const words = clean ? clean.split(/\s+/).filter(Boolean).length : 0;
   const lower = clean.toLowerCase();
   const name = profile.aspirantName.trim() || 'Candidate';
-  const state = normalizeStateName(profile.homeState) || 'my home state';
-  const stream = profile.graduationStream.trim() || 'my academic field';
+  const state = normalizeStateName(profile.homeState) || 'India';
+  const stream = profile.streamOrClass.trim() || 'my academic field';
 
   const hasStructureCue = /\b(first|second|third|step|point|three|finally|conclusion|summary|one|two)\b/.test(
     lower,
   );
-  const hasConstitutionalCue = /\b(constitution|law|rule|neutral|impartial|transparent|citizen|article|equity|accountability|audit|sop|inclusive|ethics)\b/.test(
+  const hasConstitutionalCue = /\b(constitution|law|rule|neutral|impartial|transparent|citizen|article|equity|accountability|audit|sop|inclusive|ethics|statutory)\b/.test(
     lower,
   );
 
-  const clarity = Math.min(9, Math.max(5, Math.round(5 + Math.min(words / 22, 2.5) + (hasStructureCue ? 1.5 : 0))));
+  const rigorPenalty = difficulty === 'hard' ? 1 : 0;
+  const clarity = Math.min(9, Math.max(4, Math.round(5 + Math.min(words / 22, 2.5) + (hasStructureCue ? 1.5 : 0) - rigorPenalty)));
   const constitutionalNeutrality = Math.min(
     9,
-    Math.max(5, Math.round(5.5 + (hasConstitutionalCue ? 2.5 : 1) + Math.min(words / 45, 1))),
+    Math.max(4, Math.round(5.5 + (hasConstitutionalCue ? 2.5 : 1) + Math.min(words / 45, 1) - rigorPenalty)),
   );
   const administrativeTemperament = Math.min(
     9,
-    Math.max(5, Math.round(5 + (hasStructureCue ? 2 : 0.8) + (words >= 25 ? 1.2 : 0))),
+    Math.max(4, Math.round(5 + (hasStructureCue ? 2 : 0.8) + (words >= 25 ? 1.2 : 0) - rigorPenalty)),
   );
-  const dafPolicyDepth = Math.min(9, Math.max(5, Math.round(5 + Math.min(words / 28, 3))));
-  const composure = Math.min(9, Math.max(5, Math.round(5.5 + (hasStructureCue ? 2 : 1.2))));
+  const dafPolicyDepth = Math.min(9, Math.max(4, Math.round(5 + Math.min(words / 28, 3) - rigorPenalty)));
+  const composure = Math.min(9, Math.max(4, Math.round(5.5 + (hasStructureCue ? 2 : 1.2) - rigorPenalty)));
 
   const strengths = hasStructureCue
-    ? 'Clear, organized flow with good listener readability and calm pacing.'
+    ? 'Clear, organized flow with good boardroom readability and calm pacing.'
     : 'Direct and earnest delivery that stays focused on the core question.';
 
   const corrections =
     words < 25
-      ? 'Your response ended too quickly for a stage or board setting. Use the 3-Part Formula: (1) Confident opening principle, (2) Two concrete supporting points or actions, and (3) A crisp closing takeaway.'
+      ? `Your answer was too brief for a ${difficulty.toUpperCase()} board round. Use the 3-Part Formula: (1) Opening constitutional/policy principle, (2) Two concrete supporting points, and (3) A decisive closing takeaway.`
       : !hasStructureCue
-        ? 'Signpost your points aloud ("Firstâ€¦ Secondâ€¦ Finallyâ€¦") so listeners on stage or on a board immediately follow your structure without losing attention.'
-        : 'Anchor your example with one concrete metric, real-world institution, or statutory mechanism to make your speaking sound authoritative.';
+        ? 'Signpost your points aloud ("First… Second… Finally…") so the board immediately tracks your reasoning.'
+        : 'Anchor your argument with one concrete institutional mechanism, statutory article, or field example.';
 
   let modelAnswer = '';
-  if (stage === 'stage_1') {
-    modelAnswer = `"Good morning everyone. I am ${name} from ${state}, currently pursuing ${stream}. My core interest lies in combining technical problem-solving with public impact. Whenever I present or work in a team, I focus on three habits: breaking complex ideas into simple steps, listening actively to every viewpoint, and staying composed under pressure. Thank you."`;
-  } else if (stage === 'stage_2') {
-    modelAnswer = `"Thank you for that perspective. While digital innovation accelerates service delivery, true progress requires last-mile inclusion. I approach this through three pillars: first, designing offline-assisted access points for rural citizens; second, training local youth fellows for hands-on support; and third, measuring success by citizen adoption rather than portal numbers alone."`;
+  if (difficulty === 'easy') {
+    modelAnswer = `"Good morning, Sir/Madam. I am ${name} from ${state}, currently focusing on ${stream}. My core strength lies in explaining ideas clearly and bridging academic concepts with public service. Whenever I address a question, I follow three habits: stating the core principle first, giving a practical illustration, and staying calm while listening carefully. Thank you."`;
+  } else if (difficulty === 'mid') {
+    modelAnswer = `"Thank you, Sir/Madam. While digital innovation accelerates service delivery across ${state}, genuine impact requires last-mile inclusion. I approach this through three pillars: first, retaining assisted offline touchpoints for vulnerable citizens; second, training local panchayat functionaries for grassroots adoption; and third, auditing outcomes by citizen grievance resolution rather than portal numbers alone."`;
   } else {
     const isFloodQuestion = /flood|beneficiary|representative/i.test(question);
     modelAnswer = isFloodQuestion
-      ? `"Sir/Madam, in disaster relief, impartiality and speed are both constitutional obligations. First, I would politely explain to the representative that relief allocation is governed strictly by notified SDRF/NDMA vulnerability criteria and verified panchayat lists. Second, I would place any recommended names into a transparent 24-hour field verification queue with written documentation. Third, I would publish the verified list publicly so genuine distress is addressed without compromising neutrality."`
-      : `"Sir/Madam, drawing from ${state}, sustainable governance requires aligning institutional coordination with measurable last-mile delivery. First, I would diagnose the bottleneck through block-level outcome data. Second, I would convene an inter-departmental convergence review with clear weekly timelines. Finally, I would institute a citizen social-audit feedback loop so policy intent translates into visible equity."`;
+      ? `"Sir/Madam, in disaster relief, impartiality and speed are both constitutional obligations. First, I would politely explain to the representative that relief allocation is governed strictly by notified SDRF/NDMA criteria and verified lists. Second, I would log any recommended names into a documented 24-hour field verification queue. Third, I would publish verified lists transparently so genuine distress is addressed without compromising statutory neutrality."`
+      : `"Sir/Madam, drawing from ${state}, sustainable reform requires aligning institutional coordination with statutory accountability. First, I would diagnose implementation gaps using block-level outcome audits. Second, I would anchor inter-departmental convergence on written timelines under existing rules. Finally, I would institutionalize public social audits so policy delivery withstands both vested pressure and administrative inertia."`;
   }
 
   return {
@@ -330,21 +342,23 @@ function buildOfflineStageAssessment(
   };
 }
 
-export function InterviewBoardSimulator({ unlocked }: { unlocked: boolean }) {
-  const [previewFinalMode, setPreviewFinalMode] = useState(false);
-  const [selectedStageId, setSelectedStageId] = useState<PracticeStageId>('stage_1');
+export interface InterviewBoardSimulatorProps {
+  unlocked?: boolean;
+  studentProfile?: StudentProfile | null;
+  onOpenProfile?: () => void;
+}
+
+export function InterviewBoardSimulator({
+  studentProfile,
+  onOpenProfile,
+}: InterviewBoardSimulatorProps) {
+  const [selectedDifficultyId, setSelectedDifficultyId] = useState<InterviewDifficultyId>('easy');
   const [interviewMode, setInterviewMode] = useState<InterviewMode>('live_av');
-  const [profile, setProfile] = useState<DafProfile>({
-    aspirantName: '',
-    homeState: '',
-    graduationStream: '',
-    optionalSubject: '',
-    hobbies: '',
-  });
+  const [firestoreCadreFallback, setFirestoreCadreFallback] = useState<Partial<DafProfile> | null>(null);
 
   const [started, setStarted] = useState(false);
   const [question, setQuestion] = useState('');
-  const [questioner, setQuestioner] = useState('Stage Mentor');
+  const [questioner, setQuestioner] = useState('Board Chairperson');
   const [answer, setAnswer] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [turns, setTurns] = useState<BoardTurn[]>([]);
@@ -366,16 +380,80 @@ export function InterviewBoardSimulator({ unlocked }: { unlocked: boolean }) {
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [turnSeconds, setTurnSeconds] = useState(0);
 
-  const finalBoardUnlocked = unlocked || previewFinalMode;
+  // Fallback read from Firestore users/{uid}/profile/main only if studentProfile prop wasn't passed
+  useEffect(() => {
+    if (studentProfile || !db || !auth?.currentUser?.uid) return;
+    let active = true;
+    const uid = auth.currentUser.uid;
+    getDoc(doc(db, 'users', uid, 'profile', 'main'))
+      .then((snap) => {
+        if (!active || !snap.exists()) return;
+        const data = snap.data();
+        setFirestoreCadreFallback({
+          aspirantName: typeof data.displayName === 'string' ? data.displayName : '',
+          homeState: typeof data.homeState === 'string' ? data.homeState : '',
+          district: typeof data.district === 'string' ? data.district : '',
+          streamOrClass: typeof data.streamOrClass === 'string' ? data.streamOrClass : '',
+          institutionName: typeof data.institutionName === 'string' ? data.institutionName : '',
+          optionalSubject: typeof data.optionalSubject === 'string' ? data.optionalSubject : '',
+          careerGoalNote: typeof data.careerGoalNote === 'string' ? data.careerGoalNote : '',
+          examMedium: typeof data.examMedium === 'string' ? data.examMedium : '',
+          targetAttemptYear: typeof data.targetAttemptYear === 'string' ? data.targetAttemptYear : '',
+        });
+      })
+      .catch(() => {
+        // Graceful fallback to auth.currentUser and defaults
+      });
+    return () => {
+      active = false;
+    };
+  }, [studentProfile]);
 
-  const activeStage = useMemo(
-    () => PRACTICE_STAGES.find((s) => s.id === selectedStageId) ?? PRACTICE_STAGES[0],
-    [selectedStageId],
+  const linkedDafProfile = useMemo<DafProfile>(() => {
+    const cadre = studentProfile?.cadre;
+    const authUser = auth?.currentUser;
+    const fallbackName =
+      authUser?.displayName?.trim() ||
+      authUser?.email?.split('@')[0] ||
+      'UPSC Aspirant';
+
+    const rawName =
+      cadre?.displayName?.trim() ||
+      studentProfile?.displayName?.trim() ||
+      firestoreCadreFallback?.aspirantName?.trim() ||
+      fallbackName;
+
+    const rawState =
+      cadre?.homeState?.trim() ||
+      firestoreCadreFallback?.homeState?.trim() ||
+      '';
+
+    return {
+      aspirantName: rawName,
+      homeState: normalizeStateName(rawState),
+      district: cadre?.district?.trim() || firestoreCadreFallback?.district?.trim() || '',
+      streamOrClass: cadre?.streamOrClass?.trim() || firestoreCadreFallback?.streamOrClass?.trim() || '',
+      institutionName: cadre?.institutionName?.trim() || firestoreCadreFallback?.institutionName?.trim() || '',
+      optionalSubject: cadre?.optionalSubject?.trim() || firestoreCadreFallback?.optionalSubject?.trim() || '',
+      careerGoalNote: cadre?.careerGoalNote?.trim() || firestoreCadreFallback?.careerGoalNote?.trim() || '',
+      examMedium: cadre?.examMedium?.trim() || firestoreCadreFallback?.examMedium?.trim() || 'English',
+      targetAttemptYear: cadre?.targetAttemptYear?.trim() || firestoreCadreFallback?.targetAttemptYear?.trim() || '2027',
+    };
+  }, [studentProfile, firestoreCadreFallback]);
+
+  const hasIncompleteDafFields =
+    !linkedDafProfile.homeState ||
+    !linkedDafProfile.streamOrClass ||
+    !linkedDafProfile.optionalSubject;
+
+  const activeDifficulty = useMemo(
+    () => INTERVIEW_DIFFICULTIES.find((d) => d.id === selectedDifficultyId) ?? INTERVIEW_DIFFICULTIES[0],
+    [selectedDifficultyId],
   );
 
-  const videoRef = useRef<HTMLVideoElement | null> (null);
-  const mediaStreamRef = useRef<MediaStream | null> (null);
-  const audioContextRef = useRef<AudioContext | null> (null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const animFrameRef = useRef<number | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
@@ -383,7 +461,7 @@ export function InterviewBoardSimulator({ unlocked }: { unlocked: boolean }) {
   const autoSendTimerRef = useRef<number | null>(null);
   const latestAnswerRef = useRef('');
   const latestQuestionRef = useRef('');
-  const latestQuestionerRef = useRef('Stage Mentor');
+  const latestQuestionerRef = useRef('Board Chairperson');
   const busyRef = useRef(false);
   const turnSecondsRef = useRef(0);
 
@@ -443,13 +521,13 @@ export function InterviewBoardSimulator({ unlocked }: { unlocked: boolean }) {
 
   // Session & turn clocks
   useEffect(() => {
-    if (!started || (!question && turns.length >= activeStage.turnsCount)) return;
+    if (!started || (!question && turns.length >= activeDifficulty.turnsCount)) return;
     const id = window.setInterval(() => {
       setSessionSeconds((s) => s + 1);
       setTurnSeconds((t) => t + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [started, question, turns.length, activeStage.turnsCount]);
+  }, [started, question, turns.length, activeDifficulty.turnsCount]);
 
   const speakText = useCallback(
     (text: string) => {
@@ -680,12 +758,16 @@ export function InterviewBoardSimulator({ unlocked }: { unlocked: boolean }) {
   }) => {
     setBusy(true);
     setStatusNotice(null);
-    const totalTurns = activeStage.turnsCount;
+    const totalTurns = activeDifficulty.turnsCount;
     const completedTurnCount = turns.length + (answeredTurn ? 1 : 0);
     const nextTurnNumber = answeredTurn ? completedTurnCount + 1 : 1;
-    const normalizedProfile: DafProfile = {
-      ...profile,
-      homeState: normalizeStateName(profile.homeState),
+
+    const effectiveProfile: DafProfile = {
+      ...linkedDafProfile,
+      homeState: normalizeStateName(linkedDafProfile.homeState) || 'India',
+      streamOrClass: linkedDafProfile.streamOrClass || 'General Studies Foundation',
+      optionalSubject: linkedDafProfile.optionalSubject || 'General Studies',
+      careerGoalNote: linkedDafProfile.careerGoalNote || 'Indian Administrative Service (IAS)',
     };
 
     try {
@@ -711,15 +793,16 @@ export function InterviewBoardSimulator({ unlocked }: { unlocked: boolean }) {
         });
       }
 
-      const prompt = `${activeStage.personaInstruction}
-Current Tier: ${activeStage.badge} â€” ${activeStage.title} (${totalTurns} total turns).
-Student Profile: ${JSON.stringify(normalizedProfile)}
+      const prompt = `${activeDifficulty.personaInstruction}
+Selected Difficulty: ${activeDifficulty.title.toUpperCase()} — ${activeDifficulty.subtitleTag}.
+Evaluation Rubric Focus: ${activeDifficulty.rubricDirective}
+Candidate Linked DAF Profile: ${JSON.stringify(effectiveProfile)}
 Session history: ${JSON.stringify(transcript)}
 Turn to ask next: ${nextTurnNumber} of ${totalTurns}.
 Rules:
-1. Ask exactly one clear, spoken-friendly prompt at a time tailored to ${activeStage.title}.
-2. From turn 2 onward, reference a specific point from the student's previous answer so the interaction feels like a real live boardroom.
-3. ${answeredTurn ? `Evaluate this latest student response thoroughly and constructively: "${answeredTurn.answer}"` : 'Start the session and ask turn 1.'}
+1. Ask exactly one clear, spoken-friendly question calibrated to "${activeDifficulty.title}" difficulty.
+2. From turn 2 onward, reference a specific point from the candidate's previous answer so the board interaction feels authentic and dynamic.
+3. ${answeredTurn ? `Evaluate this latest response thoroughly under ${activeDifficulty.title} board standards: "${answeredTurn.answer}"` : 'Start the session and ask turn 1.'}
 Return ONLY valid JSON with shape:
 {
   "questioner": "Panelist / Chairperson role",
@@ -730,9 +813,9 @@ Return ONLY valid JSON with shape:
     "administrativeTemperament": 0-10,
     "dafPolicyDepth": 0-10,
     "composure": 0-10,
-    "strengths": "1-2 encouraging sentences on what worked well",
-    "corrections": "specific delivery, structure, or content improvements to make the student's answer stronger",
-    "modelAnswer": "a polished 45-75 second stage-ready model response showing exact phrasing to use",
+    "strengths": "1-2 concise sentences on what worked well",
+    "corrections": "specific delivery, structure, or content improvements",
+    "modelAnswer": "a polished 45-75 second board-ready model response showing exact phrasing to use",
     "feedback": "concise overall coaching note"
   }
 }`;
@@ -762,7 +845,7 @@ Return ONLY valid JSON with shape:
       }
 
       if (payload.question && completedTurnCount < totalTurns) {
-        setQuestioner(payload.questioner || 'Board Mentor');
+        setQuestioner(payload.questioner || 'Board Chairperson');
         setQuestion(payload.question);
         setAnswer('');
         setInterimTranscript('');
@@ -778,11 +861,11 @@ Return ONLY valid JSON with shape:
       setStatusNotice(`Offline Coaching Mode active (${reason}). Voice, camera & post-session answer rewrites remain active.`);
 
       if (answeredTurn) {
-        const offlineAssessment = buildOfflineStageAssessment(
-          selectedStageId,
+        const offlineAssessment = buildOfflineDifficultyAssessment(
+          selectedDifficultyId,
           answeredTurn.answer,
           answeredTurn.question,
-          normalizedProfile,
+          effectiveProfile,
         );
         const telemetry = analyzeSpeechTelemetry(answeredTurn.answer, answeredTurn.durationSec);
         setTurns((previous) => [
@@ -798,10 +881,10 @@ Return ONLY valid JSON with shape:
       }
 
       if (completedTurnCount < totalTurns) {
-        const nextPrompt = buildOfflineStageQuestion(
-          selectedStageId,
+        const nextPrompt = buildOfflineDifficultyQuestion(
+          selectedDifficultyId,
           nextTurnNumber,
-          normalizedProfile,
+          effectiveProfile,
           answeredTurn?.answer,
         );
         setQuestioner(nextPrompt.questioner);
@@ -820,9 +903,6 @@ Return ONLY valid JSON with shape:
 
   const startInterview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (activeStage.requiresAllLevels && !finalBoardUnlocked) return;
-
-    setProfile((prev) => ({ ...prev, homeState: normalizeStateName(prev.homeState) }));
     setStarted(true);
     setTurns([]);
     setSessionSeconds(0);
@@ -907,15 +987,23 @@ Return ONLY valid JSON with shape:
   };
 
   const isCompleted = started && !question && turns.length > 0;
-  const isOfficialFinalBoard = selectedStageId === 'stage_4_final';
-  const nextStageAfterCurrent =
-    selectedStageId === 'stage_1'
-      ? PRACTICE_STAGES[1]
-      : selectedStageId === 'stage_2'
-        ? PRACTICE_STAGES[2]
-        : selectedStageId === 'stage_3' && finalBoardUnlocked
-          ? PRACTICE_STAGES[3]
-          : null;
+  const isHardBoard = selectedDifficultyId === 'hard';
+  const nextDifficultyAfterCurrent =
+    selectedDifficultyId === 'easy'
+      ? INTERVIEW_DIFFICULTIES[1]
+      : selectedDifficultyId === 'mid'
+        ? INTERVIEW_DIFFICULTIES[2]
+        : null;
+
+  const displayLocation =
+    linkedDafProfile.district && linkedDafProfile.homeState
+      ? `${linkedDafProfile.district}, ${linkedDafProfile.homeState}`
+      : linkedDafProfile.homeState || linkedDafProfile.district || 'India (Set State in Profile)';
+
+  const displayStream =
+    linkedDafProfile.streamOrClass && linkedDafProfile.institutionName
+      ? `${linkedDafProfile.streamOrClass} · ${linkedDafProfile.institutionName}`
+      : linkedDafProfile.streamOrClass || linkedDafProfile.institutionName || 'General Studies Foundation';
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -923,7 +1011,7 @@ Return ONLY valid JSON with shape:
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              Stage Speaking &amp; UPSC Personality Test Arena
+              UPSC Personality Test &amp; Dholpur House Simulator
             </p>
             <span
               className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase ${boardMode === 'live_ai'
@@ -945,113 +1033,70 @@ Return ONLY valid JSON with shape:
             </span>
           </div>
           <h1 className="font-editorial mt-1 text-2xl font-bold text-[#0F172A] dark:text-white">
-            3 Practice Confidence Stages + Official Real Final Board
+            AI Interview Board — Easy, Mid &amp; Hard Tracks
           </h1>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            Stages 1â€“3 are open to every student from Level 1 to build classroom lecture, debate, and stage confidence.
-            Completing all 730 Levels unlocks the Official 7-Turn Dholpur House Final Real Interview.
+            Your saved Candidate DAF Profile links automatically from your dossier. Pick Easy, Mid, or Hard difficulty and practice live with voice, camera, or text.
           </p>
         </div>
-        <span
-          className={`inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase ${finalBoardUnlocked
-            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-            : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-            }`}
-        >
-          {finalBoardUnlocked ? (
-            <>
-              <Crown className="h-3.5 w-3.5" /> All 4 Stages Unlocked
-            </>
-          ) : (
-            <>
-              <Award className="h-3.5 w-3.5" /> Stages 1â€“3 Open Â· Final Board at Level 730
-            </>
-          )}
+        <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <Award className="h-3.5 w-3.5" /> All 3 Tracks Open
         </span>
       </header>
 
-      {!unlocked && (
-        <label className="flex items-center justify-between gap-3 border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-          <span className="inline-flex items-center gap-2 font-semibold">
-            <LockKeyhole className="h-3.5 w-3.5" />
-            Stages 1â€“3 are open to all students. Enable Admin/Testing Preview to unlock the Level-730 Official Final Board early:
-          </span>
-          <input
-            type="checkbox"
-            checked={previewFinalMode}
-            onChange={(event) => setPreviewFinalMode(event.target.checked)}
-            className="h-4 w-4 accent-[#B45309]"
-          />
-        </label>
-      )}
-
       {!started ? (
-        /* PRE-INTERVIEW 4-TIER SELECTOR & LOBBY */
+        /* PRE-INTERVIEW 3-DIFFICULTY SELECTOR & LINKED PROFILE CARD */
         <form
           onSubmit={startInterview}
-          className="space-y-5 border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
+          className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
         >
-          {/* 3 Practice Confidence Stages + 1 Final Real Interview */}
+          {/* Step 1: Easy / Mid / Hard Difficulty Selector */}
           <div className="space-y-2.5">
             <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              Step 1 Â· Select Practice Confidence Stage or Official Final Real Board
+              Step 1 · Select Interview Difficulty
             </p>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {PRACTICE_STAGES.map((stage, index) => {
-                const isSelected = stage.id === selectedStageId;
-                const isLocked = stage.requiresAllLevels && !finalBoardUnlocked;
-                const StageIcon =
-                  index === 0
-                    ? Presentation
-                    : index === 1
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {INTERVIEW_DIFFICULTIES.map((diff) => {
+                const isSelected = diff.id === selectedDifficultyId;
+                const DiffIcon =
+                  diff.id === 'easy'
+                    ? Sparkles
+                    : diff.id === 'mid'
                       ? GraduationCap
-                      : index === 2
-                        ? Landmark
-                        : Crown;
+                      : Landmark;
                 return (
                   <button
-                    key={stage.id}
+                    key={diff.id}
                     type="button"
-                    disabled={isLocked}
-                    onClick={() => setSelectedStageId(stage.id)}
-                    className={`flex flex-col justify-between rounded-lg border p-3.5 text-left transition ${isLocked
-                      ? 'cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-65 dark:border-slate-800 dark:bg-slate-950/60'
-                      : isSelected
-                        ? 'border-[#B45309] bg-amber-50/70 ring-2 ring-[#B45309]/25 dark:border-amber-500 dark:bg-amber-950/30'
-                        : 'border-slate-200 bg-[#FAF9F6] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950'
+                    onClick={() => setSelectedDifficultyId(diff.id)}
+                    className={`flex flex-col justify-between rounded-lg border p-4 text-left transition ${isSelected
+                      ? 'border-[#B45309] bg-amber-50/70 ring-2 ring-[#B45309]/25 dark:border-amber-500 dark:bg-amber-950/30'
+                      : 'border-slate-200 bg-[#FAF9F6] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950'
                       }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`rounded px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase ${isLocked
-                            ? 'bg-slate-300 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                            : isSelected
-                              ? 'bg-[#B45309] text-white'
-                              : stage.requiresAllLevels
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          className={`rounded px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${isSelected
+                            ? 'bg-[#B45309] text-white'
+                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                             }`}
                         >
-                          {stage.badge}
+                          {diff.subtitleTag}
                         </span>
-                        {isLocked ? (
-                          <LockKeyhole className="h-4 w-4 text-slate-400" />
-                        ) : (
-                          <StageIcon className={`h-4 w-4 ${isSelected ? "text-[#B45309] dark:text-amber-300" : "text-slate-400"}`} />
-                        )}
+                        <DiffIcon
+                          className={`h-4 w-4 ${isSelected ? 'text-[#B45309] dark:text-amber-300' : 'text-slate-400'}`}
+                        />
                       </div>
-                      <h2 className="mt-2 text-sm font-extrabold text-[#0F172A] dark:text-white">
-                        {stage.title}
+                      <h2 className="font-editorial mt-2.5 text-lg font-extrabold text-[#0F172A] dark:text-white">
+                        {diff.title}
                       </h2>
-                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                        {stage.subtitle}
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        {diff.description}
                       </p>
                     </div>
                     <p className="mt-3 border-t border-slate-200 pt-2 font-mono-code text-[9px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                      {isLocked
-                        ? 'Complete Level 730 (All Levels) to unlock your Official Final Real Board'
-                        : `Focus: ${stage.focusAreas}`}
+                      Focus: {diff.focusAreas}
                     </p>
                   </button>
                 );
@@ -1059,73 +1104,111 @@ Return ONLY valid JSON with shape:
             </div>
           </div>
 
-          {/* Mode Toggle + Profile */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-            <div className="flex items-center gap-2">
-              <Video className="h-4 w-4 text-[#B45309]" />
-              <h2 className="text-sm font-extrabold text-[#0F172A] dark:text-white">
-                Step 2 Â· Student Speaker &amp; DAF Profile
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setInterviewMode('live_av')}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'live_av'
-                  ? 'border-[#B45309] bg-[#B45309] text-white'
-                  : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
-              >
-                <Mic className="h-3.5 w-3.5" /> Live Voice + Camera
-              </button>
-              <button
-                type="button"
-                onClick={() => setInterviewMode('text_only')}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'text_only'
-                  ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
-                  : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
-              >
-                <MessageSquareText className="h-3.5 w-3.5" /> Text Mode
-              </button>
-            </div>
-          </div>
+          {/* Step 2: Candidate DAF Profile Linked + Mode Toggle */}
+          <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <h2 className="text-sm font-extrabold text-[#0F172A] dark:text-white">
+                  Step 2 · Candidate DAF Profile Linked
+                </h2>
+                <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  Auto-Synced
+                </span>
+              </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {([
-              ['aspirantName', 'Student / Aspirant Name', 'e.g., NS Sohel Mahiniyaz'],
-              ['homeState', 'Home State / City', 'e.g., Andhra Pradesh'],
-              ['graduationStream', 'Branch / Graduation Stream', 'e.g., B.Tech CSE (AI & Data Engineering)'],
-              ['optionalSubject', 'Core Subject / Optional', 'e.g., Artificial Intelligence / PSIR'],
-              ['hobbies', 'Hobbies, Clubs & Stage Interests', 'e.g., Public Speaking, Guitar, Hackathons'],
-            ] as const).map(([field, label, placeholder]) => (
-              <label
-                key={field}
-                className={`text-xs font-bold text-slate-700 dark:text-slate-200 ${field === 'hobbies' ? 'sm:col-span-2' : ''
-                  }`}
-              >
-                {label}
-                <input
-                  type="text"
-                  required
-                  placeholder={placeholder}
-                  value={profile[field]}
-                  onChange={(event) =>
-                    setProfile((previous) => ({ ...previous, [field]: event.target.value }))
-                  }
-                  className="mt-1.5 min-h-10 w-full rounded-md border border-slate-300 bg-[#FAF9F6] px-3 text-sm font-normal text-[#0F172A] outline-none focus:border-[#B45309] focus:ring-2 focus:ring-[#B45309]/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                />
-              </label>
-            ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setInterviewMode('live_av')}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'live_av'
+                    ? 'border-[#B45309] bg-[#B45309] text-white'
+                    : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                >
+                  <Mic className="h-3.5 w-3.5" /> Live Voice + Camera
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInterviewMode('text_only')}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'text_only'
+                    ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
+                    : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                >
+                  <MessageSquareText className="h-3.5 w-3.5" /> Text Mode
+                </button>
+              </div>
+            </div>
+
+            {/* Compact Read-Only Linked Profile Summary Card */}
+            <div className="rounded-lg border border-slate-200 bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-slate-950">
+              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                    Candidate Name
+                  </span>
+                  <p className="mt-0.5 font-bold text-[#0F172A] dark:text-white">
+                    {linkedDafProfile.aspirantName}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                    Home State / District
+                  </span>
+                  <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                    {displayLocation}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                    Academic Stream
+                  </span>
+                  <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                    {displayStream}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                    Optional Subject
+                  </span>
+                  <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                    {linkedDafProfile.optionalSubject || 'General Studies (Default)'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                <span>
+                  Target: <strong className="text-slate-800 dark:text-slate-200">UPSC {linkedDafProfile.targetAttemptYear}</strong> ·{' '}
+                  Medium: <strong className="text-slate-800 dark:text-slate-200">{linkedDafProfile.examMedium}</strong>
+                  {linkedDafProfile.careerGoalNote ? ` · Goal: ${linkedDafProfile.careerGoalNote}` : ''}
+                </span>
+                {onOpenProfile && (
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    className={`inline-flex items-center gap-1 font-bold hover:underline ${
+                      hasIncompleteDafFields
+                        ? 'text-[#B45309] dark:text-amber-300'
+                        : 'text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <Edit3 className="h-3 w-3" />
+                    <span>{hasIncompleteDafFields ? 'Complete or Edit in Profile' : 'Edit in Profile'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-[#FAF9F6] p-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
             <span>
-              Selected: <strong className="text-[#0F172A] dark:text-white">{activeStage.title}</strong> ({activeStage.turnsCount} interactive turns).
+              Selected: <strong className="text-[#0F172A] dark:text-white">{activeDifficulty.title}</strong> ({activeDifficulty.turnsCount} interactive turns · {interviewMode === 'live_av' ? 'Live Voice + Camera' : 'Text Mode'}).
             </span>
             <button
               type="submit"
-              disabled={busy || (activeStage.requiresAllLevels && !finalBoardUnlocked)}
+              disabled={busy}
               className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#0F172A] px-5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 dark:bg-[#B45309]"
             >
               {busy ? (
@@ -1133,22 +1216,22 @@ Return ONLY valid JSON with shape:
               ) : (
                 <Video className="h-4 w-4 text-amber-300" />
               )}{' '}
-              {isOfficialFinalBoard ? 'Enter Official Final Real Board' : `Start ${activeStage.badge.split('Â·')[0].trim()} Session`}
+              Start {activeDifficulty.title} Interview
             </button>
           </div>
         </form>
       ) : isCompleted && finalReport ? (
         /* POST-INTERVIEW FEEDBACK & ANSWER CORRECTION DOSSIER */
-        <section className="space-y-5 border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900">
+        <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-700">
             <div>
               <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                {activeStage.badge} Â· {activeStage.title} Complete
+                {activeDifficulty.badge} · Complete
               </p>
               <h2 className="font-editorial mt-1 text-xl font-bold text-[#0F172A] dark:text-white">
-                {isOfficialFinalBoard
-                  ? 'Official Dholpur House Final Merit Dossier & Board Certification'
-                  : 'Stage Confidence Scorecard & Answer Improvements'}
+                {isHardBoard
+                  ? 'Dholpur House Merit Dossier & Board Evaluation'
+                  : 'Interview Scorecard & Model Answer Coaching'}
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1156,25 +1239,23 @@ Return ONLY valid JSON with shape:
                 type="button"
                 onClick={() =>
                   speakText(
-                    isOfficialFinalBoard
-                      ? `Congratulations ${profile.aspirantName || 'Candidate'}. You have completed the Official Final UPSC Board simulation with an estimated score of ${finalReport.upscScore275} out of 275. Review the turn-by-turn board remarks and perfected answers below.`
-                      : `You completed ${activeStage.title} with a stage confidence score of ${finalReport.confidencePercent} percent. Review the turn-by-turn corrections and model answers below to sharpen your next stage speech or interview.`,
+                    `Congratulations ${linkedDafProfile.aspirantName}. You completed the ${activeDifficulty.title} UPSC Interview Board with an estimated score of ${finalReport.upscScore275} out of 275 and ${finalReport.confidencePercent} percent overall readiness. Review the turn-by-turn feedback and model responses below.`,
                   )
                 }
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <Volume2 className="h-3.5 w-3.5 text-[#B45309]" /> Speak Summary
               </button>
-              {nextStageAfterCurrent && (
+              {nextDifficultyAfterCurrent && (
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedStageId(nextStageAfterCurrent.id);
+                    setSelectedDifficultyId(nextDifficultyAfterCurrent.id);
                     resetBoardroom();
                   }}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-800"
                 >
-                  Advance to {nextStageAfterCurrent.title}
+                  Try {nextDifficultyAfterCurrent.title} Difficulty
                 </button>
               )}
               <button
@@ -1187,24 +1268,24 @@ Return ONLY valid JSON with shape:
             </div>
           </div>
 
-          {isOfficialFinalBoard && (
+          {isHardBoard && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-950 via-slate-900 to-amber-950 p-4 text-white">
               <div className="flex items-center gap-3">
                 <ShieldCheck className="h-8 w-8 shrink-0 text-amber-300" />
                 <div>
                   <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
-                    BharatIAS OpenDesk Â· 730-Level Graduation Credential
+                    BharatIAS OpenDesk · Dholpur House Stress Simulation
                   </p>
                   <p className="font-editorial text-base font-bold">
-                    Official Final Real Interview Completed â€” {profile.aspirantName || 'Civil Services Aspirant'}
+                    Hard Interview Simulation Completed — {linkedDafProfile.aspirantName}
                   </p>
                   <p className="text-xs text-slate-300">
-                    7-Turn Dholpur House Board Simulation Â· State: {profile.homeState || 'India'} Â· Optional: {profile.optionalSubject || 'General Studies'}
+                    7-Turn Final Board Format · State: {linkedDafProfile.homeState || 'India'} · Optional: {linkedDafProfile.optionalSubject || 'General Studies'}
                   </p>
                 </div>
               </div>
               <span className="rounded border border-amber-400/50 bg-amber-500/20 px-3 py-1 font-mono-code text-xs font-extrabold text-amber-200">
-                FINAL BOARD VERIFIED
+                HARD BOARD COMPLETE
               </span>
             </div>
           )}
@@ -1213,26 +1294,26 @@ Return ONLY valid JSON with shape:
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="flex flex-col justify-between rounded-lg border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
               <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
-                {selectedStageId === 'stage_3' || isOfficialFinalBoard
-                  ? 'Estimated UPSC Board Marks'
-                  : 'Stage & Speaking Readiness'}
+                {selectedDifficultyId === 'easy'
+                  ? 'Communication & Readiness Index'
+                  : 'Estimated UPSC Board Marks'}
               </p>
               <div className="my-2 flex items-baseline gap-2">
                 <span className="font-editorial text-4xl font-extrabold text-[#0F172A] dark:text-white">
-                  {selectedStageId === 'stage_3' || isOfficialFinalBoard
-                    ? finalReport.upscScore275
-                    : `${finalReport.confidencePercent}%`}
+                  {selectedDifficultyId === 'easy'
+                    ? `${finalReport.confidencePercent}%`
+                    : finalReport.upscScore275}
                 </span>
                 <span className="font-mono-code text-sm font-bold text-slate-500 dark:text-slate-400">
-                  {selectedStageId === 'stage_3' || isOfficialFinalBoard ? '/ 275' : 'Confidence Index'}
+                  {selectedDifficultyId === 'easy' ? 'Confidence Index' : '/ 275'}
                 </span>
               </div>
               <p className="text-xs text-slate-700 dark:text-slate-300">
                 {finalReport.confidencePercent >= 78
-                  ? 'Stage & Board-Ready Delivery: Strong structure, calm composure, and clear articulation.'
+                  ? 'Board-Ready Delivery: Strong structure, calm composure, and clear articulation.'
                   : finalReport.confidencePercent >= 60
-                    ? 'Growing Confidence: Good clarity; use 3-point signposting to command the room.'
-                    : 'Foundation Builder: Practice speaking in 3 short, structured points without rushing.'}
+                    ? 'Solid Foundation: Good clarity; use 3-point signposting and concrete institutional anchors.'
+                    : 'Needs Structured Practice: Frame each response in 3 crisp points with constitutional neutrality.'}
               </p>
             </div>
 
@@ -1244,7 +1325,7 @@ Return ONLY valid JSON with shape:
                 ['Clarity & Structure', finalReport.avgClarity],
                 ['Balanced & Neutral Tone', finalReport.avgNeutrality],
                 ['Leadership & Poise', finalReport.avgTemperament],
-                ['Subject & Topic Depth', finalReport.avgDepth],
+                ['DAF & Policy Depth', finalReport.avgDepth],
                 ['Composure Under Q&A', finalReport.avgComposure],
               ].map(([label, val]) => (
                 <div key={String(label)} className="space-y-1">
@@ -1293,7 +1374,7 @@ Return ONLY valid JSON with shape:
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Ideal stage &amp; interview pace is 115â€“145 WPM with minimal filler words (&ldquo;um&rdquo;, &ldquo;basically&rdquo;, &ldquo;like&rdquo;).
+                Ideal board pace is 115–145 WPM with minimal filler words (&ldquo;um&rdquo;, &ldquo;basically&rdquo;, &ldquo;like&rdquo;).
               </p>
             </div>
           </div>
@@ -1301,7 +1382,7 @@ Return ONLY valid JSON with shape:
           {/* Turn-by-turn diagnosis & perfected model rewrites */}
           <div className="space-y-4">
             <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              Turn-by-Turn Coaching &amp; Stage-Ready Model Answers
+              Turn-by-Turn Coaching &amp; Board-Ready Model Answers
             </h3>
             {turns.map((turn, idx) => (
               <article
@@ -1310,12 +1391,12 @@ Return ONLY valid JSON with shape:
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
                   <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
-                    Turn {idx + 1} Â· {turn.questioner}
+                    Turn {idx + 1} · {turn.questioner}
                   </p>
                   <div className="flex flex-wrap gap-2 font-mono-code text-[10px] font-bold text-slate-600 dark:text-slate-300">
                     <span>Clarity {turn.assessment.clarity}/10</span>
-                    <span>Â· Balance {turn.assessment.constitutionalNeutrality}/10</span>
-                    <span>Â· Poise {turn.assessment.administrativeTemperament}/10</span>
+                    <span>· Balance {turn.assessment.constitutionalNeutrality}/10</span>
+                    <span>· Poise {turn.assessment.administrativeTemperament}/10</span>
                   </div>
                 </div>
 
@@ -1323,7 +1404,7 @@ Return ONLY valid JSON with shape:
 
                 <div className="rounded border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                   <p className="font-mono-code text-[9px] font-bold uppercase text-slate-500">
-                    Your Response ({turn.telemetry.wordCount} words Â· {turn.telemetry.wpm} WPM)
+                    Your Response ({turn.telemetry.wordCount} words · {turn.telemetry.wpm} WPM)
                   </p>
                   <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
                     {turn.answer}
@@ -1354,7 +1435,7 @@ Return ONLY valid JSON with shape:
                   <div className="rounded border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/20">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
-                        Perfected Stage &amp; Board Model Response
+                        Perfected Board Model Response
                       </p>
                       <button
                         type="button"
@@ -1374,21 +1455,21 @@ Return ONLY valid JSON with shape:
           </div>
         </section>
       ) : (
-        /* ACTIVE LIVE TECH-STYLE SPLIT-SCREEN BOARDROOM */
+        /* ACTIVE LIVE SPLIT-SCREEN BOARDROOM */
         <section className="overflow-hidden rounded-xl border border-slate-300 bg-slate-950 text-white shadow-lg dark:border-slate-700">
           {/* Top Call Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2.5 text-xs">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-bold text-emerald-400">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                {isOfficialFinalBoard ? 'OFFICIAL FINAL BOARD' : activeStage.badge.toUpperCase()}
+                {activeDifficulty.title.toUpperCase()} BOARD
               </span>
               <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] font-bold text-amber-300">
-                Turn {turns.length + 1} of {activeStage.turnsCount}
+                Turn {turns.length + 1} of {activeDifficulty.turnsCount}
               </span>
-              {profile.homeState && (
+              {linkedDafProfile.homeState && (
                 <span className="hidden rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] text-slate-300 sm:inline">
-                  {profile.homeState} Â· {profile.optionalSubject || 'General'}
+                  {linkedDafProfile.homeState} · {linkedDafProfile.optionalSubject || 'General Studies'}
                 </span>
               )}
             </div>
@@ -1459,22 +1540,16 @@ Return ONLY valid JSON with shape:
                     }`}
                 >
                   <span className="font-editorial text-xl font-extrabold text-amber-300">
-                    {isOfficialFinalBoard
-                      ? 'FINAL'
-                      : selectedStageId === 'stage_3'
-                        ? 'UPSC'
-                        : selectedStageId === 'stage_2'
-                          ? 'PANEL'
-                          : 'STAGE'}
+                    {activeDifficulty.title.toUpperCase()}
                   </span>
                   {aiSpeaking && (
                     <span className="absolute -bottom-2 rounded-full bg-amber-500 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-slate-950">
-                      Speakingâ€¦
+                      Speaking…
                     </span>
                   )}
                 </div>
                 <p className="mt-3 font-mono-code text-[10px] uppercase tracking-wider text-slate-400">
-                  {activeStage.title} Â· Turn {turns.length + 1}/{activeStage.turnsCount}
+                  {activeDifficulty.subtitleTag} · Turn {turns.length + 1}/{activeDifficulty.turnsCount}
                 </p>
               </div>
 
@@ -1483,7 +1558,7 @@ Return ONLY valid JSON with shape:
                 {busy ? (
                   <div className="flex items-center gap-2 text-xs text-amber-300">
                     <LoaderCircle className="h-4 w-4 animate-spin" />
-                    <span>Panelist is reviewing your delivery &amp; framing the next questionâ€¦</span>
+                    <span>Panelist is reviewing your delivery &amp; framing the next question…</span>
                   </div>
                 ) : (
                   <p className="text-sm font-semibold leading-relaxed text-slate-100">{question}</p>
@@ -1495,7 +1570,7 @@ Return ONLY valid JSON with shape:
             <div className="flex flex-col justify-between rounded-lg border border-slate-800 bg-slate-900/70 p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
-                  Speaker Â· {profile.aspirantName || 'Student'}
+                  Candidate · {linkedDafProfile.aspirantName}
                 </span>
                 <div className="flex items-center gap-2">
                   {interviewMode === 'live_av' && cameraAvailable && (
@@ -1534,14 +1609,14 @@ Return ONLY valid JSON with shape:
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center text-xs text-slate-400">
                       <CameraOff className="mb-1 h-5 w-5 text-slate-500" />
-                      <span>Camera off Â· Voice &amp; transcript active</span>
+                      <span>Camera off · Voice &amp; transcript active</span>
                     </div>
                   )}
 
                   {/* Live Mic Level Pill */}
                   <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between rounded bg-slate-950/85 px-2.5 py-1 text-[10px]">
                     <span className="font-mono-code font-bold text-slate-300">
-                      {isListening ? 'MIC LIVE Â· SPEAK NOW' : 'MIC STANDBY'}
+                      {isListening ? 'MIC LIVE · SPEAK NOW' : 'MIC STANDBY'}
                     </span>
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-800">
                       <div
@@ -1566,8 +1641,8 @@ Return ONLY valid JSON with shape:
                   rows={3}
                   placeholder={
                     isListening
-                      ? 'Listening to your voiceâ€¦ speak clearly as you would on stage or before the board.'
-                      : 'Click "Speak Answer" to answer with your voice, or type your response hereâ€¦'
+                      ? 'Listening to your voice… speak clearly as you would before the UPSC board.'
+                      : 'Click "Speak Answer" to answer with your voice, or type your response here…'
                   }
                   className="w-full resize-y rounded-md border border-slate-700 bg-slate-950 p-2.5 text-xs leading-relaxed text-slate-100 outline-none focus:border-amber-400"
                 />
@@ -1615,7 +1690,7 @@ Return ONLY valid JSON with shape:
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[#B45309] px-4 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-40"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    {turns.length === activeStage.turnsCount - 1
+                    {turns.length === activeDifficulty.turnsCount - 1
                       ? 'Finish & View Feedback'
                       : 'Submit Answer'}
                   </button>

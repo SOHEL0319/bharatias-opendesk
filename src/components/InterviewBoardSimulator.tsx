@@ -1,4 +1,4 @@
-﻿import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
@@ -1091,7 +1091,7 @@ Return ONLY valid JSON with shape:
                       <h2 className="font-editorial mt-2.5 text-lg font-extrabold text-[#0F172A] dark:text-white">
                         {diff.title}
                       </h2>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                         {diff.description}
                       </p>
                     </div>
@@ -1121,7 +1121,7 @@ Return ONLY valid JSON with shape:
                 <button
                   type="button"
                   onClick={() => setInterviewMode('live_av')}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'live_av'
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'live_av'
                     ? 'border-[#B45309] bg-[#B45309] text-white'
                     : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                     }`}
@@ -1131,7 +1131,7 @@ Return ONLY valid JSON with shape:
                 <button
                   type="button"
                   onClick={() => setInterviewMode('text_only')}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'text_only'
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'text_only'
                     ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
                     : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                     }`}
@@ -1644,7 +1644,7 @@ Return ONLY valid JSON with shape:
                       ? 'Listening to your voice… speak clearly as you would before the UPSC board.'
                       : 'Click "Speak Answer" to answer with your voice, or type your response here…'
                   }
-                  className="w-full resize-y rounded-md border border-slate-700 bg-slate-950 p-2.5 text-xs leading-relaxed text-slate-100 outline-none focus:border-amber-400"
+                  className="w-full resize-y rounded-md border border-slate-700 bg-slate-950 p-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-amber-400"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1654,7 +1654,7 @@ Return ONLY valid JSON with shape:
                         type="button"
                         onClick={() => (isListening ? stopListening() : startListening())}
                         disabled={busy}
-                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-xs font-bold transition ${isListening
+                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3.5 text-xs font-bold transition ${isListening
                           ? 'animate-pulse bg-rose-600 text-white'
                           : 'border border-amber-500/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
                           }`}
@@ -1672,7 +1672,7 @@ Return ONLY valid JSON with shape:
                     )}
 
                     {speechSupported && (
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-[10px] text-slate-300">
+                      <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-slate-300">
                         <input
                           type="checkbox"
                           checked={autoSendOnPause}
@@ -1687,7 +1687,7 @@ Return ONLY valid JSON with shape:
                   <button
                     type="submit"
                     disabled={busy || !(answer.trim() || interimTranscript.trim())}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[#B45309] px-4 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-40"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md bg-[#B45309] px-4 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-40 sm:w-auto"
                   >
                     <Send className="h-3.5 w-3.5" />
                     {turns.length === activeDifficulty.turnsCount - 1

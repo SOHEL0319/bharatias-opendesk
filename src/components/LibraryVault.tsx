@@ -87,15 +87,15 @@ export function LibraryVault({ bookChecklist, onToggleChapter, darkMode, topicOv
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              <BookMarked className="h-3.5 w-3.5" />
-              100% Free &amp; Open-Access Digital Library Vault
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <BookMarked className="h-3.5 w-3.5 shrink-0" />
+              <span>100% Free Open-Access UPSC Curriculum — Zero Paid Books or Subscriptions Required</span>
             </span>
             <h2 className="font-editorial mt-2 text-2xl font-bold">
               NCERT Foundation (Classes 6–12) + Standard UPSC References
             </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Zero paid books required—every GS paper pairs official NCERTs (`ncert.nic.in` / `ePathshala`), IGNOU eGyanKosh, NIOS, Bare Acts, CCRT, MoEFCC, RBI, and Union Budget archives with module checklists across Levels 1–730.
+            <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Every General Studies paper pairs free official NCERT textbooks (`ncert.nic.in` / `ePathshala`), IGNOU eGyanKosh, NIOS, India Code Bare Acts, CCRT, MoEFCC, RBI, and Union Budget archives directly with your Level 1–730 checklists.
             </p>
           </div>
 

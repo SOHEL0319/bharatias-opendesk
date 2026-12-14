@@ -218,10 +218,10 @@ export function WeeklyMegaTest250({
           <button
             type="button"
             onClick={handleLaunch}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#0F172A] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#1E293B] active:scale-[0.99] dark:bg-[#B45309] dark:hover:bg-amber-700"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-[#1E293B] active:scale-[0.99] sm:w-auto dark:bg-[#B45309] dark:hover:bg-amber-700"
           >
-            <Play className="h-4 w-4 text-amber-400 dark:text-white" />
-            <span>Launch Level {dayNumber} Weekly Mega Challenge (250 Questions • 2 Hours)</span>
+            <Play className="h-4 w-4 shrink-0 text-amber-400 dark:text-white" />
+            <span className="break-words">Launch Level {dayNumber} Weekly Mega Challenge (250 Questions • 2 Hours)</span>
           </button>
         </div>
       </section>

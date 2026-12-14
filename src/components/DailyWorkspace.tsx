@@ -464,6 +464,10 @@ export function DailyWorkspace({
                   {dayData.gsPaper} • {dayData.subject}
                 </span>
               )}
+
+              <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                100% Free Open-Access UPSC Curriculum — Zero Paid Books or Subscriptions Required
+              </span>
             </div>
 
             <h2 className="font-editorial mt-2.5 text-xl font-bold tracking-tight sm:text-2xl">
@@ -725,7 +729,7 @@ export function DailyWorkspace({
                         <Lightbulb className="h-3.5 w-3.5" />
                         <span>Everyday Analogy</span>
                       </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                      <p className="mt-1 break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                         {sn.everydayAnalogy}
                       </p>
                     </div>
@@ -741,7 +745,7 @@ export function DailyWorkspace({
                         <AlertTriangle className="h-3.5 w-3.5" />
                         <span>#1 UPSC Prelims Trap</span>
                       </p>
-                      <p className="mt-1 text-xs font-medium leading-relaxed text-slate-800 dark:text-slate-200">
+                      <p className="mt-1 break-words text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-200">
                         {sn.prelimsTrapNote}
                       </p>
                     </div>
@@ -761,7 +765,7 @@ export function DailyWorkspace({
                           {sn.mainsDimensions.map((dim) => (
                             <li
                               key={dim.dimension}
-                              className={`rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
+                              className={`rounded-lg border px-3 py-2 break-words text-sm leading-relaxed ${
                                 darkMode
                                   ? 'border-slate-800 bg-slate-950 text-slate-200'
                                   : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700'
@@ -804,7 +808,7 @@ export function DailyWorkspace({
                                   [bKey]: !prev[bKey],
                                 }))
                               }
-                              className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11px] leading-snug transition ${
+                              className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left break-words text-sm leading-relaxed transition ${
                                 checked
                                   ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
                                   : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700 hover:border-[#B45309]/50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
@@ -836,7 +840,7 @@ export function DailyWorkspace({
                         {sn.keyTermsGlossary.map((item) => (
                           <div
                             key={item.term}
-                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                            className={`rounded-lg border px-3 py-2 break-words text-sm ${
                               darkMode
                                 ? 'border-slate-800 bg-slate-950'
                                 : 'border-slate-200/80 bg-white'
@@ -902,7 +906,7 @@ export function DailyWorkspace({
                               [subKey]: !prev[subKey],
                             }))
                           }
-                          className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug transition ${
+                          className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left break-words text-sm leading-relaxed transition ${
                             checked
                               ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
                               : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300'
@@ -927,7 +931,7 @@ export function DailyWorkspace({
                       {sn.detailedStudyNote.overviewParagraphs.map((para, pIdx) => (
                         <p
                           key={pIdx}
-                          className="font-editorial text-xs leading-relaxed text-[#0F172A] dark:text-slate-200"
+                          className="font-editorial break-words text-sm leading-relaxed text-[#0F172A] dark:text-slate-200"
                         >
                           {para}
                         </p>
@@ -1005,7 +1009,7 @@ export function DailyWorkspace({
                         <button
                           type="button"
                           onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E293B] dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E293B] dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
                         >
                           <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
                           <span>Open Summary &amp; Short Notes →</span>
@@ -1013,7 +1017,7 @@ export function DailyWorkspace({
                         <button
                           type="button"
                           onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
                           <span>Read Full Textbook</span>

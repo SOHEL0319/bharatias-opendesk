@@ -60,15 +60,6 @@ export function Roadmap730({
   isSchoolFoundationMode,
   onToggleSchoolFoundationMode,
 }: Roadmap730Props) {
-          <EarlyStarterTrackBanner
-            enabled={isSchoolFoundationMode}
-            completedGoldLevels={Object.entries(userState.dayProgress).filter(
-              ([level, progress]) => Number(level) <= 180 && progress.completed,
-            ).length}
-            onToggle={onToggleSchoolFoundationMode}
-          />
-
-          {/* 4 Curriculum Rank Tiers + Master Rank Overview */}
   const [phaseFilter, setPhaseFilter] = useState<number>(1);
   const [search, setSearch] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
@@ -160,8 +151,16 @@ export function Roadmap730({
 
   return (
     <div className="space-y-5">
+      <EarlyStarterTrackBanner
+        enabled={isSchoolFoundationMode}
+        completedGoldLevels={Object.entries(userState.dayProgress).filter(
+          ([level, progress]) => Number(level) <= 180 && progress.completed,
+        ).length}
+        onToggle={onToggleSchoolFoundationMode}
+      />
+
       <section
-        className={`rounded-2xl border p-5 ${
+        className={`rounded-2xl border p-4 sm:p-5 ${
           darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
         }`}
       >
@@ -394,7 +393,7 @@ export function Roadmap730({
             </button>
           </div>
         </div>
-        <p className="mt-2 whitespace-nowrap text-[10px] text-slate-500 dark:text-slate-400">
+        <p className="mt-2 break-words text-xs text-slate-500 dark:text-slate-400">
           Includes progress, reading checklist, and Mains scores.
         </p>
         {backupMsg && (

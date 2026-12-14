@@ -32,8 +32,10 @@ import {
   parseYouTubeVideoId,
   publishPodcast,
   setPodcastActive,
+  StudentDirectoryRecord,
   subscribeToActiveStudents,
   subscribeToAllPodcasts,
+  subscribeToStudentDirectory,
 } from '../services/podcastAndPresenceService';
 import {
   getTopicOverrideKey,
@@ -84,11 +86,17 @@ export function AdminControlModal({
   darkMode = false,
   onOpenDay,
 }: AdminControlModalProps) {
-  const [activeSection, setActiveSection] = useState<'inbox' | 'topics' | 'broadcast'>(
+  const [activeSection, setActiveSection] = useState<'inbox' | 'topics' | 'broadcast' | 'students'>(
     initialTopic ? 'topics' : 'inbox',
   );
   const [podcasts, setPodcasts] = useState<IasPodcast[]>([]);
   const [students, setStudents] = useState<ActiveStudentPresence[]>([]);
+  const [directoryStudents, setDirectoryStudents] = useState<StudentDirectoryRecord[]>([]);
+  const [directoryUsersNotice, setDirectoryUsersNotice] = useState<string | null>(null);
+  const [directoryRefreshFn, setDirectoryRefreshFn] = useState<(() => Promise<void>) | null>(null);
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [directoryTierFilter, setDirectoryTierFilter] = useState<'all' | 'gold' | 'platinum' | 'diamond' | 'heroic' | 'master'>('all');
+  const [directorySort, setDirectorySort] = useState<'level_desc' | 'recent_desc'>('level_desc');
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
   const [tickets, setTickets] = useState<StudentTicket[]>([]);
   const [ticketNotes, setTicketNotes] = useState<Record<string, string>>({});
@@ -145,6 +153,14 @@ export function AdminControlModal({
       setStudents,
       (subscriptionError) => setError(subscriptionError.message),
     );
+    const directorySub = subscribeToStudentDirectory(
+      (snap) => {
+        setDirectoryStudents(snap.students);
+        setDirectoryUsersNotice(snap.usersReadNotice);
+      },
+      (subscriptionError) => setError(subscriptionError.message),
+    );
+    setDirectoryRefreshFn(() => directorySub.refreshUsers);
     const unsubscribeOverrides = subscribeTopicOverrides(
       setTopicOverrides,
       (subscriptionError) => setError(subscriptionError.message),
@@ -156,6 +172,7 @@ export function AdminControlModal({
     return () => {
       unsubscribePodcasts();
       unsubscribeStudents();
+      directorySub.unsubscribe();
       unsubscribeOverrides();
       unsubscribeTickets();
     };
@@ -239,6 +256,32 @@ export function AdminControlModal({
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
+  const filteredDirectoryStudents = useMemo(() => {
+    const q = directorySearch.trim().toLowerCase();
+    const list = directoryStudents.filter((student) => {
+      if (directoryTierFilter !== 'all') {
+        const tierLower = student.rankTier.toLowerCase();
+        if (directoryTierFilter === 'master') {
+          if (!tierLower.includes('master') && student.currentLevel <= 730) return false;
+        } else if (!tierLower.includes(directoryTierFilter)) {
+          return false;
+        }
+      }
+      if (!q) return true;
+      return `${student.displayName} ${student.email} ${student.rollId}`
+        .toLowerCase()
+        .includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (directorySort === 'level_desc') {
+        if (b.currentLevel !== a.currentLevel) return b.currentLevel - a.currentLevel;
+        if (b.completedLevelsCount !== a.completedLevelsCount) {
+          return b.completedLevelsCount - a.completedLevelsCount;
+        }
+      }
+      return b.lastActiveMs - a.lastActiveMs;
+    });
+  }, [directoryStudents, directorySearch, directoryTierFilter, directorySort]);
   const openTicketCount = tickets.filter((ticket) => ticket.status === 'open').length;
   const inProgressTicketCount = tickets.filter((ticket) => ticket.status === 'in_progress').length;
   const solvedTicketCount = tickets.filter((ticket) => ticket.status === 'resolved').length;
@@ -442,7 +485,7 @@ export function AdminControlModal({
   };
 
   const ledgerTabs: Array<{
-    id: 'inbox' | 'topics' | 'broadcast';
+    id: 'inbox' | 'topics' | 'broadcast' | 'students';
     code: string;
     label: string;
     countBadge?: number;
@@ -464,6 +507,12 @@ export function AdminControlModal({
       code: '03',
       label: 'Podcast & Live Presence',
       countBadge: students.length > 0 ? students.length : undefined,
+    },
+    {
+      id: 'students',
+      code: '04',
+      label: 'Student Level & Progress Directory',
+      countBadge: directoryStudents.length > 0 ? directoryStudents.length : undefined,
     },
   ];
 
@@ -590,23 +639,26 @@ export function AdminControlModal({
             </p>
           </button>
 
-          {/* 3. Live Student Roster */}
+          {/* 3. Student Level & Progress Roster */}
           <button
             type="button"
-            onClick={() => setActiveSection('broadcast')}
+            onClick={() => setActiveSection('students')}
             className={`${cardSurface} border-t-2 border-t-emerald-600 p-3.5 text-left transition hover:border-stone-400 sm:p-4 dark:hover:border-emerald-500/60`}
           >
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400">
-              Live Student Roster
+              Student Roster &amp; Levels
             </p>
             <div className="mt-1 flex items-center gap-2">
               <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
               <p className="font-serif text-xl font-bold tabular-nums sm:text-2xl">
-                {students.length} Online
+                {students.length} Online{' '}
+                <span className="text-sm font-normal text-stone-500 dark:text-slate-400">
+                  / {directoryStudents.length} Tracked
+                </span>
               </p>
             </div>
             <p className="mt-1 font-mono-code text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-              90s Heartbeat Telemetry • View Roster
+              Click to View Full Level &amp; Progress Directory
             </p>
           </button>
 
@@ -706,7 +758,245 @@ export function AdminControlModal({
           </div>
         )}
 
-        {activeSection === 'inbox' ? (
+        {activeSection === 'students' ? (
+          <section className={`${cardSurface} space-y-4 p-4 sm:p-6`}>
+            <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
+              <div className="min-w-0">
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-400">
+                  Registered Aspirant Telemetry
+                </p>
+                <h2 className="mt-0.5 font-serif text-lg font-bold">
+                  Student Level &amp; Progress Directory
+                </h2>
+                <p className="mt-1 text-xs text-stone-600 dark:text-slate-400">
+                  Tracks every aspirant across active presence &amp; saved level state with live online status, tier rank, and 730-level completion progress.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 font-mono-code text-xs font-extrabold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  {students.length} Online · {directoryStudents.length} Registered
+                </span>
+                {directoryRefreshFn && (
+                  <button
+                    type="button"
+                    onClick={() => void directoryRefreshFn()}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-stone-300 bg-[#F7F5EF] px-3 py-1.5 text-xs font-bold text-[#111827] hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Refresh</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {directoryUsersNotice && (
+              <p className="rounded-lg border border-amber-300 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                {directoryUsersNotice}
+              </p>
+            )}
+
+            {/* Search, Tier Filter & Sort Controls */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <label className="relative min-w-0 flex-1 lg:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                <input
+                  value={directorySearch}
+                  onChange={(e) => setDirectorySearch(e.target.value)}
+                  placeholder="Search by Name, Email, or Roll ID..."
+                  className={`${inputSurface} min-h-[44px] pl-9 pr-3 text-sm`}
+                />
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'gold', 'platinum', 'diamond', 'heroic', 'master'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setDirectoryTierFilter(tier)}
+                    className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-xs font-bold uppercase transition ${
+                      directoryTierFilter === tier
+                        ? 'border-[#B45309] bg-[#B45309] text-white'
+                        : 'border-stone-300 bg-[#F7F5EF] text-stone-700 hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-300'
+                    }`}
+                  >
+                    {tier === 'all' ? 'All Tiers' : tier}
+                  </button>
+                ))}
+
+                <select
+                  aria-label="Sort student directory"
+                  value={directorySort}
+                  onChange={(e) => setDirectorySort(e.target.value as 'level_desc' | 'recent_desc')}
+                  className={`${inputSurface} min-h-[44px] w-full sm:w-auto`}
+                >
+                  <option value="level_desc">Sort: Highest Level</option>
+                  <option value="recent_desc">Sort: Recently Active</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Mobile Cards (< 768px) */}
+            <div className="space-y-3 md:hidden">
+              {filteredDirectoryStudents.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-stone-300 px-4 py-8 text-center text-xs text-stone-500 dark:border-slate-700 dark:text-slate-400">
+                  No registered students match the active search/tier filter.
+                </p>
+              ) : (
+                filteredDirectoryStudents.map((st) => (
+                  <article
+                    key={st.uid}
+                    className="min-w-0 space-y-2.5 rounded-xl border border-stone-200 bg-[#F7F5EF] p-3.5 dark:border-slate-800 dark:bg-[#0B0F17]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-[#111827] dark:text-white">
+                          {st.displayName}
+                        </p>
+                        <p className="truncate text-xs text-stone-600 dark:text-slate-400">
+                          {st.email || 'Email hidden'}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                          st.isOnline
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-stone-200 text-stone-700 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            st.isOnline ? 'bg-emerald-500' : 'bg-stone-400'
+                          }`}
+                        />
+                        {st.isOnline ? 'Online' : 'Offline'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 font-mono-code text-[11px]">
+                      <span className="rounded border border-stone-300 bg-white px-2 py-0.5 font-bold dark:border-slate-700 dark:bg-[#111726]">
+                        {st.rollId}
+                      </span>
+                      <span className="rounded bg-[#0F172A] px-2 py-0.5 font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                        Level {String(st.currentLevel).padStart(3, '0')} / 730
+                      </span>
+                      <span className="rounded border border-amber-400/50 bg-amber-50 px-2 py-0.5 font-extrabold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                        {st.rankTier}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between font-mono-code text-[11px] font-bold">
+                        <span>Completed: {st.completedLevelsCount} / 730</span>
+                        <span>{st.progressPercent}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
+                        <div
+                          className="h-full rounded-full bg-[#B45309]"
+                          style={{ width: `${st.progressPercent}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <p className="font-mono-code text-[10px] text-stone-500 dark:text-slate-400">
+                      Last Active:{' '}
+                      {st.lastActiveMs > 0
+                        ? new Date(st.lastActiveMs).toLocaleString()
+                        : 'Recorded'}
+                    </p>
+                  </article>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden overflow-x-auto rounded-lg border border-stone-200 md:block dark:border-slate-800">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="bg-[#0F172A] font-mono-code text-[10px] uppercase text-white">
+                    <th className="px-3 py-2.5">Student &amp; Email</th>
+                    <th className="px-3 py-2.5">Roll ID</th>
+                    <th className="px-3 py-2.5">Current Level</th>
+                    <th className="px-3 py-2.5">Tier</th>
+                    <th className="px-3 py-2.5">Completed &amp; Progress</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5">Last Active</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDirectoryStudents.map((st) => (
+                    <tr
+                      key={st.uid}
+                      className="border-b border-stone-200 odd:bg-[#F7F5EF] dark:border-slate-800 dark:odd:bg-[#0B0F17]"
+                    >
+                      <td className="max-w-[220px] px-3 py-2.5">
+                        <p className="truncate font-bold text-[#111827] dark:text-white">
+                          {st.displayName}
+                        </p>
+                        <p className="truncate text-[11px] text-stone-500 dark:text-slate-400">
+                          {st.email || '—'}
+                        </p>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono-code text-[11px] font-semibold">
+                        {st.rollId}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono-code font-bold tabular-nums">
+                        Level {String(st.currentLevel).padStart(3, '0')} / 730
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="inline-block rounded border border-amber-400/50 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                          {st.rankTier}
+                        </span>
+                      </td>
+                      <td className="min-w-[170px] px-3 py-2.5">
+                        <div className="flex items-center justify-between font-mono-code text-[10px] font-bold">
+                          <span>{st.completedLevelsCount}/730</span>
+                          <span>{st.progressPercent}%</span>
+                        </div>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-[#B45309]"
+                            style={{ width: `${st.progressPercent}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                            st.isOnline
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-stone-200 text-stone-700 dark:bg-slate-800 dark:text-slate-400'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              st.isOnline ? 'bg-emerald-500' : 'bg-stone-400'
+                            }`}
+                          />
+                          {st.isOnline ? 'Online' : 'Offline'}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono-code text-[11px] text-stone-600 dark:text-slate-400">
+                        {st.lastActiveMs > 0
+                          ? new Date(st.lastActiveMs).toLocaleString()
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredDirectoryStudents.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-4 py-8 text-center text-xs text-stone-500 dark:text-slate-400"
+                      >
+                        No registered students match the active filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : activeSection === 'inbox' ? (
           <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             {/* Left (8 cols): Filter Strip & Ticket Dossier Cards */}
             <div className="space-y-4 lg:col-span-8">

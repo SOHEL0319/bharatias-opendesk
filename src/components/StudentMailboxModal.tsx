@@ -106,11 +106,11 @@ export function StudentMailboxModal({ studentProfile, pageContext, onClose }: St
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/75 p-0 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5"
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <section role="dialog" aria-modal="true" aria-labelledby="student-mailbox-title" className="my-0 flex min-h-screen w-full max-w-2xl flex-col border border-amber-500/30 bg-zinc-950 text-slate-100 shadow-2xl sm:my-8 sm:min-h-0 sm:rounded-xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="student-mailbox-title" className="my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col overflow-y-auto rounded-xl border border-amber-500/30 bg-zinc-950 text-slate-100 shadow-2xl">
         <header className="flex items-center justify-between border-b border-amber-500/25 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300"><Mail className="h-5 w-5" /></span>
@@ -119,7 +119,7 @@ export function StudentMailboxModal({ studentProfile, pageContext, onClose }: St
               <h1 id="student-mailbox-title" className="font-editorial text-lg font-bold">Report an Issue</h1>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close student mailbox" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-zinc-700 text-zinc-300 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Close student mailbox" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md border border-zinc-700 text-zinc-300 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
         </header>
 
         {submitted ? (
@@ -158,9 +158,9 @@ export function StudentMailboxModal({ studentProfile, pageContext, onClose }: St
             </label>
             {error && <p role="alert" className="border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs leading-relaxed text-rose-200">{error}</p>}
             {queuedNotice && <p role="status" className="border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-xs leading-relaxed text-amber-200">{queuedNotice}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-4">
-              <p className="text-[10px] text-zinc-500">Your name, email, roll ID, and page context are attached for follow-up.</p>
-              <button type="submit" disabled={busy || subject.trim().length === 0 || description.trim().length < 10} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border border-amber-400/60 bg-amber-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45">
+            <div className="flex flex-col gap-3 border-t border-zinc-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-zinc-400">Your name, email, roll ID, and page context are attached for follow-up.</p>
+              <button type="submit" disabled={busy || subject.trim().length === 0 || description.trim().length < 10} className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-md border border-amber-400/60 bg-amber-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">
                 {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                 {busy ? 'Submitting…' : 'Submit report'}
               </button>

@@ -119,7 +119,7 @@ export function StudentMarksCardModal({
 
   return createPortal(
     <div
-      className="marks-card-backdrop fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-[#0F172A]/75 p-0 backdrop-blur-sm sm:p-5"
+      className="marks-card-backdrop fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-[#0F172A]/75 p-3 backdrop-blur-sm sm:p-5"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -128,16 +128,16 @@ export function StudentMarksCardModal({
       <section
         aria-labelledby="marks-card-title"
         aria-modal="true"
-        className="marks-card-modal-panel my-0 flex min-h-screen w-full max-w-[980px] flex-col bg-[#FAF9F6] shadow-2xl sm:my-5 sm:min-h-0 sm:rounded-lg"
+        className="marks-card-modal-panel my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-[980px] flex-col overflow-y-auto rounded-lg bg-[#FAF9F6] shadow-2xl"
         role="dialog"
       >
-        <div className="marks-card-actions sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div className="marks-card-actions sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
           <p className="text-sm font-bold text-[#0F172A]">Official Student Marks Card</p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#0F172A] px-3.5 text-xs font-bold text-white hover:bg-slate-800"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#0F172A] px-3.5 text-xs font-bold text-white hover:bg-slate-800"
             >
               <Printer className="h-4 w-4" />
               Print / Save Official PDF
@@ -146,7 +146,7 @@ export function StudentMarksCardModal({
               type="button"
               onClick={onClose}
               aria-label="Close marks card"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
             >
               <X className="h-4 w-4" />
             </button>

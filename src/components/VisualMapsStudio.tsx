@@ -410,7 +410,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
               <button
                 type="button"
                 onClick={startQuiz}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F172A] text-white dark:bg-[#B45309] text-xs font-semibold hover:opacity-95 transition-opacity"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 sm:w-auto dark:bg-[#B45309]"
               >
                 <Crosshair className="w-3.5 h-3.5" />
                 Pin-Drop Prelims Quiz
@@ -434,7 +434,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                 key={tab.id}
                 type="button"
                 onClick={() => handleSwitchTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
                     : darkMode

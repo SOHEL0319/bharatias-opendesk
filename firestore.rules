@@ -256,15 +256,24 @@ service cloud.firestore {
     }
 
     match /users/{uid}/{collectionName}/{documentId} {
-      allow read: if isOwner(uid)
-        && ((collectionName == 'profile' && documentId == 'main')
-          || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
+      allow read: if isVerifiedAdmin()
+        || (isOwner(uid)
+          && ((collectionName == 'profile' && documentId == 'main')
+            || (collectionName == 'progress' && documentId == 'state')
+            || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']));
       allow create, update: if isOwner(uid) && validUserDocument(collectionName, documentId);
       allow delete: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
           || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
+    }
+
+    match /{path=**}/profile/{documentId} {
+      allow read: if isVerifiedAdmin();
+    }
+
+    match /{path=**}/progress/{documentId} {
+      allow read: if isVerifiedAdmin();
     }
 
     match /active_students/{uid} {

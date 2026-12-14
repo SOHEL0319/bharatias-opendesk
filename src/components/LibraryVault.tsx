@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   CheckSquare,
+  Download,
   ExternalLink,
   FilterX,
   Search,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { LIBRARY_BOOKS, LibraryBookEntry, LibraryLayerCategory } from '../data/libraryBooks';
 import { TopicOverride } from '../services/topicOverrideService';
+import { buildLibraryBookNotesHtml, triggerHtmlDownload } from '../utils/downloadNotes';
 import { sanitizeHttpsUrl } from '../utils/security';
 
 interface LibraryVaultProps {
@@ -130,7 +132,17 @@ export function LibraryVault({
   const [tierFilter, setTierFilter] = useState<LibraryTierId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [readerBook, setReaderBook] = useState<LibraryBookEntry | null>(null);
+  const [downloadToast, setDownloadToast] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
+
+  const handleDownloadBookNotes = (book: LibraryBookEntry) => {
+    const { filename, html } = buildLibraryBookNotesHtml(book);
+    triggerHtmlDownload(filename, html);
+    setDownloadToast(`Saved ${filename}`);
+    window.setTimeout(() => {
+      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
+    }, 3500);
+  };
 
   useEffect(() => {
     if (!readerBook) return;
@@ -574,6 +586,15 @@ export function LibraryVault({
                       <span>Read Free Notes</span>
                     </button>
 
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadBookNotes(book)}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B45309] bg-[#B45309] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                    >
+                      <Download className="h-4 w-4 shrink-0" />
+                      <span>Download Notes</span>
+                    </button>
+
                     {primaryUrl && (
                       <a
                         href={primaryUrl}
@@ -740,8 +761,16 @@ export function LibraryVault({
                   })}
                 </div>
 
-                {/* Official Source Links Footer */}
+                {/* Official Source Links & Download Notes Footer */}
                 <div className="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBookNotes(readerBook)}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B45309] bg-[#B45309] px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Download Notes</span>
+                  </button>
                   {sanitizeHttpsUrl(readerBook.officialUrl) && (
                     <a
                       href={sanitizeHttpsUrl(readerBook.officialUrl)!}
@@ -771,6 +800,16 @@ export function LibraryVault({
           </div>,
           document.body,
         )}
+
+      {downloadToast && (
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-[9999] inline-flex items-center gap-2 rounded-xl border border-emerald-400 bg-[#0F172A] px-4 py-2.5 font-mono-code text-xs font-bold text-emerald-300 shadow-lg"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="max-w-[calc(100vw-5rem)] truncate">{downloadToast}</span>
+        </div>
+      )}
     </div>
   );
 }

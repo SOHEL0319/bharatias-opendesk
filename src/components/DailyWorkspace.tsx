@@ -13,7 +13,6 @@ import {
   Lock,
   Newspaper,
   PlayCircle,
-  Printer,
   Sparkles,
   X,
   Youtube,
@@ -34,6 +33,7 @@ import {
   readJustClearedCelebration,
 } from '../utils/levelGreetings';
 import { getDefaultDayProgress, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
+import { buildLevelUnitNotesHtml, triggerHtmlDownload } from '../utils/downloadNotes';
 import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { SubjectFocusReaderModal } from './SubjectFocusReaderModal';
@@ -219,72 +219,15 @@ export function DailyWorkspace({
     }
   }, [readUnitsStorageKey, readUnits]);
 
-  const escapeHtml = (str: string) =>
-    str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  const [downloadToast, setDownloadToast] = useState<string | null>(null);
 
-  const printUnitNotes = (levelNum: number, unit: RotationSubjectUnit) => {
-    const sn = unit.shortNotes;
-    const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>BharatIAS OpenDesk — Level ${levelNum} ${escapeHtml(unit.subject)} Short Notes</title>
-  <style>
-    body { font-family: Georgia, serif; color: #0f172a; max-width: 780px; margin: 28px auto; padding: 0 20px; line-height: 1.55; }
-    .meta { font-family: monospace; font-size: 12px; color: #b45309; font-weight: bold; text-transform: uppercase; }
-    h1 { font-size: 20px; margin: 6px 0 4px; }
-    .chapter { font-size: 13px; color: #334155; margin-bottom: 16px; }
-    .box { border: 1px solid #cbd5e1; border-left: 4px solid #b45309; background: #faf9f6; padding: 12px 14px; margin: 12px 0; border-radius: 6px; }
-    h2 { font-size: 13px; font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.05em; color: #0f172a; margin: 14px 0 6px; }
-    ul { margin: 6px 0; padding-left: 18px; }
-    li { margin-bottom: 5px; font-size: 13px; }
-    .gloss { font-size: 13px; margin-bottom: 5px; }
-  </style>
-</head>
-<body>
-  <div class="meta">BharatIAS OpenDesk • Level ${levelNum} • ${escapeHtml(unit.subject)} (${escapeHtml(unit.pageRange)})</div>
-  <h1>${escapeHtml(unit.topicFocus)}</h1>
-  <div class="chapter">${escapeHtml(unit.freeBookChapter)} (${escapeHtml(unit.chapterProgressNote)})</div>
-  <h2>Plain-English Summary</h2>
-  <p>${escapeHtml(sn.plainEnglishSummary)}</p>
-  <div class="box"><strong>Everyday Analogy:</strong> ${escapeHtml(sn.everydayAnalogy)}</div>
-  <h2>High-Yield Revision Bullets</h2>
-  <ul>${sn.crispRevisionBullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
-  <div class="box"><strong>#1 UPSC Prelims Trap:</strong> ${escapeHtml(sn.prelimsTrapNote)}</div>
-  <h2>Key Terms Glossary</h2>
-  ${sn.keyTermsGlossary.map((g) => `<div class="gloss"><strong>${escapeHtml(g.term)}:</strong> ${escapeHtml(g.meaning)}</div>`).join('')}
-  ${
-    sn.mainsDimensions && sn.mainsDimensions.length > 0
-      ? `<h2>Mains Analytical Dimensions</h2><ul>${sn.mainsDimensions
-          .map((m) => `<li><strong>${escapeHtml(m.dimension)}:</strong> ${escapeHtml(m.point)}</li>`)
-          .join('')}</ul>`
-      : ''
-  }
-  ${
-    sn.detailedStudyNote
-      ? `<h2>Detailed Academic Study Note</h2>${sn.detailedStudyNote.overviewParagraphs
-          .map((p) => `<p>${escapeHtml(p)}</p>`)
-          .join('')}<div class="box"><strong>Anchors:</strong> ${escapeHtml(
-          sn.detailedStudyNote.statutoryOrEmpiricalAnchors.join(' • ')
-        )}<br/><em>Source: ${escapeHtml(sn.detailedStudyNote.authoritativeCitation)}</em></div>`
-      : ''
-  }
-</body>
-</html>`;
-    const popup = window.open('', '_blank', 'width=860,height=720');
-    if (popup) {
-      popup.document.open();
-      popup.document.write(html);
-      popup.document.close();
-      popup.focus();
-      popup.print();
-    } else {
-      window.print();
-    }
+  const downloadUnitNotes = (levelNum: number, unit: RotationSubjectUnit) => {
+    const { filename, html } = buildLevelUnitNotesHtml(levelNum, unit);
+    triggerHtmlDownload(filename, html);
+    setDownloadToast(`Saved ${filename}`);
+    window.setTimeout(() => {
+      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
+    }, 3500);
   };
 
   const handleExamOpenChange = useCallback(
@@ -1040,7 +983,7 @@ export function DailyWorkspace({
                           [
                             { id: 'summary', label: 'Easy Summary & Short Notes', icon: Sparkles },
                             { id: 'textbook', label: 'Full Textbook Reading', icon: BookOpen },
-                            { id: 'split', label: 'Split / Print Notes', icon: Columns2 },
+                            { id: 'split', label: 'Split View', icon: Columns2 },
                           ] as const
                         ).map((tab) => {
                           const TabIcon = tab.icon;
@@ -1057,7 +1000,7 @@ export function DailyWorkspace({
                                   [unitKey]: tab.id,
                                 }))
                               }
-                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
+                              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
                                 active
                                   ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
                                   : 'text-slate-600 hover:bg-white hover:text-[#0F172A] dark:text-slate-300 dark:hover:bg-slate-800'
@@ -1070,16 +1013,14 @@ export function DailyWorkspace({
                         })}
                       </div>
 
-                      {readerMode === 'split' && (
-                        <button
-                          type="button"
-                          onClick={() => printUnitNotes(dayData.day, unit)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          <span>Print Notes</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => downloadUnitNotes(dayData.day, unit)}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                      >
+                        <Download className="h-3.5 w-3.5 shrink-0" />
+                        <span>Download Notes</span>
+                      </button>
                     </div>
                   </div>
 
@@ -1101,7 +1042,7 @@ export function DailyWorkspace({
                       <button
                         type="button"
                         onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#1E293B] dark:border dark:border-[#B45309]"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#1E293B] dark:border dark:border-[#B45309]"
                       >
                         <Sparkles className="h-3 w-3 shrink-0 text-[#B45309]" />
                         <span>Open Summary &amp; Short Notes →</span>
@@ -1109,18 +1050,18 @@ export function DailyWorkspace({
                       <button
                         type="button"
                         onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-[#FAF9F6] px-2.5 py-1.5 text-[11px] font-bold text-[#0F172A] transition hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-slate-300 bg-[#FAF9F6] px-2.5 py-1.5 text-[11px] font-bold text-[#0F172A] transition hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       >
                         <BookOpen className="h-3 w-3 shrink-0 text-[#B45309]" />
                         <span>Read Full Textbook</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800"
+                        onClick={() => downloadUnitNotes(dayData.day, unit)}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800"
                       >
-                        <BookOpen className="h-3 w-3 shrink-0" />
-                        <span>Free Text</span>
+                        <Download className="h-3 w-3 shrink-0" />
+                        <span>Download Notes</span>
                       </button>
                       <button
                         type="button"
@@ -1137,7 +1078,7 @@ export function DailyWorkspace({
                             youtubeEmbedUrl: unit.youtubeEmbedUrl,
                           })
                         }
-                        className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                        className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45 ${
                           activeVideo?.videoId === unit.youtubeVideoId &&
                           activeVideo?.startSeconds === unit.startSeconds &&
                           activeVideo?.subject === unit.subject
@@ -1659,7 +1600,7 @@ export function DailyWorkspace({
               [sKey]: !prev[sKey],
             }))
           }
-          onPrintNotes={printUnitNotes}
+          onDownloadNotes={downloadUnitNotes}
           onOpenVideo={(unit) =>
             setActiveVideo({
               subject: unit.subject,
@@ -1679,6 +1620,16 @@ export function DailyWorkspace({
           levelId={`day-${dayData.day}`}
           onEditTopicOverride={onEditTopicOverride}
         />
+      )}
+
+      {downloadToast && (
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-[9998] inline-flex items-center gap-2 rounded-xl border border-emerald-400 bg-[#0F172A] px-4 py-2.5 font-mono-code text-xs font-bold text-emerald-300 shadow-lg"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="max-w-[calc(100vw-5rem)] truncate">{downloadToast}</span>
+        </div>
       )}
     </div>
   );

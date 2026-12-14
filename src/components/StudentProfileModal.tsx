@@ -299,7 +299,7 @@ export function StudentProfileModal({
       aria-labelledby="student-dossier-title"
     >
       <div
-        className={`flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${surfaceCard}`}
+        className={`flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${surfaceCard}`}
       >
         {/* Section A — Institutional Dossier Header */}
         <header className="border-b border-amber-500/30 bg-[#0F172A] px-5 py-4 text-white sm:px-6">
@@ -782,15 +782,15 @@ export function StudentProfileModal({
 
         {/* Section E — Action Footer */}
         <footer
-          className={`flex flex-wrap items-center justify-between gap-2.5 border-t px-5 py-3.5 sm:px-6 ${
+          className={`flex flex-col gap-3 border-t px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 ${
             darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-white'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={onOpenMarksCard}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-[#0F172A]'
@@ -803,7 +803,7 @@ export function StudentProfileModal({
             <button
               type="button"
               onClick={handleExportBackup}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-emerald-700'
@@ -814,9 +814,9 @@ export function StudentProfileModal({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             {savedNotice && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center justify-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Cadre profile saved
               </span>
@@ -825,7 +825,7 @@ export function StudentProfileModal({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-slate-800 disabled:opacity-60 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+              className="min-h-[44px] w-full rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-slate-800 disabled:opacity-60 sm:w-auto dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
             >
               {saving ? 'Saving Dossier...' : 'Save Cadre Profile'}
             </button>

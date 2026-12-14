@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   FileUp,
@@ -39,6 +40,7 @@ import {
   saveUserGeminiKey,
 } from '../services/mainsExaminerAgent';
 import { CanonicalLevelRecord } from '../types/curriculum';
+import { triggerHtmlDownload } from '../utils/downloadNotes';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 
 export interface SavedMainsSubmission {
@@ -341,10 +343,42 @@ export function DailyMainsExamDesk({
     [savedSubmissions, dayData.day],
   );
 
+  const [downloadToast, setDownloadToast] = useState<string | null>(null);
+
+  const handleDownloadEvalReport = (report: SavedMainsSubmission) => {
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const filename = `BharatIAS-Level-${String(report.dayNumber).padStart(3, '0')}-Mains-Eval.html`;
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><title>${esc(filename)}</title>
+<style>body{font-family:Georgia,serif;max-width:800px;margin:24px auto;padding:20px;line-height:1.6;color:#0f172a;background:#faf9f6}
+.card{background:#fff;border:1px solid #cbd5e1;border-top:5px solid #0f172a;border-radius:12px;padding:24px}
+.meta{font-family:monospace;font-size:12px;color:#b45309;font-weight:700;text-transform:uppercase}
+.box{border:1px solid #e2e8f0;border-left:4px solid #b45309;background:#faf9f6;padding:12px;margin:12px 0;border-radius:8px}</style></head>
+<body><article class="card">
+<div class="meta">BharatIAS OpenDesk • Level ${report.dayNumber} • ${esc(report.format)} • Score: ${report.evaluation.marksAwarded}/${report.evaluation.maxMarks}</div>
+<h1>UPSC Mains Question &amp; Examiner Evaluation</h1>
+<div class="box"><strong>Question:</strong> ${esc(report.questionPrompt)}</div>
+<p><strong>Examiner Verdict:</strong> ${esc(report.evaluation.examinerVerdict)}</p>
+<p><strong>OCR / Submission Summary:</strong> ${esc(report.evaluation.ocrTranscriptionSummary)}</p>
+<h3>What Went Well</h3><ul>${report.evaluation.whatWentWell.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<h3>Missing Points, Articles &amp; Empirical Data</h3><ul>${report.evaluation.missingPointsArticlesData.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<h3>Model Topper Framework</h3>
+<p><strong>Intro:</strong> ${esc(report.evaluation.modelTopperFramework.intro)}</p>
+<ul>${report.evaluation.modelTopperFramework.bodyPoints.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<p><strong>Way Forward:</strong> ${esc(report.evaluation.modelTopperFramework.wayForward)}</p>
+</article></body></html>`;
+    triggerHtmlDownload(filename, html);
+    setDownloadToast(`Saved ${filename}`);
+    window.setTimeout(() => {
+      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
+    }, 3500);
+  };
+
   return (
     <section
       id="daily-mains-exam-desk"
-      className={`rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-6 ${
+      className={`min-w-0 overflow-x-hidden rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-6 ${
         darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
       }`}
     >
@@ -907,10 +941,20 @@ export function DailyMainsExamDesk({
               </div>
             </div>
 
-            <div className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {activeReport.sheetCount > 0 ? `${activeReport.sheetCount} Sheet(s)` : 'Typed Draft'} ·{' '}
-              {formatMmSs(activeReport.timeTakenSec)} used ·{' '}
-              {activeReport.submittedWithinGrace ? 'Within Timer ✓' : 'Late Scan'}
+            <div className="flex flex-wrap items-center gap-2 font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span>
+                {activeReport.sheetCount > 0 ? `${activeReport.sheetCount} Sheet(s)` : 'Typed Draft'} ·{' '}
+                {formatMmSs(activeReport.timeTakenSec)} used ·{' '}
+                {activeReport.submittedWithinGrace ? 'Within Timer ✓' : 'Late Scan'}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleDownloadEvalReport(activeReport)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 font-sans text-xs font-bold text-white transition hover:bg-amber-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{downloadToast ? 'Saved ✓' : 'Download Notes'}</span>
+              </button>
             </div>
           </div>
 

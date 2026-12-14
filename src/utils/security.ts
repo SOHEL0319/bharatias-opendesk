@@ -61,9 +61,43 @@ export function buildYouTubeEmbedUrl(
   return sanitizeYouTubeEmbedUrl(url.href);
 }
 
-export function buildYouTubeWatchUrl(videoId: unknown): string | null {
+export function buildYouTubeWatchUrl(
+  videoId: unknown,
+  startSeconds?: number,
+): string | null {
   if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID.test(videoId)) return null;
-  return sanitizeHttpsUrl(`https://www.youtube.com/watch?v=${videoId}`);
+  const start =
+    typeof startSeconds === 'number' && Number.isFinite(startSeconds) && startSeconds > 0
+      ? Math.floor(startSeconds)
+      : 0;
+  return sanitizeHttpsUrl(
+    start > 0
+      ? `https://www.youtube.com/watch?v=${videoId}&t=${start}s`
+      : `https://www.youtube.com/watch?v=${videoId}`,
+  );
+}
+
+export function resolveDirectYouTubeWatchUrl(
+  rawYoutubeUrl: unknown,
+  videoId: unknown,
+  startSeconds?: number,
+): string | null {
+  const fromId = buildYouTubeWatchUrl(videoId, startSeconds);
+  const safeRaw = sanitizeHttpsUrl(rawYoutubeUrl);
+  if (!safeRaw) return fromId;
+  try {
+    const parsed = new URL(safeRaw);
+    const start =
+      typeof startSeconds === 'number' && Number.isFinite(startSeconds) && startSeconds > 0
+        ? Math.floor(startSeconds)
+        : 0;
+    if (start > 0 && !parsed.searchParams.has('t') && !parsed.searchParams.has('start')) {
+      parsed.searchParams.set('t', `${start}s`);
+    }
+    return sanitizeHttpsUrl(parsed.href) ?? fromId;
+  } catch {
+    return fromId;
+  }
 }
 
 export function sanitizeAssetUrl(value: unknown): string | null {

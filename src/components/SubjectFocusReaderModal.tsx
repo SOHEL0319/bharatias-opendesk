@@ -22,7 +22,7 @@ import {
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import { matchPyqs } from '../data/pyqMatcher';
 import { SocraticDoubtTutor } from './SocraticDoubtTutor';
-import { sanitizeHttpsUrl } from '../utils/security';
+import { resolveDirectYouTubeWatchUrl, sanitizeHttpsUrl } from '../utils/security';
 
 export interface SubjectFocusReaderModalProps {
   open: boolean;
@@ -39,7 +39,6 @@ export interface SubjectFocusReaderModalProps {
   checkedSubheadings: Record<string, boolean>;
   onToggleSubheading: (subKey: string) => void;
   onDownloadNotes: (dayNumber: number, unit: RotationSubjectUnit) => void;
-  onOpenVideo: (unit: RotationSubjectUnit) => void;
   onClose: () => void;
   isSchoolFoundationMode?: boolean;
   academicStage?: AcademicStage;
@@ -79,7 +78,6 @@ export function SubjectFocusReaderModal({
   checkedSubheadings,
   onToggleSubheading,
   onDownloadNotes,
-  onOpenVideo,
   onClose,
   isSchoolFoundationMode = false,
   academicStage,
@@ -693,17 +691,25 @@ export function SubjectFocusReaderModal({
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenVideo(unit);
-                    onClose();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1E293B] dark:bg-slate-800 dark:hover:bg-slate-700"
-                >
-                  <Youtube className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Watch Concept Video</span>
-                </button>
+                {(() => {
+                  const watchUrl = resolveDirectYouTubeWatchUrl(
+                    unit.youtubeUrl,
+                    unit.youtubeVideoId,
+                    unit.startSeconds,
+                  );
+                  return watchUrl ? (
+                    <a
+                      href={watchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1E293B] dark:bg-slate-800 dark:hover:bg-slate-700"
+                    >
+                      <Youtube className="h-3.5 w-3.5 text-amber-400" />
+                      <span>Watch Concept Video</span>
+                      <ExternalLink className="h-3 w-3 text-slate-300" />
+                    </a>
+                  ) : null;
+                })()}
 
                 <button
                   type="button"

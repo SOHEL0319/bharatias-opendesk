@@ -44,9 +44,9 @@ import { IasPodcast, subscribeToPodcasts } from '../services/podcastAndPresenceS
 import { getTopicOverrideKey, subscribeTopicOverrides, TopicOverride } from '../services/topicOverrideService';
 import {
   buildYouTubeEmbedUrl,
+  resolveDirectYouTubeWatchUrl,
   sanitizeDownloadUrl,
   sanitizeHttpsUrl,
-  sanitizeYouTubeEmbedUrl,
 } from '../utils/security';
 
 interface DailyWorkspaceProps {
@@ -144,7 +144,7 @@ export function DailyWorkspace({
 
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
-  const [showInlineYouTubeFrame, setShowInlineYouTubeFrame] = useState(false);
+  const [viewedVideos, setViewedVideos] = useState<Record<string, boolean>>({});
   const [examActive, setExamActive] = useState(false);
   const [focusReader, setFocusReader] = useState<{
     unitIndex: number;
@@ -237,20 +237,8 @@ export function DailyWorkspace({
     },
     [onExamOpenChange]
   );
-  const [activeVideo, setActiveVideo] = useState<{
-    subject: string;
-    title: string;
-    channel: string;
-    videoId: string;
-    startSeconds: number;
-    endSeconds: number;
-    youtubeUrl: string;
-    youtubeEmbedUrl: string;
-  } | null>(null);
 
   useEffect(() => {
-    setActiveVideo(null);
-    setShowInlineYouTubeFrame(false);
     setUnitReaderModes({});
     setFocusReader(null);
     const saved = readJustClearedCelebration();
@@ -314,8 +302,11 @@ export function DailyWorkspace({
   const completedDaysCount = Object.values(userState.dayProgress).filter((d) => d.completed).length;
   const totalCompletionPercent = ((completedDaysCount / 730) * 100).toFixed(1);
 
-  const directYoutubeUrl = dayData.slots.visualVideoAndMap30m.youtubeUrl;
-  const embedYoutubeUrl = dayData.slots.visualVideoAndMap30m.youtubeEmbedUrl;
+  const slot3YoutubeHref = resolveDirectYouTubeWatchUrl(
+    dayData.slots.visualVideoAndMap30m.youtubeUrl,
+    dayData.slots.visualVideoAndMap30m.youtubeVideoId,
+    dayData.slots.visualVideoAndMap30m.startSeconds,
+  );
 
   const handleDownloadMicroNote = () => {
     const content = `# BharatIAS OpenDesk — Level ${dayData.day} Micro-Note\nTopic: ${dayData.topicTitle}\nGS Paper: ${dayData.gsPaper} | Subject: ${dayData.subject}\nBook: ${dayData.slots.staticBook90m.bookTitle}\n\n## 1-Page Micro-Note\n${microNote}\n`;
@@ -1063,32 +1054,45 @@ export function DailyWorkspace({
                         <Download className="h-3 w-3 shrink-0" />
                         <span>Download Notes</span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={!unit.youtubeVideoId}
-                        onClick={() =>
-                          setActiveVideo({
-                            subject: unit.subject,
-                            title: unit.youtubeTitle,
-                            channel: unit.youtubeChannel,
-                            videoId: unit.youtubeVideoId,
-                            startSeconds: unit.startSeconds,
-                            endSeconds: unit.endSeconds,
-                            youtubeUrl: unit.youtubeUrl,
-                            youtubeEmbedUrl: unit.youtubeEmbedUrl,
-                          })
+                      {(() => {
+                        const unitWatchHref = resolveDirectYouTubeWatchUrl(
+                          unit.youtubeUrl,
+                          unit.youtubeVideoId,
+                          unit.startSeconds,
+                        );
+                        const videoViewedKey = `${dayData.day}-${unit.unitId}`;
+                        const wasViewed = Boolean(viewedVideos[videoViewedKey]);
+                        if (!unitWatchHref) {
+                          return (
+                            <span className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center gap-1 rounded-lg bg-slate-300 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 opacity-60 dark:bg-slate-800 dark:text-slate-400">
+                              <Youtube className="h-3 w-3" />
+                              <span>Video Unavailable</span>
+                            </span>
+                          );
                         }
-                        className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                          activeVideo?.videoId === unit.youtubeVideoId &&
-                          activeVideo?.startSeconds === unit.startSeconds &&
-                          activeVideo?.subject === unit.subject
-                            ? 'bg-emerald-700 hover:bg-emerald-800'
-                            : 'bg-[#0F172A] hover:bg-[#1E293B] dark:bg-slate-700 dark:hover:bg-slate-600'
-                        }`}
-                      >
-                        <Youtube className="h-3 w-3 text-amber-400" />
-                        <span>Watch Concept Video</span>
-                      </button>
+                        return (
+                          <a
+                            href={unitWatchHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              setViewedVideos((prev) => ({
+                                ...prev,
+                                [videoViewedKey]: true,
+                              }))
+                            }
+                            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white transition ${
+                              wasViewed
+                                ? 'bg-emerald-700 hover:bg-emerald-800'
+                                : 'bg-[#0F172A] hover:bg-[#1E293B] dark:bg-slate-700 dark:hover:bg-slate-600'
+                            }`}
+                          >
+                            <Youtube className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                            <span>{wasViewed ? 'Watch Concept Video ✓' : 'Watch Concept Video'}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0 text-slate-300" />
+                          </a>
+                        );
+                      })()}
                     </div>
                     <p className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
                       {unit.youtubeChannel} · {formatVideoTime(unit.startSeconds)}–
@@ -1099,78 +1103,6 @@ export function DailyWorkspace({
               );
             })}
           </div>
-
-          {/* Docked Concept Lecture Viewer */}
-          {activeVideo && (
-            <div className="mt-4 overflow-hidden rounded-xl border border-slate-700 bg-[#0F172A] shadow-md">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md border border-[#B45309] bg-[#B45309]/20 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-amber-300">
-                      DOCKED LECTURE • {activeVideo.subject}
-                    </span>
-                    <span className="text-xs font-semibold text-slate-300">
-                      {activeVideo.channel}
-                    </span>
-                    <span className="rounded-md bg-[#1E293B] px-2 py-0.5 font-mono-code text-[10px] text-amber-300">
-                      {formatVideoTime(activeVideo.startSeconds)}–
-                      {formatVideoTime(activeVideo.endSeconds)}
-                    </span>
-                  </div>
-                  <p className="font-editorial mt-1 truncate text-sm font-bold text-white">
-                    {activeVideo.title}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={sanitizeHttpsUrl(activeVideo.youtubeUrl) ?? undefined}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-800"
-                  >
-                    <Youtube className="h-3.5 w-3.5" />
-                    <span>Open on YouTube</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setActiveVideo(null)}
-                    aria-label="Close inline concept video"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#1E293B] px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>Close</span>
-                  </button>
-                </div>
-              </div>
-              <iframe
-                key={`${activeVideo.videoId}-${activeVideo.startSeconds}-${activeVideo.endSeconds}`}
-                title={activeVideo.title}
-                className="aspect-video w-full bg-black"
-                src={
-                  buildYouTubeEmbedUrl(activeVideo.videoId, {
-                    start: activeVideo.startSeconds,
-                    end: activeVideo.endSeconds,
-                    autoplay: true,
-                  }) ??
-                  sanitizeYouTubeEmbedUrl(activeVideo.youtubeEmbedUrl) ??
-                  undefined
-                }
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                referrerPolicy="strict-origin-when-cross-origin"
-                sandbox="allow-scripts allow-same-origin allow-presentation"
-                allowFullScreen
-              />
-              <div className="flex items-center justify-between bg-[#0F172A] px-4 py-2 text-[11px] text-slate-400">
-                <span>
-                  Creator restriction fallback: click &ldquo;Open on YouTube&rdquo; to play at exact timestamp.
-                </span>
-                <span className="font-mono-code text-slate-500">
-                  VIDEO ID: {activeVideo.videoId} @ {activeVideo.startSeconds}S
-                </span>
-              </div>
-            </div>
-          )}
         </section>
       )}
 
@@ -1416,55 +1348,24 @@ export function DailyWorkspace({
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setShowInlineYouTubeFrame((v) => !v)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
-              >
-                <Youtube className="h-4 w-4" />
-                <span>{showInlineYouTubeFrame ? 'Hide Inline Concept Video' : 'Watch Concept Video'}</span>
-              </button>
-              <a
-                href={sanitizeHttpsUrl(directYoutubeUrl) ?? undefined}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                <span>Open on YouTube</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              {slot3YoutubeHref && (
+                <a
+                  href={slot3YoutubeHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (!progress.slotChecks.slot3) {
+                      onToggleSlot(dayData.day, 'slot3');
+                    }
+                  }}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700 sm:w-auto"
+                >
+                  <Youtube className="h-4 w-4 shrink-0" />
+                  <span>Watch Concept Video</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                </a>
+              )}
             </div>
-
-            {showInlineYouTubeFrame && embedYoutubeUrl && (
-              <div className="mt-3 overflow-hidden rounded-xl border border-slate-700 bg-black">
-                <iframe
-                  key={`${dayData.slots.visualVideoAndMap30m.youtubeVideoId}-${dayData.slots.visualVideoAndMap30m.startSeconds}-${dayData.slots.visualVideoAndMap30m.endSeconds}`}
-                  title={dayData.slots.visualVideoAndMap30m.youtubeTitle}
-                  className="aspect-video w-full"
-                  src={
-                    buildYouTubeEmbedUrl(dayData.slots.visualVideoAndMap30m.youtubeVideoId, {
-                      start: dayData.slots.visualVideoAndMap30m.startSeconds,
-                      end: dayData.slots.visualVideoAndMap30m.endSeconds,
-                      autoplay: true,
-                    }) ??
-                    sanitizeYouTubeEmbedUrl(embedYoutubeUrl) ??
-                    undefined
-                  }
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
-                  allowFullScreen
-                />
-                <div className="flex items-center justify-between bg-slate-900 px-3 py-1.5 text-[11px] text-slate-400">
-                  <span>Embedding restricted by creator? Click &ldquo;Open on YouTube&rdquo; above.</span>
-                  <span className="font-mono text-slate-500">
-                    ID: {dayData.slots.visualVideoAndMap30m.youtubeVideoId} (
-                    {formatVideoTime(dayData.slots.visualVideoAndMap30m.startSeconds)}–
-                    {formatVideoTime(dayData.slots.visualVideoAndMap30m.endSeconds)})
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Interactive Visual Map Task */}
@@ -1601,18 +1502,6 @@ export function DailyWorkspace({
             }))
           }
           onDownloadNotes={downloadUnitNotes}
-          onOpenVideo={(unit) =>
-            setActiveVideo({
-              subject: unit.subject,
-              title: unit.youtubeTitle,
-              channel: unit.youtubeChannel,
-              videoId: unit.youtubeVideoId,
-              startSeconds: unit.startSeconds,
-              endSeconds: unit.endSeconds,
-              youtubeUrl: unit.youtubeUrl,
-              youtubeEmbedUrl: unit.youtubeEmbedUrl,
-            })
-          }
           onClose={() => setFocusReader(null)}
           isSchoolFoundationMode={isSchoolFoundationMode}
           academicStage={academicStage}

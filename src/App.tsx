@@ -164,6 +164,16 @@ export function App() {
 
   // 3. Authenticated Preparation Workspace
   const dayData = getDayCurriculum(state.currentDay);
+  const completedLevelsCount = Object.entries(state.dayProgress).filter(
+    ([dayKey, progress]) =>
+      Number(dayKey) >= 1 && Number(dayKey) <= 730 && Boolean(progress?.completed),
+  ).length;
+  const graduationUnlocked = Boolean(
+    completedLevelsCount >= 730 ||
+      state.unlockedUpToDay > 730 ||
+      state.dayProgress[730]?.completed ||
+      state.unlockedMasterLevel > 0,
+  );
   const currentRank = state.activeMasterLevel
     ? MASTER_RANK_META
     : getRankForLevel(state.currentDay);
@@ -310,7 +320,10 @@ export function App() {
 
         {activeView === 'interview' && (
           <InterviewBoardSimulator
-            unlocked={Boolean(state.dayProgress[730]?.completed || state.unlockedMasterLevel > 0)}
+            unlocked={graduationUnlocked}
+            completedLevelsCount={completedLevelsCount}
+            unlockedUpToDay={state.unlockedUpToDay}
+            isAdmin={isFounderAdmin}
             studentProfile={studentProfile}
             onOpenProfile={() => setShowProfile(true)}
           />

@@ -7,10 +7,12 @@ import {
   CameraOff,
   CheckCircle2,
   Clock,
+  Crown,
   Edit3,
   GraduationCap,
   Landmark,
   LoaderCircle,
+  Lock,
   MessageSquareText,
   Mic,
   MicOff,
@@ -18,6 +20,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Unlock,
   UserCheck,
   Video,
   Volume2,
@@ -57,6 +60,16 @@ interface TurnTelemetry {
   wordCount: number;
   wpm: number;
   fillerCount: number;
+  clarityScore: number;
+  lowClarityCount: number;
+}
+
+interface SpokenWordToken {
+  id: string;
+  text: string;
+  confidence: number;
+  lowClarity: boolean;
+  isFiller: boolean;
 }
 
 interface BoardTurn {
@@ -74,18 +87,19 @@ interface InterviewPayload {
 }
 
 type InterviewMode = 'live_av' | 'text_only';
-type InterviewDifficultyId = 'easy' | 'mid' | 'hard';
+type InterviewDifficultyId = 'easy' | 'mid' | 'hard' | 'graduation';
 
 interface DifficultyConfig {
   id: InterviewDifficultyId;
   badge: string;
-  title: 'Easy' | 'Mid' | 'Hard';
+  title: 'Easy' | 'Mid' | 'Hard' | 'Official Final Graduation Board';
   subtitleTag: string;
   description: string;
   turnsCount: number;
   focusAreas: string;
   personaInstruction: string;
   rubricDirective: string;
+  requiresFull730?: boolean;
 }
 
 const INTERVIEW_DIFFICULTIES: DifficultyConfig[] = [
@@ -131,6 +145,21 @@ const INTERVIEW_DIFFICULTIES: DifficultyConfig[] = [
     rubricDirective:
       'Apply strict UPSC Dholpur House standards: challenge vague answers, verify constitutional precision, and evaluate stress composure rigorously.',
   },
+  {
+    id: 'graduation',
+    badge: 'Official Final Graduation Board · Main UPSC Personality Test',
+    title: 'Official Final Graduation Board',
+    subtitleTag: 'Main UPSC Personality Test · 9 Turns · Level 730 Capstone',
+    description:
+      'The complete Dholpur House Graduation Interview unlocked after clearing all 730 curriculum levels. 9-turn multi-member panel testing constitutional vision, crisis command, and service readiness.',
+    turnsCount: 9,
+    focusAreas: 'Capstone DAF audit, Constitutional jurisprudence, national/global strategy, ethics & service verdict',
+    personaInstruction:
+      'DIFFICULTY = OFFICIAL FINAL GRADUATION BOARD (Main UPSC Personality Test, 9 Turns). You are the full 5-member UPSC Interview Board chaired at Dholpur House evaluating a candidate who has completed the 730-level Civil Services preparation curriculum. Conduct a thorough, dignified, high-stakes 9-turn Personality Test across: (1) DAF home state, district & academic synthesis; (2) foundational Constitutional morality & institutional balance; (3) optional subject policy mastery; (4) macro-economic & fiscal federalism priority; (5) real-world District Magistrate ethics & law-and-order pressure; (6) internal security, digital sovereignty & strategic affairs; (7) welfare delivery & social audit reform; (8) polite rapid counter-argument testing intellectual humility; (9) final closing reflection on lifelong public-service integrity.',
+    rubricDirective:
+      'Evaluate at full Final UPSC Board (275-mark) standard: test Constitutional fidelity, balanced temperament, crisp synthesis, and executive poise across all 9 turns.',
+    requiresFull730: true,
+  },
 ];
 
 function normalizeStateName(raw: string): string {
@@ -160,18 +189,78 @@ function parseInterviewPayload(raw: string): InterviewPayload {
   return JSON.parse(start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned) as InterviewPayload;
 }
 
-function analyzeSpeechTelemetry(answerText: string, durationSec: number): TurnTelemetry {
+const SINGLE_WORD_FILLER_RE = /^(um+|uh+|like|basically|actually)$/i;
+const MULTI_WORD_FILLER_PAIR_RE = /^(you know|sort of|kind of)$/i;
+
+function buildWordTokensFromChunk(
+  chunkText: string,
+  confidence: number,
+  seedPrefix: string,
+): SpokenWordToken[] {
+  const rawWords = chunkText.trim().split(/\s+/).filter(Boolean);
+  const lowClarity = confidence > 0 && confidence < 0.78;
+  return rawWords.map((word, index) => {
+    const normalized = word.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').toLowerCase();
+    const prevNormalized =
+      index > 0
+        ? rawWords[index - 1].replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').toLowerCase()
+        : '';
+    const nextNormalized =
+      index + 1 < rawWords.length
+        ? rawWords[index + 1].replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').toLowerCase()
+        : '';
+    const pairPrev = prevNormalized ? `${prevNormalized} ${normalized}` : '';
+    const pairNext = nextNormalized ? `${normalized} ${nextNormalized}` : '';
+    const isFiller =
+      SINGLE_WORD_FILLER_RE.test(normalized) ||
+      MULTI_WORD_FILLER_PAIR_RE.test(pairPrev) ||
+      MULTI_WORD_FILLER_PAIR_RE.test(pairNext);
+
+    return {
+      id: `${seedPrefix}-${index}`,
+      text: word,
+      confidence,
+      lowClarity,
+      isFiller,
+    };
+  });
+}
+
+function analyzeSpeechTelemetry(
+  answerText: string,
+  durationSec: number,
+  tokens: SpokenWordToken[] = [],
+): TurnTelemetry {
   const clean = answerText.trim();
   const words = clean ? clean.split(/\s+/).filter(Boolean) : [];
   const wordCount = words.length;
   const safeDuration = Math.max(1, durationSec);
   const wpm = wordCount > 0 ? Math.round((wordCount / safeDuration) * 60) : 0;
   const fillerMatches = clean.match(/\b(um+|uh+|like|basically|actually|you know|sort of|kind of)\b/gi);
+  const fillerCount = fillerMatches ? fillerMatches.length : 0;
+  const lowClarityCount = tokens.filter((t) => t.lowClarity).length;
+
+  const confTokens = tokens.filter((t) => t.confidence > 0);
+  let clarityScore = 100;
+  if (confTokens.length > 0) {
+    const avgConf = confTokens.reduce((s, t) => s + t.confidence, 0) / confTokens.length;
+    clarityScore = Math.max(
+      45,
+      Math.min(100, Math.round(avgConf * 100 - Math.min(18, fillerCount * 3))),
+    );
+  } else if (wordCount > 0) {
+    const fillerRatioPenalty = Math.round((fillerCount / wordCount) * 60);
+    const pacePenalty = wpm > 175 ? 8 : wpm > 0 && wpm < 75 ? 6 : 0;
+    clarityScore = Math.max(55, Math.min(98, 96 - fillerRatioPenalty - pacePenalty));
+  }
+
   return {
     durationSec: safeDuration,
     wordCount,
     wpm,
-    fillerCount: fillerMatches ? fillerMatches.length : 0,
+    fillerCount,
+    clarityScore,
+    lowClarityCount,
   };
 }
 
@@ -239,6 +328,48 @@ function buildOfflineDifficultyQuestion(
     return midPrompts[Math.max(0, Math.min(midPrompts.length - 1, turnNumber - 1))];
   }
 
+  if (difficulty === 'graduation') {
+    const graduationPrompts: Array<{ questioner: string; question: string }> = [
+      {
+        questioner: 'UPSC Chairperson · DAF & Identity Synthesis',
+        question: `Welcome to Dholpur House, ${name}. Having completed the full 730-level preparation cycle, reflect on your journey from ${locationLabel} through ${streamWithInst}: what defining administrative insight separates textbook knowledge from public leadership?`,
+      },
+      {
+        questioner: 'Board Member 1 · Constitutional Morality',
+        question: `${followUpCue}when majoritarian public sentiment clashes directly with Fundamental Rights under Articles 14, 19, and 21, how should civil servants uphold Constitutional morality without losing public trust?`,
+      },
+      {
+        questioner: 'Board Member 2 · Optional Subject Mastery',
+        question: `Take one foundational framework from ${optional} and demonstrate how a District Magistrate can apply it to resolve a stubborn inter-departmental delivery failure in ${state}.`,
+      },
+      {
+        questioner: 'Board Member 3 · Fiscal Federalism & Economy',
+        question: `With sub-national debt pressures rising alongside infrastructure ambitions, what practical balance should India strike between fiscal prudence, capex multipliers, and targeted social welfare?`,
+      },
+      {
+        questioner: 'Board Member 4 · High-Stakes DM Dilemma',
+        question: `During a tense communal flare-up in your district, social media rumours trigger a flash crowd near a sensitive site while senior politicians advise against strict curfew. Walk us through your exact statutory steps in the first two hours.`,
+      },
+      {
+        questioner: 'Board Member 1 · Digital Governance & Inclusion',
+        question: `AI and Digital Public Infrastructure are transforming Indian governance rapidly. Where must human administrative discretion remain irreplaceable to protect vulnerable citizens?`,
+      },
+      {
+        questioner: 'Board Member 2 · Strategic & Global Posture',
+        question: `How does India balance strategic autonomy across Indo-Pacific partnerships, Global South leadership, and resilient domestic supply chains in a multipolar decade?`,
+      },
+      {
+        questioner: 'Board Member 3 · Rapid Counter-Argument',
+        question: `A harsh critic remarks that Indian civil servants often prefer procedural safety over measurable citizen outcomes. Defend or critique this view objectively in 45 seconds.`,
+      },
+      {
+        questioner: 'UPSC Chairperson · Capstone Closing Reflection',
+        question: `Finally, ${name}, looking ahead at a 30-year career pursuing ${goal}, what single ethical guardrail will never be negotiable for you even under severe career cost?`,
+      },
+    ];
+    return graduationPrompts[Math.max(0, Math.min(graduationPrompts.length - 1, turnNumber - 1))];
+  }
+
   const hardPrompts: Array<{ questioner: string; question: string }> = [
     {
       questioner: 'Chairperson · DAF Structural Scrutiny',
@@ -293,7 +424,7 @@ function buildOfflineDifficultyAssessment(
     lower,
   );
 
-  const rigorPenalty = difficulty === 'hard' ? 1 : 0;
+  const rigorPenalty = difficulty === 'hard' || difficulty === 'graduation' ? 1 : 0;
   const clarity = Math.min(9, Math.max(4, Math.round(5 + Math.min(words / 22, 2.5) + (hasStructureCue ? 1.5 : 0) - rigorPenalty)));
   const constitutionalNeutrality = Math.min(
     9,
@@ -344,14 +475,33 @@ function buildOfflineDifficultyAssessment(
 
 export interface InterviewBoardSimulatorProps {
   unlocked?: boolean;
+  completedLevelsCount?: number;
+  unlockedUpToDay?: number;
+  isAdmin?: boolean;
   studentProfile?: StudentProfile | null;
   onOpenProfile?: () => void;
 }
 
 export function InterviewBoardSimulator({
+  unlocked = false,
+  completedLevelsCount = 0,
+  unlockedUpToDay = 1,
+  isAdmin = false,
   studentProfile,
   onOpenProfile,
 }: InterviewBoardSimulatorProps) {
+  const progressCount = Math.min(
+    730,
+    Math.max(completedLevelsCount, unlocked || unlockedUpToDay > 730 ? 730 : 0),
+  );
+  const baseGraduationUnlocked = Boolean(
+    unlocked || progressCount >= 730 || unlockedUpToDay > 730,
+  );
+  const [adminPreviewGraduation, setAdminPreviewGraduation] = useState(false);
+  const graduationUnlocked = Boolean(
+    baseGraduationUnlocked || (isAdmin && adminPreviewGraduation),
+  );
+
   const [selectedDifficultyId, setSelectedDifficultyId] = useState<InterviewDifficultyId>('easy');
   const [interviewMode, setInterviewMode] = useState<InterviewMode>('live_av');
   const [firestoreCadreFallback, setFirestoreCadreFallback] = useState<Partial<DafProfile> | null>(null);
@@ -361,6 +511,7 @@ export function InterviewBoardSimulator({
   const [questioner, setQuestioner] = useState('Board Chairperson');
   const [answer, setAnswer] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
+  const [spokenTokens, setSpokenTokens] = useState<SpokenWordToken[]>([]);
   const [turns, setTurns] = useState<BoardTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -458,20 +609,47 @@ export function InterviewBoardSimulator({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
+  const restartTimerRef = useRef<number | null>(null);
   const autoSendTimerRef = useRef<number | null>(null);
+  const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const latestAnswerRef = useRef('');
+  const latestSpokenTokensRef = useRef<SpokenWordToken[]>([]);
   const latestQuestionRef = useRef('');
   const latestQuestionerRef = useRef('Board Chairperson');
   const busyRef = useRef(false);
   const turnSecondsRef = useRef(0);
 
   latestAnswerRef.current = answer;
+  latestSpokenTokensRef.current = spokenTokens;
   latestQuestionRef.current = question;
   latestQuestionerRef.current = questioner;
   busyRef.current = busy;
   turnSecondsRef.current = turnSeconds;
 
+  useEffect(() => {
+    if (selectedDifficultyId === 'graduation' && !graduationUnlocked) {
+      setSelectedDifficultyId('easy');
+    }
+  }, [selectedDifficultyId, graduationUnlocked]);
+
+  useEffect(() => {
+    if (videoRef.current && mediaStreamRef.current && cameraEnabled) {
+      videoRef.current.srcObject = mediaStreamRef.current;
+      videoRef.current.play().catch(() => { });
+    }
+  }, [started, cameraEnabled, interviewMode]);
+
+  useEffect(() => {
+    if (transcriptScrollRef.current) {
+      transcriptScrollRef.current.scrollTop = transcriptScrollRef.current.scrollHeight;
+    }
+  }, [answer, interimTranscript, spokenTokens.length]);
+
   const stopAllHardware = useCallback(() => {
+    if (restartTimerRef.current) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     if (autoSendTimerRef.current) {
       window.clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = null;
@@ -626,6 +804,10 @@ export function InterviewBoardSimulator({
   };
 
   const stopListening = useCallback(() => {
+    if (restartTimerRef.current) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     if (autoSendTimerRef.current) {
       window.clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = null;
@@ -655,6 +837,7 @@ export function InterviewBoardSimulator({
         questioner: latestQuestionerRef.current,
         answer: cleaned,
         durationSec: turnSecondsRef.current,
+        tokens: latestSpokenTokensRef.current,
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -669,14 +852,28 @@ export function InterviewBoardSimulator({
       return;
     }
 
+    if (restartTimerRef.current) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       setAiSpeaking(false);
     }
 
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort?.();
+      } catch {
+        // Ignore previous instance abort
+      }
+    }
+
     const recognition = new SpeechRec();
     recognition.continuous = true;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
     recognition.lang = 'en-IN';
 
     recognition.onstart = () => {
@@ -688,22 +885,40 @@ export function InterviewBoardSimulator({
     recognition.onresult = (event: any) => {
       let finalChunk = '';
       let interimChunk = '';
+      const newTokens: SpokenWordToken[] = [];
+
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const res = event.results[i];
+        const alt = res?.[0];
+        const rawText = typeof alt?.transcript === 'string' ? alt.transcript : '';
         if (res.isFinal) {
-          finalChunk += `${res[0].transcript.trim()} `;
+          const trimmedSeg = rawText.trim();
+          if (trimmedSeg) {
+            finalChunk += `${trimmedSeg} `;
+            const segConfidence = typeof alt?.confidence === 'number' ? alt.confidence : 0;
+            newTokens.push(
+              ...buildWordTokensFromChunk(trimmedSeg, segConfidence, `${Date.now()}-${i}`),
+            );
+          }
         } else {
-          interimChunk += res[0].transcript;
+          interimChunk += rawText;
         }
       }
 
-      if (finalChunk) {
+      if (finalChunk.trim()) {
         setAnswer((prev) => {
           const base = prev.trim();
           const updated = base ? `${base} ${finalChunk.trim()}` : finalChunk.trim();
           latestAnswerRef.current = updated;
           return updated;
         });
+        if (newTokens.length > 0) {
+          setSpokenTokens((prev) => {
+            const nextTokens = [...prev, ...newTokens];
+            latestSpokenTokensRef.current = nextTokens;
+            return nextTokens;
+          });
+        }
       }
       setInterimTranscript(interimChunk);
 
@@ -721,7 +936,7 @@ export function InterviewBoardSimulator({
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (event: any) => {
-      if (event.error === 'not-allowed') {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setStatusNotice('Microphone access was blocked by the browser. Allow mic permission or type your answer.');
         isListeningRef.current = false;
         setIsListening(false);
@@ -731,12 +946,15 @@ export function InterviewBoardSimulator({
     recognition.onend = () => {
       setInterimTranscript('');
       if (isListeningRef.current) {
-        try {
-          recognition.start();
-        } catch {
-          setIsListening(false);
-          isListeningRef.current = false;
-        }
+        restartTimerRef.current = window.setTimeout(() => {
+          if (!isListeningRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+            isListeningRef.current = false;
+          }
+        }, 120);
       } else {
         setIsListening(false);
       }
@@ -755,6 +973,7 @@ export function InterviewBoardSimulator({
     questioner: string;
     answer: string;
     durationSec: number;
+    tokens?: SpokenWordToken[];
   }) => {
     setBusy(true);
     setStatusNotice(null);
@@ -831,7 +1050,11 @@ Return ONLY valid JSON with shape:
 
       setBoardMode('live_ai');
       if (answeredTurn && payload.assessment) {
-        const telemetry = analyzeSpeechTelemetry(answeredTurn.answer, answeredTurn.durationSec);
+        const telemetry = analyzeSpeechTelemetry(
+          answeredTurn.answer,
+          answeredTurn.durationSec,
+          answeredTurn.tokens ?? spokenTokens,
+        );
         setTurns((previous) => [
           ...previous,
           {
@@ -849,6 +1072,8 @@ Return ONLY valid JSON with shape:
         setQuestion(payload.question);
         setAnswer('');
         setInterimTranscript('');
+        setSpokenTokens([]);
+        latestSpokenTokensRef.current = [];
         setTurnSeconds(0);
       } else {
         setQuestion('');
@@ -867,7 +1092,11 @@ Return ONLY valid JSON with shape:
           answeredTurn.question,
           effectiveProfile,
         );
-        const telemetry = analyzeSpeechTelemetry(answeredTurn.answer, answeredTurn.durationSec);
+        const telemetry = analyzeSpeechTelemetry(
+          answeredTurn.answer,
+          answeredTurn.durationSec,
+          answeredTurn.tokens ?? spokenTokens,
+        );
         setTurns((previous) => [
           ...previous,
           {
@@ -891,6 +1120,8 @@ Return ONLY valid JSON with shape:
         setQuestion(nextPrompt.question);
         setAnswer('');
         setInterimTranscript('');
+        setSpokenTokens([]);
+        latestSpokenTokensRef.current = [];
         setTurnSeconds(0);
       } else {
         setQuestion('');
@@ -903,8 +1134,16 @@ Return ONLY valid JSON with shape:
 
   const startInterview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (selectedDifficultyId === 'graduation' && !graduationUnlocked) {
+      setStatusNotice(
+        `Complete all 730 curriculum levels to unlock the Official Final Graduation Board (current progress: ${progressCount} / 730).`,
+      );
+      return;
+    }
     setStarted(true);
     setTurns([]);
+    setSpokenTokens([]);
+    latestSpokenTokensRef.current = [];
     setSessionSeconds(0);
     setTurnSeconds(0);
 
@@ -927,6 +1166,7 @@ Return ONLY valid JSON with shape:
       questioner,
       answer: combined,
       durationSec: turnSeconds,
+      tokens: spokenTokens,
     });
   };
 
@@ -936,6 +1176,8 @@ Return ONLY valid JSON with shape:
     setQuestion('');
     setAnswer('');
     setInterimTranscript('');
+    setSpokenTokens([]);
+    latestSpokenTokensRef.current = [];
     setTurns([]);
     setSessionSeconds(0);
     setTurnSeconds(0);
@@ -988,12 +1230,46 @@ Return ONLY valid JSON with shape:
 
   const isCompleted = started && !question && turns.length > 0;
   const isHardBoard = selectedDifficultyId === 'hard';
+  const isGraduationBoard = selectedDifficultyId === 'graduation';
   const nextDifficultyAfterCurrent =
     selectedDifficultyId === 'easy'
       ? INTERVIEW_DIFFICULTIES[1]
       : selectedDifficultyId === 'mid'
         ? INTERVIEW_DIFFICULTIES[2]
-        : null;
+        : selectedDifficultyId === 'hard' && graduationUnlocked
+          ? INTERVIEW_DIFFICULTIES[3]
+          : null;
+
+  const liveDeliveryMetrics = useMemo(() => {
+    const combinedLive = `${answer} ${interimTranscript}`.trim();
+    const liveTelemetry = analyzeSpeechTelemetry(
+      combinedLive,
+      Math.max(1, turnSeconds),
+      spokenTokens,
+    );
+
+    let coachingHint = 'Click "Speak Answer" or begin speaking for live clarity feedback';
+    if (liveTelemetry.wordCount > 0) {
+      if (liveTelemetry.lowClarityCount > 0) {
+        coachingHint = 'Check amber-underlined words for crisper pronunciation';
+      } else if (liveTelemetry.fillerCount >= 2) {
+        coachingHint = 'Pause briefly instead of filler words ("um", "like", "actually")';
+      } else if (turnSeconds >= 4 && liveTelemetry.wpm > 160) {
+        coachingHint = 'Slow down slightly for crisp articulation (target 120–155 WPM)';
+      } else if (turnSeconds >= 5 && liveTelemetry.wpm > 0 && liveTelemetry.wpm < 95) {
+        coachingHint = 'Speak a little more briskly to sustain boardroom flow';
+      } else {
+        coachingHint = 'Clear pronunciation & steady pace';
+      }
+    } else if (isListening) {
+      coachingHint = 'Mic live — speak naturally at 120–155 WPM';
+    }
+
+    return {
+      ...liveTelemetry,
+      coachingHint,
+    };
+  }, [answer, interimTranscript, turnSeconds, spokenTokens, isListening]);
 
   const displayLocation =
     linkedDafProfile.district && linkedDafProfile.homeState
@@ -1033,69 +1309,145 @@ Return ONLY valid JSON with shape:
             </span>
           </div>
           <h1 className="font-editorial mt-1 text-2xl font-bold text-[#0F172A] dark:text-white">
-            AI Interview Board — Easy, Mid &amp; Hard Tracks
+            AI Interview Board — Practice Tracks &amp; Final Graduation
           </h1>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            Your saved Candidate DAF Profile links automatically from your dossier. Pick Easy, Mid, or Hard difficulty and practice live with voice, camera, or text.
+          <p className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            Your saved Candidate DAF Profile links automatically from your dossier. Practice anytime in Easy, Mid, or Hard, and unlock the 9-turn Official Final Graduation Board after completing all 730 levels.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-          <Award className="h-3.5 w-3.5" /> All 3 Tracks Open
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase ${
+              graduationUnlocked
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'border-amber-300 bg-amber-50 text-[#B45309] dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+            }`}
+          >
+            {graduationUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Award className="h-3.5 w-3.5" />}
+            <span>
+              {graduationUnlocked
+                ? 'Final Graduation Unlocked'
+                : `Practice Tracks Open · Final Board ${progressCount}/730`}
+            </span>
+          </span>
+          {isAdmin && !baseGraduationUnlocked && (
+            <button
+              type="button"
+              onClick={() => setAdminPreviewGraduation((prev) => !prev)}
+              className={`inline-flex min-h-8 items-center gap-1 rounded border px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase transition ${
+                adminPreviewGraduation
+                  ? 'border-emerald-400 bg-emerald-600 text-white'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+              }`}
+            >
+              <ShieldCheck className="h-3 w-3" />
+              <span>{adminPreviewGraduation ? 'Admin Preview: On' : 'Admin Preview Unlock'}</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {!started ? (
-        /* PRE-INTERVIEW 3-DIFFICULTY SELECTOR & LINKED PROFILE CARD */
+        /* PRE-INTERVIEW 4-TRACK SELECTOR & LINKED PROFILE CARD */
         <form
           onSubmit={startInterview}
           className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
         >
-          {/* Step 1: Easy / Mid / Hard Difficulty Selector */}
+          {/* Step 1: Easy / Mid / Hard / Official Final Graduation Board Selector */}
           <div className="space-y-2.5">
-            <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              Step 1 · Select Interview Difficulty
-            </p>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                Step 1 · Select Interview Track
+              </p>
+              <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                730-Level Progress: {progressCount} / 730
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {INTERVIEW_DIFFICULTIES.map((diff) => {
-                const isSelected = diff.id === selectedDifficultyId;
+                const isGradCard = diff.id === 'graduation';
+                const isCardLocked = Boolean(diff.requiresFull730 && !graduationUnlocked);
+                const isSelected = diff.id === selectedDifficultyId && !isCardLocked;
                 const DiffIcon =
                   diff.id === 'easy'
                     ? Sparkles
                     : diff.id === 'mid'
                       ? GraduationCap
-                      : Landmark;
+                      : diff.id === 'hard'
+                        ? Landmark
+                        : Crown;
                 return (
                   <button
                     key={diff.id}
                     type="button"
-                    onClick={() => setSelectedDifficultyId(diff.id)}
-                    className={`flex flex-col justify-between rounded-lg border p-4 text-left transition ${isSelected
-                      ? 'border-[#B45309] bg-amber-50/70 ring-2 ring-[#B45309]/25 dark:border-amber-500 dark:bg-amber-950/30'
-                      : 'border-slate-200 bg-[#FAF9F6] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950'
-                      }`}
+                    disabled={isCardLocked}
+                    onClick={() => {
+                      if (!isCardLocked) {
+                        setSelectedDifficultyId(diff.id);
+                      }
+                    }}
+                    className={`flex min-w-0 flex-col justify-between rounded-lg border p-4 text-left transition ${
+                      isCardLocked
+                        ? 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-85 dark:border-slate-800 dark:bg-slate-950/70'
+                        : isSelected
+                          ? 'border-[#B45309] bg-amber-50/70 ring-2 ring-[#B45309]/25 dark:border-amber-500 dark:bg-amber-950/30'
+                          : isGradCard
+                            ? 'border-emerald-300 bg-emerald-50/40 hover:border-emerald-500 dark:border-emerald-800 dark:bg-emerald-950/20'
+                            : 'border-slate-200 bg-[#FAF9F6] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950'
+                    }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className={`rounded px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${isSelected
-                            ? 'bg-[#B45309] text-white'
-                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                            }`}
+                          className={`rounded px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${
+                            isCardLocked
+                              ? 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                              : isSelected
+                                ? 'bg-[#B45309] text-white'
+                                : isGradCard
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
                         >
                           {diff.subtitleTag}
                         </span>
-                        <DiffIcon
-                          className={`h-4 w-4 ${isSelected ? 'text-[#B45309] dark:text-amber-300' : 'text-slate-400'}`}
-                        />
+                        {isCardLocked ? (
+                          <Lock className="h-4 w-4 shrink-0 text-slate-500" />
+                        ) : (
+                          <DiffIcon
+                            className={`h-4 w-4 shrink-0 ${
+                              isSelected
+                                ? 'text-[#B45309] dark:text-amber-300'
+                                : isGradCard
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-slate-400'
+                            }`}
+                          />
+                        )}
                       </div>
-                      <h2 className="font-editorial mt-2.5 text-lg font-extrabold text-[#0F172A] dark:text-white">
+                      <h2 className="font-editorial mt-2.5 break-words text-lg font-extrabold text-[#0F172A] dark:text-white">
                         {diff.title}
                       </h2>
                       <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                         {diff.description}
                       </p>
+                      {isGradCard && (
+                        <div className="mt-2.5">
+                          {isCardLocked ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                              <Lock className="h-3 w-3 shrink-0" />
+                              Complete All 730 Levels to Unlock · Progress: {progressCount} / 730
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-100 px-2 py-1 font-mono-code text-[10px] font-extrabold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              <Crown className="h-3 w-3 shrink-0" />
+                              Graduation Unlocked
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <p className="mt-3 border-t border-slate-200 pt-2 font-mono-code text-[9px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <p className="mt-3 break-words border-t border-slate-200 pt-2 font-mono-code text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
                       Focus: {diff.focusAreas}
                     </p>
                   </button>
@@ -1229,7 +1581,7 @@ Return ONLY valid JSON with shape:
                 {activeDifficulty.badge} · Complete
               </p>
               <h2 className="font-editorial mt-1 text-xl font-bold text-[#0F172A] dark:text-white">
-                {isHardBoard
+                {isGraduationBoard || isHardBoard
                   ? 'Dholpur House Merit Dossier & Board Evaluation'
                   : 'Interview Scorecard & Model Answer Coaching'}
               </h2>
@@ -1268,24 +1620,34 @@ Return ONLY valid JSON with shape:
             </div>
           </div>
 
-          {isHardBoard && (
+          {(isGraduationBoard || isHardBoard) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-950 via-slate-900 to-amber-950 p-4 text-white">
               <div className="flex items-center gap-3">
-                <ShieldCheck className="h-8 w-8 shrink-0 text-amber-300" />
-                <div>
+                {isGraduationBoard ? (
+                  <Crown className="h-8 w-8 shrink-0 text-amber-300" />
+                ) : (
+                  <ShieldCheck className="h-8 w-8 shrink-0 text-amber-300" />
+                )}
+                <div className="min-w-0">
                   <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
-                    BharatIAS OpenDesk · Dholpur House Stress Simulation
+                    {isGraduationBoard
+                      ? 'BharatIAS OpenDesk · Official 730-Level Graduation Dossier'
+                      : 'BharatIAS OpenDesk · Dholpur House Stress Simulation'}
                   </p>
-                  <p className="font-editorial text-base font-bold">
-                    Hard Interview Simulation Completed — {linkedDafProfile.aspirantName}
+                  <p className="font-editorial text-base font-bold break-words">
+                    {isGraduationBoard
+                      ? `Official Final Graduation Board Completed — ${linkedDafProfile.aspirantName}`
+                      : `Hard Interview Simulation Completed — ${linkedDafProfile.aspirantName}`}
                   </p>
                   <p className="text-xs text-slate-300">
-                    7-Turn Final Board Format · State: {linkedDafProfile.homeState || 'India'} · Optional: {linkedDafProfile.optionalSubject || 'General Studies'}
+                    {isGraduationBoard
+                      ? `9-Turn Main UPSC Personality Test · Est. Board Marks: ${finalReport.upscScore275}/275 · State: ${linkedDafProfile.homeState || 'India'} · Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`
+                      : `7-Turn Final Board Format · State: ${linkedDafProfile.homeState || 'India'} · Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`}
                   </p>
                 </div>
               </div>
               <span className="rounded border border-amber-400/50 bg-amber-500/20 px-3 py-1 font-mono-code text-xs font-extrabold text-amber-200">
-                HARD BOARD COMPLETE
+                {isGraduationBoard ? 'GRADUATION CERTIFIED' : 'HARD BOARD COMPLETE'}
               </span>
             </div>
           )}
@@ -1566,69 +1928,173 @@ Return ONLY valid JSON with shape:
               </div>
             </div>
 
-            {/* RIGHT TILE: STUDENT LIVE FEED & VOICE CONSOLE */}
-            <div className="flex flex-col justify-between rounded-lg border border-slate-800 bg-slate-900/70 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
-                  Candidate · {linkedDafProfile.aspirantName}
-                </span>
-                <div className="flex items-center gap-2">
-                  {interviewMode === 'live_av' && cameraAvailable && (
-                    <button
-                      type="button"
-                      onClick={toggleCameraTrack}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-bold text-slate-200 hover:bg-slate-700"
+            {/* RIGHT TILE: COMPACT TOP PiP CAMERA + LIVE WORD-BY-WORD TRANSCRIPT & CLARITY */}
+            <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-4">
+              {/* Top Header Row with Compact PiP Camera Box */}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-slate-200">
+                      Candidate · {linkedDafProfile.aspirantName}
+                    </span>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] text-slate-300">
+                      Turn Time: {formatClock(turnSeconds)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {interviewMode === 'live_av' && cameraAvailable && (
+                      <button
+                        type="button"
+                        onClick={toggleCameraTrack}
+                        className="inline-flex min-h-8 items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
+                      >
+                        {cameraEnabled ? (
+                          <>
+                            <Camera className="h-3.5 w-3.5 text-emerald-400" /> Cam On
+                          </>
+                        ) : (
+                          <>
+                            <CameraOff className="h-3.5 w-3.5 text-rose-400" /> Cam Off
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                        isListening
+                          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                          : 'border-slate-700 bg-slate-800/80 text-slate-400'
+                      }`}
                     >
-                      {cameraEnabled ? (
-                        <>
-                          <Camera className="h-3 w-3 text-emerald-400" /> Cam On
-                        </>
-                      ) : (
-                        <>
-                          <CameraOff className="h-3 w-3 text-rose-400" /> Cam Off
-                        </>
-                      )}
-                    </button>
-                  )}
-                  <span className="font-mono-code text-[10px] text-slate-400">
-                    Turn Time: {formatClock(turnSeconds)}
+                      <Mic className="h-3 w-3" />
+                      {isListening ? 'MIC LIVE' : 'MIC STANDBY'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Compact Picture-in-Picture (PiP) Webcam Box */}
+                {interviewMode === 'live_av' && (
+                  <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-slate-950 shadow-lg sm:h-24 sm:w-36">
+                    {cameraEnabled && cameraAvailable ? (
+                      <video
+                        ref={videoRef}
+                        muted
+                        playsInline
+                        className="h-full w-full -scale-x-100 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center px-2 text-center text-[10px] text-slate-400">
+                        <CameraOff className="mb-1 h-4 w-4 text-slate-500" />
+                        <span>Cam Off</span>
+                      </div>
+                    )}
+
+                    {/* Sleek Bottom Mic Level Overlay inside PiP Box */}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1.5 bg-slate-950/85 px-2 py-1 text-[9px]">
+                      <span className="font-mono-code font-bold text-slate-300">
+                        {isListening ? 'LIVE' : 'MIC'}
+                      </span>
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className="h-full bg-emerald-400 transition-all duration-75"
+                          style={{ width: `${micLevel}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Live Delivery Metrics Strip & Word-by-Word Pronunciation Feedback */}
+              <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/75 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px] font-bold">
+                    <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-200">
+                      Words: {liveDeliveryMetrics.wordCount}
+                    </span>
+                    <span
+                      className={`rounded border px-2 py-0.5 ${
+                        liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 160
+                          ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
+                          : liveDeliveryMetrics.wpm > 160
+                            ? 'border-amber-700/60 bg-amber-950/50 text-amber-300'
+                            : 'border-slate-700 bg-slate-900 text-slate-300'
+                      }`}
+                    >
+                      Pace: {liveDeliveryMetrics.wpm} WPM
+                    </span>
+                    <span
+                      className={`rounded border px-2 py-0.5 ${
+                        liveDeliveryMetrics.clarityScore >= 85
+                          ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
+                          : 'border-amber-700/60 bg-amber-950/50 text-amber-300'
+                      }`}
+                    >
+                      Clarity: {liveDeliveryMetrics.clarityScore}%
+                    </span>
+                  </div>
+                  <span className="font-mono-code text-[10px] font-semibold text-amber-300">
+                    {liveDeliveryMetrics.coachingHint}
                   </span>
+                </div>
+
+                {/* Live Spoken Transcript Box (Committed + Live Interim Word-by-Word) */}
+                <div
+                  ref={transcriptScrollRef}
+                  aria-live="polite"
+                  className="max-h-28 min-h-[3.5rem] overflow-y-auto rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm leading-relaxed break-words"
+                >
+                  {spokenTokens.length === 0 && !answer.trim() && !interimTranscript.trim() ? (
+                    <span className="text-xs text-slate-500">
+                      Live Spoken Transcript will appear word-by-word here as you speak…
+                    </span>
+                  ) : (
+                    <p className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
+                      {(spokenTokens.length > 0
+                        ? spokenTokens
+                        : buildWordTokensFromChunk(answer, 0, 'manual')
+                      ).map((tok) => {
+                        if (tok.isFiller) {
+                          return (
+                            <span
+                              key={tok.id}
+                              title="Filler word — try pausing silently instead"
+                              className="rounded border border-rose-500/40 bg-rose-500/20 px-1 text-rose-200"
+                            >
+                              {tok.text}
+                            </span>
+                          );
+                        }
+                        if (tok.lowClarity) {
+                          return (
+                            <span
+                              key={tok.id}
+                              title="Check pronunciation / enunciation"
+                              className="rounded-xs border-b-2 border-amber-400 bg-amber-500/15 px-1 text-amber-200"
+                            >
+                              {tok.text}
+                            </span>
+                          );
+                        }
+                        return (
+                          <span key={tok.id} className="text-slate-100">
+                            {tok.text}
+                          </span>
+                        );
+                      })}
+                      {interimTranscript.trim() && (
+                        <span className="rounded bg-amber-500/10 px-1 italic text-amber-300">
+                          {interimTranscript.trim()}
+                          <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-amber-300 align-middle" />
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Webcam Preview / Audio Meter */}
-              {interviewMode === 'live_av' && (
-                <div className="relative my-3 h-36 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
-                  {cameraEnabled && cameraAvailable ? (
-                    <video
-                      ref={videoRef}
-                      muted
-                      playsInline
-                      className="h-full w-full -scale-x-100 object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center text-xs text-slate-400">
-                      <CameraOff className="mb-1 h-5 w-5 text-slate-500" />
-                      <span>Camera off · Voice &amp; transcript active</span>
-                    </div>
-                  )}
-
-                  {/* Live Mic Level Pill */}
-                  <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between rounded bg-slate-950/85 px-2.5 py-1 text-[10px]">
-                    <span className="font-mono-code font-bold text-slate-300">
-                      {isListening ? 'MIC LIVE · SPEAK NOW' : 'MIC STANDBY'}
-                    </span>
-                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-800">
-                      <div
-                        className="h-full bg-emerald-400 transition-all duration-75"
-                        style={{ width: `${micLevel}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Answer Transcript & Controls */}
+              {/* Editable Transcript & Controls */}
               <form onSubmit={submitInterviewAnswer} className="space-y-2.5">
                 <textarea
                   required
@@ -1636,6 +2102,8 @@ Return ONLY valid JSON with shape:
                   onChange={(event) => {
                     setInterimTranscript('');
                     setAnswer(event.target.value);
+                    setSpokenTokens([]);
+                    latestSpokenTokensRef.current = [];
                   }}
                   maxLength={3000}
                   rows={3}

@@ -91,6 +91,13 @@ export function SubjectFocusReaderModal({
   const [fontStep, setFontStep] = useState<FontStep>(1);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
   const [showTutor, setShowTutor] = useState(false);
+  const [notesDownloaded, setNotesDownloaded] = useState(false);
+
+  const handleDownloadClick = () => {
+    onDownloadNotes(dayNumber, unit);
+    setNotesDownloaded(true);
+    window.setTimeout(() => setNotesDownloaded(false), 3000);
+  };
   const [coreConceptOpen, setCoreConceptOpen] = useState(true);
   const scrollPaneRef = useRef<HTMLDivElement | null>(null);
 
@@ -231,7 +238,7 @@ export function SubjectFocusReaderModal({
             </div>
             <button
               type="button"
-              onClick={() => onDownloadNotes(dayNumber, unit)}
+              onClick={handleDownloadClick}
               aria-label="Download notes"
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#B45309] bg-[#B45309] px-2.5 text-white"
             >
@@ -411,11 +418,11 @@ export function SubjectFocusReaderModal({
 
             <button
               type="button"
-              onClick={() => onDownloadNotes(dayNumber, unit)}
+              onClick={handleDownloadClick}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-800"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Download Notes</span>
+              <span>{notesDownloaded ? 'Saved Offline ✓' : 'Download Notes'}</span>
             </button>
 
             <button
@@ -713,7 +720,7 @@ export function SubjectFocusReaderModal({
 
                 <button
                   type="button"
-                  onClick={() => onDownloadNotes(dayNumber, unit)}
+                  onClick={handleDownloadClick}
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
                     darkMode
                       ? 'border-slate-700 bg-slate-950 text-slate-200 hover:border-[#B45309]'
@@ -721,7 +728,7 @@ export function SubjectFocusReaderModal({
                   }`}
                 >
                   <Download className="h-3.5 w-3.5 text-[#B45309]" />
-                  <span>Download Notes</span>
+                  <span>{notesDownloaded ? 'Saved Offline ✓' : 'Download Notes'}</span>
                 </button>
               </div>
             </article>
@@ -1162,11 +1169,11 @@ export function SubjectFocusReaderModal({
 
                   <button
                     type="button"
-                    onClick={() => onDownloadNotes(dayNumber, unit)}
+                    onClick={handleDownloadClick}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-800"
                   >
                     <Download className="h-4 w-4" />
-                    <span>Download Notes</span>
+                    <span>{notesDownloaded ? 'Saved Offline ✓' : 'Download Notes'}</span>
                   </button>
                 </div>
 

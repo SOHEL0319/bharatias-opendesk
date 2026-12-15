@@ -179,11 +179,11 @@ export function App() {
     ([dayKey, progress]) =>
       Number(dayKey) >= 1 && Number(dayKey) <= 730 && Boolean(progress?.completed),
   ).length;
+  const completedMasterLevelsCount = [1, 2, 3, 4, 5].filter((m) =>
+    Boolean(state.masterProgress[m]?.completed),
+  ).length;
   const graduationUnlocked = Boolean(
-    completedLevelsCount >= 730 ||
-      state.unlockedUpToDay > 730 ||
-      state.dayProgress[730]?.completed ||
-      state.unlockedMasterLevel > 0,
+    completedLevelsCount >= 730 && completedMasterLevelsCount >= 5,
   );
   const currentRank = state.activeMasterLevel
     ? MASTER_RANK_META
@@ -333,6 +333,7 @@ export function App() {
           <InterviewBoardSimulator
             unlocked={graduationUnlocked}
             completedLevelsCount={completedLevelsCount}
+            completedMasterLevelsCount={completedMasterLevelsCount}
             unlockedUpToDay={state.unlockedUpToDay}
             isAdmin={isFounderAdmin}
             studentProfile={studentProfile}

@@ -33,6 +33,8 @@ import { getConfiguredApiKeyPool } from '../services/mainsExaminerAgent';
 
 interface DafProfile {
   aspirantName: string;
+  rollId: string;
+  cadreLabel: string;
   homeState: string;
   district: string;
   streamOrClass: string;
@@ -42,6 +44,12 @@ interface DafProfile {
   examMedium: string;
   targetAttemptYear: string;
 }
+
+const CADRE_STAGE_DISPLAY: Record<string, string> = {
+  'class-10-12': 'Class 10–12 (Foundation Cadre)',
+  'ug-early': 'UG Years 1–2 (Core Cadre)',
+  'ug-final': 'UG Final / Graduate (Final Cadre)',
+};
 
 interface BoardAssessment {
   clarity: number;
@@ -92,7 +100,7 @@ type InterviewDifficultyId = 'easy' | 'mid' | 'hard' | 'graduation';
 interface DifficultyConfig {
   id: InterviewDifficultyId;
   badge: string;
-  title: 'Easy' | 'Mid' | 'Hard' | 'Official Final Graduation Board';
+  title: 'Easy' | 'Mid' | 'Hard' | 'Main Official Final Interview Board';
   subtitleTag: string;
   description: string;
   turnsCount: number;
@@ -147,15 +155,15 @@ const INTERVIEW_DIFFICULTIES: DifficultyConfig[] = [
   },
   {
     id: 'graduation',
-    badge: 'Official Final Graduation Board · Main UPSC Personality Test',
-    title: 'Official Final Graduation Board',
-    subtitleTag: 'Main UPSC Personality Test · 9 Turns · Level 730 Capstone',
+    badge: 'Main Official Final Interview Board · Dholpur House',
+    title: 'Main Official Final Interview Board',
+    subtitleTag: 'Main UPSC Personality Test · 9 Turns · Level 730 + Master 1–5',
     description:
-      'The complete Dholpur House Graduation Interview unlocked after clearing all 730 curriculum levels. 9-turn multi-member panel testing constitutional vision, crisis command, and service readiness.',
+      'The complete Dholpur House Final Interview Board unlocked after completing all 730 curriculum levels (Levels 1–730 + Master 1–5). 9-turn multi-member panel testing constitutional vision, crisis command, and service readiness.',
     turnsCount: 9,
     focusAreas: 'Capstone DAF audit, Constitutional jurisprudence, national/global strategy, ethics & service verdict',
     personaInstruction:
-      'DIFFICULTY = OFFICIAL FINAL GRADUATION BOARD (Main UPSC Personality Test, 9 Turns). You are the full 5-member UPSC Interview Board chaired at Dholpur House evaluating a candidate who has completed the 730-level Civil Services preparation curriculum. Conduct a thorough, dignified, high-stakes 9-turn Personality Test across: (1) DAF home state, district & academic synthesis; (2) foundational Constitutional morality & institutional balance; (3) optional subject policy mastery; (4) macro-economic & fiscal federalism priority; (5) real-world District Magistrate ethics & law-and-order pressure; (6) internal security, digital sovereignty & strategic affairs; (7) welfare delivery & social audit reform; (8) polite rapid counter-argument testing intellectual humility; (9) final closing reflection on lifelong public-service integrity.',
+      'DIFFICULTY = MAIN OFFICIAL FINAL INTERVIEW BOARD (Main UPSC Personality Test, 9 Turns). You are the full 5-member UPSC Interview Board chaired at Dholpur House evaluating a candidate who has completed Levels 1–730 and Master 1–5. Conduct a thorough, dignified, high-stakes 9-turn Personality Test across: (1) DAF home state, district & academic synthesis; (2) foundational Constitutional morality & institutional balance; (3) optional subject policy mastery; (4) macro-economic & fiscal federalism priority; (5) real-world District Magistrate ethics & law-and-order pressure; (6) internal security, digital sovereignty & strategic affairs; (7) welfare delivery & social audit reform; (8) polite rapid counter-argument testing intellectual humility; (9) final closing reflection on lifelong public-service integrity.',
     rubricDirective:
       'Evaluate at full Final UPSC Board (275-mark) standard: test Constitutional fidelity, balanced temperament, crisp synthesis, and executive poise across all 9 turns.',
     requiresFull730: true,
@@ -476,6 +484,7 @@ function buildOfflineDifficultyAssessment(
 export interface InterviewBoardSimulatorProps {
   unlocked?: boolean;
   completedLevelsCount?: number;
+  completedMasterLevelsCount?: number;
   unlockedUpToDay?: number;
   isAdmin?: boolean;
   studentProfile?: StudentProfile | null;
@@ -485,6 +494,7 @@ export interface InterviewBoardSimulatorProps {
 export function InterviewBoardSimulator({
   unlocked = false,
   completedLevelsCount = 0,
+  completedMasterLevelsCount = 0,
   unlockedUpToDay = 1,
   isAdmin = false,
   studentProfile,
@@ -494,8 +504,9 @@ export function InterviewBoardSimulator({
     730,
     Math.max(completedLevelsCount, unlocked || unlockedUpToDay > 730 ? 730 : 0),
   );
+  const masterCompletedCount = Math.min(5, Math.max(0, completedMasterLevelsCount));
   const baseGraduationUnlocked = Boolean(
-    unlocked || progressCount >= 730 || unlockedUpToDay > 730,
+    unlocked || (progressCount >= 730 && masterCompletedCount >= 5),
   );
   const [adminPreviewGraduation, setAdminPreviewGraduation] = useState(false);
   const graduationUnlocked = Boolean(
@@ -505,6 +516,8 @@ export function InterviewBoardSimulator({
   const [selectedDifficultyId, setSelectedDifficultyId] = useState<InterviewDifficultyId>('easy');
   const [interviewMode, setInterviewMode] = useState<InterviewMode>('live_av');
   const [firestoreCadreFallback, setFirestoreCadreFallback] = useState<Partial<DafProfile> | null>(null);
+  const [dafInlineOverrides, setDafInlineOverrides] = useState<Partial<DafProfile>>({});
+  const [inlineEditingDaf, setInlineEditingDaf] = useState(false);
 
   const [started, setStarted] = useState(false);
   const [question, setQuestion] = useState('');
@@ -542,6 +555,14 @@ export function InterviewBoardSimulator({
         const data = snap.data();
         setFirestoreCadreFallback({
           aspirantName: typeof data.displayName === 'string' ? data.displayName : '',
+          rollId:
+            (typeof data.aspirantRollId === 'string' && data.aspirantRollId) ||
+            (typeof data.rollId === 'string' && data.rollId) ||
+            '',
+          cadreLabel:
+            typeof data.academicStage === 'string' && data.academicStage in CADRE_STAGE_DISPLAY
+              ? CADRE_STAGE_DISPLAY[data.academicStage]
+              : '',
           homeState: typeof data.homeState === 'string' ? data.homeState : '',
           district: typeof data.district === 'string' ? data.district : '',
           streamOrClass: typeof data.streamOrClass === 'string' ? data.streamOrClass : '',
@@ -575,22 +596,34 @@ export function InterviewBoardSimulator({
       fallbackName;
 
     const rawState =
-      cadre?.homeState?.trim() ||
-      firestoreCadreFallback?.homeState?.trim() ||
-      '';
+      dafInlineOverrides.homeState ??
+      (cadre?.homeState?.trim() ||
+        firestoreCadreFallback?.homeState?.trim() ||
+        '');
+
+    const baseCadreLabel =
+      (cadre?.academicStage && CADRE_STAGE_DISPLAY[cadre.academicStage]) ||
+      firestoreCadreFallback?.cadreLabel ||
+      CADRE_STAGE_DISPLAY['ug-early'];
 
     return {
-      aspirantName: rawName,
+      aspirantName: dafInlineOverrides.aspirantName ?? rawName,
+      rollId:
+        dafInlineOverrides.rollId ??
+        (studentProfile?.aspirantRollId?.trim() ||
+          firestoreCadreFallback?.rollId?.trim() ||
+          'IAS-2026-CADRE'),
+      cadreLabel: dafInlineOverrides.cadreLabel ?? baseCadreLabel,
       homeState: normalizeStateName(rawState),
-      district: cadre?.district?.trim() || firestoreCadreFallback?.district?.trim() || '',
-      streamOrClass: cadre?.streamOrClass?.trim() || firestoreCadreFallback?.streamOrClass?.trim() || '',
-      institutionName: cadre?.institutionName?.trim() || firestoreCadreFallback?.institutionName?.trim() || '',
-      optionalSubject: cadre?.optionalSubject?.trim() || firestoreCadreFallback?.optionalSubject?.trim() || '',
-      careerGoalNote: cadre?.careerGoalNote?.trim() || firestoreCadreFallback?.careerGoalNote?.trim() || '',
-      examMedium: cadre?.examMedium?.trim() || firestoreCadreFallback?.examMedium?.trim() || 'English',
-      targetAttemptYear: cadre?.targetAttemptYear?.trim() || firestoreCadreFallback?.targetAttemptYear?.trim() || '2027',
+      district: dafInlineOverrides.district ?? (cadre?.district?.trim() || firestoreCadreFallback?.district?.trim() || ''),
+      streamOrClass: dafInlineOverrides.streamOrClass ?? (cadre?.streamOrClass?.trim() || firestoreCadreFallback?.streamOrClass?.trim() || ''),
+      institutionName: dafInlineOverrides.institutionName ?? (cadre?.institutionName?.trim() || firestoreCadreFallback?.institutionName?.trim() || ''),
+      optionalSubject: dafInlineOverrides.optionalSubject ?? (cadre?.optionalSubject?.trim() || firestoreCadreFallback?.optionalSubject?.trim() || ''),
+      careerGoalNote: dafInlineOverrides.careerGoalNote ?? (cadre?.careerGoalNote?.trim() || firestoreCadreFallback?.careerGoalNote?.trim() || ''),
+      examMedium: dafInlineOverrides.examMedium ?? (cadre?.examMedium?.trim() || firestoreCadreFallback?.examMedium?.trim() || 'English'),
+      targetAttemptYear: dafInlineOverrides.targetAttemptYear ?? (cadre?.targetAttemptYear?.trim() || firestoreCadreFallback?.targetAttemptYear?.trim() || '2027'),
     };
-  }, [studentProfile, firestoreCadreFallback]);
+  }, [studentProfile, firestoreCadreFallback, dafInlineOverrides]);
 
   const hasIncompleteDafFields =
     !linkedDafProfile.homeState ||
@@ -1312,7 +1345,7 @@ Return ONLY valid JSON with shape:
             AI Interview Board — Practice Tracks &amp; Final Graduation
           </h1>
           <p className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Your saved Candidate DAF Profile links automatically from your dossier. Practice anytime in Easy, Mid, or Hard, and unlock the 9-turn Official Final Graduation Board after completing all 730 levels.
+            Your saved Student Cadre Dossier links automatically. Practice anytime in Easy, Mid, or Hard, and unlock the 9-turn Main Official Final Interview Board after completing Levels 1–730 and Master 1–5.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1326,8 +1359,8 @@ Return ONLY valid JSON with shape:
             {graduationUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Award className="h-3.5 w-3.5" />}
             <span>
               {graduationUnlocked
-                ? 'Final Graduation Unlocked'
-                : `Practice Tracks Open · Final Board ${progressCount}/730`}
+                ? 'Main Final Board Unlocked'
+                : `Practice Open · Final Board ${progressCount}/730 · M${masterCompletedCount}/5`}
             </span>
           </span>
           {isAdmin && !baseGraduationUnlocked && (
@@ -1436,12 +1469,12 @@ Return ONLY valid JSON with shape:
                           {isCardLocked ? (
                             <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                               <Lock className="h-3 w-3 shrink-0" />
-                              Complete All 730 Levels to Unlock · Progress: {progressCount} / 730
+                              Complete Levels 1–730 &amp; Master 1–5 · {progressCount}/730 · M{masterCompletedCount}/5
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-100 px-2 py-1 font-mono-code text-[10px] font-extrabold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                               <Crown className="h-3 w-3 shrink-0" />
-                              Graduation Unlocked
+                              Main Final Board Unlocked
                             </span>
                           )}
                         </div>
@@ -1493,63 +1526,177 @@ Return ONLY valid JSON with shape:
               </div>
             </div>
 
-            {/* Compact Read-Only Linked Profile Summary Card */}
+            {/* Auto-Synced Linked Profile Summary Card + Inline Edit Option */}
             <div className="rounded-lg border border-slate-200 bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-slate-950">
-              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                    Candidate Name
-                  </span>
-                  <p className="mt-0.5 font-bold text-[#0F172A] dark:text-white">
-                    {linkedDafProfile.aspirantName}
-                  </p>
+              {inlineEditingDaf ? (
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                  <label className="block">
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Student / Aspirant Name
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={linkedDafProfile.aspirantName}
+                      onChange={(e) =>
+                        setDafInlineOverrides((prev) => ({ ...prev, aspirantName: e.target.value }))
+                      }
+                      className="mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Stream / Degree
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={linkedDafProfile.streamOrClass}
+                      onChange={(e) =>
+                        setDafInlineOverrides((prev) => ({ ...prev, streamOrClass: e.target.value }))
+                      }
+                      placeholder="e.g., B.Tech / B.A. / Class 12"
+                      className="mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Home State
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={linkedDafProfile.homeState}
+                      onChange={(e) =>
+                        setDafInlineOverrides((prev) => ({ ...prev, homeState: e.target.value }))
+                      }
+                      placeholder="e.g., Andhra Pradesh"
+                      className="mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      City / District
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={linkedDafProfile.district}
+                      onChange={(e) =>
+                        setDafInlineOverrides((prev) => ({ ...prev, district: e.target.value }))
+                      }
+                      placeholder="e.g., Hyderabad"
+                      className="mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Target UPSC Attempt Year
+                    </span>
+                    <select
+                      value={linkedDafProfile.targetAttemptYear}
+                      onChange={(e) =>
+                        setDafInlineOverrides((prev) => ({ ...prev, targetAttemptYear: e.target.value }))
+                      }
+                      className="mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    >
+                      {['2027', '2028', '2029', '2030', '2031', '2032'].map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Optional Subject
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={linkedDafProfile.optionalSubject}
+                      onChange={(e) =>
+                        setDafInlineOverrides((prev) => ({ ...prev, optionalSubject: e.target.value }))
+                      }
+                      placeholder="e.g., PSIR / Sociology / Geography"
+                      className="mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </label>
                 </div>
-                <div>
-                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                    Home State / District
-                  </span>
-                  <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
-                    {displayLocation}
-                  </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Candidate Name · Roll ID
+                    </span>
+                    <p className="mt-0.5 font-bold text-[#0F172A] dark:text-white">
+                      {linkedDafProfile.aspirantName}
+                    </p>
+                    <p className="mt-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:text-amber-300">
+                      {linkedDafProfile.rollId}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Cadre · Stream / Degree
+                    </span>
+                    <p className="mt-0.5 font-bold text-[#0F172A] dark:text-slate-100">
+                      {linkedDafProfile.cadreLabel}
+                    </p>
+                    <p className="mt-0.5 font-semibold text-slate-600 dark:text-slate-300">
+                      {displayStream}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Home State / City
+                    </span>
+                    <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                      {displayLocation}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                      Target Year · Optional
+                    </span>
+                    <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                      UPSC {linkedDafProfile.targetAttemptYear} ·{' '}
+                      {linkedDafProfile.optionalSubject || 'General Studies'}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                    Academic Stream
-                  </span>
-                  <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
-                    {displayStream}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                    Optional Subject
-                  </span>
-                  <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
-                    {linkedDafProfile.optionalSubject || 'General Studies (Default)'}
-                  </p>
-                </div>
-              </div>
+              )}
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
                 <span>
-                  Target: <strong className="text-slate-800 dark:text-slate-200">UPSC {linkedDafProfile.targetAttemptYear}</strong> ·{' '}
+                  Cadre: <strong className="text-slate-800 dark:text-slate-200">{linkedDafProfile.cadreLabel}</strong> ·{' '}
                   Medium: <strong className="text-slate-800 dark:text-slate-200">{linkedDafProfile.examMedium}</strong>
                   {linkedDafProfile.careerGoalNote ? ` · Goal: ${linkedDafProfile.careerGoalNote}` : ''}
                 </span>
-                {onOpenProfile && (
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={onOpenProfile}
-                    className={`inline-flex items-center gap-1 font-bold hover:underline ${
-                      hasIncompleteDafFields
-                        ? 'text-[#B45309] dark:text-amber-300'
-                        : 'text-slate-700 dark:text-slate-300'
-                    }`}
+                    onClick={() => setInlineEditingDaf((prev) => !prev)}
+                    className="inline-flex min-h-8 items-center gap-1 font-bold text-[#B45309] hover:underline dark:text-amber-300"
                   >
                     <Edit3 className="h-3 w-3" />
-                    <span>{hasIncompleteDafFields ? 'Complete or Edit in Profile' : 'Edit in Profile'}</span>
+                    <span>{inlineEditingDaf ? 'Done Inline Edit' : 'Edit Inline'}</span>
                   </button>
-                )}
+                  {onOpenProfile && (
+                    <button
+                      type="button"
+                      onClick={onOpenProfile}
+                      className={`inline-flex min-h-8 items-center gap-1 font-bold hover:underline ${
+                        hasIncompleteDafFields
+                          ? 'text-[#B45309] dark:text-amber-300'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <UserCheck className="h-3 w-3" />
+                      <span>{hasIncompleteDafFields ? 'Save in Cadre Dossier' : 'Open Cadre Dossier'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

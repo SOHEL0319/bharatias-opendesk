@@ -33,6 +33,9 @@ export function triggerHtmlDownload(filename: string, htmlContent: string): void
 const SHARED_NOTE_STYLES = `
   body { font-family: Georgia, 'Times New Roman', serif; color: #0f172a; background: #faf9f6; max-width: 820px; margin: 24px auto; padding: 20px; line-height: 1.65; }
   .sheet { background: #ffffff; border: 1px solid #cbd5e1; border-top: 5px solid #0f172a; border-radius: 12px; padding: 24px; }
+  .mrs-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: #0f172a; color: #ffffff; padding: 12px 16px; border-radius: 8px; border-bottom: 3px solid #b45309; margin-bottom: 16px; font-family: system-ui, -apple-system, sans-serif; }
+  .mrs-brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fcd34d; }
+  .mrs-sub { font-size: 11px; color: #e2e8f0; font-weight: 600; }
   .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #b45309; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
   h1 { font-size: 22px; margin: 8px 0 6px; color: #0f172a; }
   .chapter { font-size: 14px; color: #334155; margin-bottom: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
@@ -85,7 +88,11 @@ export function buildLevelUnitNotesHtml(
 </head>
 <body>
   <article class="sheet">
-    <div class="meta">BharatIAS OpenDesk • Level ${levelNum} • ${escapeHtml(unit.gsPaper)} • ${escapeHtml(unit.subject)} (${escapeHtml(unit.pageRange)})</div>
+    <div class="mrs-header">
+      <span class="mrs-brand">M.R.S. — MINDS REIMAGINING SOCIETY</span>
+      <span class="mrs-sub">BharatIAS OpenDesk • Offline Study Notes</span>
+    </div>
+    <div class="meta">Level ${levelNum} • ${escapeHtml(unit.gsPaper)} • ${escapeHtml(unit.subject)} (${escapeHtml(unit.pageRange)})</div>
     <h1>${escapeHtml(unit.topicFocus)}</h1>
     <div class="chapter">Assigned Reference: <strong>${escapeHtml(unit.freeBookChapter)}</strong> (${escapeHtml(unit.chapterProgressNote)})</div>
 
@@ -130,7 +137,11 @@ export function buildLibraryBookNotesHtml(book: LibraryBookEntry): {
 </head>
 <body>
   <article class="sheet">
-    <div class="meta">BharatIAS Open Library • ${escapeHtml(book.gsPaper)} • ${escapeHtml(book.subject)} • ${escapeHtml(book.levelRange)}</div>
+    <div class="mrs-header">
+      <span class="mrs-brand">M.R.S. — MINDS REIMAGINING SOCIETY</span>
+      <span class="mrs-sub">BharatIAS Open Library • Offline Chapter Notes</span>
+    </div>
+    <div class="meta">${escapeHtml(book.gsPaper)} • ${escapeHtml(book.subject)} • ${escapeHtml(book.levelRange)}</div>
     <h1>${escapeHtml(book.bookTitle)}</h1>
     <div class="chapter">${escapeHtml(book.editionAndAuthor)}</div>
 

@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
@@ -14,9 +15,11 @@ import {
   Landmark,
   LoaderCircle,
   Lock,
+  Maximize2,
   MessageSquareText,
   Mic,
   MicOff,
+  Minimize2,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -609,6 +612,7 @@ export function InterviewBoardSimulator({
   const [micLevel, setMicLevel] = useState(0);
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [turnSeconds, setTurnSeconds] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentReportId, setCurrentReportId] = useState(() => `interview_${Date.now()}`);
   const [reportSaveStatus, setReportSaveStatus] = useState<
     'idle' | 'saving' | 'saved_cloud' | 'saved_local'
@@ -814,6 +818,58 @@ export function InterviewBoardSimulator({
       stopAllHardware();
     };
   }, [stopAllHardware]);
+
+  // Lock background page scroll while full-screen session or scorecard overlay is open
+  useEffect(() => {
+    if (!started || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [started]);
+
+  // Keep Full Screen toggle synced with browser fullscreen state (graceful fallback on iOS Safari)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncFullscreen = () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const fsElement = document.fullscreenElement || (document as any).webkitFullscreenElement;
+      setIsFullscreen(Boolean(fsElement));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
+
+  const toggleBrowserFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const docAny = document as any;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const rootAny = document.documentElement as any;
+      const fsElement = document.fullscreenElement || docAny.webkitFullscreenElement;
+      if (fsElement) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (docAny.webkitExitFullscreen) {
+          docAny.webkitExitFullscreen();
+        }
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      } else if (rootAny.webkitRequestFullscreen) {
+        rootAny.webkitRequestFullscreen();
+      } else {
+        setStatusNotice('Fullscreen mode is handled natively by your mobile browser — scroll inside this board overlay.');
+      }
+    } catch {
+      setStatusNotice('Browser prevented fullscreen expansion; active overlay remains pinned full-viewport.');
+    }
+  }, []);
 
   // Session & turn clocks
   useEffect(() => {
@@ -1383,6 +1439,19 @@ Return ONLY valid JSON with shape:
 
   const resetBoardroom = () => {
     stopAllHardware();
+    if (typeof document !== 'undefined') {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const docAny = document as any;
+        if (document.fullscreenElement && document.exitFullscreen) {
+          void document.exitFullscreen().catch(() => {});
+        } else if (docAny.webkitFullscreenElement && docAny.webkitExitFullscreen) {
+          docAny.webkitExitFullscreen();
+        }
+      } catch {
+        // Ignore fullscreen exit errors on mobile browsers
+      }
+    }
     setStarted(false);
     setQuestion('');
     setAnswer('');
@@ -2162,713 +2231,773 @@ Return ONLY valid JSON:
             </button>
           </div>
         </form>
-      ) : isCompleted && finalReport ? (
-        /* POST-INTERVIEW FEEDBACK & ANSWER CORRECTION DOSSIER */
-        <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-700">
-            <div>
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                {activeDifficulty.badge} · Complete
-              </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold text-[#0F172A] dark:text-white">
-                {isGraduationBoard || isHardBoard
-                  ? 'Dholpur House Merit Dossier & Board Evaluation'
-                  : 'Interview Scorecard & Model Answer Coaching'}
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {reportSaveStatus === 'saved_cloud' && (
-                <span className="inline-flex min-h-9 items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Saved to Cloud Dossier
-                </span>
-              )}
-              {reportSaveStatus === 'saved_local' && (
-                <span className="inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Saved Offline
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleDownloadCoachingReport}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#0F172A] bg-[#0F172A] px-3 text-xs font-bold text-white hover:bg-slate-800 dark:border-amber-500/60 dark:bg-slate-800 dark:hover:bg-slate-700"
-              >
-                <Download className="h-3.5 w-3.5 text-amber-300" /> Download Coaching Report (.html)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  speakText(
-                    `Congratulations ${linkedDafProfile.aspirantName}. You completed the ${activeDifficulty.title} UPSC Interview Board with an overall rating of ${finalReport.overallScore100} out of 100, or ${finalReport.upscScale10} on the 10-point UPSC scale. Review the 4-pillar scorecard, pronunciation clinic, and turn-by-turn model answers below.`,
-                  )
-                }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <Volume2 className="h-3.5 w-3.5 text-[#B45309]" /> Speak Summary
-              </button>
-              {nextDifficultyAfterCurrent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedDifficultyId(nextDifficultyAfterCurrent.id);
-                    resetBoardroom();
-                  }}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-800"
-                >
-                  Try {nextDifficultyAfterCurrent.title} Difficulty
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={resetBoardroom}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[#B45309] px-3.5 text-xs font-bold text-white hover:bg-amber-700"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> New Session
-              </button>
-            </div>
-          </div>
+      ) : null}
 
-          {(isGraduationBoard || isHardBoard) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-950 via-slate-900 to-amber-950 p-4 text-white">
-              <div className="flex items-center gap-3">
-                {isGraduationBoard ? (
-                  <Crown className="h-8 w-8 shrink-0 text-amber-300" />
-                ) : (
-                  <ShieldCheck className="h-8 w-8 shrink-0 text-amber-300" />
-                )}
-                <div className="min-w-0">
-                  <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
-                    {isGraduationBoard
-                      ? 'BharatIAS OpenDesk · Official 730-Level Graduation Dossier'
-                      : 'BharatIAS OpenDesk · Dholpur House Stress Simulation'}
-                  </p>
-                  <p className="font-editorial text-base font-bold break-words">
-                    {isGraduationBoard
-                      ? `Official Final Graduation Board Completed — ${linkedDafProfile.aspirantName}`
-                      : `Hard Interview Simulation Completed — ${linkedDafProfile.aspirantName}`}
-                  </p>
-                  <p className="text-xs text-slate-300">
-                    {isGraduationBoard
-                      ? `9-Turn Main UPSC Personality Test · Est. Board Marks: ${finalReport.upscScore275}/275 · State: ${linkedDafProfile.homeState || 'India'} · Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`
-                      : `7-Turn Final Board Format · State: ${linkedDafProfile.homeState || 'India'} · Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`}
-                  </p>
-                </div>
-              </div>
-              <span className="rounded border border-amber-400/50 bg-amber-500/20 px-3 py-1 font-mono-code text-xs font-extrabold text-amber-200">
-                {isGraduationBoard ? 'GRADUATION CERTIFIED' : 'HARD BOARD COMPLETE'}
-              </span>
-            </div>
-          )}
-
-          {/* Overall Board Rating & 4 Scored Pillars Overview */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="flex flex-col justify-between rounded-lg border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
-                  Overall Board Rating
-                </p>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${
-                    finalReport.passed
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
-                  }`}
-                >
-                  {finalReport.passed ? 'Passed · Board-Ready (≥65%)' : 'Needs Work (<65%)'}
-                </span>
-              </div>
-              <div className="my-2 flex flex-wrap items-baseline gap-3">
-                <div>
-                  <span className="font-editorial text-4xl font-extrabold text-[#0F172A] dark:text-white">
-                    {finalReport.overallScore100}
-                  </span>
-                  <span className="ml-1 font-mono-code text-sm font-bold text-slate-500 dark:text-slate-400">
-                    / 100
-                  </span>
-                </div>
-                <div className="rounded border border-amber-300/80 bg-white/80 px-2.5 py-1 font-mono-code text-xs font-bold text-[#0F172A] dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200">
-                  {finalReport.upscScale10}/10 UPSC Scale · Est. {finalReport.upscScore275}/275
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                {finalReport.executiveSummary}
-              </p>
-            </div>
-
-            <div className="space-y-2.5 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
-              <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                4 Scored UPSC Pillars (/25 Each)
-              </p>
-              {[
-                ['1. Content Depth & Admin Balance', finalReport.pillars.contentDepth],
-                ['2. Pronunciation & Speech Clarity', finalReport.pillars.pronunciationClarity],
-                ['3. Confidence, Composure & Structure', finalReport.pillars.confidenceStructure],
-                ['4. DAF & Current Affairs Alignment', finalReport.pillars.dafAlignment],
-              ].map(([label, val]) => (
-                <div key={String(label)} className="space-y-1">
-                  <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    <span>{label}</span>
-                    <span className="font-mono-code">{val}/25</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-[#B45309]"
-                      style={{ width: `${Math.min(100, (Number(val) / 25) * 100)}%` }}
+      {started &&
+        (() => {
+          const overlayNode = (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="UPSC Interview Session Overlay"
+              className="fixed inset-0 z-50 h-[100dvh] w-screen overflow-y-auto overscroll-contain bg-[#070b14] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-slate-100"
+            >
+              {/* Sticky Top Session Bar */}
+              <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#070b14]/95 px-3 py-2 text-xs backdrop-blur-sm sm:px-6 sm:py-2.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+                  <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-bold text-emerald-400">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isCompleted ? 'bg-emerald-400' : 'animate-pulse bg-emerald-400'
+                      }`}
                     />
-                  </div>
+                    {activeDifficulty.title.toUpperCase()} BOARD
+                  </span>
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] font-bold text-amber-300">
+                    {isCompleted
+                      ? `Completed (${turns.length}/${activeDifficulty.turnsCount})`
+                      : `Turn ${turns.length + 1} of ${activeDifficulty.turnsCount}`}
+                  </span>
+                  {linkedDafProfile.homeState && (
+                    <span className="hidden rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] text-slate-300 md:inline">
+                      {linkedDafProfile.homeState} · {linkedDafProfile.optionalSubject || 'General Studies'}
+                    </span>
+                  )}
                 </div>
-              ))}
-            </div>
 
-            <div className="flex flex-col justify-between rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
-              <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                Live Voice Telemetry
-              </p>
-              <div className="my-2 grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <span className="block text-[10px] text-slate-500">Speaking Pace</span>
-                  <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
-                    {finalReport.avgWpm} WPM
-                  </span>
-                </div>
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <span className="block text-[10px] text-slate-500">Filler Words</span>
-                  <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
-                    {finalReport.totalFillers}
-                  </span>
-                </div>
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <span className="block text-[10px] text-slate-500">Speech Clarity</span>
-                  <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
-                    {finalReport.avgSpeechClarity}%
-                  </span>
-                </div>
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <span className="block text-[10px] text-slate-500">Session Time</span>
-                  <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex min-h-[44px] items-center gap-1 font-mono-code text-[11px] text-slate-300 sm:min-h-9">
+                    <Clock className="h-3.5 w-3.5 text-amber-400" />
                     {formatClock(sessionSeconds)}
                   </span>
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Ideal UPSC board pace is <strong>115–145 WPM</strong> with zero filler words (&ldquo;um&rdquo;, &ldquo;basically&rdquo;, &ldquo;like&rdquo;).
-              </p>
-            </div>
-          </div>
-
-          {/* Pronunciation & Delivery Clinic ("How You Spoke") */}
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
-              <div>
-                <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                  Pronunciation &amp; Delivery Clinic (&ldquo;How You Spoke&rdquo;)
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Total Words Spoken: <strong>{finalReport.totalWords}</strong> · Fillers Flagged:{' '}
-                  <strong>{finalReport.totalFillers}</strong> · Flagged Low-Confidence Words:{' '}
-                  <strong>{finalReport.flaggedWords.length}</strong>
-                </p>
-              </div>
-              <span className="rounded bg-slate-900 px-2.5 py-1 font-mono-code text-[10px] font-bold text-amber-300 dark:bg-slate-800">
-                Threshold &lt; 85% Clarity
-              </span>
-            </div>
-
-            {finalReport.flaggedWords.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-xs font-medium text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>
-                  Every spoken word cleared our 85% acoustic articulation check (or was submitted via keyboard). Keep maintaining measured pauses and crisp consonant endings.
-                </span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {finalReport.flaggedWords.map((fw) => (
-                  <div
-                    key={fw.word}
-                    className="flex flex-col justify-between gap-2 rounded-lg border border-amber-300/80 bg-white p-3 dark:border-amber-800/70 dark:bg-slate-900"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-editorial text-sm font-bold text-[#0F172A] dark:text-white">
-                          {fw.word}
-                        </span>
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
-                          {fw.confidencePercent}% clarity
-                        </span>
-                      </div>
-                      <p className="mt-1 font-mono-code text-xs font-semibold text-[#B45309] dark:text-amber-300">
-                        Syllables: {fw.syllables}
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                        {fw.heardAs}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => speakWordPronunciation(fw.word)}
-                      className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded border border-slate-300 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-bold text-[#0F172A] hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
-                    >
-                      <Volume2 className="h-3.5 w-3.5 text-[#B45309] dark:text-amber-300" />
-                      Listen to Correct Pronunciation
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Turn-by-turn diagnosis: What You Said, What Went Wrong & How to Improve */}
-          <div className="space-y-4">
-            <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              Mistakes Made &amp; How to Perform Better Next Time (Turn-by-Turn)
-            </h3>
-            {finalReport.turnBreakdowns.map((tb, idx) => (
-              <article
-                key={`${idx}-${tb.question}`}
-                className="space-y-3 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
-                  <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
-                    Turn {tb.turnNumber} · {tb.questioner}
-                  </p>
-                  <div className="flex flex-wrap gap-2 font-mono-code text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                    <span>Pace {tb.wpm} WPM</span>
-                    <span>· Speech Clarity {tb.clarityScore}%</span>
-                  </div>
-                </div>
-
-                <p className="text-xs font-bold text-[#0F172A] dark:text-white">{tb.question}</p>
-
-                <div className="rounded border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <p className="font-mono-code text-[9px] font-bold uppercase text-slate-500">
-                    What You Said
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                    {tb.whatYouSaid}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900 dark:bg-rose-950/30">
-                    <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-rose-800 dark:text-rose-300">
-                      <AlertTriangle className="h-3.5 w-3.5" /> What Went Wrong
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-rose-950 dark:text-rose-100">
-                      {tb.whatWentWrong}
-                    </p>
-                  </div>
-
-                  <div className="rounded border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-                    <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-800 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> How to Perform Better Next Time
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-emerald-950 dark:text-emerald-100">
-                      {tb.howToImproveNextTime}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="rounded border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/20">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
-                      Tailored Top-Scorer Model Response
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => speakText(tb.modelAnswer)}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309] hover:underline dark:text-amber-300"
-                    >
-                      <Volume2 className="h-3 w-3" /> Listen
-                    </button>
-                  </div>
-                  <p className="mt-1 text-xs italic leading-relaxed text-slate-800 dark:text-slate-200">
-                    {tb.modelAnswer}
-                  </p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : (
-        /* ACTIVE LIVE SPLIT-SCREEN BOARDROOM */
-        <section className="overflow-hidden rounded-xl border border-slate-300 bg-slate-950 text-white shadow-lg dark:border-slate-700">
-          {/* Top Call Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2.5 text-xs">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-bold text-emerald-400">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                {activeDifficulty.title.toUpperCase()} BOARD
-              </span>
-              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] font-bold text-amber-300">
-                Turn {turns.length + 1} of {activeDifficulty.turnsCount}
-              </span>
-              {linkedDafProfile.homeState && (
-                <span className="hidden rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] text-slate-300 sm:inline">
-                  {linkedDafProfile.homeState} · {linkedDafProfile.optionalSubject || 'General Studies'}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1 font-mono-code text-[11px] text-slate-300">
-                <Clock className="h-3.5 w-3.5 text-amber-400" />
-                {formatClock(sessionSeconds)}
-              </span>
-              <button
-                type="button"
-                onClick={resetBoardroom}
-                className="rounded border border-rose-700/70 bg-rose-950/60 px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase text-rose-200 hover:bg-rose-900"
-              >
-                End Session
-              </button>
-            </div>
-          </div>
-
-          {/* Split-Screen Tiles */}
-          <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
-            {/* LEFT TILE: AI MENTOR / CHAIRPERSON */}
-            <div className="flex flex-col justify-between rounded-lg border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-amber-400">
-                  {questioner}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => speakText(`${questioner} asks: ${question}`)}
-                    disabled={!question}
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
-                  >
-                    <Volume2 className="h-3 w-3 text-amber-400" /> Replay
-                  </button>
                   <button
                     type="button"
                     onClick={() => {
-                      const next = !aiVoiceEnabled;
-                      setAiVoiceEnabled(next);
-                      if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                        window.speechSynthesis.cancel();
-                        setAiSpeaking(false);
-                      }
+                      void toggleBrowserFullscreen();
                     }}
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-bold text-slate-200 hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/90 px-3 font-mono-code text-[10px] font-bold uppercase text-slate-200 hover:bg-slate-700"
+                    title={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
                   >
-                    {aiVoiceEnabled ? (
+                    {isFullscreen ? (
                       <>
-                        <Volume2 className="h-3 w-3 text-emerald-400" /> Voice On
+                        <Minimize2 className="h-3.5 w-3.5 text-amber-300" />
+                        <span className="hidden sm:inline">Exit Full Screen</span>
                       </>
                     ) : (
                       <>
-                        <VolumeX className="h-3 w-3 text-rose-400" /> Muted
+                        <Maximize2 className="h-3.5 w-3.5 text-amber-300" />
+                        <span className="hidden sm:inline">Full Screen</span>
                       </>
                     )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetBoardroom}
+                    className="inline-flex min-h-[44px] items-center rounded-md border border-rose-700/80 bg-rose-950/80 px-3 font-mono-code text-[10px] font-bold uppercase text-rose-100 hover:bg-rose-900"
+                  >
+                    END SESSION
                   </button>
                 </div>
               </div>
 
-              {/* Animated AI Panelist Avatar & Waveform */}
-              <div className="my-5 flex flex-col items-center justify-center text-center">
-                <div
-                  className={`relative flex h-24 w-24 items-center justify-center rounded-full border-2 transition-all ${aiSpeaking
-                    ? 'scale-105 border-amber-400 bg-amber-500/20 shadow-[0_0_32px_rgba(251,191,36,0.45)]'
-                    : 'border-slate-700 bg-slate-900'
-                    }`}
-                >
-                  <span className="font-editorial text-xl font-extrabold text-amber-300">
-                    {activeDifficulty.title.toUpperCase()}
-                  </span>
-                  {aiSpeaking && (
-                    <span className="absolute -bottom-2 rounded-full bg-amber-500 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-slate-950">
-                      Speaking…
-                    </span>
-                  )}
-                </div>
-                <p className="mt-3 font-mono-code text-[10px] uppercase tracking-wider text-slate-400">
-                  {activeDifficulty.subtitleTag} · Turn {turns.length + 1}/{activeDifficulty.turnsCount}
-                </p>
-              </div>
-
-              {/* Live Question Caption Box */}
-              <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-3.5">
-                {busy ? (
-                  <div className="flex items-center gap-2 text-xs text-amber-300">
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                    <span>Panelist is reviewing your delivery &amp; framing the next question…</span>
+              <div className="mx-auto w-full max-w-6xl space-y-4 p-3 sm:p-6">
+                {statusNotice && (
+                  <div
+                    role="status"
+                    className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-3 text-xs text-amber-200"
+                  >
+                    <span>{statusNotice}</span>
                   </div>
-                ) : (
-                  <p className="text-sm font-semibold leading-relaxed text-slate-100">{question}</p>
                 )}
-              </div>
-            </div>
 
-            {/* RIGHT TILE: COMPACT TOP PiP CAMERA + LIVE WORD-BY-WORD TRANSCRIPT & CLARITY */}
-            <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-4">
-              {/* Top Header Row with Compact PiP Camera Box */}
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-slate-200">
-                      Candidate · {linkedDafProfile.aspirantName}
-                    </span>
-                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] text-slate-300">
-                      Turn Time: {formatClock(turnSeconds)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {interviewMode === 'live_av' && cameraAvailable && (
-                      <button
-                        type="button"
-                        onClick={toggleCameraTrack}
-                        className="inline-flex min-h-8 items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
-                      >
-                        {cameraEnabled ? (
-                          <>
-                            <Camera className="h-3.5 w-3.5 text-emerald-400" /> Cam On
-                          </>
-                        ) : (
-                          <>
-                            <CameraOff className="h-3.5 w-3.5 text-rose-400" /> Cam Off
-                          </>
-                        )}
-                      </button>
-                    )}
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
-                        isListening
-                          ? 'border-rose-500/60 bg-rose-500/20 text-emerald-300 shadow-sm'
-                          : 'border-slate-700 bg-slate-800/80 text-slate-400'
-                      }`}
-                    >
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          isListening ? 'animate-pulse bg-rose-500' : 'bg-slate-500'
-                        }`}
-                      />
-                      <Mic className="h-3 w-3" />
-                      {isListening ? 'LISTENING LIVE' : 'MIC STANDBY'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Compact Picture-in-Picture (PiP) Webcam Box */}
-                {interviewMode === 'live_av' && (
-                  <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-slate-950 shadow-lg sm:h-24 sm:w-36">
-                    {cameraEnabled && cameraAvailable ? (
-                      <video
-                        ref={videoRef}
-                        muted
-                        playsInline
-                        className="h-full w-full -scale-x-100 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center px-2 text-center text-[10px] text-slate-400">
-                        <CameraOff className="mb-1 h-4 w-4 text-slate-500" />
-                        <span>Cam Off</span>
+                {isCompleted && finalReport ? (
+                  /* POST-INTERVIEW FEEDBACK & ANSWER CORRECTION DOSSIER */
+                  <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-6 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-700">
+                      <div>
+                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                          {activeDifficulty.badge} · Complete
+                        </p>
+                        <h2 className="font-editorial mt-1 text-xl font-bold text-[#0F172A] dark:text-white">
+                          {isGraduationBoard || isHardBoard
+                            ? 'Dholpur House Merit Dossier & Board Evaluation'
+                            : 'Interview Scorecard & Model Answer Coaching'}
+                        </h2>
                       </div>
-                    )}
-
-                    {/* Sleek Bottom Mic Level Overlay inside PiP Box */}
-                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1.5 bg-slate-950/85 px-2 py-1 text-[9px]">
-                      <span className="font-mono-code font-bold text-slate-300">
-                        {isListening ? 'LIVE' : 'MIC'}
-                      </span>
-                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className="h-full bg-emerald-400 transition-all duration-75"
-                          style={{ width: `${micLevel}%` }}
-                        />
+                      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                        {reportSaveStatus === 'saved_cloud' && (
+                          <span className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Saved to Cloud Dossier
+                          </span>
+                        )}
+                        {reportSaveStatus === 'saved_local' && (
+                          <span className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Saved Offline
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleDownloadCoachingReport}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md border border-[#0F172A] bg-[#0F172A] px-3 text-xs font-bold text-white hover:bg-slate-800 sm:flex-none dark:border-amber-500/60 dark:bg-slate-800 dark:hover:bg-slate-700"
+                        >
+                          <Download className="h-3.5 w-3.5 text-amber-300" /> Download Coaching Report (.html)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakText(
+                              `Congratulations ${linkedDafProfile.aspirantName}. You completed the ${activeDifficulty.title} UPSC Interview Board with an overall rating of ${finalReport.overallScore100} out of 100, or ${finalReport.upscScale10} on the 10-point UPSC scale. Review the 4-pillar scorecard, pronunciation clinic, and turn-by-turn model answers below.`,
+                            )
+                          }
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <Volume2 className="h-3.5 w-3.5 text-[#B45309]" /> Speak Summary
+                        </button>
+                        {nextDifficultyAfterCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDifficultyId(nextDifficultyAfterCurrent.id);
+                              resetBoardroom();
+                            }}
+                            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-800 sm:flex-none"
+                          >
+                            Try {nextDifficultyAfterCurrent.title} Difficulty
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={resetBoardroom}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md bg-[#B45309] px-3.5 text-xs font-bold text-white hover:bg-amber-700 sm:flex-none"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> New Session
+                        </button>
                       </div>
                     </div>
-                  </div>
+
+                    {(isGraduationBoard || isHardBoard) && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-950 via-slate-900 to-amber-950 p-4 text-white">
+                        <div className="flex items-center gap-3">
+                          {isGraduationBoard ? (
+                            <Crown className="h-8 w-8 shrink-0 text-amber-300" />
+                          ) : (
+                            <ShieldCheck className="h-8 w-8 shrink-0 text-amber-300" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
+                              {isGraduationBoard
+                                ? 'BharatIAS OpenDesk · Official 730-Level Graduation Dossier'
+                                : 'BharatIAS OpenDesk · Dholpur House Stress Simulation'}
+                            </p>
+                            <p className="font-editorial text-base font-bold break-words">
+                              {isGraduationBoard
+                                ? `Official Final Graduation Board Completed — ${linkedDafProfile.aspirantName}`
+                                : `Hard Interview Simulation Completed — ${linkedDafProfile.aspirantName}`}
+                            </p>
+                            <p className="text-xs text-slate-300">
+                              {isGraduationBoard
+                                ? `9-Turn Main UPSC Personality Test · Est. Board Marks: ${finalReport.upscScore275}/275 · State: ${linkedDafProfile.homeState || 'India'} · Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`
+                                : `7-Turn Final Board Format · State: ${linkedDafProfile.homeState || 'India'} · Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded border border-amber-400/50 bg-amber-500/20 px-3 py-1 font-mono-code text-xs font-extrabold text-amber-200">
+                          {isGraduationBoard ? 'GRADUATION CERTIFIED' : 'HARD BOARD COMPLETE'}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Overall Board Rating & 4 Scored Pillars Overview */}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                      <div className="flex flex-col justify-between rounded-lg border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
+                            Overall Board Rating
+                          </p>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${
+                              finalReport.passed
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                            }`}
+                          >
+                            {finalReport.passed ? 'Passed · Board-Ready (≥65%)' : 'Needs Work (<65%)'}
+                          </span>
+                        </div>
+                        <div className="my-2 flex flex-wrap items-baseline gap-3">
+                          <div>
+                            <span className="font-editorial text-4xl font-extrabold text-[#0F172A] dark:text-white">
+                              {finalReport.overallScore100}
+                            </span>
+                            <span className="ml-1 font-mono-code text-sm font-bold text-slate-500 dark:text-slate-400">
+                              / 100
+                            </span>
+                          </div>
+                          <div className="rounded border border-amber-300/80 bg-white/80 px-2.5 py-1 font-mono-code text-xs font-bold text-[#0F172A] dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200">
+                            {finalReport.upscScale10}/10 UPSC Scale · Est. {finalReport.upscScore275}/275
+                          </div>
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                          {finalReport.executiveSummary}
+                        </p>
+                      </div>
+
+                      <div className="space-y-2.5 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
+                        <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                          4 Scored UPSC Pillars (/25 Each)
+                        </p>
+                        {[
+                          ['1. Content Depth & Admin Balance', finalReport.pillars.contentDepth],
+                          ['2. Pronunciation & Speech Clarity', finalReport.pillars.pronunciationClarity],
+                          ['3. Confidence, Composure & Structure', finalReport.pillars.confidenceStructure],
+                          ['4. DAF & Current Affairs Alignment', finalReport.pillars.dafAlignment],
+                        ].map(([label, val]) => (
+                          <div key={String(label)} className="space-y-1">
+                            <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                              <span>{label}</span>
+                              <span className="font-mono-code">{val}/25</span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                              <div
+                                className="h-full rounded-full bg-[#B45309]"
+                                style={{ width: `${Math.min(100, (Number(val) / 25) * 100)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col justify-between rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
+                        <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                          Live Voice Telemetry
+                        </p>
+                        <div className="my-2 grid grid-cols-2 gap-2 text-xs">
+                          <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                            <span className="block text-[10px] text-slate-500">Speaking Pace</span>
+                            <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+                              {finalReport.avgWpm} WPM
+                            </span>
+                          </div>
+                          <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                            <span className="block text-[10px] text-slate-500">Filler Words</span>
+                            <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+                              {finalReport.totalFillers}
+                            </span>
+                          </div>
+                          <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                            <span className="block text-[10px] text-slate-500">Speech Clarity</span>
+                            <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+                              {finalReport.avgSpeechClarity}%
+                            </span>
+                          </div>
+                          <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                            <span className="block text-[10px] text-slate-500">Session Time</span>
+                            <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+                              {formatClock(sessionSeconds)}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                          Ideal UPSC board pace is <strong>115–145 WPM</strong> with zero filler words (&ldquo;um&rdquo;, &ldquo;basically&rdquo;, &ldquo;like&rdquo;).
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Pronunciation & Delivery Clinic ("How You Spoke") */}
+                    <div className="space-y-3 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
+                        <div>
+                          <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                            Pronunciation &amp; Delivery Clinic (&ldquo;How You Spoke&rdquo;)
+                          </h3>
+                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                            Total Words Spoken: <strong>{finalReport.totalWords}</strong> · Fillers Flagged:{' '}
+                            <strong>{finalReport.totalFillers}</strong> · Flagged Low-Confidence Words:{' '}
+                            <strong>{finalReport.flaggedWords.length}</strong>
+                          </p>
+                        </div>
+                        <span className="rounded bg-slate-900 px-2.5 py-1 font-mono-code text-[10px] font-bold text-amber-300 dark:bg-slate-800">
+                          Threshold &lt; 85% Clarity
+                        </span>
+                      </div>
+
+                      {finalReport.flaggedWords.length === 0 ? (
+                        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-xs font-medium text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          <span>
+                            Every spoken word cleared our 85% acoustic articulation check (or was submitted via keyboard). Keep maintaining measured pauses and crisp consonant endings.
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                          {finalReport.flaggedWords.map((fw) => (
+                            <div
+                              key={fw.word}
+                              className="flex flex-col justify-between gap-2 rounded-lg border border-amber-300/80 bg-white p-3 dark:border-amber-800/70 dark:bg-slate-900"
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-editorial text-sm font-bold text-[#0F172A] dark:text-white">
+                                    {fw.word}
+                                  </span>
+                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                                    {fw.confidencePercent}% clarity
+                                  </span>
+                                </div>
+                                <p className="mt-1 font-mono-code text-xs font-semibold text-[#B45309] dark:text-amber-300">
+                                  Syllables: {fw.syllables}
+                                </p>
+                                <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                                  {fw.heardAs}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => speakWordPronunciation(fw.word)}
+                                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded border border-slate-300 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-bold text-[#0F172A] hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                              >
+                                <Volume2 className="h-3.5 w-3.5 text-[#B45309] dark:text-amber-300" />
+                                Listen to Correct Pronunciation
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Turn-by-turn diagnosis: What You Said, What Went Wrong & How to Improve */}
+                    <div className="space-y-4">
+                      <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                        Mistakes Made &amp; How to Perform Better Next Time (Turn-by-Turn)
+                      </h3>
+                      {finalReport.turnBreakdowns.map((tb, idx) => (
+                        <article
+                          key={`${idx}-${tb.question}`}
+                          className="space-y-3 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
+                            <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
+                              Turn {tb.turnNumber} · {tb.questioner}
+                            </p>
+                            <div className="flex flex-wrap gap-2 font-mono-code text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                              <span>Pace {tb.wpm} WPM</span>
+                              <span>· Speech Clarity {tb.clarityScore}%</span>
+                            </div>
+                          </div>
+
+                          <p className="text-xs font-bold text-[#0F172A] dark:text-white">{tb.question}</p>
+
+                          <div className="rounded border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                            <p className="font-mono-code text-[9px] font-bold uppercase text-slate-500">
+                              What You Said
+                            </p>
+                            <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                              {tb.whatYouSaid}
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div className="rounded border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900 dark:bg-rose-950/30">
+                              <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-rose-800 dark:text-rose-300">
+                                <AlertTriangle className="h-3.5 w-3.5" /> What Went Wrong
+                              </p>
+                              <p className="mt-1 text-xs leading-relaxed text-rose-950 dark:text-rose-100">
+                                {tb.whatWentWrong}
+                              </p>
+                            </div>
+
+                            <div className="rounded border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+                              <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-800 dark:text-emerald-300">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> How to Perform Better Next Time
+                              </p>
+                              <p className="mt-1 text-xs leading-relaxed text-emerald-950 dark:text-emerald-100">
+                                {tb.howToImproveNextTime}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="rounded border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/20">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
+                                Tailored Top-Scorer Model Response
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => speakText(tb.modelAnswer)}
+                                className="inline-flex min-h-[36px] items-center gap-1 text-[10px] font-bold text-[#B45309] hover:underline dark:text-amber-300"
+                              >
+                                <Volume2 className="h-3.5 w-3.5" /> Listen
+                              </button>
+                            </div>
+                            <p className="mt-1 text-xs italic leading-relaxed text-slate-800 dark:text-slate-200">
+                              {tb.modelAnswer}
+                            </p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ) : (
+                  /* ACTIVE LIVE SPLIT-SCREEN BOARDROOM (SINGLE-COLUMN MOBILE STACK) */
+                  <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 text-white shadow-xl">
+                    <div className="grid grid-cols-1 gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-2">
+                      {/* TOP / LEFT TILE: CHAIRPERSON QUESTION CARD */}
+                      <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950 p-3.5 sm:p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-amber-400">
+                              {questioner}
+                            </span>
+                            <p className="font-mono-code text-[10px] uppercase tracking-wider text-slate-400 md:hidden">
+                              {activeDifficulty.subtitleTag} · Turn {turns.length + 1}/{activeDifficulty.turnsCount}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => speakText(`${questioner} asks: ${question}`)}
+                              disabled={!question}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-3 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40 md:min-h-8 md:px-2.5 md:text-[10px]"
+                            >
+                              <Volume2 className="h-3.5 w-3.5 text-amber-400" /> Replay
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = !aiVoiceEnabled;
+                                setAiVoiceEnabled(next);
+                                if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                                  window.speechSynthesis.cancel();
+                                  setAiSpeaking(false);
+                                }
+                              }}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-3 text-xs font-bold text-slate-200 hover:bg-slate-700 md:min-h-8 md:px-2.5 md:text-[10px]"
+                            >
+                              {aiVoiceEnabled ? (
+                                <>
+                                  <Volume2 className="h-3.5 w-3.5 text-emerald-400" /> Voice On
+                                </>
+                              ) : (
+                                <>
+                                  <VolumeX className="h-3.5 w-3.5 text-rose-400" /> Muted
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Animated AI Panelist Avatar & Waveform (desktop/tablet only so mobile question stays immediately visible) */}
+                        <div className="my-4 hidden flex-col items-center justify-center text-center md:flex">
+                          <div
+                            className={`relative flex h-24 w-24 items-center justify-center rounded-full border-2 transition-all ${aiSpeaking
+                              ? 'scale-105 border-amber-400 bg-amber-500/20 shadow-[0_0_32px_rgba(251,191,36,0.45)]'
+                              : 'border-slate-700 bg-slate-900'
+                              }`}
+                          >
+                            <span className="font-editorial text-xl font-extrabold text-amber-300">
+                              {activeDifficulty.title.toUpperCase()}
+                            </span>
+                            {aiSpeaking && (
+                              <span className="absolute -bottom-2 rounded-full bg-amber-500 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-slate-950">
+                                Speaking…
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-3 font-mono-code text-[10px] uppercase tracking-wider text-slate-400">
+                            {activeDifficulty.subtitleTag} · Turn {turns.length + 1}/{activeDifficulty.turnsCount}
+                          </p>
+                        </div>
+
+                        {/* Live Question Caption Box */}
+                        <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-3.5">
+                          {busy ? (
+                            <div className="flex items-center gap-2 text-xs text-amber-300">
+                              <LoaderCircle className="h-4 w-4 animate-spin" />
+                              <span>Panelist is reviewing your delivery &amp; framing the next question…</span>
+                            </div>
+                          ) : (
+                            <p className="text-sm font-semibold leading-relaxed text-slate-100 sm:text-base">
+                              {question}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* BOTTOM / RIGHT TILE: COMPACT PiP CAMERA + TRANSCRIPT + THUMB CONTROLS */}
+                      <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3.5 sm:p-4">
+                        {/* Top Header Row with Compact Corner PiP Camera */}
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-slate-200">
+                                {linkedDafProfile.aspirantName}
+                              </span>
+                              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-code text-[10px] text-slate-300">
+                                Turn {formatClock(turnSeconds)}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {interviewMode === 'live_av' && cameraAvailable && (
+                                <button
+                                  type="button"
+                                  onClick={toggleCameraTrack}
+                                  className="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
+                                >
+                                  {cameraEnabled ? (
+                                    <>
+                                      <Camera className="h-3.5 w-3.5 text-emerald-400" /> Cam On
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CameraOff className="h-3.5 w-3.5 text-rose-400" /> Cam Off
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                              <span
+                                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                                  isListening
+                                    ? 'border-rose-500/60 bg-rose-500/20 text-emerald-300 shadow-sm'
+                                    : 'border-slate-700 bg-slate-800/80 text-slate-400'
+                                }`}
+                              >
+                                <span
+                                  className={`h-2 w-2 rounded-full ${
+                                    isListening ? 'animate-pulse bg-rose-500' : 'bg-slate-500'
+                                  }`}
+                                />
+                                <Mic className="h-3 w-3" />
+                                {isListening ? 'LISTENING LIVE' : 'MIC STANDBY'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Compact Picture-in-Picture (PiP) Webcam Box (w-24 h-16 on mobile) */}
+                          {interviewMode === 'live_av' && (
+                            <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-950 shadow-lg sm:h-24 sm:w-36 sm:rounded-xl">
+                              {cameraEnabled && cameraAvailable ? (
+                                <video
+                                  ref={videoRef}
+                                  muted
+                                  playsInline
+                                  className="h-full w-full -scale-x-100 object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full flex-col items-center justify-center px-1 text-center text-[9px] text-slate-400">
+                                  <CameraOff className="mb-0.5 h-3.5 w-3.5 text-slate-500" />
+                                  <span>Cam Off</span>
+                                </div>
+                              )}
+
+                              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-slate-950/85 px-1.5 py-0.5 text-[8px] sm:px-2 sm:py-1 sm:text-[9px]">
+                                <span className="font-mono-code font-bold text-slate-300">
+                                  {isListening ? 'LIVE' : 'MIC'}
+                                </span>
+                                <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-800">
+                                  <div
+                                    className="h-full bg-emerald-400 transition-all duration-75"
+                                    style={{ width: `${micLevel}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Live Delivery Metrics Strip & Word-by-Word Pronunciation Feedback */}
+                        <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/75 p-2.5 sm:p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px] font-bold">
+                              <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-200">
+                                Words: {liveDeliveryMetrics.wordCount}
+                              </span>
+                              <span
+                                className={`rounded border px-2 py-0.5 ${
+                                  liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 145
+                                    ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
+                                    : liveDeliveryMetrics.wpm > 145
+                                      ? 'border-amber-700/60 bg-amber-950/50 text-amber-300'
+                                      : 'border-slate-700 bg-slate-900 text-slate-300'
+                                }`}
+                              >
+                                Pace: {liveDeliveryMetrics.wpm} WPM
+                              </span>
+                              <span
+                                className={`rounded border px-2 py-0.5 ${
+                                  liveDeliveryMetrics.clarityScore >= 85
+                                    ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
+                                    : 'border-amber-700/60 bg-amber-950/50 text-amber-300'
+                                }`}
+                              >
+                                Clarity: {liveDeliveryMetrics.clarityScore}%
+                              </span>
+                            </div>
+                            <span className="font-mono-code text-[10px] font-semibold text-amber-300">
+                              {liveDeliveryMetrics.coachingHint}
+                            </span>
+                          </div>
+
+                          {/* Live Spoken Transcript Box */}
+                          <div
+                            ref={transcriptScrollRef}
+                            aria-live="polite"
+                            className="max-h-32 min-h-[4rem] overflow-y-auto rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm leading-relaxed break-words"
+                          >
+                            {spokenTokens.length === 0 && !answer.trim() && !interimTranscript.trim() ? (
+                              <span className="text-xs text-slate-500">
+                                Live Spoken Transcript will appear word-by-word here as you speak…
+                              </span>
+                            ) : (
+                              <p className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
+                                {(spokenTokens.length > 0
+                                  ? spokenTokens
+                                  : buildWordTokensFromChunk(answer, 0, 'manual')
+                                ).map((tok) => {
+                                  if (tok.isFiller) {
+                                    return (
+                                      <span
+                                        key={tok.id}
+                                        title="Filler word — pause silently instead of saying this"
+                                        className="inline-flex items-center gap-1 rounded border-b-2 border-rose-400 bg-rose-500/20 px-1 text-rose-200"
+                                      >
+                                        {tok.text}
+                                        <span className="font-mono-code text-[9px] uppercase text-rose-300/90">
+                                          filler
+                                        </span>
+                                      </span>
+                                    );
+                                  }
+                                  if (tok.lowClarity) {
+                                    const confPct = Math.round(tok.confidence * 100);
+                                    const altPreview =
+                                      tok.alternatives && tok.alternatives.length > 0
+                                        ? ` · Heard alternatives: ${tok.alternatives.join(' / ')}`
+                                        : '';
+                                    return (
+                                      <span
+                                        key={tok.id}
+                                        title={`Low speech confidence (${confPct}%)${altPreview}`}
+                                        className="inline-flex items-center gap-1 rounded-xs border-b-2 border-amber-400 bg-amber-500/15 px-1 text-amber-200"
+                                      >
+                                        {tok.text}
+                                        <span className="font-mono-code text-[9px] text-amber-300/90">
+                                          ({confPct}%)
+                                        </span>
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <span key={tok.id} className="text-white">
+                                      {tok.text}
+                                    </span>
+                                  );
+                                })}
+                                {interimTranscript.trim() && (
+                                  <span className="rounded bg-amber-500/10 px-1 italic text-amber-300">
+                                    {interimTranscript.trim()}
+                                    <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-amber-300 align-middle" />
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Editable Transcript & Thumb-Friendly Controls */}
+                        <form onSubmit={submitInterviewAnswer} className="space-y-3">
+                          <textarea
+                            required
+                            value={interimTranscript ? `${answer} ${interimTranscript}`.trim() : answer}
+                            onChange={(event) => {
+                              setInterimTranscript('');
+                              setAnswer(event.target.value);
+                              setSpokenTokens([]);
+                              latestSpokenTokensRef.current = [];
+                            }}
+                            maxLength={3000}
+                            rows={3}
+                            placeholder={
+                              isListening
+                                ? 'Listening to your voice… speak clearly as you would before the UPSC board.'
+                                : 'Click "Speak Answer" to answer with your voice, or type your response here…'
+                            }
+                            className="w-full resize-y rounded-md border border-slate-700 bg-slate-950 p-3 text-base leading-relaxed text-slate-100 outline-none focus:border-amber-400 md:text-sm"
+                          />
+
+                          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              {speechSupported && (
+                                <button
+                                  type="button"
+                                  onClick={() => (isListening ? stopListening() : startListening())}
+                                  disabled={busy}
+                                  className={`inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold transition sm:flex-none sm:text-xs ${isListening
+                                    ? 'animate-pulse bg-rose-600 text-white'
+                                    : 'border border-amber-500/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                                    }`}
+                                >
+                                  {isListening ? (
+                                    <>
+                                      <MicOff className="h-4 w-4" /> Stop Mic
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Mic className="h-4 w-4" /> Speak Answer
+                                    </>
+                                  )}
+                                </button>
+                              )}
+
+                              {speechSupported && (
+                                <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 text-xs font-medium text-slate-200 sm:border-0 sm:bg-transparent sm:px-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={autoSendOnPause}
+                                    onChange={(e) => setAutoSendOnPause(e.target.checked)}
+                                    className="h-4 w-4 accent-amber-500"
+                                  />
+                                  Auto-send after 3.5s pause
+                                </label>
+                              )}
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={busy || !(answer.trim() || interimTranscript.trim())}
+                              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#B45309] px-5 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-40 sm:w-auto sm:text-xs"
+                            >
+                              <Send className="h-4 w-4" />
+                              {turns.length === activeDifficulty.turnsCount - 1
+                                ? 'Finish & View Feedback'
+                                : 'Submit Answer'}
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+
+                    {/* Quick Previous Turn Strip */}
+                    {turns.length > 0 && (
+                      <div className="border-t border-slate-800 bg-slate-900/50 px-4 py-2.5 text-[11px] text-slate-300">
+                        <span className="font-mono-code font-bold uppercase text-amber-400">
+                          Latest Coaching Note (Turn {turns.length}):{' '}
+                        </span>
+                        <span>{turns[turns.length - 1].assessment.feedback}</span>
+                      </div>
+                    )}
+                  </section>
                 )}
               </div>
-
-              {/* Live Delivery Metrics Strip & Word-by-Word Pronunciation Feedback */}
-              <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/75 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px] font-bold">
-                    <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-200">
-                      Words: {liveDeliveryMetrics.wordCount}
-                    </span>
-                    <span
-                      className={`rounded border px-2 py-0.5 ${
-                        liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 145
-                          ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
-                          : liveDeliveryMetrics.wpm > 145
-                            ? 'border-amber-700/60 bg-amber-950/50 text-amber-300'
-                            : 'border-slate-700 bg-slate-900 text-slate-300'
-                      }`}
-                    >
-                      Pace: {liveDeliveryMetrics.wpm} WPM
-                    </span>
-                    <span
-                      className={`rounded border px-2 py-0.5 ${
-                        liveDeliveryMetrics.clarityScore >= 85
-                          ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
-                          : 'border-amber-700/60 bg-amber-950/50 text-amber-300'
-                      }`}
-                    >
-                      Clarity: {liveDeliveryMetrics.clarityScore}%
-                    </span>
-                  </div>
-                  <span className="font-mono-code text-[10px] font-semibold text-amber-300">
-                    {liveDeliveryMetrics.coachingHint}
-                  </span>
-                </div>
-
-                {/* Live Spoken Transcript Box (Committed + Live Interim Word-by-Word) */}
-                <div
-                  ref={transcriptScrollRef}
-                  aria-live="polite"
-                  className="max-h-28 min-h-[3.5rem] overflow-y-auto rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm leading-relaxed break-words"
-                >
-                  {spokenTokens.length === 0 && !answer.trim() && !interimTranscript.trim() ? (
-                    <span className="text-xs text-slate-500">
-                      Live Spoken Transcript will appear word-by-word here as you speak…
-                    </span>
-                  ) : (
-                    <p className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
-                      {(spokenTokens.length > 0
-                        ? spokenTokens
-                        : buildWordTokensFromChunk(answer, 0, 'manual')
-                      ).map((tok) => {
-                        if (tok.isFiller) {
-                          return (
-                            <span
-                              key={tok.id}
-                              title="Filler word — pause silently instead of saying this"
-                              className="inline-flex items-center gap-1 rounded border-b-2 border-rose-400 bg-rose-500/20 px-1 text-rose-200"
-                            >
-                              {tok.text}
-                              <span className="font-mono-code text-[9px] uppercase text-rose-300/90">
-                                filler
-                              </span>
-                            </span>
-                          );
-                        }
-                        if (tok.lowClarity) {
-                          const confPct = Math.round(tok.confidence * 100);
-                          const altPreview =
-                            tok.alternatives && tok.alternatives.length > 0
-                              ? ` · Heard alternatives: ${tok.alternatives.join(' / ')}`
-                              : '';
-                          return (
-                            <span
-                              key={tok.id}
-                              title={`Low speech confidence (${confPct}%)${altPreview}`}
-                              className="inline-flex items-center gap-1 rounded-xs border-b-2 border-amber-400 bg-amber-500/15 px-1 text-amber-200"
-                            >
-                              {tok.text}
-                              <span className="font-mono-code text-[9px] text-amber-300/90">
-                                ({confPct}%)
-                              </span>
-                            </span>
-                          );
-                        }
-                        return (
-                          <span key={tok.id} className="text-white">
-                            {tok.text}
-                          </span>
-                        );
-                      })}
-                      {interimTranscript.trim() && (
-                        <span className="rounded bg-amber-500/10 px-1 italic text-amber-300">
-                          {interimTranscript.trim()}
-                          <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-amber-300 align-middle" />
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Editable Transcript & Controls */}
-              <form onSubmit={submitInterviewAnswer} className="space-y-2.5">
-                <textarea
-                  required
-                  value={interimTranscript ? `${answer} ${interimTranscript}`.trim() : answer}
-                  onChange={(event) => {
-                    setInterimTranscript('');
-                    setAnswer(event.target.value);
-                    setSpokenTokens([]);
-                    latestSpokenTokensRef.current = [];
-                  }}
-                  maxLength={3000}
-                  rows={3}
-                  placeholder={
-                    isListening
-                      ? 'Listening to your voice… speak clearly as you would before the UPSC board.'
-                      : 'Click "Speak Answer" to answer with your voice, or type your response here…'
-                  }
-                  className="w-full resize-y rounded-md border border-slate-700 bg-slate-950 p-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-amber-400"
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {speechSupported && (
-                      <button
-                        type="button"
-                        onClick={() => (isListening ? stopListening() : startListening())}
-                        disabled={busy}
-                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3.5 text-xs font-bold transition ${isListening
-                          ? 'animate-pulse bg-rose-600 text-white'
-                          : 'border border-amber-500/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                          }`}
-                      >
-                        {isListening ? (
-                          <>
-                            <MicOff className="h-3.5 w-3.5" /> Stop Mic
-                          </>
-                        ) : (
-                          <>
-                            <Mic className="h-3.5 w-3.5" /> Speak Answer
-                          </>
-                        )}
-                      </button>
-                    )}
-
-                    {speechSupported && (
-                      <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-slate-300">
-                        <input
-                          type="checkbox"
-                          checked={autoSendOnPause}
-                          onChange={(e) => setAutoSendOnPause(e.target.checked)}
-                          className="accent-amber-500"
-                        />
-                        Auto-send after 3.5s pause
-                      </label>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={busy || !(answer.trim() || interimTranscript.trim())}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md bg-[#B45309] px-4 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-40 sm:w-auto"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    {turns.length === activeDifficulty.turnsCount - 1
-                      ? 'Finish & View Feedback'
-                      : 'Submit Answer'}
-                  </button>
-                </div>
-              </form>
             </div>
-          </div>
+          );
 
-          {/* Quick Previous Turn Strip */}
-          {turns.length > 0 && (
-            <div className="border-t border-slate-800 bg-slate-900/50 px-4 py-2.5 text-[11px] text-slate-300">
-              <span className="font-mono-code font-bold uppercase text-amber-400">
-                Latest Coaching Note (Turn {turns.length}):{' '}
-              </span>
-              <span>{turns[turns.length - 1].assessment.feedback}</span>
-            </div>
-          )}
-        </section>
-      )}
+          return typeof document !== 'undefined'
+            ? createPortal(overlayNode, document.body)
+            : overlayNode;
+        })()}
 
-      {statusNotice && (
+      {!started && statusNotice && (
         <div
           role="status"
           className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"

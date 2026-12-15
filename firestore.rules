@@ -8,7 +8,7 @@ service cloud.firestore {
     function isVerifiedAdmin() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email == "REPLACE_WITH_VITE_ADMIN_EMAIL";
+        && request.auth.token.email == "sohelpersonal319@gmail.com";
     }
 
     function isNumber(value) {
@@ -260,12 +260,16 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    match /users/{uid} {
+      allow read, write: if isVerifiedAdmin() || isOwner(uid);
+    }
+
     match /users/{uid}/{collectionName}/{documentId} {
-      allow read: if isVerifiedAdmin()
-        || (isOwner(uid)
-          && ((collectionName == 'profile' && documentId == 'main')
-            || (collectionName == 'progress' && documentId == 'state')
-            || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']));
+      allow read, write: if isVerifiedAdmin();
+      allow read: if isOwner(uid)
+        && ((collectionName == 'profile' && documentId == 'main')
+          || (collectionName == 'progress' && documentId == 'state')
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
       allow create, update: if isOwner(uid) && validUserDocument(collectionName, documentId);
       allow delete: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
@@ -274,42 +278,40 @@ service cloud.firestore {
     }
 
     match /{path=**}/profile/{documentId} {
-      allow read: if isVerifiedAdmin();
+      allow read, write: if isVerifiedAdmin();
     }
 
     match /{path=**}/progress/{documentId} {
-      allow read: if isVerifiedAdmin();
+      allow read, write: if isVerifiedAdmin();
     }
 
     match /active_students/{uid} {
-      allow get, list: if isVerifiedAdmin();
+      allow read, write: if isVerifiedAdmin();
+      allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && validPresence(uid);
       allow delete: if isOwner(uid);
     }
 
     match /ias_podcasts/{documentId} {
       allow read: if request.auth != null;
-      allow create, update: if isVerifiedAdmin() && validPodcast();
-      allow delete: if isVerifiedAdmin();
+      allow read, write: if isVerifiedAdmin();
+    }
+
+    match /podcasts/{documentId} {
+      allow read: if request.auth != null;
+      allow read, write: if isVerifiedAdmin();
     }
 
     match /topic_overrides/{documentId} {
       allow read: if request.auth != null;
-      allow create, update: if isVerifiedAdmin() && validTopicOverride();
-      allow delete: if isVerifiedAdmin();
+      allow read, write: if isVerifiedAdmin();
     }
 
     match /student_tickets/{ticketId} {
       allow create: if request.auth != null && validTicket();
       allow read: if isVerifiedAdmin()
         || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow update: if isVerifiedAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
-        && request.resource.data.status in ['open', 'in_progress', 'resolved']
-        && request.resource.data.adminNote is string
-        && request.resource.data.adminNote.size() <= 2000
-        && request.resource.data.updatedAt is timestamp;
-      allow delete: if isVerifiedAdmin();
+      allow write: if isVerifiedAdmin();
     }
 
     match /{document=**} {

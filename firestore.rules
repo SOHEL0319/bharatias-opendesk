@@ -26,7 +26,8 @@ service cloud.firestore {
           'createdAt', 'lastActiveAt',
           'academicStage', 'institutionName', 'streamOrClass', 'homeState',
           'district', 'targetAttemptYear', 'optionalSubject', 'examMedium',
-          'dailyTargetHours', 'careerGoalNote', 'profileUpdatedAt', 'cadreUpdatedAt'
+          'dailyTargetHours', 'careerGoalNote', 'profileUpdatedAt', 'cadreUpdatedAt',
+          'currentLevel', 'tier', 'rollId', 'lastSeen'
         ])
         && data.uid == uid
         && data.email == request.auth.token.email
@@ -57,7 +58,11 @@ service cloud.firestore {
         && (!('dailyTargetHours' in data) || (isNumber(data.dailyTargetHours) && data.dailyTargetHours >= 2 && data.dailyTargetHours <= 6))
         && (!('careerGoalNote' in data) || (data.careerGoalNote is string && data.careerGoalNote.size() <= 140))
         && (!('profileUpdatedAt' in data) || (data.profileUpdatedAt is string && data.profileUpdatedAt.size() <= 40))
-        && (!('cadreUpdatedAt' in data) || data.cadreUpdatedAt is timestamp);
+        && (!('cadreUpdatedAt' in data) || data.cadreUpdatedAt is timestamp)
+        && (!('currentLevel' in data) || (data.currentLevel is int && data.currentLevel >= 1 && data.currentLevel <= 735))
+        && (!('tier' in data) || (data.tier is string && data.tier.size() <= 80))
+        && (!('rollId' in data) || (data.rollId is string && data.rollId.size() <= 64))
+        && (!('lastSeen' in data) || data.lastSeen is timestamp);
     }
 
     function validProgress() {

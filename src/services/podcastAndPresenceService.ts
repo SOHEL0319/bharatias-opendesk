@@ -14,8 +14,9 @@ import {
   where,
   Unsubscribe,
 } from 'firebase/firestore';
-import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
-import { db } from '../lib/firebase';
+import { getDayCurriculum } from '../data/curriculum730';
+import { getRankForLevel, MASTER_LEVEL_SPECS, MASTER_RANK_META } from '../data/rankSystem';
+import { db, syncProfileProgressMetadata } from '../lib/firebase';
 import { sanitizeHttpsUrl } from '../utils/security';
 
 const PODCASTS_COLLECTION = 'ias_podcasts';
@@ -136,6 +137,13 @@ export async function updateStudentPresence(student: {
     status: 'online',
     lastSeen: serverTimestamp(),
   }, { merge: true });
+  void syncProfileProgressMetadata(student.uid, {
+    currentLevel: student.currentDay,
+    tier: student.rankTier,
+    rollId: student.rollId,
+  }).catch(() => {
+    // Profile metadata sync is best-effort if older Firestore rules are live
+  });
 }
 
 export async function markStudentOffline(uid: string): Promise<void> {
@@ -199,6 +207,14 @@ export function subscribeToActiveStudents(
   };
 }
 
+export interface StudentDayScoreSummary {
+  completed: boolean;
+  bestScorePercent: number;
+  lastScorePercent: number;
+  attempts: number;
+  completedAt?: string;
+}
+
 export interface StudentDirectoryRecord {
   uid: string;
   displayName: string;
@@ -206,9 +222,14 @@ export interface StudentDirectoryRecord {
   rollId: string;
   currentLevel: number;
   unlockedUpToDay: number;
+  unlockedMasterLevel: number;
   completedLevelsCount: number;
+  completedDays: number[];
+  dayProgress: Record<number, StudentDayScoreSummary>;
   progressPercent: number;
-  rankTier: string;
+  currentTopicTitle: string;
+  rankTier: 'Gold' | 'Platinum' | 'Diamond' | 'Heroic' | 'Master';
+  rankTierFull: string;
   isOnline: boolean;
   lastActiveMs: number;
   dataSource: 'users_and_presence' | 'presence_only' | 'users_only';
@@ -232,10 +253,31 @@ function toTimestampMs(value: unknown): number {
   return 0;
 }
 
-function resolveRankTierLabel(levelNumber: number, fallbackTier?: string): string {
-  if (levelNumber > 730) return MASTER_RANK_META.shortLabel;
-  if (fallbackTier && fallbackTier.trim()) return fallbackTier.trim();
-  return getRankForLevel(Math.max(1, levelNumber)).shortLabel;
+function normalizeRankTierBucket(
+  levelNumber: number,
+  fallbackTier?: string,
+): { bucket: 'Gold' | 'Platinum' | 'Diamond' | 'Heroic' | 'Master'; full: string } {
+  const lower = (fallbackTier ?? '').toLowerCase();
+  if (levelNumber > 730 || lower.includes('master')) {
+    return { bucket: 'Master', full: MASTER_RANK_META.shortLabel };
+  }
+  const rank = getRankForLevel(Math.max(1, levelNumber));
+  if (rank.id === 'gold') return { bucket: 'Gold', full: rank.shortLabel };
+  if (rank.id === 'platinum') return { bucket: 'Platinum', full: rank.shortLabel };
+  if (rank.id === 'diamond') return { bucket: 'Diamond', full: rank.shortLabel };
+  return { bucket: 'Heroic', full: rank.shortLabel };
+}
+
+function resolveCurrentTopicTitle(levelNumber: number): string {
+  if (levelNumber > 730) {
+    const masterIdx = Math.max(0, Math.min(4, levelNumber - 731));
+    return MASTER_LEVEL_SPECS[masterIdx]?.title ?? `Master Level ${masterIdx + 1}`;
+  }
+  try {
+    return getDayCurriculum(Math.max(1, Math.min(730, levelNumber))).topicTitle;
+  } catch {
+    return `Level ${levelNumber}`;
+  }
 }
 
 export function subscribeToStudentDirectory(
@@ -278,41 +320,87 @@ export function subscribeToStudentDirectory(
         '';
       const rollId =
         (typeof profile?.aspirantRollId === 'string' && profile.aspirantRollId.trim()) ||
+        (typeof profile?.rollId === 'string' && profile.rollId.trim()) ||
         (typeof presence?.rollId === 'string' && presence.rollId.trim()) ||
         '—';
 
       const progressCurrent =
         typeof progress?.currentDay === 'number' ? progress.currentDay : 0;
+      const profileLevel =
+        typeof profile?.currentLevel === 'number' ? profile.currentLevel : 0;
       const unlockedUpToDay =
         typeof progress?.unlockedUpToDay === 'number'
           ? progress.unlockedUpToDay
-          : Math.max(1, presence?.currentDay ?? 1);
+          : Math.max(1, presence?.currentDay ?? 1, profileLevel);
       const currentLevel = Math.max(
         1,
         progressCurrent,
+        profileLevel,
         presence?.currentDay ?? 1,
         unlockedUpToDay,
       );
 
-      const completedArray = Array.isArray(progress?.completedDays)
-        ? progress.completedDays.filter((d) => typeof d === 'number')
-        : null;
-      const completedLevelsCount = completedArray
-        ? Math.min(730, completedArray.length)
-        : Math.max(0, Math.min(730, currentLevel - 1));
+      const rawDayProgress =
+        typeof progress?.dayProgress === 'object' && progress.dayProgress !== null
+          ? (progress.dayProgress as Record<string, Record<string, unknown>>)
+          : {};
+      const parsedDayProgress: Record<number, StudentDayScoreSummary> = {};
+      for (const [k, rec] of Object.entries(rawDayProgress)) {
+        const dayNum = Number(k);
+        if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 730 || typeof rec !== 'object' || !rec) {
+          continue;
+        }
+        parsedDayProgress[dayNum] = {
+          completed: Boolean(rec.completed),
+          bestScorePercent: typeof rec.bestScorePercent === 'number' ? rec.bestScorePercent : 0,
+          lastScorePercent: typeof rec.lastScorePercent === 'number' ? rec.lastScorePercent : 0,
+          attempts: typeof rec.attempts === 'number' ? rec.attempts : 0,
+          completedAt: typeof rec.completedAt === 'string' ? rec.completedAt : undefined,
+        };
+      }
+
+      const completedDaysFromArray = Array.isArray(progress?.completedDays)
+        ? progress.completedDays.filter((d): d is number => typeof d === 'number' && d >= 1 && d <= 730)
+        : [];
+      const completedDaysFromMap = Object.entries(parsedDayProgress)
+        .filter(([, rec]) => rec.completed)
+        .map(([d]) => Number(d));
+      const completedSet = new Set<number>([...completedDaysFromArray, ...completedDaysFromMap]);
+      const completedDays = [...completedSet].sort((a, b) => a - b);
+
+      const completedLevelsCount =
+        completedDays.length > 0 || progress
+          ? Math.min(730, completedDays.length)
+          : Math.max(0, Math.min(730, currentLevel - 1));
+
+      const unlockedMasterLevel =
+        currentLevel > 730
+          ? Math.max(1, Math.min(5, currentLevel - 730))
+          : completedLevelsCount >= 730
+            ? 1
+            : 0;
+      const effectiveCompletedUnits =
+        completedLevelsCount + (unlockedMasterLevel > 1 ? unlockedMasterLevel - 1 : 0);
       const progressPercent = Math.min(
         100,
-        Math.round((completedLevelsCount / 730) * 100),
+        Math.round((effectiveCompletedUnits / 730) * 100),
       );
 
       const presenceMs = presence?.lastSeen?.toMillis() ?? 0;
-      const profileMs = toTimestampMs(profile?.lastActiveAt) || toTimestampMs(profile?.cadreUpdatedAt);
+      const profileMs = Math.max(
+        toTimestampMs(profile?.lastSeen),
+        toTimestampMs(profile?.lastActiveAt),
+        toTimestampMs(profile?.cadreUpdatedAt),
+      );
       const progressMs = toTimestampMs(progress?.updatedAt);
       const lastActiveMs = Math.max(presenceMs, profileMs, progressMs);
 
       const isOnline = Boolean(
         presence && presence.status === 'online' && presenceMs >= cutoff,
       );
+
+      const profileTier = typeof profile?.tier === 'string' ? profile.tier : undefined;
+      const tierInfo = normalizeRankTierBucket(currentLevel, presence?.rankTier || profileTier);
 
       const hasUsers = Boolean(profile || progress);
       const hasPresence = Boolean(presence);
@@ -324,9 +412,14 @@ export function subscribeToStudentDirectory(
         rollId,
         currentLevel,
         unlockedUpToDay,
+        unlockedMasterLevel,
         completedLevelsCount,
+        completedDays,
+        dayProgress: parsedDayProgress,
         progressPercent,
-        rankTier: resolveRankTierLabel(currentLevel, presence?.rankTier),
+        currentTopicTitle: resolveCurrentTopicTitle(currentLevel),
+        rankTier: tierInfo.bucket,
+        rankTierFull: tierInfo.full,
         isOnline,
         lastActiveMs,
         dataSource:

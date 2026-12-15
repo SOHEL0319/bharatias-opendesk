@@ -10,10 +10,12 @@ import {
   saveCadreProfile,
   StudentProfile,
   syncMicroNoteToCloud,
+  syncProfileProgressMetadata,
   syncQuizAttemptToCloud,
   syncStudentProgressState,
   syncWeeklyMockToCloud,
 } from '../lib/firebase';
+import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
 import { AppUserState, DayProgressRecord, MalpracticeLogEntry, StudentCadreProfile, WeeklyMockRecord } from '../types/curriculum';
 import { getDefaultDayProgress } from '../utils/unlockGate';
 import { parseSafeJson } from '../utils/security';
@@ -495,6 +497,19 @@ export function useAppUserState() {
       .sort((a, b) => a - b);
 
     setCloudSyncing(true);
+    const activeLevel = nextState.activeMasterLevel
+      ? 730 + nextState.activeMasterLevel
+      : nextState.currentDay;
+    const activeTier = nextState.activeMasterLevel
+      ? MASTER_RANK_META.shortLabel
+      : getRankForLevel(nextState.unlockedUpToDay).shortLabel;
+    syncProfileProgressMetadata(uid, {
+      currentLevel: activeLevel,
+      tier: activeTier,
+      rollId: studentProfile?.aspirantRollId,
+    }).catch(() => {
+      // Best-effort profile metadata sync
+    });
     syncStudentProgressState(uid, {
       unlockedUpToDay: nextState.unlockedUpToDay,
       currentDay: nextState.currentDay,
@@ -613,6 +628,7 @@ export function useAppUserState() {
         activeMasterLevel: clamped,
       };
       persistLocalState(activeUidRef.current, next);
+      pushProgressToCloud(next);
       return next;
     });
   };

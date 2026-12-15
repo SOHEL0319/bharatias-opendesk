@@ -234,11 +234,15 @@ export async function ensureStudentRecord(user: User): Promise<StudentProfile> {
     const newProfile = {
       uid: user.uid,
       aspirantRollId: rollId,
+      rollId,
       displayName: resolveAspirantDisplayName(user.displayName, user.email),
       email: user.email || '',
       photoURL: user.photoURL || '',
+      currentLevel: 1,
+      tier: 'Gold',
       createdAt: serverTimestamp(),
       lastActiveAt: serverTimestamp(),
+      lastSeen: serverTimestamp(),
     };
     const initialProgress = {
       unlockedUpToDay: 1,
@@ -380,6 +384,28 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
     mainsAnswers,
     bookChecklist: (progressData.bookChecklist as Record<string, boolean>) ?? {},
   };
+}
+
+export async function syncProfileProgressMetadata(
+  uid: string,
+  input: {
+    currentLevel: number;
+    tier: string;
+    rollId?: string;
+  },
+): Promise<void> {
+  if (!db) return;
+  const clampedLevel = Math.max(1, Math.min(735, Math.round(input.currentLevel)));
+  const payload: Record<string, unknown> = {
+    currentLevel: clampedLevel,
+    tier: input.tier.trim().slice(0, 80),
+    lastSeen: serverTimestamp(),
+    lastActiveAt: serverTimestamp(),
+  };
+  if (input.rollId && input.rollId.trim()) {
+    payload.rollId = input.rollId.trim().slice(0, 64);
+  }
+  await setDoc(doc(db, 'users', uid, 'profile', 'main'), payload, { merge: true });
 }
 
 export async function syncStudentProgressState(

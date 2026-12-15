@@ -3,18 +3,23 @@ import { createPortal } from 'react-dom';
 import {
   Archive,
   ArrowLeft,
+  Award,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   CircleDot,
   Compass,
   ExternalLink,
   LoaderCircle,
+  Lock,
   Radio,
   RotateCcw,
   Search,
   Send,
   Sparkles,
   Trash2,
+  Users,
   Video,
   X,
 } from 'lucide-react';
@@ -26,14 +31,12 @@ import {
 import { DAY_CURRICULUM, getDayCurriculum } from '../data/curriculum730';
 import { MASTER_LEVEL_SPECS } from '../data/rankSystem';
 import {
-  ActiveStudentPresence,
   deletePodcast,
   IasPodcast,
   parseYouTubeVideoId,
   publishPodcast,
   setPodcastActive,
   StudentDirectoryRecord,
-  subscribeToActiveStudents,
   subscribeToAllPodcasts,
   subscribeToStudentDirectory,
 } from '../services/podcastAndPresenceService';
@@ -79,6 +82,82 @@ function extractDayFromContext(context: string): number | null {
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 730 ? parsed : null;
 }
 
+function formatRelativeLastActive(ms: number, isOnline: boolean): string {
+  if (isOnline) return 'Online now';
+  if (!ms || ms <= 0) return 'Never';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `Last active ${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `Last active ${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays < 30) return `Last active ${diffDays}d ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+const DIRECTORY_TIER_GROUPS: Array<{
+  id: 'gold' | 'platinum' | 'diamond' | 'heroic' | 'master';
+  label: string;
+  rangeLabel: string;
+  min: number;
+  max: number;
+  badgeClass: string;
+}> = [
+  {
+    id: 'gold',
+    label: 'Gold',
+    rangeLabel: 'Lvl 1–180',
+    min: 1,
+    max: 180,
+    badgeClass:
+      'border-amber-400/70 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+  },
+  {
+    id: 'platinum',
+    label: 'Platinum',
+    rangeLabel: 'Lvl 181–420',
+    min: 181,
+    max: 420,
+    badgeClass:
+      'border-cyan-400/70 bg-cyan-50 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-300',
+  },
+  {
+    id: 'diamond',
+    label: 'Diamond',
+    rangeLabel: 'Lvl 421–570',
+    min: 421,
+    max: 570,
+    badgeClass:
+      'border-indigo-400/70 bg-indigo-50 text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
+  },
+  {
+    id: 'heroic',
+    label: 'Heroic',
+    rangeLabel: 'Lvl 571–730',
+    min: 571,
+    max: 730,
+    badgeClass:
+      'border-rose-400/70 bg-rose-50 text-rose-900 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+  },
+  {
+    id: 'master',
+    label: 'Master',
+    rangeLabel: 'M1–M5',
+    min: 731,
+    max: 735,
+    badgeClass:
+      'border-amber-500 bg-[#0F172A] text-amber-300 dark:border-amber-500 dark:bg-amber-600 dark:text-white',
+  },
+];
+
+function getTierBadgeStyle(tier: StudentDirectoryRecord['rankTier']): string {
+  return (
+    DIRECTORY_TIER_GROUPS.find((g) => g.label.toLowerCase() === tier.toLowerCase())?.badgeClass ??
+    DIRECTORY_TIER_GROUPS[0].badgeClass
+  );
+}
+
 export function AdminControlModal({
   onClose,
   initialTopic = null,
@@ -90,13 +169,16 @@ export function AdminControlModal({
     initialTopic ? 'topics' : 'inbox',
   );
   const [podcasts, setPodcasts] = useState<IasPodcast[]>([]);
-  const [students, setStudents] = useState<ActiveStudentPresence[]>([]);
   const [directoryStudents, setDirectoryStudents] = useState<StudentDirectoryRecord[]>([]);
   const [directoryUsersNotice, setDirectoryUsersNotice] = useState<string | null>(null);
   const [directoryRefreshFn, setDirectoryRefreshFn] = useState<(() => Promise<void>) | null>(null);
   const [directorySearch, setDirectorySearch] = useState('');
+  const [directoryStatusFilter, setDirectoryStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
   const [directoryTierFilter, setDirectoryTierFilter] = useState<'all' | 'gold' | 'platinum' | 'diamond' | 'heroic' | 'master'>('all');
-  const [directorySort, setDirectorySort] = useState<'level_desc' | 'recent_desc'>('level_desc');
+  const [directorySort, setDirectorySort] = useState<'active_first' | 'level_desc' | 'level_asc' | 'recent_desc'>('active_first');
+  const [selectedStudentForBreakdown, setSelectedStudentForBreakdown] = useState<StudentDirectoryRecord | null>(null);
+  const [breakdownFilter, setBreakdownFilter] = useState<'all' | 'completed' | 'unlocked' | 'locked'>('all');
+  const [expandedBreakdownTier, setExpandedBreakdownTier] = useState<'gold' | 'platinum' | 'diamond' | 'heroic' | 'master' | null>('gold');
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
   const [tickets, setTickets] = useState<StudentTicket[]>([]);
   const [ticketNotes, setTicketNotes] = useState<Record<string, string>>({});
@@ -113,7 +195,6 @@ export function AdminControlModal({
   const [speaker, setSpeaker] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [isLive, setIsLive] = useState(false);
-  const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,11 +211,17 @@ export function AdminControlModal({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        if (selectedStudentForBreakdown) {
+          setSelectedStudentForBreakdown(null);
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, selectedStudentForBreakdown]);
 
   const videoId = useMemo(() => {
     try {
@@ -147,10 +234,6 @@ export function AdminControlModal({
   useEffect(() => {
     const unsubscribePodcasts = subscribeToAllPodcasts(
       setPodcasts,
-      (subscriptionError) => setError(subscriptionError.message),
-    );
-    const unsubscribeStudents = subscribeToActiveStudents(
-      setStudents,
       (subscriptionError) => setError(subscriptionError.message),
     );
     const directorySub = subscribeToStudentDirectory(
@@ -171,7 +254,6 @@ export function AdminControlModal({
     );
     return () => {
       unsubscribePodcasts();
-      unsubscribeStudents();
       directorySub.unsubscribe();
       unsubscribeOverrides();
       unsubscribeTickets();
@@ -251,14 +333,25 @@ export function AdminControlModal({
     if (initialTopic) setActiveSection('topics');
   }, [initialTopic]);
 
-  const visibleStudents = students.filter((student) =>
-    `${student.displayName} ${student.rollId} ${student.email}`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
+  const onlineDirectoryCount = useMemo(
+    () => directoryStudents.filter((s) => s.isOnline).length,
+    [directoryStudents],
   );
+  const offlineDirectoryCount = Math.max(0, directoryStudents.length - onlineDirectoryCount);
+  const tierDistributionCounts = useMemo(() => {
+    const counts = { gold: 0, platinum: 0, diamond: 0, heroic: 0, master: 0 };
+    for (const s of directoryStudents) {
+      const key = s.rankTier.toLowerCase() as keyof typeof counts;
+      if (key in counts) counts[key] += 1;
+    }
+    return counts;
+  }, [directoryStudents]);
+
   const filteredDirectoryStudents = useMemo(() => {
     const q = directorySearch.trim().toLowerCase();
     const list = directoryStudents.filter((student) => {
+      if (directoryStatusFilter === 'online' && !student.isOnline) return false;
+      if (directoryStatusFilter === 'offline' && student.isOnline) return false;
       if (directoryTierFilter !== 'all') {
         const tierLower = student.rankTier.toLowerCase();
         if (directoryTierFilter === 'master') {
@@ -268,20 +361,37 @@ export function AdminControlModal({
         }
       }
       if (!q) return true;
-      return `${student.displayName} ${student.email} ${student.rollId}`
+      return `${student.displayName} ${student.email} ${student.rollId} ${student.currentTopicTitle}`
         .toLowerCase()
         .includes(q);
     });
     return [...list].sort((a, b) => {
+      if (directorySort === 'active_first') {
+        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+        if (b.lastActiveMs !== a.lastActiveMs) return b.lastActiveMs - a.lastActiveMs;
+        return b.currentLevel - a.currentLevel;
+      }
       if (directorySort === 'level_desc') {
         if (b.currentLevel !== a.currentLevel) return b.currentLevel - a.currentLevel;
         if (b.completedLevelsCount !== a.completedLevelsCount) {
           return b.completedLevelsCount - a.completedLevelsCount;
         }
+        return b.lastActiveMs - a.lastActiveMs;
+      }
+      if (directorySort === 'level_asc') {
+        if (a.currentLevel !== b.currentLevel) return a.currentLevel - b.currentLevel;
+        return b.lastActiveMs - a.lastActiveMs;
       }
       return b.lastActiveMs - a.lastActiveMs;
     });
-  }, [directoryStudents, directorySearch, directoryTierFilter, directorySort]);
+  }, [directoryStudents, directorySearch, directoryStatusFilter, directoryTierFilter, directorySort]);
+
+  const openStudentBreakdown = (student: StudentDirectoryRecord) => {
+    setSelectedStudentForBreakdown(student);
+    setBreakdownFilter('all');
+    const tierKey = student.rankTier.toLowerCase() as 'gold' | 'platinum' | 'diamond' | 'heroic' | 'master';
+    setExpandedBreakdownTier(tierKey || 'gold');
+  };
   const openTicketCount = tickets.filter((ticket) => ticket.status === 'open').length;
   const inProgressTicketCount = tickets.filter((ticket) => ticket.status === 'in_progress').length;
   const solvedTicketCount = tickets.filter((ticket) => ticket.status === 'resolved').length;
@@ -488,31 +598,39 @@ export function AdminControlModal({
     id: 'inbox' | 'topics' | 'broadcast' | 'students';
     code: string;
     label: string;
-    countBadge?: number;
+    countBadge?: string | number;
+    badgeTone?: 'amber' | 'emerald' | 'neutral';
   }> = [
     {
       id: 'inbox',
       code: '01',
       label: 'Student Issue & Mistake Inbox',
-      countBadge: openTicketCount,
+      countBadge: openTicketCount > 0 ? openTicketCount : undefined,
+      badgeTone: 'amber',
     },
     {
       id: 'topics',
       code: '02',
       label: 'Topic Video & Textbook Manager',
       countBadge: overrideCount > 0 ? overrideCount : undefined,
+      badgeTone: 'neutral',
     },
     {
       id: 'broadcast',
       code: '03',
-      label: 'Podcast & Live Presence',
-      countBadge: students.length > 0 ? students.length : undefined,
+      label: 'IAS Officer Podcast',
+      countBadge: podcasts.length > 0 ? podcasts.length : undefined,
+      badgeTone: 'neutral',
     },
     {
       id: 'students',
       code: '04',
-      label: 'Student Level & Progress Directory',
-      countBadge: directoryStudents.length > 0 ? directoryStudents.length : undefined,
+      label: 'Student Directory & Levels',
+      countBadge:
+        directoryStudents.length > 0
+          ? `${onlineDirectoryCount} / ${directoryStudents.length} online`
+          : undefined,
+      badgeTone: 'emerald',
     },
   ];
 
@@ -639,26 +757,23 @@ export function AdminControlModal({
             </p>
           </button>
 
-          {/* 3. Student Level & Progress Roster */}
+          {/* 3. Student Directory & Levels */}
           <button
             type="button"
             onClick={() => setActiveSection('students')}
             className={`${cardSurface} border-t-2 border-t-emerald-600 p-3.5 text-left transition hover:border-stone-400 sm:p-4 dark:hover:border-emerald-500/60`}
           >
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400">
-              Student Roster &amp; Levels
+              Student Directory &amp; Levels
             </p>
             <div className="mt-1 flex items-center gap-2">
               <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
               <p className="font-serif text-xl font-bold tabular-nums sm:text-2xl">
-                {students.length} Online{' '}
-                <span className="text-sm font-normal text-stone-500 dark:text-slate-400">
-                  / {directoryStudents.length} Tracked
-                </span>
+                {onlineDirectoryCount} / {directoryStudents.length} Online
               </p>
             </div>
             <p className="mt-1 font-mono-code text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-              Click to View Full Level &amp; Progress Directory
+              {offlineDirectoryCount} Offline • Click for Full Roster
             </p>
           </button>
 
@@ -715,12 +830,14 @@ export function AdminControlModal({
                   {tab.code} ·
                 </span>
                 <span>{tab.label}</span>
-                {typeof tab.countBadge === 'number' && tab.countBadge > 0 && (
+                {tab.countBadge !== undefined && (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold leading-none ${
-                      tab.id === 'inbox'
+                    className={`rounded-full px-2 py-0.5 font-mono-code text-[10px] font-extrabold leading-none ${
+                      tab.badgeTone === 'amber'
                         ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200'
-                        : 'bg-stone-200 text-stone-800 dark:bg-slate-800 dark:text-slate-300'
+                        : tab.badgeTone === 'emerald'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-stone-200 text-stone-800 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     {tab.countBadge}
@@ -760,30 +877,28 @@ export function AdminControlModal({
 
         {activeSection === 'students' ? (
           <section className={`${cardSurface} space-y-4 p-4 sm:p-6`}>
+            {/* Top Directory Header & Refresh */}
             <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
               <div className="min-w-0">
                 <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-400">
-                  Registered Aspirant Telemetry
+                  Full Registered Aspirant Roster &amp; Telemetry
                 </p>
                 <h2 className="mt-0.5 font-serif text-lg font-bold">
-                  Student Level &amp; Progress Directory
+                  Student Directory &amp; Levels
                 </h2>
                 <p className="mt-1 text-xs text-stone-600 dark:text-slate-400">
-                  Tracks every aspirant across active presence &amp; saved level state with live online status, tier rank, and 730-level completion progress.
+                  Real-time presence merged with saved level progression across all registered accounts. Click any student row to inspect all 730 levels, Master levels, and quiz scores.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 font-mono-code text-xs font-extrabold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  {students.length} Online · {directoryStudents.length} Registered
-                </span>
                 {directoryRefreshFn && (
                   <button
                     type="button"
                     onClick={() => void directoryRefreshFn()}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-stone-300 bg-[#F7F5EF] px-3 py-1.5 text-xs font-bold text-[#111827] hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-stone-300 bg-[#F7F5EF] px-3.5 py-2 text-xs font-bold text-[#111827] hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Refresh</span>
+                    <span>Refresh Firestore</span>
                   </button>
                 )}
               </div>
@@ -795,173 +910,201 @@ export function AdminControlModal({
               </p>
             )}
 
-            {/* Search, Tier Filter & Sort Controls */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <label className="relative min-w-0 flex-1 lg:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-                <input
-                  value={directorySearch}
-                  onChange={(e) => setDirectorySearch(e.target.value)}
-                  placeholder="Search by Name, Email, or Roll ID..."
-                  className={`${inputSurface} min-h-[44px] pl-9 pr-3 text-sm`}
-                />
-              </label>
+            {/* Summary KPI Bar + Tier Distribution Pills */}
+            <div className="space-y-3 rounded-xl border border-stone-200 bg-[#F7F5EF] p-3.5 dark:border-slate-800 dark:bg-[#0B0F17]">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#111726]">
+                  <div>
+                    <p className="font-mono-code text-[10px] font-bold uppercase text-stone-500 dark:text-slate-400">
+                      Total Students
+                    </p>
+                    <p className="font-serif text-xl font-bold tabular-nums">
+                      {directoryStudents.length}
+                    </p>
+                  </div>
+                  <Users className="h-5 w-5 text-[#B45309]" />
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {(['all', 'gold', 'platinum', 'diamond', 'heroic', 'master'] as const).map((tier) => (
-                  <button
-                    key={tier}
-                    type="button"
-                    onClick={() => setDirectoryTierFilter(tier)}
-                    className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-xs font-bold uppercase transition ${
-                      directoryTierFilter === tier
-                        ? 'border-[#B45309] bg-[#B45309] text-white'
-                        : 'border-stone-300 bg-[#F7F5EF] text-stone-700 hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-300'
-                    }`}
-                  >
-                    {tier === 'all' ? 'All Tiers' : tier}
-                  </button>
-                ))}
+                <div className="flex items-center justify-between rounded-lg border border-emerald-300/70 bg-emerald-50/70 px-3.5 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
+                  <div>
+                    <p className="font-mono-code text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                      Active Now (≤90s)
+                    </p>
+                    <p className="font-serif text-xl font-bold tabular-nums text-emerald-900 dark:text-emerald-200">
+                      {onlineDirectoryCount}
+                    </p>
+                  </div>
+                  <span className="h-3 w-3 animate-pulse rounded-full bg-emerald-500" />
+                </div>
 
-                <select
-                  aria-label="Sort student directory"
-                  value={directorySort}
-                  onChange={(e) => setDirectorySort(e.target.value as 'level_desc' | 'recent_desc')}
-                  className={`${inputSurface} min-h-[44px] w-full sm:w-auto`}
-                >
-                  <option value="level_desc">Sort: Highest Level</option>
-                  <option value="recent_desc">Sort: Recently Active</option>
-                </select>
+                <div className="flex items-center justify-between rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#111726]">
+                  <div>
+                    <p className="font-mono-code text-[10px] font-bold uppercase text-stone-500 dark:text-slate-400">
+                      Offline / Inactive
+                    </p>
+                    <p className="font-serif text-xl font-bold tabular-nums text-stone-700 dark:text-slate-200">
+                      {offlineDirectoryCount}
+                    </p>
+                  </div>
+                  <span className="h-3 w-3 rounded-full bg-stone-400 dark:bg-slate-600" />
+                </div>
+              </div>
+
+              {/* Tier Distribution Quick Pills */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="mr-1 font-mono-code text-[10px] font-bold uppercase text-stone-500 dark:text-slate-400">
+                  Tier Distribution:
+                </span>
+                {DIRECTORY_TIER_GROUPS.map((tg) => {
+                  const cnt = tierDistributionCounts[tg.id];
+                  const active = directoryTierFilter === tg.id;
+                  return (
+                    <button
+                      key={tg.id}
+                      type="button"
+                      onClick={() =>
+                        setDirectoryTierFilter((prev) => (prev === tg.id ? 'all' : tg.id))
+                      }
+                      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono-code text-[10px] font-bold transition ${
+                        active
+                          ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-amber-400 dark:bg-[#B45309] dark:text-white'
+                          : tg.badgeClass
+                      }`}
+                    >
+                      <span>
+                        {tg.label} ({tg.rangeLabel})
+                      </span>
+                      <span className="rounded-full bg-black/10 px-1.5 py-px font-extrabold dark:bg-white/15">
+                        {cnt}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Mobile Cards (< 768px) */}
+            {/* Search & Multi-Filter Controls */}
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                <label className="relative min-w-0 flex-1 lg:max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                  <input
+                    value={directorySearch}
+                    onChange={(e) => setDirectorySearch(e.target.value)}
+                    placeholder="Search by Name, Email, or Roll ID (e.g. IAS-2026-...)"
+                    className={`${inputSurface} min-h-[44px] pl-9 pr-3 text-sm`}
+                  />
+                </label>
+
+                {/* Status Filter Pills */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-mono-code text-[10px] font-bold uppercase text-stone-500 dark:text-slate-400">
+                    Status:
+                  </span>
+                  {(
+                    [
+                      { id: 'all', label: `All (${directoryStudents.length})` },
+                      { id: 'online', label: `Active (${onlineDirectoryCount})` },
+                      { id: 'offline', label: `Inactive (${offlineDirectoryCount})` },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setDirectoryStatusFilter(st.id)}
+                      className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                        directoryStatusFilter === st.id
+                          ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-amber-500 dark:bg-[#B45309] dark:text-white'
+                          : 'border-stone-300 bg-[#F7F5EF] text-stone-700 hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-300'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tier Select + Sort Select */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-mono-code text-[10px] font-bold uppercase text-stone-500 dark:text-slate-400">
+                    Tier / Level:
+                  </span>
+                  <select
+                    aria-label="Filter students by tier or level range"
+                    value={directoryTierFilter}
+                    onChange={(e) =>
+                      setDirectoryTierFilter(
+                        e.target.value as 'all' | 'gold' | 'platinum' | 'diamond' | 'heroic' | 'master',
+                      )
+                    }
+                    className={`${inputSurface} min-h-[42px] w-full sm:w-auto`}
+                  >
+                    <option value="all">All Tiers (Lvl 1–730 + Master)</option>
+                    <option value="gold">Gold (Lvl 1–180)</option>
+                    <option value="platinum">Platinum (Lvl 181–420)</option>
+                    <option value="diamond">Diamond (Lvl 421–570)</option>
+                    <option value="heroic">Heroic (Lvl 571–730)</option>
+                    <option value="master">Master (M1–M5)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono-code text-[10px] font-bold uppercase text-stone-500 dark:text-slate-400">
+                    Sort By:
+                  </span>
+                  <select
+                    aria-label="Sort student directory"
+                    value={directorySort}
+                    onChange={(e) =>
+                      setDirectorySort(
+                        e.target.value as 'active_first' | 'level_desc' | 'level_asc' | 'recent_desc',
+                      )
+                    }
+                    className={`${inputSurface} min-h-[42px] w-full sm:w-auto`}
+                  >
+                    <option value="active_first">Active First</option>
+                    <option value="level_desc">Highest Level</option>
+                    <option value="level_asc">Lowest Level</option>
+                    <option value="recent_desc">Recently Seen</option>
+                  </select>
+                  <span className="font-mono-code text-[11px] font-semibold text-stone-500 dark:text-slate-400">
+                    Showing {filteredDirectoryStudents.length} of {directoryStudents.length}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Mobile Stacked Cards (< 768px) */}
             <div className="space-y-3 md:hidden">
               {filteredDirectoryStudents.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-stone-300 px-4 py-8 text-center text-xs text-stone-500 dark:border-slate-700 dark:text-slate-400">
-                  No registered students match the active search/tier filter.
+                  No registered students match the active search or filters.
                 </p>
               ) : (
-                filteredDirectoryStudents.map((st) => (
-                  <article
-                    key={st.uid}
-                    className="min-w-0 space-y-2.5 rounded-xl border border-stone-200 bg-[#F7F5EF] p-3.5 dark:border-slate-800 dark:bg-[#0B0F17]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-[#111827] dark:text-white">
-                          {st.displayName}
-                        </p>
-                        <p className="truncate text-xs text-stone-600 dark:text-slate-400">
-                          {st.email || 'Email hidden'}
-                        </p>
-                      </div>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
-                          st.isOnline
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-stone-200 text-stone-700 dark:bg-slate-800 dark:text-slate-400'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            st.isOnline ? 'bg-emerald-500' : 'bg-stone-400'
-                          }`}
-                        />
-                        {st.isOnline ? 'Online' : 'Offline'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 font-mono-code text-[11px]">
-                      <span className="rounded border border-stone-300 bg-white px-2 py-0.5 font-bold dark:border-slate-700 dark:bg-[#111726]">
-                        {st.rollId}
-                      </span>
-                      <span className="rounded bg-[#0F172A] px-2 py-0.5 font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
-                        Level {String(st.currentLevel).padStart(3, '0')} / 730
-                      </span>
-                      <span className="rounded border border-amber-400/50 bg-amber-50 px-2 py-0.5 font-extrabold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                        {st.rankTier}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between font-mono-code text-[11px] font-bold">
-                        <span>Completed: {st.completedLevelsCount} / 730</span>
-                        <span>{st.progressPercent}%</span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
-                        <div
-                          className="h-full rounded-full bg-[#B45309]"
-                          style={{ width: `${st.progressPercent}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <p className="font-mono-code text-[10px] text-stone-500 dark:text-slate-400">
-                      Last Active:{' '}
-                      {st.lastActiveMs > 0
-                        ? new Date(st.lastActiveMs).toLocaleString()
-                        : 'Recorded'}
-                    </p>
-                  </article>
-                ))
-              )}
-            </div>
-
-            {/* Desktop Table (md+) */}
-            <div className="hidden overflow-x-auto rounded-lg border border-stone-200 md:block dark:border-slate-800">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="bg-[#0F172A] font-mono-code text-[10px] uppercase text-white">
-                    <th className="px-3 py-2.5">Student &amp; Email</th>
-                    <th className="px-3 py-2.5">Roll ID</th>
-                    <th className="px-3 py-2.5">Current Level</th>
-                    <th className="px-3 py-2.5">Tier</th>
-                    <th className="px-3 py-2.5">Completed &amp; Progress</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    <th className="px-3 py-2.5">Last Active</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredDirectoryStudents.map((st) => (
-                    <tr
+                filteredDirectoryStudents.map((st) => {
+                  const levelLabel =
+                    st.currentLevel > 730
+                      ? `Master ${st.currentLevel - 730}`
+                      : `Level ${st.currentLevel} / 730`;
+                  return (
+                    <button
                       key={st.uid}
-                      className="border-b border-stone-200 odd:bg-[#F7F5EF] dark:border-slate-800 dark:odd:bg-[#0B0F17]"
+                      type="button"
+                      onClick={() => openStudentBreakdown(st)}
+                      className="block w-full min-w-0 space-y-2.5 rounded-xl border border-stone-200 bg-[#F7F5EF] p-3.5 text-left transition hover:border-[#B45309] dark:border-slate-800 dark:bg-[#0B0F17]"
                     >
-                      <td className="max-w-[220px] px-3 py-2.5">
-                        <p className="truncate font-bold text-[#111827] dark:text-white">
-                          {st.displayName}
-                        </p>
-                        <p className="truncate text-[11px] text-stone-500 dark:text-slate-400">
-                          {st.email || '—'}
-                        </p>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono-code text-[11px] font-semibold">
-                        {st.rollId}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono-code font-bold tabular-nums">
-                        Level {String(st.currentLevel).padStart(3, '0')} / 730
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span className="inline-block rounded border border-amber-400/50 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                          {st.rankTier}
-                        </span>
-                      </td>
-                      <td className="min-w-[170px] px-3 py-2.5">
-                        <div className="flex items-center justify-between font-mono-code text-[10px] font-bold">
-                          <span>{st.completedLevelsCount}/730</span>
-                          <span>{st.progressPercent}%</span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-[#111827] dark:text-white">
+                            {st.displayName}
+                          </p>
+                          <p className="truncate text-xs text-stone-600 dark:text-slate-400">
+                            {st.email || 'Email hidden'}
+                          </p>
                         </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
-                          <div
-                            className="h-full rounded-full bg-[#B45309]"
-                            style={{ width: `${st.progressPercent}%` }}
-                          />
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
                             st.isOnline
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                               : 'bg-stone-200 text-stone-700 dark:bg-slate-800 dark:text-slate-400'
@@ -969,26 +1112,153 @@ export function AdminControlModal({
                         >
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
-                              st.isOnline ? 'bg-emerald-500' : 'bg-stone-400'
+                              st.isOnline ? 'animate-pulse bg-emerald-500' : 'bg-stone-400'
                             }`}
                           />
                           {st.isOnline ? 'Online' : 'Offline'}
                         </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono-code text-[11px] text-stone-600 dark:text-slate-400">
-                        {st.lastActiveMs > 0
-                          ? new Date(st.lastActiveMs).toLocaleString()
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 font-mono-code text-[11px]">
+                        <span className="rounded border border-stone-300 bg-white px-2 py-0.5 font-bold dark:border-slate-700 dark:bg-[#111726]">
+                          {st.rollId}
+                        </span>
+                        <span className="rounded bg-[#0F172A] px-2 py-0.5 font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                          {levelLabel}
+                        </span>
+                        <span
+                          className={`rounded border px-2 py-0.5 font-extrabold uppercase ${getTierBadgeStyle(st.rankTier)}`}
+                        >
+                          {st.rankTier}
+                        </span>
+                      </div>
+
+                      <p className="truncate text-xs font-medium text-stone-700 dark:text-slate-300">
+                        Topic: {st.currentTopicTitle}
+                      </p>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between font-mono-code text-[11px] font-bold">
+                          <span>Completed: {st.completedLevelsCount} / 730</span>
+                          <span>{st.progressPercent}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-[#B45309]"
+                            style={{ width: `${st.progressPercent}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between font-mono-code text-[10px] text-stone-500 dark:text-slate-400">
+                        <span>{formatRelativeLastActive(st.lastActiveMs, st.isOnline)}</span>
+                        <span className="font-bold text-[#B45309] dark:text-amber-300">
+                          Tap for Level Breakdown →
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Full-Width Desktop Table (md+) */}
+            <div className="hidden overflow-x-auto rounded-lg border border-stone-200 md:block dark:border-slate-800">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="bg-[#0F172A] font-mono-code text-[10px] uppercase text-white">
+                    <th className="px-3.5 py-3">Name &amp; Email</th>
+                    <th className="px-3.5 py-3">Roll ID</th>
+                    <th className="px-3.5 py-3">Current Level &amp; Progress</th>
+                    <th className="px-3.5 py-3">Tier</th>
+                    <th className="px-3.5 py-3">Status &amp; Last Active</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDirectoryStudents.map((st) => {
+                    const levelLabel =
+                      st.currentLevel > 730
+                        ? `Master ${st.currentLevel - 730}`
+                        : `Level ${st.currentLevel}`;
+                    return (
+                      <tr
+                        key={st.uid}
+                        onClick={() => openStudentBreakdown(st)}
+                        className="cursor-pointer border-b border-stone-200 transition odd:bg-[#F7F5EF] hover:bg-amber-50/70 dark:border-slate-800 dark:odd:bg-[#0B0F17] dark:hover:bg-slate-800/70"
+                      >
+                        <td className="max-w-[240px] px-3.5 py-3">
+                          <p className="truncate font-bold text-[#111827] dark:text-white">
+                            {st.displayName}
+                          </p>
+                          <p className="truncate text-[11px] text-stone-500 dark:text-slate-400">
+                            {st.email || '—'}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <span className="rounded border border-stone-300 bg-white px-2 py-0.5 font-mono-code text-[11px] font-bold dark:border-slate-700 dark:bg-[#111726]">
+                            {st.rollId}
+                          </span>
+                        </td>
+                        <td className="min-w-[230px] px-3.5 py-3">
+                          <div className="flex items-center justify-between gap-2 font-mono-code text-[11px] font-bold">
+                            <span className="text-[#0F172A] dark:text-amber-300">
+                              {levelLabel}
+                            </span>
+                            <span className="text-stone-600 dark:text-slate-300">
+                              {st.completedLevelsCount}/730 ({st.progressPercent}%)
+                            </span>
+                          </div>
+                          <p
+                            className="mt-0.5 max-w-[250px] truncate text-[11px] text-stone-600 dark:text-slate-400"
+                            title={st.currentTopicTitle}
+                          >
+                            {st.currentTopicTitle}
+                          </p>
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-[#B45309]"
+                              style={{ width: `${st.progressPercent}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <span
+                            className={`inline-block rounded border px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${getTierBadgeStyle(st.rankTier)}`}
+                          >
+                            {st.rankTier}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <div className="flex flex-col gap-0.5">
+                            <span
+                              className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                                st.isOnline
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-stone-200 text-stone-700 dark:bg-slate-800 dark:text-slate-400'
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  st.isOnline ? 'animate-pulse bg-emerald-500' : 'bg-stone-400'
+                                }`}
+                              />
+                              {st.isOnline ? 'Online' : 'Offline'}
+                            </span>
+                            <span className="font-mono-code text-[10px] text-stone-500 dark:text-slate-400">
+                              {formatRelativeLastActive(st.lastActiveMs, st.isOnline)}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {filteredDirectoryStudents.length === 0 && (
                     <tr>
                       <td
-                        colSpan={7}
+                        colSpan={5}
                         className="px-4 py-8 text-center text-xs text-stone-500 dark:text-slate-400"
                       >
-                        No registered students match the active filters.
+                        No registered students match the active search or filters.
                       </td>
                     </tr>
                   )}
@@ -1662,290 +1932,400 @@ export function AdminControlModal({
             </section>
           </div>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)]">
-            {/* Left Column: Podcast Broadcast & Archive */}
-            <section className="space-y-5">
-              <div className={`${cardSurface} p-4 sm:p-6`}>
-                <div className="flex items-center gap-2 border-b border-stone-200 pb-3.5 dark:border-slate-800">
-                  <Radio className="h-4 w-4 text-[#B45309] dark:text-amber-400" />
+          /* Tab 03 · Dedicated Full-Width IAS Officer Podcast Studio */
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className={`${cardSurface} p-4 sm:p-6`}>
+              <div className="flex items-center gap-2 border-b border-stone-200 pb-3.5 dark:border-slate-800">
+                <Radio className="h-4 w-4 text-[#B45309] dark:text-amber-400" />
+                <div>
                   <h2 className="font-serif text-base font-bold">Broadcast IAS Officer Podcast</h2>
+                  <p className="mt-0.5 text-[11px] text-stone-500 dark:text-slate-400">
+                    Publish live or recorded officer sessions directly to aspirant desks.
+                  </p>
                 </div>
-                <form onSubmit={handlePublish} className="mt-4 space-y-3.5">
-                  <label className="block text-xs font-bold text-stone-700 dark:text-slate-300">
-                    Title
-                    <input
-                      required
-                      maxLength={140}
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      className={`${inputSurface} mt-1.5 min-h-10 text-sm font-normal`}
-                    />
-                  </label>
-                  <label className="block text-xs font-bold text-stone-700 dark:text-slate-300">
-                    Officer / Speaker Name
-                    <input
-                      required
-                      maxLength={100}
-                      value={speaker}
-                      onChange={(event) => setSpeaker(event.target.value)}
-                      className={`${inputSurface} mt-1.5 min-h-10 text-sm font-normal`}
-                    />
-                  </label>
-                  <label className="block text-xs font-bold text-stone-700 dark:text-slate-300">
-                    YouTube URL
-                    <input
-                      required
-                      type="url"
-                      value={youtubeUrl}
-                      onChange={(event) => setYoutubeUrl(event.target.value)}
-                      placeholder="https://youtu.be/..."
-                      className={`${inputSurface} mt-1.5 min-h-10 text-sm font-normal`}
-                    />
-                  </label>
-                  {youtubeUrl && !videoId && (
-                    <p className="-mt-1 text-[10px] font-semibold text-rose-700 dark:text-rose-400">
-                      Use a valid YouTube watch, short, live, or embed URL.
-                    </p>
-                  )}
-                  {videoId && (
-                    <div className="overflow-hidden rounded-md border border-stone-300 bg-black dark:border-slate-700">
-                      <div className="aspect-video">
-                        <iframe
-                          title="Podcast preview"
-                          src={buildYouTubeEmbedUrl(videoId) ?? undefined}
-                          className="h-full w-full"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          sandbox="allow-scripts allow-same-origin allow-presentation"
-                          allowFullScreen
-                        />
-                      </div>
-                      <p className="px-3 py-2 font-mono-code text-[10px] text-slate-300">
-                        Preview · Video ID {videoId}
-                      </p>
+              </div>
+              <form onSubmit={handlePublish} className="mt-4 space-y-3.5">
+                <label className="block text-xs font-bold text-stone-700 dark:text-slate-300">
+                  Title
+                  <input
+                    required
+                    maxLength={140}
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    className={`${inputSurface} mt-1.5 min-h-10 text-sm font-normal`}
+                  />
+                </label>
+                <label className="block text-xs font-bold text-stone-700 dark:text-slate-300">
+                  Officer / Speaker Name
+                  <input
+                    required
+                    maxLength={100}
+                    value={speaker}
+                    onChange={(event) => setSpeaker(event.target.value)}
+                    className={`${inputSurface} mt-1.5 min-h-10 text-sm font-normal`}
+                  />
+                </label>
+                <label className="block text-xs font-bold text-stone-700 dark:text-slate-300">
+                  YouTube URL
+                  <input
+                    required
+                    type="url"
+                    value={youtubeUrl}
+                    onChange={(event) => setYoutubeUrl(event.target.value)}
+                    placeholder="https://youtu.be/..."
+                    className={`${inputSurface} mt-1.5 min-h-10 text-sm font-normal`}
+                  />
+                </label>
+                {youtubeUrl && !videoId && (
+                  <p className="-mt-1 text-[10px] font-semibold text-rose-700 dark:text-rose-400">
+                    Use a valid YouTube watch, short, live, or embed URL.
+                  </p>
+                )}
+                {videoId && (
+                  <div className="overflow-hidden rounded-md border border-stone-300 bg-black dark:border-slate-700">
+                    <div className="aspect-video">
+                      <iframe
+                        title="Podcast preview"
+                        src={buildYouTubeEmbedUrl(videoId) ?? undefined}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
+                        allowFullScreen
+                      />
                     </div>
-                  )}
-                  <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-stone-300 bg-[#F7F5EF] px-3 text-xs font-bold text-stone-700 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200">
-                    <span className="inline-flex items-center gap-2">
-                      {isLive ? (
-                        <Radio className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4 text-stone-500 dark:text-slate-400" />
-                      )}
-                      Live Now
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={isLive}
-                      onChange={(event) => setIsLive(event.target.checked)}
-                      className="h-4 w-4 accent-[#B45309]"
-                    />
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={busy || !videoId}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#0F172A] px-4 text-xs font-bold text-white transition hover:bg-[#1E293B] disabled:opacity-45 dark:bg-[#B45309] dark:hover:bg-amber-700"
-                  >
-                    {busy && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                    <span>Publish to Student Screens</span>
-                  </button>
-                </form>
-              </div>
-
-              <div className={`${cardSurface} p-4 sm:p-6`}>
-                <h2 className="font-serif text-base font-bold">Podcast Broadcasts</h2>
-                <div className="mt-3 space-y-2.5">
-                  {podcasts.length === 0 && (
-                    <p className="text-xs text-stone-500 dark:text-slate-400">
-                      No podcast broadcasts published.
+                    <p className="px-3 py-2 font-mono-code text-[10px] text-slate-300">
+                      Preview · Video ID {videoId}
                     </p>
-                  )}
-                  {podcasts.map((podcast) => (
-                    <article
-                      key={podcast.id}
-                      className="flex flex-col gap-2 rounded-md border border-stone-200 bg-[#F7F5EF] p-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-[#0B0F17]"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold">{podcast.title}</p>
-                        <p className="mt-0.5 text-[10px] text-stone-500 dark:text-slate-400">
-                          {podcast.speaker} · {podcast.isLive ? 'Live now' : 'Recorded'} ·{' '}
-                          {podcast.isActive ? 'Active' : 'Archived'}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <a
-                          href={buildYouTubeWatchUrl(podcast.videoId) ?? undefined}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label="Open podcast on YouTube"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 dark:border-slate-700 dark:bg-[#111726] dark:text-slate-200"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void handlePodcastAction(
-                              () => setPodcastActive(podcast.id, !podcast.isActive),
-                              podcast.isActive
-                                ? 'Podcast archived.'
-                                : 'Podcast activated for student screens.',
-                            )
-                          }
-                          aria-label={podcast.isActive ? 'Archive podcast' : 'Activate podcast'}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 dark:border-slate-700 dark:bg-[#111726] dark:text-slate-200"
-                        >
-                          <Archive className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void handlePodcastAction(
-                              () => deletePodcast(podcast.id),
-                              'Podcast deleted.',
-                            )
-                          }
-                          aria-label="Delete podcast"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:bg-[#111726] dark:text-rose-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
+                  </div>
+                )}
+                <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-stone-300 bg-[#F7F5EF] px-3 text-xs font-bold text-stone-700 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200">
+                  <span className="inline-flex items-center gap-2">
+                    {isLive ? (
+                      <Radio className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 text-stone-500 dark:text-slate-400" />
+                    )}
+                    Live Now
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isLive}
+                    onChange={(event) => setIsLive(event.target.checked)}
+                    className="h-4 w-4 accent-[#B45309]"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy || !videoId}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-[#0F172A] px-4 text-xs font-bold text-white transition hover:bg-[#1E293B] disabled:opacity-45 sm:w-auto dark:bg-[#B45309] dark:hover:bg-amber-700"
+                >
+                  {busy && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                  <span>Publish to Student Screens</span>
+                </button>
+              </form>
             </section>
 
-            {/* Right Column: Unclipped Live Student Presence */}
             <section className={`${cardSurface} p-4 sm:p-6`}>
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-stone-200 pb-3.5 dark:border-slate-800">
+              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-stone-200 pb-3.5 dark:border-slate-800">
                 <div>
                   <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-400">
-                    Real-time Presence
+                    Broadcast History
                   </p>
-                  <h2 className="mt-0.5 font-serif text-base font-bold">Live Student Presence</h2>
+                  <h2 className="mt-0.5 font-serif text-base font-bold">Podcast Broadcasts</h2>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-xs font-extrabold tabular-nums text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                  {students.length} online
+                <span className="font-mono-code text-[11px] font-bold text-stone-500 dark:text-slate-400">
+                  {podcasts.length} total
                 </span>
               </div>
-
-              <label className="relative mt-3.5 block">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-stone-400 dark:text-slate-500" />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search name or roll ID"
-                  className={`${inputSurface} min-h-10 pl-9 pr-3`}
-                />
-              </label>
-
-              {/* Mobile Stacked Cards (< 640px) — Zero Horizontal Clipping */}
-              <div className="mt-3 space-y-2 sm:hidden">
-                {visibleStudents.length === 0 ? (
+              <div className="mt-3 space-y-2.5">
+                {podcasts.length === 0 && (
                   <p className="rounded-md border border-dashed border-stone-300 px-3 py-8 text-center text-xs text-stone-500 dark:border-slate-700 dark:text-slate-400">
-                    {students.length
-                      ? 'No students match this search.'
-                      : 'No fellows active in the last 90 seconds.'}
+                    No podcast broadcasts published.
                   </p>
-                ) : (
-                  visibleStudents.map((student) => (
-                    <div
-                      key={student.uid}
-                      className="rounded-md border border-stone-200 bg-[#F7F5EF] p-3 dark:border-slate-800 dark:bg-[#0B0F17]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate text-xs font-bold">
-                          {student.displayName || 'Student'}
-                        </p>
-                        <span className="inline-flex shrink-0 items-center gap-1 font-mono-code text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          Online
-                        </span>
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono-code text-[10px] text-stone-600 dark:text-slate-400">
-                        <span>{student.rollId || '—'}</span>
-                        <span>·</span>
-                        <span>LVL {student.currentDay}</span>
-                        <span className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-[#111827] dark:border-slate-700 dark:bg-[#111726] dark:text-amber-300">
-                          {student.rankTier}
-                        </span>
-                      </div>
-                    </div>
-                  ))
                 )}
-              </div>
-
-              {/* Tablet / Desktop Unclipped Table (sm+) — Zero Horizontal Scrollbar */}
-              <div className="mt-3 hidden overflow-hidden rounded-md border border-stone-200 sm:block dark:border-slate-800">
-                <table className="w-full table-fixed border-collapse text-left text-[11px]">
-                  <thead>
-                    <tr className="bg-[#0F172A] font-mono-code text-[10px] uppercase text-white">
-                      <th className="w-[30%] px-2.5 py-2">Name</th>
-                      <th className="w-[26%] px-2.5 py-2">Roll ID</th>
-                      <th className="w-[12%] px-2.5 py-2">Level</th>
-                      <th className="w-[18%] px-2.5 py-2">Tier</th>
-                      <th className="w-[14%] px-2.5 py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleStudents.map((student) => (
-                      <tr
-                        key={student.uid}
-                        className="border-b border-stone-200 odd:bg-[#F7F5EF] dark:border-slate-800 dark:odd:bg-[#0B0F17]"
+                {podcasts.map((podcast) => (
+                  <article
+                    key={podcast.id}
+                    className="flex flex-col gap-2 rounded-md border border-stone-200 bg-[#F7F5EF] p-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-[#0B0F17]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold">{podcast.title}</p>
+                      <p className="mt-0.5 text-[10px] text-stone-500 dark:text-slate-400">
+                        {podcast.speaker} · {podcast.isLive ? 'Live now' : 'Recorded'} ·{' '}
+                        {podcast.isActive ? 'Active' : 'Archived'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <a
+                        href={buildYouTubeWatchUrl(podcast.videoId) ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Open podcast on YouTube"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 dark:border-slate-700 dark:bg-[#111726] dark:text-slate-200"
                       >
-                        <td
-                          className="truncate px-2.5 py-2 font-semibold"
-                          title={student.displayName}
-                        >
-                          {student.displayName || 'Student'}
-                        </td>
-                        <td
-                          className="truncate px-2.5 py-2 font-mono-code text-[10px]"
-                          title={student.rollId}
-                        >
-                          {student.rollId || '—'}
-                        </td>
-                        <td className="px-2.5 py-2 font-mono-code font-bold tabular-nums">
-                          {student.currentDay}
-                        </td>
-                        <td className="truncate px-2.5 py-2">
-                          <span className="inline-block rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono-code text-[9px] font-bold dark:border-slate-700 dark:bg-[#111726]">
-                            {student.rankTier}
-                          </span>
-                        </td>
-                        <td className="px-2.5 py-2">
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Online
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                    {visibleStudents.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="px-3 py-8 text-center text-xs text-stone-500 dark:text-slate-400"
-                        >
-                          {students.length
-                            ? 'No students match this search.'
-                            : 'No fellows active in the last 90 seconds.'}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void handlePodcastAction(
+                            () => setPodcastActive(podcast.id, !podcast.isActive),
+                            podcast.isActive
+                              ? 'Podcast archived.'
+                              : 'Podcast activated for student screens.',
+                          )
+                        }
+                        aria-label={podcast.isActive ? 'Archive podcast' : 'Activate podcast'}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 dark:border-slate-700 dark:bg-[#111726] dark:text-slate-200"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void handlePodcastAction(
+                            () => deletePodcast(podcast.id),
+                            'Podcast deleted.',
+                          )
+                        }
+                        aria-label="Delete podcast"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:bg-[#111726] dark:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* Clickable Student Level Breakdown Drawer/Modal */}
+        {selectedStudentForBreakdown && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Level Breakdown for ${selectedStudentForBreakdown.displayName}`}
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-xs"
+            onClick={() => setSelectedStudentForBreakdown(null)}
+          >
+            <div
+              className="relative max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto rounded-2xl border border-stone-300 bg-[#F7F5EF] text-[#111827] shadow-2xl dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-100"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-stone-300 bg-white/95 px-4 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-[#111726]/95">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded border border-stone-300 bg-[#F7F5EF] px-2 py-0.5 font-mono-code text-[10px] font-bold dark:border-slate-700 dark:bg-[#0B0F17]">
+                      {selectedStudentForBreakdown.rollId}
+                    </span>
+                    <span
+                      className={`rounded border px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${getTierBadgeStyle(selectedStudentForBreakdown.rankTier)}`}
+                    >
+                      {selectedStudentForBreakdown.rankTier}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                        selectedStudentForBreakdown.isOnline
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-stone-200 text-stone-700 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {selectedStudentForBreakdown.isOnline
+                        ? 'Online now'
+                        : formatRelativeLastActive(selectedStudentForBreakdown.lastActiveMs, false)}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 truncate font-serif text-lg font-bold">
+                    {selectedStudentForBreakdown.displayName} — Level Progression Breakdown
+                  </h3>
+                  <p className="truncate text-xs text-stone-500 dark:text-slate-400">
+                    {selectedStudentForBreakdown.email || 'Registered Aspirant'} · Current: Level{' '}
+                    {selectedStudentForBreakdown.currentLevel > 730
+                      ? `Master ${selectedStudentForBreakdown.currentLevel - 730}`
+                      : `${selectedStudentForBreakdown.currentLevel} / 730`}{' '}
+                    · Completed: {selectedStudentForBreakdown.completedLevelsCount}/730 (
+                    {selectedStudentForBreakdown.progressPercent}%)
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudentForBreakdown(null)}
+                  aria-label="Close student level breakdown"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
 
-              <p className="mt-2.5 text-[10px] text-stone-500 dark:text-slate-400">
-                Online presence expires from this count after 90 seconds without a heartbeat.
-              </p>
-            </section>
+              <div className="space-y-4 p-4 sm:p-6">
+                {/* Breakdown Status Filter Pills */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'all', label: 'All Levels (1–730 + M1–M5)' },
+                        { id: 'completed', label: 'Completed (65%+ Cleared)' },
+                        { id: 'unlocked', label: 'Current Unlocked' },
+                        { id: 'locked', label: 'Locked' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setBreakdownFilter(f.id)}
+                        className={`min-h-9 rounded-lg border px-3 py-1 text-xs font-bold transition ${
+                          breakdownFilter === f.id
+                            ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-amber-500 dark:bg-[#B45309] dark:text-white'
+                            : 'border-stone-300 bg-white text-stone-700 dark:border-slate-700 dark:bg-[#111726] dark:text-slate-300'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-mono-code text-[10px] font-semibold text-stone-500 dark:text-slate-400">
+                    Pass Threshold: ≥65%
+                  </span>
+                </div>
+
+                {/* Tier Groups Accordion (Gold -> Platinum -> Diamond -> Heroic -> Master) */}
+                <div className="space-y-3">
+                  {DIRECTORY_TIER_GROUPS.map((tg) => {
+                    const isExpanded = expandedBreakdownTier === tg.id;
+                    const completedSet = new Set(selectedStudentForBreakdown.completedDays);
+                    const tierLevels: Array<{
+                      lvlNum: number;
+                      label: string;
+                      status: 'completed' | 'unlocked' | 'locked';
+                      scorePercent?: number;
+                    }> = [];
+
+                    for (let n = tg.min; n <= tg.max; n += 1) {
+                      let status: 'completed' | 'unlocked' | 'locked' = 'locked';
+                      let scorePercent: number | undefined;
+                      if (n <= 730) {
+                        const dp = selectedStudentForBreakdown.dayProgress[n];
+                        const isDone = Boolean(dp?.completed || completedSet.has(n));
+                        if (isDone) {
+                          status = 'completed';
+                          scorePercent = dp?.bestScorePercent;
+                        } else if (n <= selectedStudentForBreakdown.unlockedUpToDay) {
+                          status = 'unlocked';
+                          scorePercent = dp?.bestScorePercent;
+                        }
+                      } else {
+                        const masterIdx = n - 730;
+                        if (masterIdx <= selectedStudentForBreakdown.unlockedMasterLevel) {
+                          status = 'unlocked';
+                        }
+                      }
+
+                      if (breakdownFilter === 'all' || breakdownFilter === status) {
+                        tierLevels.push({
+                          lvlNum: n,
+                          label: n > 730 ? `M${n - 730}` : `${n}`,
+                          status,
+                          scorePercent,
+                        });
+                      }
+                    }
+
+                    const tierCompletedCount = tierLevels.filter(
+                      (x) => x.status === 'completed',
+                    ).length;
+
+                    return (
+                      <div
+                        key={tg.id}
+                        className="overflow-hidden rounded-xl border border-stone-300 bg-white dark:border-slate-800 dark:bg-[#111726]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedBreakdownTier((prev) => (prev === tg.id ? null : tg.id))
+                          }
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-stone-50 dark:hover:bg-slate-800/40"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded border px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${tg.badgeClass}`}
+                            >
+                              {tg.label}
+                            </span>
+                            <span className="font-mono-code text-xs font-bold">
+                              {tg.rangeLabel}
+                            </span>
+                            <span className="font-mono-code text-[11px] text-stone-500 dark:text-slate-400">
+                              ({tierLevels.length} shown · {tierCompletedCount} cleared)
+                            </span>
+                          </div>
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4 text-stone-500" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 text-stone-500" />
+                          )}
+                        </button>
+
+                        {isExpanded && (
+                          <div className="border-t border-stone-200 p-3 sm:p-4 dark:border-slate-800">
+                            {tierLevels.length === 0 ? (
+                              <p className="py-4 text-center text-xs text-stone-500 dark:text-slate-400">
+                                No levels in {tg.label} match &ldquo;{breakdownFilter}&rdquo;.
+                              </p>
+                            ) : (
+                              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-9 lg:grid-cols-10">
+                                {tierLevels.map((item) => (
+                                  <div
+                                    key={item.lvlNum}
+                                    title={
+                                      item.lvlNum > 730
+                                        ? `Master Level ${item.lvlNum - 730}`
+                                        : getDayCurriculum(item.lvlNum).topicTitle
+                                    }
+                                    className={`flex flex-col items-center justify-center rounded-lg border px-1.5 py-2 text-center font-mono-code text-[10px] ${
+                                      item.status === 'completed'
+                                        ? 'border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                                        : item.status === 'unlocked'
+                                          ? 'border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200'
+                                          : 'border-stone-200 bg-[#F7F5EF] text-stone-400 dark:border-slate-800 dark:bg-[#0B0F17] dark:text-slate-600'
+                                    }`}
+                                  >
+                                    <span className="font-extrabold">
+                                      {item.lvlNum > 730 ? item.label : `L${item.label}`}
+                                    </span>
+                                    {item.status === 'completed' ? (
+                                      <span className="mt-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                                        {typeof item.scorePercent === 'number' && item.scorePercent > 0
+                                          ? `${Math.round(item.scorePercent)}% ✓`
+                                          : 'Cleared ✓'}
+                                      </span>
+                                    ) : item.status === 'unlocked' ? (
+                                      <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-bold text-[#B45309] dark:text-amber-300">
+                                        <Award className="h-2.5 w-2.5" /> Open
+                                      </span>
+                                    ) : (
+                                      <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px]">
+                                        <Lock className="h-2.5 w-2.5" />
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

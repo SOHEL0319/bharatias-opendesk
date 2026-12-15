@@ -167,3 +167,188 @@ export function buildLibraryBookNotesHtml(book: LibraryBookEntry): {
 
   return { filename, html };
 }
+
+export interface InterviewCoachingReportHtmlInput {
+  candidateName: string;
+  rollId: string;
+  homeState: string;
+  optionalSubject: string;
+  trackTitle: string;
+  overallScore100: number;
+  upscScale10: number;
+  upscMarks275: number;
+  passed: boolean;
+  pillars: {
+    contentDepth: number;
+    pronunciationClarity: number;
+    confidenceStructure: number;
+    dafAlignment: number;
+  };
+  avgWpm: number;
+  totalWords: number;
+  totalFillers: number;
+  sessionTimeFormatted: string;
+  executiveSummary: string;
+  flaggedWords: Array<{
+    word: string;
+    syllables: string;
+    heardAs: string;
+    confidencePercent: number;
+  }>;
+  turnBreakdowns: Array<{
+    turnNumber: number;
+    questioner: string;
+    question: string;
+    whatYouSaid: string;
+    whatWentWrong: string;
+    howToImproveNextTime: string;
+    modelAnswer: string;
+    wpm: number;
+  }>;
+}
+
+export function buildInterviewCoachingReportHtml(
+  input: InterviewCoachingReportHtmlInput,
+): { filename: string; html: string } {
+  const filename = `BharatIAS-Interview-Coaching-${slugify(input.trackTitle)}-${slugify(input.candidateName)}.html`;
+  const pillarRows: Array<[string, number]> = [
+    ['1. Content Depth & Administrative Balance', input.pillars.contentDepth],
+    ['2. Pronunciation & Speech Clarity', input.pillars.pronunciationClarity],
+    ['3. Confidence, Composure & Structure', input.pillars.confidenceStructure],
+    ['4. DAF & Current Affairs Alignment', input.pillars.dafAlignment],
+  ];
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPSC Interview Coaching Report — ${escapeHtml(input.candidateName)}</title>
+  <style>
+    ${SHARED_NOTE_STYLES}
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; }
+    .metric { background: #faf9f6; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; }
+    .metric-label { font-size: 10px; font-family: ui-monospace, monospace; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .metric-val { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+    .badge-pass { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .badge-work { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .bar-wrap { background: #e2e8f0; height: 8px; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { background: #b45309; height: 100%; }
+    .turn-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin-bottom: 14px; background: #faf9f6; }
+    .turn-head { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 800; color: #b45309; text-transform: uppercase; margin-bottom: 6px; }
+    .subbox { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+    .subbox-warn { background: #fff1f2; border: 1px solid #fecdd3; }
+    .subbox-tip { background: #ecfdf5; border: 1px solid #a7f3d0; }
+    .subbox-model { background: #fffbeb; border: 1px solid #fcd34d; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #0f172a; color: #ffffff; font-family: ui-monospace, monospace; font-size: 11px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <div class="mrs-header">
+      <span class="mrs-brand">M.R.S. — MINDS REIMAGINING SOCIETY</span>
+      <span class="mrs-sub">BharatIAS OpenDesk • UPSC Personality Test Coaching Dossier</span>
+    </div>
+
+    <div class="meta">${escapeHtml(input.trackTitle)} • ${escapeHtml(input.candidateName)} (${escapeHtml(input.rollId)})</div>
+    <h1>UPSC Board Coaching &amp; Pronunciation Report</h1>
+    <div class="chapter">
+      State Cadre: ${escapeHtml(input.homeState || 'India')} • Optional: ${escapeHtml(input.optionalSubject || 'General Studies')} • Duration: ${escapeHtml(input.sessionTimeFormatted)}
+      &nbsp;&nbsp;<span class="badge ${input.passed ? 'badge-pass' : 'badge-work'}">${input.passed ? 'Board-Ready (>= 65%)' : 'Needs Targeted Refinement'}</span>
+    </div>
+
+    <div class="grid">
+      <div class="metric">
+        <div class="metric-label">Overall Board Rating</div>
+        <div class="metric-val">${input.overallScore100} / 100</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">10-Point UPSC Scale</div>
+        <div class="metric-val">${input.upscScale10.toFixed(1)} / 10</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Est. UPSC PT Marks</div>
+        <div class="metric-val">${input.upscMarks275} / 275</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Speaking Pace &amp; Fillers</div>
+        <div class="metric-val">${input.avgWpm} WPM · ${input.totalFillers} Fillers</div>
+      </div>
+    </div>
+
+    <div class="box">
+      <strong>Chairperson Executive Assessment:</strong> ${escapeHtml(input.executiveSummary)}
+    </div>
+
+    <h2>4-Pillar UPSC Personality Test Breakdown (100 Marks)</h2>
+    ${pillarRows
+      .map(
+        ([label, score]) => `
+      <div style="margin-bottom: 10px;">
+        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700;">
+          <span>${escapeHtml(label)}</span>
+          <span>${score} / 25</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${Math.min(100, (score / 25) * 100)}%"></div></div>
+      </div>`,
+      )
+      .join('')}
+
+    <h2>Pronunciation &amp; Delivery Clinic (&ldquo;How You Spoke&rdquo;)</h2>
+    <p style="font-size:13px;">Words spoken: <strong>${input.totalWords}</strong> · Average pace: <strong>${input.avgWpm} WPM</strong> (ideal UPSC range: 115–145 WPM) · Filler words detected: <strong>${input.totalFillers}</strong></p>
+    ${
+      input.flaggedWords.length === 0
+        ? '<p style="font-size:13px; color:#166534;"><strong>Zero low-confidence pronunciations flagged!</strong> Keep maintaining crisp consonant endings and measured pauses.</p>'
+        : `<table>
+            <thead>
+              <tr><th>Captured Word</th><th>Phonetic Syllables</th><th>Speech Engine Note</th><th>Clarity</th></tr>
+            </thead>
+            <tbody>
+              ${input.flaggedWords
+                .map(
+                  (fw) => `<tr>
+                    <td><strong>${escapeHtml(fw.word)}</strong></td>
+                    <td><code>${escapeHtml(fw.syllables)}</code></td>
+                    <td>${escapeHtml(fw.heardAs)}</td>
+                    <td>${fw.confidencePercent}%</td>
+                  </tr>`,
+                )
+                .join('')}
+            </tbody>
+          </table>`
+    }
+
+    <h2>Turn-by-Turn Mistakes &amp; Top-Scorer Model Answers</h2>
+    ${input.turnBreakdowns
+      .map(
+        (tb) => `
+      <div class="turn-card">
+        <div class="turn-head">Turn ${tb.turnNumber} · ${escapeHtml(tb.questioner)} · ${tb.wpm} WPM</div>
+        <p style="font-weight:700; margin:0 0 8px;">Q: ${escapeHtml(tb.question)}</p>
+        <div class="subbox">
+          <strong>What You Said:</strong><br/>${escapeHtml(tb.whatYouSaid)}
+        </div>
+        <div class="subbox subbox-warn">
+          <strong>What Went Wrong:</strong><br/>${escapeHtml(tb.whatWentWrong)}
+        </div>
+        <div class="subbox subbox-tip">
+          <strong>How to Perform Better Next Time:</strong><br/>${escapeHtml(tb.howToImproveNextTime)}
+        </div>
+        <div class="subbox subbox-model">
+          <strong>Tailored Top-Scorer Model Response:</strong><br/><em>${escapeHtml(tb.modelAnswer)}</em>
+        </div>
+      </div>`,
+      )
+      .join('')}
+
+    <div class="footer">M.R.S. — MINDS REIMAGINING SOCIETY • We Don't Follow the Future. We Create It.</div>
+  </article>
+</body>
+</html>`;
+
+  return { filename, html };
+}
+

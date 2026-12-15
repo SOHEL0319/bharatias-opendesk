@@ -156,12 +156,43 @@ service cloud.firestore {
         && (!('mainsAnswer' in data) || (data.mainsAnswer is string && data.mainsAnswer.size() <= 20000));
     }
 
+    function validInterviewReport() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'reportId', 'trackId', 'trackTitle', 'overallScore100',
+          'upscScale10', 'upscMarks275', 'passed', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'trackId', 'trackTitle', 'overallScore100',
+          'upscScale10', 'upscMarks275', 'passed', 'pillars',
+          'avgWpm', 'totalWords', 'totalFillers', 'flaggedWords',
+          'turnBreakdowns', 'executiveSummary', 'sourceMode', 'createdAt'
+        ])
+        && data.reportId is string && data.reportId.size() > 0 && data.reportId.size() <= 80
+        && data.trackId is string && data.trackId.size() > 0 && data.trackId.size() <= 40
+        && data.trackTitle is string && data.trackTitle.size() > 0 && data.trackTitle.size() <= 140
+        && isNumber(data.overallScore100) && data.overallScore100 >= 0 && data.overallScore100 <= 100
+        && isNumber(data.upscScale10) && data.upscScale10 >= 0 && data.upscScale10 <= 10
+        && isNumber(data.upscMarks275) && data.upscMarks275 >= 0 && data.upscMarks275 <= 275
+        && data.passed is bool
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && (!('pillars' in data) || data.pillars is map)
+        && (!('avgWpm' in data) || (isNumber(data.avgWpm) && data.avgWpm >= 0 && data.avgWpm <= 600))
+        && (!('totalWords' in data) || (data.totalWords is int && data.totalWords >= 0 && data.totalWords <= 50000))
+        && (!('totalFillers' in data) || (data.totalFillers is int && data.totalFillers >= 0 && data.totalFillers <= 5000))
+        && (!('flaggedWords' in data) || (data.flaggedWords is list && data.flaggedWords.size() <= 80))
+        && (!('turnBreakdowns' in data) || (data.turnBreakdowns is list && data.turnBreakdowns.size() <= 20))
+        && (!('executiveSummary' in data) || (data.executiveSummary is string && data.executiveSummary.size() <= 3000))
+        && (!('sourceMode' in data) || (data.sourceMode is string && data.sourceMode.size() <= 40));
+    }
+
     function validUserDocument(collectionName, documentId) {
       return (collectionName == 'profile' && documentId == 'main' && validProfile(request.auth.uid))
         || (collectionName == 'progress' && documentId == 'state' && validProgress())
         || (collectionName == 'quiz_attempts' && validQuizAttempt())
         || (collectionName == 'weekly_mocks' && validWeeklyMock())
-        || (collectionName == 'micro_notes' && validMicroNote());
+        || (collectionName == 'micro_notes' && validMicroNote())
+        || (collectionName == 'interview_reports' && validInterviewReport());
     }
 
     function validPodcast() {
@@ -269,12 +300,12 @@ service cloud.firestore {
       allow read: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports']);
       allow create, update: if isOwner(uid) && validUserDocument(collectionName, documentId);
       allow delete: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes']);
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports']);
     }
 
     match /{path=**}/profile/{documentId} {

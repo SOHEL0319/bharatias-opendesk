@@ -507,3 +507,57 @@ export async function syncMicroNoteToCloud(
   );
 }
 
+export interface InterviewReportCloudPayload {
+  reportId: string;
+  trackId: string;
+  trackTitle: string;
+  overallScore100: number;
+  upscScale10: number;
+  upscMarks275: number;
+  passed: boolean;
+  pillars: {
+    contentDepth: number;
+    pronunciationClarity: number;
+    confidenceStructure: number;
+    dafAlignment: number;
+  };
+  avgWpm: number;
+  totalWords: number;
+  totalFillers: number;
+  flaggedWords: Array<{
+    word: string;
+    syllables: string;
+    heardAs: string;
+    confidencePercent: number;
+  }>;
+  turnBreakdowns: Array<{
+    turnNumber: number;
+    questioner: string;
+    question: string;
+    whatYouSaid: string;
+    whatWentWrong: string;
+    howToImproveNextTime: string;
+    modelAnswer: string;
+    wpm: number;
+  }>;
+  executiveSummary: string;
+  sourceMode: 'live_ai' | 'offline_rubric';
+}
+
+export async function saveInterviewReportToCloud(
+  uid: string,
+  report: InterviewReportCloudPayload
+): Promise<void> {
+  if (!db) return;
+  const ref = doc(db, 'users', uid, 'interview_reports', report.reportId);
+  await setDoc(
+    ref,
+    {
+      ...report,
+      createdAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+

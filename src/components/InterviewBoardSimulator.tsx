@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  Download,
   Edit3,
   GraduationCap,
   Landmark,
@@ -27,9 +28,10 @@ import {
   VolumeX,
   WifiOff,
 } from 'lucide-react';
-import { auth, db, StudentProfile } from '../lib/firebase';
+import { auth, db, saveInterviewReportToCloud, StudentProfile } from '../lib/firebase';
 import { generateGeminiText } from '../services/geminiFreeTier';
 import { getConfiguredApiKeyPool } from '../services/mainsExaminerAgent';
+import { buildInterviewCoachingReportHtml, triggerHtmlDownload } from '../utils/downloadNotes';
 
 interface DafProfile {
   aspirantName: string;
@@ -78,6 +80,7 @@ interface SpokenWordToken {
   confidence: number;
   lowClarity: boolean;
   isFiller: boolean;
+  alternatives?: string[];
 }
 
 interface BoardTurn {
@@ -86,6 +89,26 @@ interface BoardTurn {
   answer: string;
   assessment: BoardAssessment;
   telemetry: TurnTelemetry;
+  tokens?: SpokenWordToken[];
+}
+
+interface FlaggedPronunciationWord {
+  word: string;
+  syllables: string;
+  heardAs: string;
+  confidencePercent: number;
+}
+
+interface TurnCoachingBreakdown {
+  turnNumber: number;
+  questioner: string;
+  question: string;
+  whatYouSaid: string;
+  whatWentWrong: string;
+  howToImproveNextTime: string;
+  modelAnswer: string;
+  wpm: number;
+  clarityScore: number;
 }
 
 interface InterviewPayload {
@@ -200,13 +223,55 @@ function parseInterviewPayload(raw: string): InterviewPayload {
 const SINGLE_WORD_FILLER_RE = /^(um+|uh+|like|basically|actually)$/i;
 const MULTI_WORD_FILLER_PAIR_RE = /^(you know|sort of|kind of)$/i;
 
+const UPSC_SYLLABLE_DICTIONARY: Record<string, string> = {
+  administrative: 'Ad-min-is-tra-tive',
+  constitutional: 'Con-sti-tu-tion-al',
+  accountability: 'Ac-count-a-bil-i-ty',
+  decentralization: 'De-cen-tral-i-za-tion',
+  decentralisation: 'De-cen-tral-i-sa-tion',
+  sustainability: 'Sus-tain-a-bil-i-ty',
+  transparency: 'Trans-par-en-cy',
+  jurisprudence: 'Ju-ris-pru-dence',
+  sovereignty: 'Sov-er-eign-ty',
+  federalism: 'Fed-er-al-ism',
+  governance: 'Gov-er-nance',
+  bureaucracy: 'Bu-reau-cra-cy',
+  implementation: 'Im-ple-men-ta-tion',
+  infrastructure: 'In-fra-struc-ture',
+  entrepreneurship: 'En-tre-pre-neur-ship',
+  secularism: 'Sec-u-lar-ism',
+  proportionality: 'Pro-por-tion-al-i-ty',
+  environmental: 'En-vi-ron-men-tal',
+  participation: 'Par-tic-i-pa-tion',
+  vulnerability: 'Vul-ner-a-bil-i-ty',
+  parliamentary: 'Par-lia-men-ta-ry',
+  socioeconomic: 'So-ci-o-ec-o-nom-ic',
+  municipality: 'Mu-nic-i-pal-i-ty',
+  rehabilitation: 'Re-ha-bil-i-ta-tion',
+  subsidiarity: 'Sub-sid-i-ar-i-ty',
+};
+
+function toPhoneticSyllables(rawWord: string): string {
+  const clean = rawWord.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+  if (!clean) return rawWord;
+  const known = UPSC_SYLLABLE_DICTIONARY[clean.toLowerCase()];
+  if (known) return known;
+  if (clean.length <= 4) return clean;
+  const split = clean
+    .replace(/([^aeiouy]*[aeiouy]+(?:[^aeiouy](?![aeiouy]))?)/gi, '$1-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return split.includes('-') ? split : clean;
+}
+
 function buildWordTokensFromChunk(
   chunkText: string,
   confidence: number,
   seedPrefix: string,
+  alternatives: string[] = [],
 ): SpokenWordToken[] {
   const rawWords = chunkText.trim().split(/\s+/).filter(Boolean);
-  const lowClarity = confidence > 0 && confidence < 0.78;
+  const lowClarity = confidence > 0 && confidence < 0.85;
   return rawWords.map((word, index) => {
     const normalized = word.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').toLowerCase();
     const prevNormalized =
@@ -230,6 +295,7 @@ function buildWordTokensFromChunk(
       confidence,
       lowClarity,
       isFiller,
+      ...(lowClarity && alternatives.length > 0 ? { alternatives } : {}),
     };
   });
 }
@@ -543,6 +609,19 @@ export function InterviewBoardSimulator({
   const [micLevel, setMicLevel] = useState(0);
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [turnSeconds, setTurnSeconds] = useState(0);
+  const [currentReportId, setCurrentReportId] = useState(() => `interview_${Date.now()}`);
+  const [reportSaveStatus, setReportSaveStatus] = useState<
+    'idle' | 'saving' | 'saved_cloud' | 'saved_local'
+  >('idle');
+  const [aiReportEnrichment, setAiReportEnrichment] = useState<{
+    executiveSummary?: string;
+    turnDiagnoses?: Array<{
+      whatWentWrong?: string;
+      howToImproveNextTime?: string;
+      modelAnswer?: string;
+    }>;
+  } | null>(null);
+  const savedReportIdRef = useRef<string | null>(null);
 
   // Fallback read from Firestore users/{uid}/profile/main only if studentProfile prop wasn't passed
   useEffect(() => {
@@ -644,6 +723,8 @@ export function InterviewBoardSimulator({
   const isListeningRef = useRef(false);
   const restartTimerRef = useRef<number | null>(null);
   const autoSendTimerRef = useRef<number | null>(null);
+  const speechAutoListenTimerRef = useRef<number | null>(null);
+  const startListeningRef = useRef<() => void>(() => {});
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const latestAnswerRef = useRef('');
   const latestSpokenTokensRef = useRef<SpokenWordToken[]>([]);
@@ -686,6 +767,10 @@ export function InterviewBoardSimulator({
     if (autoSendTimerRef.current) {
       window.clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = null;
+    }
+    if (speechAutoListenTimerRef.current) {
+      window.clearTimeout(speechAutoListenTimerRef.current);
+      speechAutoListenTimerRef.current = null;
     }
     if (animFrameRef.current) {
       window.cancelAnimationFrame(animFrameRef.current);
@@ -741,9 +826,33 @@ export function InterviewBoardSimulator({
   }, [started, question, turns.length, activeDifficulty.turnsCount]);
 
   const speakText = useCallback(
-    (text: string) => {
-      if (!aiVoiceEnabled || !text.trim()) return;
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    (text: string, options?: { autoListenOnEnd?: boolean; rate?: number }) => {
+      if (speechAutoListenTimerRef.current) {
+        window.clearTimeout(speechAutoListenTimerRef.current);
+        speechAutoListenTimerRef.current = null;
+      }
+
+      const scheduleAutoListen = () => {
+        if (
+          options?.autoListenOnEnd &&
+          speechSupported &&
+          !busyRef.current &&
+          Boolean(latestQuestionRef.current) &&
+          !isListeningRef.current
+        ) {
+          speechAutoListenTimerRef.current = window.setTimeout(() => {
+            if (!busyRef.current && Boolean(latestQuestionRef.current) && !isListeningRef.current) {
+              startListeningRef.current();
+            }
+          }, 220);
+        }
+      };
+
+      if (!aiVoiceEnabled || !text.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setAiSpeaking(false);
+        scheduleAutoListen();
+        return;
+      }
 
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -755,27 +864,71 @@ export function InterviewBoardSimulator({
       if (preferredVoice) {
         utterance.voice = preferredVoice;
       }
-      utterance.rate = 0.96;
+      utterance.rate = options?.rate ?? 0.96;
       utterance.pitch = 0.96;
 
+      let settled = false;
+      const finishUtterance = () => {
+        if (settled) return;
+        settled = true;
+        if (speechAutoListenTimerRef.current) {
+          window.clearTimeout(speechAutoListenTimerRef.current);
+          speechAutoListenTimerRef.current = null;
+        }
+        setAiSpeaking(false);
+        scheduleAutoListen();
+      };
+
       utterance.onstart = () => setAiSpeaking(true);
-      utterance.onend = () => setAiSpeaking(false);
-      utterance.onerror = () => setAiSpeaking(false);
+      utterance.onend = finishUtterance;
+      utterance.onerror = finishUtterance;
 
       window.speechSynthesis.speak(utterance);
+
+      if (options?.autoListenOnEnd) {
+        const approxSpeechMs = Math.min(18000, Math.max(3500, text.split(/\s+/).length * 460));
+        speechAutoListenTimerRef.current = window.setTimeout(() => {
+          finishUtterance();
+        }, approxSpeechMs);
+      }
     },
-    [aiVoiceEnabled],
+    [aiVoiceEnabled, speechSupported],
   );
 
-  // Speak each new question automatically
+  const speakWordPronunciation = useCallback((word: string) => {
+    if (!word.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(word.trim());
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice =
+      voices.find((v) => /en-IN/i.test(v.lang)) ||
+      voices.find((v) => /en-GB/i.test(v.lang)) ||
+      voices.find((v) => /en/i.test(v.lang));
+    if (preferredVoice) utterance.voice = preferredVoice;
+    utterance.rate = 0.82;
+    utterance.pitch = 1.0;
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  // Speak each new question automatically and auto-arm live microphone on completion
   useEffect(() => {
-    if (started && question && aiVoiceEnabled) {
+    if (started && question) {
       const timer = window.setTimeout(() => {
-        speakText(`${questioner} asks: ${question}`);
+        if (aiVoiceEnabled) {
+          speakText(`${questioner} asks: ${question}`, { autoListenOnEnd: true });
+        } else if (speechSupported && !isListeningRef.current && !busyRef.current) {
+          startListeningRef.current();
+        }
       }, 220);
-      return () => window.clearTimeout(timer);
+      return () => {
+        window.clearTimeout(timer);
+        if (speechAutoListenTimerRef.current) {
+          window.clearTimeout(speechAutoListenTimerRef.current);
+          speechAutoListenTimerRef.current = null;
+        }
+      };
     }
-  }, [started, question, questioner, aiVoiceEnabled, speakText]);
+  }, [started, question, questioner, aiVoiceEnabled, speechSupported, speakText]);
 
   const startCameraAndMicMeter = useCallback(async (withVideo: boolean) => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -845,6 +998,10 @@ export function InterviewBoardSimulator({
       window.clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = null;
     }
+    if (speechAutoListenTimerRef.current) {
+      window.clearTimeout(speechAutoListenTimerRef.current);
+      speechAutoListenTimerRef.current = null;
+    }
     isListeningRef.current = false;
     setIsListening(false);
     setInterimTranscript('');
@@ -906,7 +1063,7 @@ export function InterviewBoardSimulator({
     const recognition = new SpeechRec();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 3;
     recognition.lang = 'en-IN';
 
     recognition.onstart = () => {
@@ -929,8 +1086,19 @@ export function InterviewBoardSimulator({
           if (trimmedSeg) {
             finalChunk += `${trimmedSeg} `;
             const segConfidence = typeof alt?.confidence === 'number' ? alt.confidence : 0;
+            const altTexts: string[] = [];
+            for (let k = 1; k < Math.min(3, res.length ?? 1); k += 1) {
+              const candidate = res?.[k]?.transcript;
+              if (
+                typeof candidate === 'string' &&
+                candidate.trim() &&
+                candidate.trim().toLowerCase() !== trimmedSeg.toLowerCase()
+              ) {
+                altTexts.push(candidate.trim());
+              }
+            }
             newTokens.push(
-              ...buildWordTokensFromChunk(trimmedSeg, segConfidence, `${Date.now()}-${i}`),
+              ...buildWordTokensFromChunk(trimmedSeg, segConfidence, `${Date.now()}-${i}`, altTexts),
             );
           }
         } else {
@@ -1000,6 +1168,10 @@ export function InterviewBoardSimulator({
       setIsListening(false);
     }
   }, [autoSendOnPause, submitTurnProgrammatically]);
+
+  useEffect(() => {
+    startListeningRef.current = startListening;
+  }, [startListening]);
 
   const requestBoardTurn = async (answeredTurn?: {
     question: string;
@@ -1096,6 +1268,7 @@ Return ONLY valid JSON with shape:
             answer: answeredTurn.answer,
             assessment: payload.assessment!,
             telemetry,
+            tokens: answeredTurn.tokens ?? spokenTokens,
           },
         ]);
       }
@@ -1138,6 +1311,7 @@ Return ONLY valid JSON with shape:
             answer: answeredTurn.answer,
             assessment: offlineAssessment,
             telemetry,
+            tokens: answeredTurn.tokens ?? spokenTokens,
           },
         ]);
       }
@@ -1179,6 +1353,10 @@ Return ONLY valid JSON with shape:
     latestSpokenTokensRef.current = [];
     setSessionSeconds(0);
     setTurnSeconds(0);
+    setCurrentReportId(`interview_${Date.now()}`);
+    setReportSaveStatus('idle');
+    setAiReportEnrichment(null);
+    savedReportIdRef.current = null;
 
     if (interviewMode === 'live_av') {
       await startCameraAndMicMeter(true);
@@ -1215,6 +1393,9 @@ Return ONLY valid JSON with shape:
     setSessionSeconds(0);
     setTurnSeconds(0);
     setStatusNotice(null);
+    setReportSaveStatus('idle');
+    setAiReportEnrichment(null);
+    savedReportIdRef.current = null;
   };
 
   const finalReport = useMemo(() => {
@@ -1229,19 +1410,124 @@ Return ONLY valid JSON with shape:
       turns.reduce((s, t) => s + (t.assessment.composure ?? t.assessment.constitutionalNeutrality), 0) /
       count;
 
-    const compositeTen =
-      (avgClarity + avgNeutrality + avgTemperament + avgDepth + avgComposure) / 5;
-    const confidencePercent = Math.round((compositeTen / 10) * 100);
-    const upscScore275 = Math.round(105 + (compositeTen / 10) * 130);
-
     const totalWords = turns.reduce((s, t) => s + t.telemetry.wordCount, 0);
     const totalSeconds = turns.reduce((s, t) => s + t.telemetry.durationSec, 0);
     const totalFillers = turns.reduce((s, t) => s + t.telemetry.fillerCount, 0);
     const avgWpm = totalSeconds > 0 ? Math.round((totalWords / totalSeconds) * 60) : 0;
+    const avgSpeechClarity =
+      turns.reduce((s, t) => s + t.telemetry.clarityScore, 0) / count;
+
+    // 4 UPSC Pillars (/25 each = 100)
+    const contentDepth = Math.min(
+      25,
+      Math.max(8, Math.round(((avgNeutrality + avgDepth + avgTemperament) / 30) * 25)),
+    );
+    const pacePenalty =
+      avgWpm > 155 || (avgWpm > 0 && avgWpm < 95) ? 2 : 0;
+    const fillerPenalty = Math.min(4, Math.floor(totalFillers / 2));
+    const pronunciationClarity = Math.min(
+      25,
+      Math.max(8, Math.round((avgSpeechClarity / 100) * 25) - pacePenalty - fillerPenalty),
+    );
+    const confidenceStructure = Math.min(
+      25,
+      Math.max(8, Math.round(((avgComposure + avgClarity) / 20) * 25)),
+    );
+    const dafAlignment = Math.min(
+      25,
+      Math.max(8, Math.round(((avgDepth + avgNeutrality) / 20) * 25)),
+    );
+
+    const overallScore100 =
+      contentDepth + pronunciationClarity + confidenceStructure + dafAlignment;
+    const upscScale10 = Number((overallScore100 / 10).toFixed(1));
+    const confidencePercent = overallScore100;
+    const passed = overallScore100 >= 65;
+    const upscScore275 = Math.round(105 + (overallScore100 / 100) * 130);
+
+    // Deduplicated flagged low-confidence pronunciation words (< 0.85 confidence)
+    const wordMap = new Map<string, FlaggedPronunciationWord>();
+    for (const turn of turns) {
+      for (const tok of turn.tokens ?? []) {
+        if (!tok.lowClarity) continue;
+        const cleaned = tok.text.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
+        if (!cleaned || cleaned.length < 2) continue;
+        const key = cleaned.toLowerCase();
+        const confPct = Math.round(tok.confidence * 100);
+        const existing = wordMap.get(key);
+        if (!existing || confPct < existing.confidencePercent) {
+          wordMap.set(key, {
+            word: cleaned,
+            syllables: toPhoneticSyllables(cleaned),
+            heardAs:
+              tok.alternatives && tok.alternatives.length > 0
+                ? `Engine also heard: ${tok.alternatives.join(' / ')}`
+                : 'Enunciate each syllable crisply',
+            confidencePercent: confPct,
+          });
+        }
+      }
+    }
+    const flaggedWords = Array.from(wordMap.values())
+      .sort((a, b) => a.confidencePercent - b.confidencePercent)
+      .slice(0, 12);
+
+    const turnBreakdowns: TurnCoachingBreakdown[] = turns.map((turn, idx) => {
+      const paceDiagnostic =
+        turn.telemetry.wpm > 145
+          ? `Rushed pace (${turn.telemetry.wpm} WPM vs. ideal 115–145 WPM). `
+          : turn.telemetry.wpm > 0 && turn.telemetry.wpm < 95
+            ? `Hesitant pace (${turn.telemetry.wpm} WPM); sustain steady forward flow. `
+            : '';
+      const clarityDiagnostic =
+        turn.telemetry.lowClarityCount > 0
+          ? `${turn.telemetry.lowClarityCount} word(s) had <85% speech clarity. `
+          : '';
+      const fillerDiagnostic =
+        turn.telemetry.fillerCount > 0
+          ? `${turn.telemetry.fillerCount} filler word(s) weakened authority. `
+          : '';
+      const briefDiagnostic =
+        turn.telemetry.wordCount < 25
+          ? 'Answer was too brief for full administrative reasoning. '
+          : '';
+
+      const baseWrong = `${paceDiagnostic}${clarityDiagnostic}${fillerDiagnostic}${briefDiagnostic}${turn.assessment.corrections || turn.assessment.feedback}`.trim();
+      const baseNext = `${turn.assessment.strengths || 'Open with a neutral constitutional anchor.'} Structure your next answer into 3 numbered pillars mentioning ${linkedDafProfile.homeState || 'field governance'} / statutory mechanisms clearly.`;
+      const aiTurn = aiReportEnrichment?.turnDiagnoses?.[idx];
+
+      return {
+        turnNumber: idx + 1,
+        questioner: turn.questioner,
+        question: turn.question,
+        whatYouSaid: turn.answer,
+        whatWentWrong: aiTurn?.whatWentWrong?.trim() || baseWrong,
+        howToImproveNextTime: aiTurn?.howToImproveNextTime?.trim() || baseNext,
+        modelAnswer:
+          aiTurn?.modelAnswer?.trim() ||
+          turn.assessment.modelAnswer ||
+          `"Sir/Madam, drawing from ${linkedDafProfile.streamOrClass || 'my academic background'} and ${linkedDafProfile.homeState || 'India'}, I approach this in three steps: constitutional legality, measurable citizen outcomes, and transparent accountability."`,
+        wpm: turn.telemetry.wpm,
+        clarityScore: turn.telemetry.clarityScore,
+      };
+    });
+
+    const fallbackExecSummary = passed
+      ? `Board-Ready Performance (${overallScore100}/100): You demonstrated composed structure, constitutional neutrality, and clear articulation suitable for UPSC Dholpur House standards.`
+      : `Targeted Improvement Needed (${overallScore100}/100): Strengthen 3-point signposting, ground arguments in institutional/constitutional anchors, and aim for 115–145 WPM with fewer fillers.`;
 
     return {
+      overallScore100,
+      upscScale10,
+      passed,
       confidencePercent,
       upscScore275,
+      pillars: {
+        contentDepth,
+        pronunciationClarity,
+        confidenceStructure,
+        dafAlignment,
+      },
       avgClarity: Number(avgClarity.toFixed(1)),
       avgNeutrality: Number(avgNeutrality.toFixed(1)),
       avgTemperament: Number(avgTemperament.toFixed(1)),
@@ -1250,9 +1536,143 @@ Return ONLY valid JSON with shape:
       totalWords,
       totalFillers,
       avgWpm,
+      avgSpeechClarity: Math.round(avgSpeechClarity),
+      flaggedWords,
+      turnBreakdowns,
+      executiveSummary: aiReportEnrichment?.executiveSummary?.trim() || fallbackExecSummary,
     };
-  }, [turns]);
+  }, [turns, linkedDafProfile.homeState, linkedDafProfile.streamOrClass, aiReportEnrichment]);
 
+  const isCompleted = started && !question && turns.length > 0;
+
+  // Persist finished coaching report to Firestore users/{uid}/interview_reports + localStorage,
+  // and optionally enrich with one consolidated AI coaching synthesis pass.
+  useEffect(() => {
+    if (!isCompleted || !finalReport) return;
+    if (savedReportIdRef.current === currentReportId) return;
+    savedReportIdRef.current = currentReportId;
+    let active = true;
+
+    const persistReport = async (reportToSave: typeof finalReport, sourceMode: 'live_ai' | 'offline_rubric') => {
+      const payload = {
+        reportId: currentReportId,
+        trackId: activeDifficulty.id,
+        trackTitle: activeDifficulty.title,
+        overallScore100: reportToSave.overallScore100,
+        upscScale10: reportToSave.upscScale10,
+        upscMarks275: reportToSave.upscScore275,
+        passed: reportToSave.passed,
+        pillars: reportToSave.pillars,
+        avgWpm: reportToSave.avgWpm,
+        totalWords: reportToSave.totalWords,
+        totalFillers: reportToSave.totalFillers,
+        flaggedWords: reportToSave.flaggedWords,
+        turnBreakdowns: reportToSave.turnBreakdowns.map((tb) => ({
+          turnNumber: tb.turnNumber,
+          questioner: tb.questioner,
+          question: tb.question,
+          whatYouSaid: tb.whatYouSaid,
+          whatWentWrong: tb.whatWentWrong,
+          howToImproveNextTime: tb.howToImproveNextTime,
+          modelAnswer: tb.modelAnswer,
+          wpm: tb.wpm,
+        })),
+        executiveSummary: reportToSave.executiveSummary,
+        sourceMode,
+      };
+
+      try {
+        const existingRaw = window.localStorage.getItem('bharatias_interview_reports_v1');
+        const existingList = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
+        const updatedList = [{ ...payload, createdAt: new Date().toISOString() }, ...existingList.filter((item) => (item as { reportId?: string })?.reportId !== currentReportId)].slice(0, 20);
+        window.localStorage.setItem('bharatias_interview_reports_v1', JSON.stringify(updatedList));
+      } catch {
+        // Ignore storage quota errors
+      }
+
+      const uid = auth?.currentUser?.uid;
+      if (uid && db) {
+        try {
+          if (active) setReportSaveStatus('saving');
+          await saveInterviewReportToCloud(uid, payload);
+          if (active) setReportSaveStatus('saved_cloud');
+        } catch {
+          if (active) setReportSaveStatus('saved_local');
+        }
+      } else if (active) {
+        setReportSaveStatus('saved_local');
+      }
+    };
+
+    void persistReport(finalReport, boardMode);
+
+    if (getConfiguredApiKeyPool().length > 0 && boardMode === 'live_ai') {
+      const compactTurns = finalReport.turnBreakdowns.map((tb) => ({
+        turn: tb.turnNumber,
+        q: tb.question,
+        a: tb.whatYouSaid,
+        wpm: tb.wpm,
+        clarityPct: tb.clarityScore,
+      }));
+      const synthesisPrompt = `You are the Senior UPSC Dholpur House Personality Test Mentor.
+Candidate DAF: Name=${linkedDafProfile.aspirantName}, State=${linkedDafProfile.homeState || 'India'}, Stream=${linkedDafProfile.streamOrClass || 'GS'}, Optional=${linkedDafProfile.optionalSubject || 'GS'}.
+Score=${finalReport.overallScore100}/100, Pace=${finalReport.avgWpm} WPM, Fillers=${finalReport.totalFillers}, FlaggedWords=${finalReport.flaggedWords.map((w) => w.word).join(', ') || 'None'}.
+Turns=${JSON.stringify(compactTurns)}
+Return ONLY valid JSON:
+{
+  "executiveSummary": "2-sentence authoritative Chairperson evaluation covering substance, balance, and spoken delivery",
+  "turnDiagnoses": [
+    {
+      "whatWentWrong": "1 specific critique per turn on substance or delivery",
+      "howToImproveNextTime": "1 concrete actionable improvement for the next attempt",
+      "modelAnswer": "45-65 second polished top-scorer answer tailored to candidate's DAF"
+    }
+  ]
+}`;
+
+      generateGeminiText(synthesisPrompt, { jsonResponse: true })
+        .then((res) => {
+          if (!active) return;
+          const cleaned = res.text
+            .replace(/^```json\s*/i, '')
+            .replace(/^```\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+          const start = cleaned.indexOf('{');
+          const end = cleaned.lastIndexOf('}');
+          const parsed = JSON.parse(
+            start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned,
+          ) as {
+            executiveSummary?: string;
+            turnDiagnoses?: Array<{
+              whatWentWrong?: string;
+              howToImproveNextTime?: string;
+              modelAnswer?: string;
+            }>;
+          };
+          setAiReportEnrichment(parsed);
+          const enrichedReport = {
+            ...finalReport,
+            executiveSummary: parsed.executiveSummary?.trim() || finalReport.executiveSummary,
+            turnBreakdowns: finalReport.turnBreakdowns.map((tb, idx) => ({
+              ...tb,
+              whatWentWrong: parsed.turnDiagnoses?.[idx]?.whatWentWrong?.trim() || tb.whatWentWrong,
+              howToImproveNextTime:
+                parsed.turnDiagnoses?.[idx]?.howToImproveNextTime?.trim() || tb.howToImproveNextTime,
+              modelAnswer: parsed.turnDiagnoses?.[idx]?.modelAnswer?.trim() || tb.modelAnswer,
+            })),
+          };
+          void persistReport(enrichedReport, 'live_ai');
+        })
+        .catch(() => {
+          // Deterministic report already saved cleanly
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isCompleted, currentReportId, activeDifficulty.id, activeDifficulty.title, boardMode, finalReport, linkedDafProfile.aspirantName, linkedDafProfile.homeState, linkedDafProfile.optionalSubject, linkedDafProfile.streamOrClass]);
   const formatClock = (sec: number) => {
     const mins = Math.floor(sec / 60)
       .toString()
@@ -1261,7 +1681,30 @@ Return ONLY valid JSON with shape:
     return `${mins}:${rem}`;
   };
 
-  const isCompleted = started && !question && turns.length > 0;
+  const handleDownloadCoachingReport = () => {
+    if (!finalReport) return;
+    const { filename, html } = buildInterviewCoachingReportHtml({
+      candidateName: linkedDafProfile.aspirantName,
+      rollId: linkedDafProfile.rollId,
+      homeState: linkedDafProfile.homeState || 'India',
+      optionalSubject: linkedDafProfile.optionalSubject || 'General Studies',
+      trackTitle: activeDifficulty.title,
+      overallScore100: finalReport.overallScore100,
+      upscScale10: finalReport.upscScale10,
+      upscMarks275: finalReport.upscScore275,
+      passed: finalReport.passed,
+      pillars: finalReport.pillars,
+      avgWpm: finalReport.avgWpm,
+      totalWords: finalReport.totalWords,
+      totalFillers: finalReport.totalFillers,
+      sessionTimeFormatted: formatClock(sessionSeconds),
+      executiveSummary: finalReport.executiveSummary,
+      flaggedWords: finalReport.flaggedWords,
+      turnBreakdowns: finalReport.turnBreakdowns,
+    });
+    triggerHtmlDownload(filename, html);
+  };
+
   const isHardBoard = selectedDifficultyId === 'hard';
   const isGraduationBoard = selectedDifficultyId === 'graduation';
   const nextDifficultyAfterCurrent =
@@ -1287,15 +1730,15 @@ Return ONLY valid JSON with shape:
         coachingHint = 'Check amber-underlined words for crisper pronunciation';
       } else if (liveTelemetry.fillerCount >= 2) {
         coachingHint = 'Pause briefly instead of filler words ("um", "like", "actually")';
-      } else if (turnSeconds >= 4 && liveTelemetry.wpm > 160) {
-        coachingHint = 'Slow down slightly for crisp articulation (target 120–155 WPM)';
+      } else if (turnSeconds >= 4 && liveTelemetry.wpm > 145) {
+        coachingHint = 'Slow down slightly for crisp articulation (ideal 115–145 WPM)';
       } else if (turnSeconds >= 5 && liveTelemetry.wpm > 0 && liveTelemetry.wpm < 95) {
-        coachingHint = 'Speak a little more briskly to sustain boardroom flow';
+        coachingHint = 'Speak a little more briskly to reach 115–145 WPM';
       } else {
-        coachingHint = 'Clear pronunciation & steady pace';
+        coachingHint = 'Clear pronunciation & steady UPSC pace';
       }
     } else if (isListening) {
-      coachingHint = 'Mic live — speak naturally at 120–155 WPM';
+      coachingHint = 'LISTENING LIVE — speak naturally at 115–145 WPM';
     }
 
     return {
@@ -1734,11 +2177,28 @@ Return ONLY valid JSON with shape:
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {reportSaveStatus === 'saved_cloud' && (
+                <span className="inline-flex min-h-9 items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Saved to Cloud Dossier
+                </span>
+              )}
+              {reportSaveStatus === 'saved_local' && (
+                <span className="inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Saved Offline
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleDownloadCoachingReport}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#0F172A] bg-[#0F172A] px-3 text-xs font-bold text-white hover:bg-slate-800 dark:border-amber-500/60 dark:bg-slate-800 dark:hover:bg-slate-700"
+              >
+                <Download className="h-3.5 w-3.5 text-amber-300" /> Download Coaching Report (.html)
+              </button>
               <button
                 type="button"
                 onClick={() =>
                   speakText(
-                    `Congratulations ${linkedDafProfile.aspirantName}. You completed the ${activeDifficulty.title} UPSC Interview Board with an estimated score of ${finalReport.upscScore275} out of 275 and ${finalReport.confidencePercent} percent overall readiness. Review the turn-by-turn feedback and model responses below.`,
+                    `Congratulations ${linkedDafProfile.aspirantName}. You completed the ${activeDifficulty.title} UPSC Interview Board with an overall rating of ${finalReport.overallScore100} out of 100, or ${finalReport.upscScale10} on the 10-point UPSC scale. Review the 4-pillar scorecard, pronunciation clinic, and turn-by-turn model answers below.`,
                   )
                 }
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -1799,53 +2259,60 @@ Return ONLY valid JSON with shape:
             </div>
           )}
 
-          {/* Score & Telemetry Overview */}
+          {/* Overall Board Rating & 4 Scored Pillars Overview */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="flex flex-col justify-between rounded-lg border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-              <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
-                {selectedDifficultyId === 'easy'
-                  ? 'Communication & Readiness Index'
-                  : 'Estimated UPSC Board Marks'}
-              </p>
-              <div className="my-2 flex items-baseline gap-2">
-                <span className="font-editorial text-4xl font-extrabold text-[#0F172A] dark:text-white">
-                  {selectedDifficultyId === 'easy'
-                    ? `${finalReport.confidencePercent}%`
-                    : finalReport.upscScore275}
-                </span>
-                <span className="font-mono-code text-sm font-bold text-slate-500 dark:text-slate-400">
-                  {selectedDifficultyId === 'easy' ? 'Confidence Index' : '/ 275'}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
+                  Overall Board Rating
+                </p>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${
+                    finalReport.passed
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}
+                >
+                  {finalReport.passed ? 'Passed · Board-Ready (≥65%)' : 'Needs Work (<65%)'}
                 </span>
               </div>
-              <p className="text-xs text-slate-700 dark:text-slate-300">
-                {finalReport.confidencePercent >= 78
-                  ? 'Board-Ready Delivery: Strong structure, calm composure, and clear articulation.'
-                  : finalReport.confidencePercent >= 60
-                    ? 'Solid Foundation: Good clarity; use 3-point signposting and concrete institutional anchors.'
-                    : 'Needs Structured Practice: Frame each response in 3 crisp points with constitutional neutrality.'}
+              <div className="my-2 flex flex-wrap items-baseline gap-3">
+                <div>
+                  <span className="font-editorial text-4xl font-extrabold text-[#0F172A] dark:text-white">
+                    {finalReport.overallScore100}
+                  </span>
+                  <span className="ml-1 font-mono-code text-sm font-bold text-slate-500 dark:text-slate-400">
+                    / 100
+                  </span>
+                </div>
+                <div className="rounded border border-amber-300/80 bg-white/80 px-2.5 py-1 font-mono-code text-xs font-bold text-[#0F172A] dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200">
+                  {finalReport.upscScale10}/10 UPSC Scale · Est. {finalReport.upscScore275}/275
+                </div>
+              </div>
+              <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                {finalReport.executiveSummary}
               </p>
             </div>
 
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
+            <div className="space-y-2.5 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
               <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                Speaking &amp; Presence Metrics
+                4 Scored UPSC Pillars (/25 Each)
               </p>
               {[
-                ['Clarity & Structure', finalReport.avgClarity],
-                ['Balanced & Neutral Tone', finalReport.avgNeutrality],
-                ['Leadership & Poise', finalReport.avgTemperament],
-                ['DAF & Policy Depth', finalReport.avgDepth],
-                ['Composure Under Q&A', finalReport.avgComposure],
+                ['1. Content Depth & Admin Balance', finalReport.pillars.contentDepth],
+                ['2. Pronunciation & Speech Clarity', finalReport.pillars.pronunciationClarity],
+                ['3. Confidence, Composure & Structure', finalReport.pillars.confidenceStructure],
+                ['4. DAF & Current Affairs Alignment', finalReport.pillars.dafAlignment],
               ].map(([label, val]) => (
                 <div key={String(label)} className="space-y-1">
                   <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
                     <span>{label}</span>
-                    <span>{val}/10</span>
+                    <span className="font-mono-code">{val}/25</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                     <div
                       className="h-full rounded-full bg-[#B45309]"
-                      style={{ width: `${Math.min(100, Number(val) * 10)}%` }}
+                      style={{ width: `${Math.min(100, (Number(val) / 25) * 100)}%` }}
                     />
                   </div>
                 </div>
@@ -1870,9 +2337,9 @@ Return ONLY valid JSON with shape:
                   </span>
                 </div>
                 <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <span className="block text-[10px] text-slate-500">Total Words</span>
+                  <span className="block text-[10px] text-slate-500">Speech Clarity</span>
                   <span className="font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
-                    {finalReport.totalWords}
+                    {finalReport.avgSpeechClarity}%
                   </span>
                 </div>
                 <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
@@ -1883,82 +2350,141 @@ Return ONLY valid JSON with shape:
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Ideal board pace is 115–145 WPM with minimal filler words (&ldquo;um&rdquo;, &ldquo;basically&rdquo;, &ldquo;like&rdquo;).
+                Ideal UPSC board pace is <strong>115–145 WPM</strong> with zero filler words (&ldquo;um&rdquo;, &ldquo;basically&rdquo;, &ldquo;like&rdquo;).
               </p>
             </div>
           </div>
 
-          {/* Turn-by-turn diagnosis & perfected model rewrites */}
+          {/* Pronunciation & Delivery Clinic ("How You Spoke") */}
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
+              <div>
+                <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                  Pronunciation &amp; Delivery Clinic (&ldquo;How You Spoke&rdquo;)
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Total Words Spoken: <strong>{finalReport.totalWords}</strong> · Fillers Flagged:{' '}
+                  <strong>{finalReport.totalFillers}</strong> · Flagged Low-Confidence Words:{' '}
+                  <strong>{finalReport.flaggedWords.length}</strong>
+                </p>
+              </div>
+              <span className="rounded bg-slate-900 px-2.5 py-1 font-mono-code text-[10px] font-bold text-amber-300 dark:bg-slate-800">
+                Threshold &lt; 85% Clarity
+              </span>
+            </div>
+
+            {finalReport.flaggedWords.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-xs font-medium text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>
+                  Every spoken word cleared our 85% acoustic articulation check (or was submitted via keyboard). Keep maintaining measured pauses and crisp consonant endings.
+                </span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {finalReport.flaggedWords.map((fw) => (
+                  <div
+                    key={fw.word}
+                    className="flex flex-col justify-between gap-2 rounded-lg border border-amber-300/80 bg-white p-3 dark:border-amber-800/70 dark:bg-slate-900"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-editorial text-sm font-bold text-[#0F172A] dark:text-white">
+                          {fw.word}
+                        </span>
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                          {fw.confidencePercent}% clarity
+                        </span>
+                      </div>
+                      <p className="mt-1 font-mono-code text-xs font-semibold text-[#B45309] dark:text-amber-300">
+                        Syllables: {fw.syllables}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                        {fw.heardAs}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => speakWordPronunciation(fw.word)}
+                      className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded border border-slate-300 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-bold text-[#0F172A] hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                    >
+                      <Volume2 className="h-3.5 w-3.5 text-[#B45309] dark:text-amber-300" />
+                      Listen to Correct Pronunciation
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Turn-by-turn diagnosis: What You Said, What Went Wrong & How to Improve */}
           <div className="space-y-4">
             <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              Turn-by-Turn Coaching &amp; Board-Ready Model Answers
+              Mistakes Made &amp; How to Perform Better Next Time (Turn-by-Turn)
             </h3>
-            {turns.map((turn, idx) => (
+            {finalReport.turnBreakdowns.map((tb, idx) => (
               <article
-                key={`${idx}-${turn.question}`}
+                key={`${idx}-${tb.question}`}
                 className="space-y-3 rounded-lg border border-slate-200 bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-950"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
                   <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
-                    Turn {idx + 1} · {turn.questioner}
+                    Turn {tb.turnNumber} · {tb.questioner}
                   </p>
                   <div className="flex flex-wrap gap-2 font-mono-code text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                    <span>Clarity {turn.assessment.clarity}/10</span>
-                    <span>· Balance {turn.assessment.constitutionalNeutrality}/10</span>
-                    <span>· Poise {turn.assessment.administrativeTemperament}/10</span>
+                    <span>Pace {tb.wpm} WPM</span>
+                    <span>· Speech Clarity {tb.clarityScore}%</span>
                   </div>
                 </div>
 
-                <p className="text-xs font-bold text-[#0F172A] dark:text-white">{turn.question}</p>
+                <p className="text-xs font-bold text-[#0F172A] dark:text-white">{tb.question}</p>
 
                 <div className="rounded border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                   <p className="font-mono-code text-[9px] font-bold uppercase text-slate-500">
-                    Your Response ({turn.telemetry.wordCount} words · {turn.telemetry.wpm} WPM)
+                    What You Said
                   </p>
                   <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                    {turn.answer}
+                    {tb.whatYouSaid}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-                    <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-800 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> What Worked Well
+                  <div className="rounded border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900 dark:bg-rose-950/30">
+                    <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-rose-800 dark:text-rose-300">
+                      <AlertTriangle className="h-3.5 w-3.5" /> What Went Wrong
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-emerald-950 dark:text-emerald-100">
-                      {turn.assessment.strengths || turn.assessment.feedback}
+                    <p className="mt-1 text-xs leading-relaxed text-rose-950 dark:text-rose-100">
+                      {tb.whatWentWrong}
                     </p>
                   </div>
 
-                  <div className="rounded border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900 dark:bg-rose-950/30">
-                    <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-rose-800 dark:text-rose-300">
-                      <AlertTriangle className="h-3.5 w-3.5" /> Exact Things to Correct
+                  <div className="rounded border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+                    <p className="inline-flex items-center gap-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-800 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> How to Perform Better Next Time
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-rose-950 dark:text-rose-100">
-                      {turn.assessment.corrections || turn.assessment.feedback}
+                    <p className="mt-1 text-xs leading-relaxed text-emerald-950 dark:text-emerald-100">
+                      {tb.howToImproveNextTime}
                     </p>
                   </div>
                 </div>
 
-                {turn.assessment.modelAnswer && (
-                  <div className="rounded border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/20">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
-                        Perfected Board Model Response
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => speakText(turn.assessment.modelAnswer!)}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309] hover:underline dark:text-amber-300"
-                      >
-                        <Volume2 className="h-3 w-3" /> Listen
-                      </button>
-                    </div>
-                    <p className="mt-1 text-xs italic leading-relaxed text-slate-800 dark:text-slate-200">
-                      {turn.assessment.modelAnswer}
+                <div className="rounded border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/20">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-code text-[10px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
+                      Tailored Top-Scorer Model Response
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => speakText(tb.modelAnswer)}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309] hover:underline dark:text-amber-300"
+                    >
+                      <Volume2 className="h-3 w-3" /> Listen
+                    </button>
                   </div>
-                )}
+                  <p className="mt-1 text-xs italic leading-relaxed text-slate-800 dark:text-slate-200">
+                    {tb.modelAnswer}
+                  </p>
+                </div>
               </article>
             ))}
           </div>
@@ -2108,14 +2634,19 @@ Return ONLY valid JSON with shape:
                       </button>
                     )}
                     <span
-                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
                         isListening
-                          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                          ? 'border-rose-500/60 bg-rose-500/20 text-emerald-300 shadow-sm'
                           : 'border-slate-700 bg-slate-800/80 text-slate-400'
                       }`}
                     >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          isListening ? 'animate-pulse bg-rose-500' : 'bg-slate-500'
+                        }`}
+                      />
                       <Mic className="h-3 w-3" />
-                      {isListening ? 'MIC LIVE' : 'MIC STANDBY'}
+                      {isListening ? 'LISTENING LIVE' : 'MIC STANDBY'}
                     </span>
                   </div>
                 </div>
@@ -2162,9 +2693,9 @@ Return ONLY valid JSON with shape:
                     </span>
                     <span
                       className={`rounded border px-2 py-0.5 ${
-                        liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 160
+                        liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 145
                           ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-300'
-                          : liveDeliveryMetrics.wpm > 160
+                          : liveDeliveryMetrics.wpm > 145
                             ? 'border-amber-700/60 bg-amber-950/50 text-amber-300'
                             : 'border-slate-700 bg-slate-900 text-slate-300'
                       }`}
@@ -2206,26 +2737,37 @@ Return ONLY valid JSON with shape:
                           return (
                             <span
                               key={tok.id}
-                              title="Filler word — try pausing silently instead"
-                              className="rounded border border-rose-500/40 bg-rose-500/20 px-1 text-rose-200"
+                              title="Filler word — pause silently instead of saying this"
+                              className="inline-flex items-center gap-1 rounded border-b-2 border-rose-400 bg-rose-500/20 px-1 text-rose-200"
                             >
                               {tok.text}
+                              <span className="font-mono-code text-[9px] uppercase text-rose-300/90">
+                                filler
+                              </span>
                             </span>
                           );
                         }
                         if (tok.lowClarity) {
+                          const confPct = Math.round(tok.confidence * 100);
+                          const altPreview =
+                            tok.alternatives && tok.alternatives.length > 0
+                              ? ` · Heard alternatives: ${tok.alternatives.join(' / ')}`
+                              : '';
                           return (
                             <span
                               key={tok.id}
-                              title="Check pronunciation / enunciation"
-                              className="rounded-xs border-b-2 border-amber-400 bg-amber-500/15 px-1 text-amber-200"
+                              title={`Low speech confidence (${confPct}%)${altPreview}`}
+                              className="inline-flex items-center gap-1 rounded-xs border-b-2 border-amber-400 bg-amber-500/15 px-1 text-amber-200"
                             >
                               {tok.text}
+                              <span className="font-mono-code text-[9px] text-amber-300/90">
+                                ({confPct}%)
+                              </span>
                             </span>
                           );
                         }
                         return (
-                          <span key={tok.id} className="text-slate-100">
+                          <span key={tok.id} className="text-white">
                             {tok.text}
                           </span>
                         );

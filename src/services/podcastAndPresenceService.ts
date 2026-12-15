@@ -6,12 +6,10 @@ import {
   doc,
   getDocs,
   onSnapshot,
-  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
-  where,
   Unsubscribe,
 } from 'firebase/firestore';
 import { getDayCurriculum } from '../data/curriculum730';
@@ -178,32 +176,6 @@ export function startStudentPresenceHeartbeat(student: {
     window.clearInterval(intervalId);
     window.removeEventListener('beforeunload', markOffline);
     markOffline();
-  };
-}
-
-export function subscribeToActiveStudents(
-  onChange: (students: ActiveStudentPresence[]) => void,
-  onError?: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireFirestore();
-  const activeQuery = query(collection(firestore, ACTIVE_STUDENTS_COLLECTION), where('status', '==', 'online'));
-  let onlineRecords: ActiveStudentPresence[] = [];
-  const emitCurrentFellows = () => {
-    const cutoff = Date.now() - PRESENCE_ACTIVE_WINDOW_MS;
-    onChange(onlineRecords.filter((student) => (student.lastSeen?.toMillis() ?? 0) >= cutoff));
-  };
-  const timerId = window.setInterval(emitCurrentFellows, 15_000);
-  const unsubscribe = onSnapshot(
-    activeQuery,
-    (snapshot) => {
-      onlineRecords = snapshot.docs.map((presenceDoc) => presenceDoc.data() as ActiveStudentPresence);
-      emitCurrentFellows();
-    },
-    (error) => onError?.(error),
-  );
-  return () => {
-    window.clearInterval(timerId);
-    unsubscribe();
   };
 }
 

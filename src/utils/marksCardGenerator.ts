@@ -6,8 +6,13 @@ import {
 import { getDayCurriculum } from '../data/curriculum730';
 import { AppUserState } from '../types/curriculum';
 import {
+  buildScallopedSealPoints,
+  drawCanvasArcText,
   FOUNDER_SIGNATURE_PATH,
+  loadPrimaryLogoDataUrl,
+  loadPrimaryLogoImage,
   loadTintedSignatureCanvas,
+  PRIMARY_LOGO_PATH,
 } from './certificateGenerator';
 import { triggerHtmlDownload } from './downloadNotes';
 import { sanitizeAssetUrl } from './security';
@@ -327,26 +332,41 @@ function escapeHtml(raw: string): string {
 }
 
 function buildEmbossedIvorySealSvg(): string {
-  return `<svg viewBox="0 0 120 120" width="88" height="88" aria-hidden="true">
+  const rosettePoints = buildScallopedSealPoints(70, 70, 64, 58, 28);
+  return `<svg viewBox="0 0 140 140" width="102" height="102" aria-hidden="true">
     <defs>
-      <radialGradient id="mcSealGrad" cx="50%" cy="35%" r="65%">
-        <stop offset="0%" stop-color="#F5E6B3" stop-opacity="0.55" />
-        <stop offset="100%" stop-color="#C5A059" stop-opacity="0.16" />
+      <linearGradient id="mcGoldRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#8C6A22" />
+        <stop offset="50%" stop-color="#D4AF37" />
+        <stop offset="100%" stop-color="#B58E35" />
+      </linearGradient>
+      <radialGradient id="mcGoldFaceGrad" cx="38%" cy="32%" r="70%">
+        <stop offset="0%" stop-color="#FDFBF5" />
+        <stop offset="65%" stop-color="#F2E4BA" />
+        <stop offset="100%" stop-color="#D4AF37" />
       </radialGradient>
+      <path id="mcSealTopArc" d="M 22,70 A 48,48 0 1,1 118,70" />
+      <path id="mcSealBotArc" d="M 118,70 A 48,48 0 1,1 22,70" />
     </defs>
-    <circle cx="60" cy="60" r="54" fill="url(#mcSealGrad)" stroke="#C5A059" stroke-width="2.4" />
-    <circle cx="60" cy="60" r="46" fill="none" stroke="#9A7633" stroke-width="1" stroke-dasharray="3 3" />
-    <circle cx="60" cy="60" r="35" fill="#0F172A" stroke="#C5A059" stroke-width="1.4" />
-    <polygon points="60,21 62.6,27.5 69.5,27.8 64.1,32.1 65.9,38.8 60,34.9 54.1,38.8 55.9,32.1 50.5,27.8 57.4,27.5" fill="#9A7633" />
-    <text x="60" y="57" text-anchor="middle" fill="#F5E6B3" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="800" letter-spacing="1.4">M.R.S.</text>
-    <text x="60" y="70" text-anchor="middle" fill="#C5A059" font-family="ui-monospace, Menlo, monospace" font-size="7" font-weight="800" letter-spacing="1.1">VERIFIED</text>
-    <text x="60" y="88" text-anchor="middle" fill="#78350F" font-family="system-ui, sans-serif" font-size="6.5" font-weight="800" letter-spacing="1">OPENDESK</text>
+    <polygon points="${rosettePoints}" fill="url(#mcGoldRingGrad)" stroke="#8C6A22" stroke-width="1.2" />
+    <circle cx="70" cy="70" r="55" fill="url(#mcGoldFaceGrad)" stroke="#8C6A22" stroke-width="1.3" />
+    <circle cx="70" cy="70" r="39" fill="none" stroke="#8C6A22" stroke-width="1" stroke-dasharray="2.5 2.5" />
+    <circle cx="70" cy="70" r="35" fill="#0F1F3A" stroke="#D4AF37" stroke-width="1.5" />
+    <text fill="#0F1F3A" font-family="ui-monospace, Menlo, monospace" font-size="6.1" font-weight="800" letter-spacing="1.2">
+      <textPath href="#mcSealTopArc" startOffset="50%" text-anchor="middle">• M.R.S. MINDS REIMAGINING SOCIETY •</textPath>
+    </text>
+    <text fill="#0F1F3A" font-family="ui-monospace, Menlo, monospace" font-size="6.1" font-weight="800" letter-spacing="1.3">
+      <textPath href="#mcSealBotArc" startOffset="50%" text-anchor="middle">• BHARATIAS OPENDESK •</textPath>
+    </text>
+    <text x="70" y="66" text-anchor="middle" fill="#D4AF37" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="800" letter-spacing="1.1">OFFICIAL SEAL</text>
+    <text x="70" y="80" text-anchor="middle" fill="#FCFBF7" font-family="ui-monospace, Menlo, monospace" font-size="7.4" font-weight="800" letter-spacing="1.4">VERIFIED</text>
   </svg>`;
 }
 
 export function buildMarksCardHtml(
   data: MarksCardTranscriptData,
   embeddedSigDataUrl?: string,
+  embeddedLogoDataUrl?: string,
 ): { filename: string; html: string } {
   const safeRoll = data.rollId.replace(/[^a-zA-Z0-9_-]/g, '') || 'LOCAL';
   const filename = `BharatIAS-Official-Marks-Card-${safeRoll}.html`;
@@ -354,13 +374,20 @@ export function buildMarksCardHtml(
   const totalBarW = bars.length > 0 ? bars[bars.length - 1].x + bars[bars.length - 1].w + 4 : 180;
 
   const barcodeSvg = `<svg viewBox="0 0 ${totalBarW} 30" width="180" height="30" aria-hidden="true">${bars
-    .map((b) => `<rect x="${b.x}" y="0" width="${b.w}" height="28" fill="#0F172A" />`)
+    .map((b) => `<rect x="${b.x}" y="0" width="${b.w}" height="28" fill="#0F1F3A" />`)
     .join('')}</svg>`;
 
+  const safePrimaryLogo = sanitizeAssetUrl(PRIMARY_LOGO_PATH) ?? PRIMARY_LOGO_PATH;
+  const logoSrc = embeddedLogoDataUrl || escapeHtml(safePrimaryLogo);
+
   const safeAssetSig = sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? FOUNDER_SIGNATURE_PATH;
-  const sigMarkup = embeddedSigDataUrl
-    ? `<img src="${embeddedSigDataUrl}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" />`
-    : `<img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" /><span style="display:none;font-style:italic;font-weight:700;font-size:20px;color:#0F172A;">NS Sohel Mahiniyaz</span>`;
+  const sigSectionMarkup = embeddedSigDataUrl
+    ? `<div class="sig-rule"><img src="${embeddedSigDataUrl}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" /></div>
+       <div class="p-val" style="font-size:11px;">NS Sohel Mahiniyaz</div>
+       <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`
+    : `<div class="sig-rule"><img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-dup');if(n)n.style.display='none';" /><span style="display:none;font-style:italic;font-weight:700;font-size:20px;color:#0F1F3A;">NS Sohel Mahiniyaz</span></div>
+       <div class="p-val sig-person-dup" style="font-size:11px;">NS Sohel Mahiniyaz</div>
+       <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -439,7 +466,8 @@ export function buildMarksCardHtml(
       <span class="corner cbl"></span><span class="corner cbr"></span>
 
       <header class="crest-head">
-        <div class="crest-kicker">IAS OPEN DESK · OFFICIAL ACADEMIC CREDENTIAL</div>
+        <img src="${logoSrc}" alt="IAS Open Desk" style="height:56px;width:56px;object-fit:contain;mix-blend-mode:multiply;display:block;margin:0 auto 8px;" onerror="this.style.display='none';" />
+        <div class="crest-kicker">IAS OPEN DESK</div>
         <div class="crest-org">${escapeHtml(COMPANY_NAME)}</div>
         <h1>Official Student Marks Card &amp; Transcript</h1>
       </header>
@@ -497,9 +525,7 @@ export function buildMarksCardHtml(
         </div>
         <div style="text-align:center;">${buildEmbossedIvorySealSvg()}</div>
         <div style="text-align:right;">
-          <div class="sig-rule">${sigMarkup}</div>
-          <div class="p-val" style="font-size:11px;">NS Sohel Mahiniyaz</div>
-          <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>
+          ${sigSectionMarkup}
         </div>
       </section>
 
@@ -518,27 +544,13 @@ export function buildMarksCardHtml(
 export async function triggerMarksCardHtmlDownload(
   data: MarksCardTranscriptData,
 ): Promise<void> {
-  const sigCanvas = await loadTintedSignatureCanvas('#1E293B');
+  const [sigCanvas, embeddedLogoDataUrl] = await Promise.all([
+    loadTintedSignatureCanvas('#0F1F3A'),
+    loadPrimaryLogoDataUrl(),
+  ]);
   const embeddedSigDataUrl = sigCanvas ? sigCanvas.toDataURL('image/png') : undefined;
-  const { filename, html } = buildMarksCardHtml(data, embeddedSigDataUrl);
+  const { filename, html } = buildMarksCardHtml(data, embeddedSigDataUrl, embeddedLogoDataUrl);
   triggerHtmlDownload(filename, html);
-}
-
-async function loadOptionalLogo(path: string): Promise<HTMLImageElement | null> {
-  if (typeof window === 'undefined') return null;
-  const safePath = sanitizeAssetUrl(path);
-  if (!safePath) return null;
-  try {
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('Logo not found'));
-      img.src = safePath;
-    });
-  } catch {
-    return null;
-  }
 }
 
 export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promise<void> {
@@ -581,28 +593,30 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   drawBracket(82, 2118, 1, -1);
   drawBracket(1518, 2118, -1, -1);
 
-  // Top Logos & Issuer Crest
-  const [iasLogo, mrsLogo, sigCanvas] = await Promise.all([
-    loadOptionalLogo('/ias-opendesk-logo.png'),
-    loadOptionalLogo('/mrs-logo.png'),
-    loadTintedSignatureCanvas('#1E293B'),
+  // Top Single Website Logo & Issuer Crest
+  const [iasLogo, sigCanvas] = await Promise.all([
+    loadPrimaryLogoImage(),
+    loadTintedSignatureCanvas('#0F1F3A'),
   ]);
 
   if (iasLogo) {
-    ctx.drawImage(iasLogo, 756, 98, 88, 88);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(iasLogo, 756, 94, 88, 88);
+    ctx.restore();
   }
   ctx.textAlign = 'center';
   ctx.fillStyle = '#9A7633';
   ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText('IAS OPEN DESK  ·  OFFICIAL ACADEMIC CREDENTIAL', 800, 216);
+  ctx.fillText('IAS OPEN DESK', 800, 212);
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
-  ctx.fillText(COMPANY_NAME, 800, 246);
+  ctx.fillText(COMPANY_NAME, 800, 242);
 
   ctx.fillStyle = '#0F172A';
   ctx.font = 'bold 46px Georgia, "Times New Roman", serif';
-  ctx.fillText('Official Student Marks Card & Transcript', 800, 308);
+  ctx.fillText('Official Student Marks Card & Transcript', 800, 306);
 
   ctx.strokeStyle = '#C5A059';
   ctx.lineWidth = 2;
@@ -617,20 +631,6 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   ctx.strokeStyle = '#D9C395';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(110, 366, 1380, 268);
-
-  if (mrsLogo) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(178, 434, 40, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(mrsLogo, 138, 394, 80, 80);
-    ctx.restore();
-    ctx.strokeStyle = '#C5A059';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(178, 434, 40, 0, Math.PI * 2);
-    ctx.stroke();
-  }
 
   const profileLeft: Array<[string, string]> = [
     ['ASPIRANT NAME', data.aspirantName],
@@ -648,20 +648,20 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
     const py = 408 + i * 74;
     ctx.fillStyle = '#78716C';
     ctx.font = 'bold 14px ui-monospace, Menlo, monospace';
-    ctx.fillText(k, 245, py);
+    ctx.fillText(k, 152, py);
     ctx.fillStyle = '#0F172A';
     ctx.font = 'bold 23px system-ui, -apple-system, sans-serif';
-    ctx.fillText(v, 245, py + 30);
+    ctx.fillText(v, 152, py + 30);
   });
 
   profileRight.forEach(([k, v], i) => {
     const py = 408 + i * 74;
     ctx.fillStyle = '#78716C';
     ctx.font = 'bold 14px ui-monospace, Menlo, monospace';
-    ctx.fillText(k, 830, py);
+    ctx.fillText(k, 810, py);
     ctx.fillStyle = '#0F172A';
     ctx.font = 'bold 23px system-ui, -apple-system, sans-serif';
-    ctx.fillText(v, 830, py + 30);
+    ctx.fillText(v, 810, py + 30);
   });
 
   // 4 Executive KPI Cards
@@ -766,42 +766,85 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
     ctx.fillRect(120 + b.x * 1.4, endorseTop + 106, b.w * 1.4, 42);
   });
 
-  // Center: Embossed M.R.S. Official Seal
+  // Center: Embossed Gold & Navy Scalloped Seal with Curved Arc Text
   const sx = 800;
-  const sy = endorseTop + 118;
+  const sy = endorseTop + 120;
+  ctx.save();
+  const notches = 28;
+  const outerR = 88;
+  const innerR = 80;
   ctx.beginPath();
-  ctx.arc(sx, sy, 74, 0, Math.PI * 2);
-  ctx.fillStyle = '#F7F3E9';
+  for (let i = 0; i < notches * 2; i += 1) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = -Math.PI / 2 + (i * Math.PI) / notches;
+    const px = sx + Math.cos(angle) * r;
+    const py = sy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  const ringGrad = ctx.createLinearGradient(sx - outerR, sy - outerR, sx + outerR, sy + outerR);
+  ringGrad.addColorStop(0, '#8C6A22');
+  ringGrad.addColorStop(0.5, '#D4AF37');
+  ringGrad.addColorStop(1, '#B58E35');
+  ctx.fillStyle = ringGrad;
   ctx.fill();
-  ctx.strokeStyle = '#C5A059';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#8C6A22';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  const faceGrad = ctx.createRadialGradient(sx - 18, sy - 20, 8, sx, sy, 76);
+  faceGrad.addColorStop(0, '#FDFBF5');
+  faceGrad.addColorStop(0.65, '#F2E4BA');
+  faceGrad.addColorStop(1, '#D4AF37');
+  ctx.beginPath();
+  ctx.arc(sx, sy, 76, 0, Math.PI * 2);
+  ctx.fillStyle = faceGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#8C6A22';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
   ctx.beginPath();
   ctx.setLineDash([4, 4]);
-  ctx.arc(sx, sy, 62, 0, Math.PI * 2);
-  ctx.strokeStyle = '#9A7633';
-  ctx.lineWidth = 1.5;
+  ctx.arc(sx, sy, 54, 0, Math.PI * 2);
+  ctx.strokeStyle = '#8C6A22';
+  ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.setLineDash([]);
 
   ctx.beginPath();
-  ctx.arc(sx, sy, 46, 0, Math.PI * 2);
-  ctx.fillStyle = '#0F172A';
+  ctx.arc(sx, sy, 48, 0, Math.PI * 2);
+  ctx.fillStyle = '#0F1F3A';
   ctx.fill();
-  ctx.strokeStyle = '#C5A059';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#D4AF37';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
+  ctx.fillStyle = '#0F1F3A';
+  ctx.font = 'bold 9.5px ui-monospace, Menlo, monospace';
+  drawCanvasArcText(
+    ctx,
+    '• M.R.S. MINDS REIMAGINING SOCIETY •',
+    sx,
+    sy,
+    65,
+    -Math.PI / 2,
+    true,
+    0.095,
+  );
+  drawCanvasArcText(ctx, '• BHARATIAS OPENDESK •', sx, sy, 65, Math.PI / 2, false, 0.11);
+
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F5E6B3';
-  ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
-  ctx.fillText('M.R.S.', sx, sy - 2);
-  ctx.fillStyle = '#C5A059';
+  ctx.fillStyle = '#D4AF37';
+  ctx.font = 'bold 11.5px ui-monospace, Menlo, monospace';
+  ctx.fillText('OFFICIAL SEAL', sx, sy - 4);
+  ctx.fillStyle = '#FCFBF7';
   ctx.font = 'bold 11px ui-monospace, Menlo, monospace';
   ctx.fillText('VERIFIED', sx, sy + 18);
+  ctx.restore();
 
-  // Right: Real Signature + NS Sohel Mahiniyaz Attribution
+  // Right: Real Signature (zero duplicate name on fallback)
   if (sigCanvas) {
     const maxW = 280;
     const maxH = 82;
@@ -811,7 +854,7 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
     ctx.drawImage(sigCanvas, 1475 - dw, endorseTop + 106 - dh - 8, dw, dh);
   } else {
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#0F172A';
+    ctx.fillStyle = '#0F1F3A';
     ctx.font = 'italic bold 32px Georgia, "Times New Roman", serif';
     ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 90);
   }
@@ -824,12 +867,18 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   ctx.stroke();
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 19px system-ui, -apple-system, sans-serif';
-  ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 136);
-  ctx.fillStyle = '#475569';
-  ctx.font = '15px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 162);
+  if (sigCanvas) {
+    ctx.fillStyle = '#0F1F3A';
+    ctx.font = 'bold 19px system-ui, -apple-system, sans-serif';
+    ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 136);
+    ctx.fillStyle = '#475569';
+    ctx.font = '15px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 162);
+  } else {
+    ctx.fillStyle = '#475569';
+    ctx.font = '15px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 136);
+  }
 
   // Bottom Tagline & Philosophy Bar
   ctx.strokeStyle = '#D9C395';

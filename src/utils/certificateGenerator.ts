@@ -1,6 +1,5 @@
 import {
   BRAND_PHILOSOPHY,
-  BRAND_TAGLINE,
   COMPANY_NAME,
 } from '../config/brandConfig';
 import { MASTER_RANK_META, RANK_TIERS, RankTierId } from '../data/rankSystem';
@@ -10,20 +9,24 @@ import { sanitizeAssetUrl } from './security';
 
 export const FOUNDER_SIGNATURE_PATH = '/assets/founder-signature.png';
 export const PRIMARY_LOGO_PATH = '/ias-opendesk-logo.png';
-export const FALLBACK_LOGO_PATH = '/mrs-logo.png';
+
+export const SOVEREIGN_NAVY = '#0F1F3A';
+export const ANTIQUE_GOLD = '#9A7B3C';
+export const ARCHIVAL_IVORY = '#FCFBF7';
+export const ARCHIVAL_VIGNETTE = '#F5F2E9';
+export const HAIRLINE_IVORY = '#E5DFD0';
+export const SLATE_MUTED = '#475569';
 
 export type CertificateTierId = RankTierId | 'grand';
 
 export interface CertificateVisualTheme {
-  bgBase: string;
-  bgEdge: string;
-  glowRgba: string;
-  primaryHex: string;
-  foilMidHex: string;
-  lightHex: string;
+  cardAccentHex: string;
+  ivoryBase: string;
+  ivoryVignette: string;
+  navyHex: string;
+  goldHex: string;
   pillLabel: string;
-  ribbonLabel: string;
-  heroTitle: 'CERTIFICATE OF MASTERY' | 'GRAND SCHOLAR CERTIFICATE';
+  heroTitle: 'CERTIFICATE OF MERIT' | 'GRAND SCHOLAR CERTIFICATE';
 }
 
 export interface RankCertificateRecord {
@@ -51,90 +54,62 @@ export interface RankCertificateRecord {
 
 export const CERTIFICATE_THEMES: Record<CertificateTierId, CertificateVisualTheme> = {
   gold: {
-    bgBase: '#0B0F19',
-    bgEdge: '#15120A',
-    glowRgba: 'rgba(212, 175, 55, 0.16)',
-    primaryHex: '#D4AF37',
-    foilMidHex: '#B8860B',
-    lightHex: '#F5E6B3',
-    pillLabel: 'GOLD TIER · 180 LEVELS',
-    ribbonLabel: 'GOLD TIER · LEVELS 1–180',
-    heroTitle: 'CERTIFICATE OF MASTERY',
+    cardAccentHex: '#9A7B3C',
+    ivoryBase: ARCHIVAL_IVORY,
+    ivoryVignette: ARCHIVAL_VIGNETTE,
+    navyHex: SOVEREIGN_NAVY,
+    goldHex: ANTIQUE_GOLD,
+    pillLabel: 'GOLD RANK · LEVELS 1–180',
+    heroTitle: 'CERTIFICATE OF MERIT',
   },
   platinum: {
-    bgBase: '#0D1117',
-    bgEdge: '#161C24',
-    glowRgba: 'rgba(203, 213, 225, 0.15)',
-    primaryHex: '#CBD5E1',
-    foilMidHex: '#94A3B8',
-    lightHex: '#F1F5F9',
-    pillLabel: 'PLATINUM TIER · 240 LEVELS',
-    ribbonLabel: 'PLATINUM TIER · LEVELS 181–420',
-    heroTitle: 'CERTIFICATE OF MASTERY',
+    cardAccentHex: '#4B5563',
+    ivoryBase: ARCHIVAL_IVORY,
+    ivoryVignette: ARCHIVAL_VIGNETTE,
+    navyHex: SOVEREIGN_NAVY,
+    goldHex: ANTIQUE_GOLD,
+    pillLabel: 'PLATINUM RANK · LEVELS 181–420',
+    heroTitle: 'CERTIFICATE OF MERIT',
   },
   diamond: {
-    bgBase: '#070E1A',
-    bgEdge: '#0B1A2E',
-    glowRgba: 'rgba(56, 189, 248, 0.16)',
-    primaryHex: '#38BDF8',
-    foilMidHex: '#0284C7',
-    lightHex: '#BAE6FD',
-    pillLabel: 'DIAMOND TIER · 150 LEVELS',
-    ribbonLabel: 'DIAMOND TIER · LEVELS 421–570',
-    heroTitle: 'CERTIFICATE OF MASTERY',
+    cardAccentHex: '#1E3A8A',
+    ivoryBase: ARCHIVAL_IVORY,
+    ivoryVignette: ARCHIVAL_VIGNETTE,
+    navyHex: SOVEREIGN_NAVY,
+    goldHex: ANTIQUE_GOLD,
+    pillLabel: 'DIAMOND RANK · LEVELS 421–570',
+    heroTitle: 'CERTIFICATE OF MERIT',
   },
   heroic: {
-    bgBase: '#110D0F',
-    bgEdge: '#1F1413',
-    glowRgba: 'rgba(226, 160, 107, 0.16)',
-    primaryHex: '#E2A06B',
-    foilMidHex: '#B45309',
-    lightHex: '#FDE6C4',
-    pillLabel: 'HEROIC TIER · 160 LEVELS',
-    ribbonLabel: 'HEROIC TIER · LEVELS 571–730',
-    heroTitle: 'CERTIFICATE OF MASTERY',
+    cardAccentHex: '#7C4A21',
+    ivoryBase: ARCHIVAL_IVORY,
+    ivoryVignette: ARCHIVAL_VIGNETTE,
+    navyHex: SOVEREIGN_NAVY,
+    goldHex: ANTIQUE_GOLD,
+    pillLabel: 'HEROIC RANK · LEVELS 571–730',
+    heroTitle: 'CERTIFICATE OF MERIT',
   },
   master: {
-    bgBase: '#0B0A1A',
-    bgEdge: '#17112B',
-    glowRgba: 'rgba(192, 132, 252, 0.16)',
-    primaryHex: '#C084FC',
-    foilMidHex: '#9333EA',
-    lightHex: '#F3D99B',
-    pillLabel: 'MASTER RANK · 5 APEX LEVELS',
-    ribbonLabel: 'MASTER RANK · MASTER 1–5',
-    heroTitle: 'CERTIFICATE OF MASTERY',
+    cardAccentHex: '#6B1D2A',
+    ivoryBase: ARCHIVAL_IVORY,
+    ivoryVignette: ARCHIVAL_VIGNETTE,
+    navyHex: SOVEREIGN_NAVY,
+    goldHex: ANTIQUE_GOLD,
+    pillLabel: 'MASTER RANK · MASTER 1–5',
+    heroTitle: 'CERTIFICATE OF MERIT',
   },
   grand: {
-    bgBase: '#050507',
-    bgEdge: '#141007',
-    glowRgba: 'rgba(212, 175, 55, 0.20)',
-    primaryHex: '#D4AF37',
-    foilMidHex: '#A67C00',
-    lightHex: '#FFF3C4',
+    cardAccentHex: ANTIQUE_GOLD,
+    ivoryBase: ARCHIVAL_IVORY,
+    ivoryVignette: ARCHIVAL_VIGNETTE,
+    navyHex: SOVEREIGN_NAVY,
+    goldHex: ANTIQUE_GOLD,
     pillLabel: 'ALL-INDIA GRAND SCHOLAR · 735 LEVELS',
-    ribbonLabel: 'APEX UPSC MASTERY',
     heroTitle: 'GRAND SCHOLAR CERTIFICATE',
   },
 };
 
-/** Ornate scroll & floral acanthus filigree SVG paths inside a 0..76 corner box */
-export const CORNER_FILIGREE_SIZE = 76;
-export const CORNER_FILIGREE_PRIMARY_PATHS = [
-  'M 4,4 L 4,58 C 4,42 12,33 22,33 C 29,33 34,38 34,44 C 34,50 28,53 23,50 C 19,48 19,41 24,39',
-  'M 4,4 L 58,4 C 42,4 33,12 33,22 C 33,29 38,34 44,34 C 50,34 53,28 50,23 C 48,19 41,19 39,24',
-  'M 10,10 C 26,10 34,20 34,32 C 34,20 44,10 64,10',
-  'M 10,10 C 10,26 20,34 32,34 C 20,34 10,44 10,64',
-  'M 14,14 Q 30,24 44,16 Q 24,30 16,44 Q 20,26 14,14 Z',
-];
-export const CORNER_FILIGREE_ACCENT_PATHS = [
-  'M 4,24 Q 18,22 22,12',
-  'M 24,4 Q 22,18 12,22',
-  'M 46,6 C 54,6 60,10 66,4',
-  'M 6,46 C 6,54 10,60 4,66',
-];
-
-/** Builds scalloped/notched rosette star polygon points for SVG seals */
+/** Builds scalloped/notched rosette star polygon points for SVG & Canvas seals */
 export function buildScallopedSealPoints(
   cx: number,
   cy: number,
@@ -255,8 +230,8 @@ export function computeRankCertificates(
       rollId: safeRoll,
       verificationId: generateCertificateVerificationId(safeRoll, tier.id),
       completionDateLabel: formatIsoDateLabel(latestIso),
-      accentHex: theme.primaryHex,
-      secondaryHex: theme.lightHex,
+      accentHex: theme.cardAccentHex,
+      secondaryHex: theme.navyHex,
       badgeText: theme.pillLabel,
       theme,
     });
@@ -291,8 +266,8 @@ export function computeRankCertificates(
     rollId: safeRoll,
     verificationId: generateCertificateVerificationId(safeRoll, 'master'),
     completionDateLabel: formatIsoDateLabel(getLatestCompletedDate(masterRecords)),
-    accentHex: masterTheme.primaryHex,
-    secondaryHex: masterTheme.lightHex,
+    accentHex: masterTheme.cardAccentHex,
+    secondaryHex: masterTheme.navyHex,
     badgeText: masterTheme.pillLabel,
     theme: masterTheme,
   });
@@ -325,8 +300,8 @@ export function computeRankCertificates(
     rollId: safeRoll,
     verificationId: generateCertificateVerificationId(safeRoll, 'grand'),
     completionDateLabel: formatIsoDateLabel(grandLatestIso),
-    accentHex: grandTheme.primaryHex,
-    secondaryHex: grandTheme.lightHex,
+    accentHex: grandTheme.cardAccentHex,
+    secondaryHex: grandTheme.navyHex,
     badgeText: grandTheme.pillLabel,
     theme: grandTheme,
   });
@@ -335,7 +310,7 @@ export function computeRankCertificates(
 }
 
 export function buildAchievementShareText(cert: RankCertificateRecord): string {
-  return `Proud to earn the ${cert.rankDisplay} (${cert.rangeLabel}) credential on BharatIAS OpenDesk by ${COMPANY_NAME}! Completed ${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget} UPSC curriculum units with Deep 8-Part Notes & Exam Checks. Verification ID: ${cert.verificationId} — https://bharatias-opendesk.vercel.app`;
+  return `Proud to earn the ${cert.rankDisplay} (${cert.rangeLabel}) credential on BharatIAS OpenDesk by ${COMPANY_NAME}! Completed ${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget} UPSC curriculum units with Deep 8-Part Notes & Exam Checks. Certificate ID: ${cert.verificationId} — https://bharatias-opendesk.vercel.app`;
 }
 
 function escapeHtml(raw: string): string {
@@ -346,78 +321,24 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildCornerFiligreeSvgMarkup(
-  position: 'tl' | 'tr' | 'bl' | 'br',
-  primaryHex: string,
-  lightHex: string,
-): string {
-  const transforms: Record<'tl' | 'tr' | 'bl' | 'br', string> = {
-    tl: '',
-    tr: `translate(${CORNER_FILIGREE_SIZE}, 0) scale(-1, 1)`,
-    bl: `translate(0, ${CORNER_FILIGREE_SIZE}) scale(1, -1)`,
-    br: `translate(${CORNER_FILIGREE_SIZE}, ${CORNER_FILIGREE_SIZE}) scale(-1, -1)`,
-  };
-  const posStyles: Record<'tl' | 'tr' | 'bl' | 'br', string> = {
-    tl: 'top:6px;left:6px;',
-    tr: 'top:6px;right:6px;',
-    bl: 'bottom:6px;left:6px;',
-    br: 'bottom:6px;right:6px;',
-  };
-  return `<svg viewBox="0 0 ${CORNER_FILIGREE_SIZE} ${CORNER_FILIGREE_SIZE}" width="54" height="54" style="position:absolute;${posStyles[position]}pointer-events:none;opacity:0.92;" aria-hidden="true">
-    <g transform="${transforms[position]}" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      ${CORNER_FILIGREE_PRIMARY_PATHS.map(
-        (d) => `<path d="${d}" stroke="${lightHex}" stroke-width="1.35" />`,
-      ).join('')}
-      ${CORNER_FILIGREE_ACCENT_PATHS.map(
-        (d) => `<path d="${d}" stroke="${primaryHex}" stroke-width="1.15" />`,
-      ).join('')}
-      <circle cx="14" cy="14" r="2.2" fill="${lightHex}" />
-      <circle cx="34" cy="34" r="1.8" fill="${primaryHex}" />
-    </g>
-  </svg>`;
-}
-
-function buildScallopedRibbonSealSvgMarkup(
-  primaryHex: string,
-  foilMidHex: string,
-  lightHex: string,
-): string {
-  const rosettePoints = buildScallopedSealPoints(70, 56, 48, 43.5, 28);
-  return `<svg viewBox="0 0 140 142" width="114" height="116" aria-hidden="true">
+function buildSovereignSealSvgMarkup(): string {
+  return `<svg viewBox="0 0 132 132" width="102" height="102" aria-hidden="true">
     <defs>
-      <linearGradient id="mrsRibbonL" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${foilMidHex}" />
-        <stop offset="50%" stop-color="${primaryHex}" />
-        <stop offset="100%" stop-color="#1E180B" />
-      </linearGradient>
-      <linearGradient id="mrsRibbonR" x1="100%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="${foilMidHex}" />
-        <stop offset="50%" stop-color="${primaryHex}" />
-        <stop offset="100%" stop-color="#1E180B" />
-      </linearGradient>
-      <radialGradient id="mrsRosetteGrad" cx="35%" cy="28%" r="72%">
-        <stop offset="0%" stop-color="${lightHex}" stop-opacity="0.45" />
-        <stop offset="55%" stop-color="${primaryHex}" stop-opacity="0.22" />
-        <stop offset="100%" stop-color="${foilMidHex}" stop-opacity="0.42" />
-      </radialGradient>
-      <radialGradient id="mrsCoreGrad" cx="40%" cy="32%" r="70%">
-        <stop offset="0%" stop-color="#182032" />
-        <stop offset="100%" stop-color="#070A12" />
-      </radialGradient>
+      <path id="htmlCertTopArc" d="M 18,66 A 48,48 0 1,1 114,66" />
+      <path id="htmlCertBotArc" d="M 114,66 A 48,48 0 1,1 18,66" />
     </defs>
-    <!-- Trailing Ribbons -->
-    <polygon points="48,88 30,136 46,125 56,138 66,94" fill="url(#mrsRibbonL)" stroke="${lightHex}" stroke-width="0.9" stroke-opacity="0.75" />
-    <polygon points="92,88 110,136 94,125 84,138 74,94" fill="url(#mrsRibbonR)" stroke="${lightHex}" stroke-width="0.9" stroke-opacity="0.75" />
-    <!-- Scalloped Metallic Rosette -->
-    <polygon points="${rosettePoints}" fill="url(#mrsRosetteGrad)" stroke="${lightHex}" stroke-width="1.35" />
-    <circle cx="70" cy="56" r="39" fill="url(#mrsCoreGrad)" stroke="${primaryHex}" stroke-width="1.6" />
-    <circle cx="70" cy="56" r="33.5" fill="none" stroke="${lightHex}" stroke-width="0.9" stroke-dasharray="2.6 2.6" stroke-opacity="0.85" />
-    <circle cx="70" cy="56" r="27" fill="none" stroke="${primaryHex}" stroke-width="0.9" stroke-opacity="0.7" />
-    <!-- Top 5-point Star -->
-    <polygon points="70,28 72.1,33.2 77.7,33.5 73.3,36.9 74.8,42.3 70,39.2 65.2,42.3 66.7,36.9 62.3,33.5 67.9,33.2" fill="${lightHex}" />
-    <text x="70" y="54" text-anchor="middle" fill="${lightHex}" font-family="Cinzel, Georgia, serif" font-size="11.5" font-weight="800" letter-spacing="1.4">M.R.S.</text>
-    <text x="70" y="65.5" text-anchor="middle" fill="${primaryHex}" font-family="ui-monospace, Menlo, monospace" font-size="6.4" font-weight="800" letter-spacing="1">OFFICIAL SEAL</text>
-    <text x="70" y="76" text-anchor="middle" fill="${lightHex}" font-family="ui-monospace, Menlo, monospace" font-size="6.2" font-weight="700" letter-spacing="1.1">VERIFIED</text>
+    <circle cx="66" cy="66" r="61" fill="#FCFBF7" stroke="#0F1F3A" stroke-width="2" />
+    <circle cx="66" cy="66" r="56.5" fill="none" stroke="#9A7B3C" stroke-width="1" />
+    <circle cx="66" cy="66" r="39.5" fill="none" stroke="#9A7B3C" stroke-width="1.2" />
+    <circle cx="66" cy="66" r="35" fill="#0F1F3A" stroke="#9A7B3C" stroke-width="1" />
+    <text fill="#0F1F3A" font-family="ui-monospace, Menlo, monospace" font-size="6.4" font-weight="800" letter-spacing="1.45">
+      <textPath href="#htmlCertTopArc" startOffset="50%" text-anchor="middle">M.R.S. · OFFICIAL ACADEMIC SEAL ·</textPath>
+    </text>
+    <text fill="#9A7B3C" font-family="ui-monospace, Menlo, monospace" font-size="6.1" font-weight="800" letter-spacing="1.35">
+      <textPath href="#htmlCertBotArc" startOffset="50%" text-anchor="middle">BHARATIAS OPENDESK</textPath>
+    </text>
+    <text x="66" y="61" text-anchor="middle" fill="#FCFBF7" font-family="Cinzel, Georgia, serif" font-size="11.5" font-weight="800" letter-spacing="1.5">M.R.S.</text>
+    <text x="66" y="75" text-anchor="middle" fill="#E6D2A2" font-family="ui-monospace, Menlo, monospace" font-size="6.4" font-weight="800" letter-spacing="1.2">VERIFIED</text>
   </svg>`;
 }
 
@@ -431,30 +352,30 @@ export function buildCertificateHtml(
 } {
   const slug = cert.id === 'grand' ? 'Grand-Scholar-Apex' : cert.id.toUpperCase();
   const filename = `BharatIAS-Certificate-${slug}-${cert.rollId.replace(/[^a-zA-Z0-9_-]/g, '')}.html`;
-  const { bgBase, bgEdge, glowRgba, primaryHex, foilMidHex, lightHex, ribbonLabel, heroTitle } =
-    cert.theme;
+  const { cardAccentHex, pillLabel, heroTitle } = cert.theme;
 
   const safePrimaryLogo = sanitizeAssetUrl(PRIMARY_LOGO_PATH) ?? PRIMARY_LOGO_PATH;
-  const safeFallbackLogo = sanitizeAssetUrl(FALLBACK_LOGO_PATH) ?? FALLBACK_LOGO_PATH;
   const logoSrc = embeddedLogoDataUrl || escapeHtml(safePrimaryLogo);
 
   const safeAssetSig = sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? FOUNDER_SIGNATURE_PATH;
   const sigMarkup = embeddedSignatureDataUrl
-    ? `<div class="sig-rule"><img src="${embeddedSignatureDataUrl}" alt="NS Sohel Mahiniyaz signature" class="sig-img" /></div>`
+    ? `<div class="sig-rule"><img src="${embeddedSignatureDataUrl}" alt="NS Sohel Mahiniyaz signature" class="sig-img" /></div>
+       <div class="sig-person">NS Sohel Mahiniyaz</div>
+       <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>`
     : `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
          <defs>
-           <filter id="htmlSigTint">
-             <feFlood flood-color="${lightHex}" result="flood" />
+           <filter id="htmlNavySigTint">
+             <feFlood flood-color="#0F1F3A" result="flood" />
              <feComposite in="flood" in2="SourceAlpha" operator="in" />
            </filter>
          </defs>
        </svg>
        <div class="sig-rule">
-         <img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" class="sig-img" style="filter:url(#htmlSigTint);" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" />
+         <img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" class="sig-img" style="filter:url(#htmlNavySigTint);" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-toggle');if(n)n.style.display='none';" />
          <span class="sig-fallback" style="display:none;">NS Sohel Mahiniyaz</span>
-       </div>`;
-
-  const watermarkOpacity = cert.isGrandCertificate ? '0.075' : '0.04';
+       </div>
+       <div class="sig-person sig-person-toggle">NS Sohel Mahiniyaz</div>
+       <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -466,202 +387,154 @@ export function buildCertificateHtml(
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
   <style>
-    @page { size: landscape; margin: 8mm; }
+    @page { size: landscape; margin: 10mm; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px;
-      background: #040509;
+      padding: 24px;
+      background: #E9E4D8;
       font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-      color: #f8fafc;
+      color: #0F1F3A;
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
     }
-    .cert-shell {
+    .cert-outer {
       width: 100%;
-      max-width: 1120px;
-      background: radial-gradient(circle at 50% 24%, ${glowRgba}, transparent 66%), linear-gradient(145deg, ${bgBase} 0%, ${bgEdge} 100%);
-      border: 1.5px solid ${primaryHex};
-      border-radius: 14px;
-      padding: 22px;
+      max-width: 1080px;
+      background: radial-gradient(circle at 50% 45%, #FCFBF7 45%, #F5F2E9 100%);
+      border: 4px solid #0F1F3A;
+      padding: 14px;
       position: relative;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.72);
-      overflow: hidden;
+      box-shadow: 0 22px 54px rgba(15, 31, 58, 0.14);
     }
-    .lattice-layer {
-      position: absolute;
-      inset: 7px;
-      width: calc(100% - 14px);
-      height: calc(100% - 14px);
-      pointer-events: none;
-      z-index: 1;
-    }
-    .inner-frame {
-      position: relative;
-      z-index: 2;
-      border: 1.2px solid ${lightHex}77;
-      border-radius: 6px;
-      padding: 28px 44px 22px;
+    .cert-inner {
+      border: 1.25px solid #9A7B3C;
+      padding: 32px 46px 26px;
       text-align: center;
-      background: radial-gradient(circle at 50% 28%, ${glowRgba}, transparent 64%);
-      overflow: hidden;
+      position: relative;
     }
-    .watermark {
+    .sq {
       position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      width: 440px;
-      height: 440px;
-      opacity: ${watermarkOpacity};
-      pointer-events: none;
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid #9A7B3C;
+      background: #FCFBF7;
     }
-    .header-lockup {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      margin: 0 auto;
-    }
-    .logo-ring {
-      width: 52px;
-      height: 52px;
-      border-radius: 999px;
-      padding: 5px;
-      border: 1.5px solid ${primaryHex};
-      background: radial-gradient(circle, ${glowRgba} 0%, #090c14 75%);
-      box-shadow: 0 0 18px ${glowRgba};
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .logo-ring img {
-      width: 100%;
-      height: 100%;
+    .sq-tl { top: 8px; left: 8px; }
+    .sq-tr { top: 8px; right: 8px; }
+    .sq-bl { bottom: 8px; left: 8px; }
+    .sq-br { bottom: 8px; right: 8px; }
+    .logo-center {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 8px;
       object-fit: contain;
-      border-radius: 999px;
+      mix-blend-mode: multiply;
+      display: block;
     }
-    .header-text { text-align: left; }
-    .issuer {
+    .desk-name {
       font-family: 'Cinzel', Georgia, serif;
-      font-size: 13.5px;
+      font-size: 16px;
       font-weight: 800;
-      letter-spacing: 0.22em;
-      color: ${lightHex};
+      letter-spacing: 0.24em;
+      color: #0F1F3A;
       text-transform: uppercase;
     }
-    .sub-issuer {
+    .org-line {
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 9.5px;
-      letter-spacing: 0.16em;
-      color: #cbd5e1;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: #475569;
       text-transform: uppercase;
       margin-top: 4px;
     }
+    .tier-chip {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 4px 14px;
+      border-top: 1.5px solid ${cardAccentHex};
+      border-bottom: 1px solid #E5DFD0;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: ${cardAccentHex};
+      text-transform: uppercase;
+    }
     h1 {
       font-family: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
-      font-variant-caps: small-caps;
-      font-size: 40px;
-      margin: 18px 0 12px;
-      letter-spacing: 0.11em;
-      font-weight: 800;
-      line-height: 1.15;
-      color: ${lightHex};
-      background: linear-gradient(180deg, #ffffff 0%, ${lightHex} 48%, ${primaryHex} 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      text-shadow: 0 2px 14px ${glowRgba};
+      font-size: 38px;
+      margin: 14px 0 8px;
+      letter-spacing: 0.1em;
+      font-weight: 700;
+      color: #0F1F3A;
     }
-    .ribbon-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      margin: 0 auto 18px;
-      max-width: 680px;
-    }
-    .flourish-line {
-      flex: 1;
+    .gold-rule {
+      width: 240px;
       height: 1.5px;
-      background: linear-gradient(90deg, transparent, ${primaryHex}, ${lightHex});
-    }
-    .flourish-line.right {
-      background: linear-gradient(90deg, ${lightHex}, ${primaryHex}, transparent);
-    }
-    .ribbon-banner {
-      position: relative;
-      padding: 6px 28px;
-      background: linear-gradient(90deg, ${foilMidHex}33, ${primaryHex}55, ${foilMidHex}33);
-      border-top: 1.2px solid ${lightHex};
-      border-bottom: 1.2px solid ${primaryHex};
-      clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
-      font-family: 'Cinzel', ui-monospace, Menlo, monospace;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.22em;
-      color: ${lightHex};
-      text-transform: uppercase;
+      margin: 0 auto 18px;
+      background: linear-gradient(90deg, transparent, #9A7B3C, transparent);
     }
     .presented {
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.26em;
-      color: #94a3b8;
+      letter-spacing: 0.24em;
+      color: #475569;
       text-transform: uppercase;
     }
     .candidate-name {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 48px;
-      font-style: italic;
+      font-size: 46px;
       font-weight: 700;
-      color: ${lightHex};
-      margin: 6px 0 4px;
-      border-bottom: 1.2px solid ${primaryHex}88;
+      color: #0F1F3A;
+      margin: 8px 0 4px;
+      border-bottom: 1.25px solid #9A7B3C;
       display: inline-block;
       padding: 0 36px 4px;
       line-height: 1.1;
     }
     .roll-line {
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 12px;
-      color: #cbd5e1;
+      font-size: 11.5px;
+      color: #475569;
       margin-top: 8px;
     }
     .citation {
-      max-width: 740px;
-      margin: 14px auto 0;
+      max-width: 720px;
+      margin: 16px auto 0;
       font-family: Georgia, 'Times New Roman', serif;
       font-size: 14.5px;
-      line-height: 1.65;
-      color: #e2e8f0;
+      line-height: 1.7;
+      color: #1E293B;
     }
     .cred-strip {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
-      align-items: end;
+      align-items: center;
       gap: 20px;
-      margin-top: 22px;
-      padding-top: 16px;
-      border-top: 1px solid ${primaryHex}3a;
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid #E5DFD0;
     }
-    .cred-left { text-align: left; padding-bottom: 4px; }
-    .cred-right { text-align: right; padding-bottom: 4px; }
+    .cred-left { text-align: left; }
+    .cred-right { text-align: right; }
     .cred-label {
       font-family: ui-monospace, Menlo, monospace;
       font-size: 9.5px;
       letter-spacing: 0.14em;
-      color: #94a3b8;
+      color: #64748B;
       text-transform: uppercase;
+      font-weight: 700;
     }
     .cred-value {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 13px;
       font-weight: 700;
-      color: #f8fafc;
+      color: #0F1F3A;
       margin-top: 3px;
     }
     .sig-wrap {
@@ -670,159 +543,107 @@ export function buildCertificateHtml(
       align-items: flex-end;
     }
     .sig-rule {
-      border-bottom: 1.2px solid ${primaryHex}aa;
+      border-bottom: 1.2px solid #0F1F3A;
       padding-bottom: 4px;
-      min-width: 196px;
+      min-width: 190px;
       display: inline-flex;
       justify-content: flex-end;
       align-items: flex-end;
     }
     .sig-img {
-      height: 52px;
+      height: 48px;
       width: auto;
-      max-width: 220px;
+      max-width: 210px;
       object-fit: contain;
       display: block;
     }
     .sig-fallback {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 26px;
+      font-size: 24px;
       font-style: italic;
       font-weight: 700;
-      color: ${lightHex};
+      color: #0F1F3A;
     }
     .sig-person {
       font-family: 'Cinzel', Georgia, serif;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
-      letter-spacing: 0.08em;
-      color: ${lightHex};
+      letter-spacing: 0.06em;
+      color: #0F1F3A;
       margin-top: 6px;
     }
     .sig-title {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 10px;
-      color: #cbd5e1;
+      color: #475569;
       margin-top: 2px;
     }
-    .verification-center {
-      margin-top: 14px;
-      padding-top: 10px;
-      border-top: 1px solid ${primaryHex}33;
+    .footer-rule {
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px solid #9A7B3C;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 10.5px;
-      letter-spacing: 0.12em;
-      color: #cbd5e1;
-    }
-    .bottom-motto-strip {
-      position: relative;
-      z-index: 3;
-      margin-top: 4px;
-      text-align: center;
-    }
-    .bottom-motto-pill {
-      display: inline-block;
-      padding: 2px 16px;
-      background: ${bgBase};
-      border: 1px solid ${primaryHex}77;
-      border-radius: 999px;
-      font-family: ui-monospace, Menlo, monospace;
-      font-size: 9.5px;
-      letter-spacing: 0.1em;
-      color: ${lightHex};
+      font-size: 10px;
+      color: #475569;
     }
     @media print {
-      body { background: #040509; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .cert-shell { box-shadow: none; }
+      body { background: #FCFBF7; padding: 0; }
+      .cert-outer { box-shadow: none; }
     }
   </style>
 </head>
 <body>
-  <main class="cert-shell">
-    <!-- Outer Diamond-Lattice Geometric Border SVG -->
-    <svg class="lattice-layer" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <pattern id="htmlDiamondLattice" width="14" height="14" patternUnits="userSpaceOnUse">
-          <path d="M 0,7 L 7,0 L 14,7 L 7,14 Z" fill="none" stroke="${primaryHex}" stroke-width="0.95" stroke-opacity="0.72" />
-          <circle cx="7" cy="7" r="1.15" fill="${lightHex}" fill-opacity="0.78" />
-        </pattern>
-        <mask id="htmlBorderMask">
-          <rect x="0" y="0" width="1000" height="680" fill="white" />
-          <rect x="16" y="16" width="968" height="648" fill="black" />
-        </mask>
-      </defs>
-      <rect x="0" y="0" width="1000" height="680" fill="url(#htmlDiamondLattice)" mask="url(#htmlBorderMask)" />
-      <rect x="1" y="1" width="998" height="678" fill="none" stroke="${lightHex}" stroke-width="1.2" stroke-opacity="0.72" />
-      <rect x="15.5" y="15.5" width="969" height="649" fill="none" stroke="${primaryHex}" stroke-width="1.2" stroke-opacity="0.88" />
-    </svg>
+  <main class="cert-outer">
+    <div class="cert-inner">
+      <span class="sq sq-tl"></span>
+      <span class="sq sq-tr"></span>
+      <span class="sq sq-bl"></span>
+      <span class="sq sq-br"></span>
 
-    <div class="inner-frame">
-      <svg class="watermark" viewBox="0 0 400 400" aria-hidden="true">
-        <circle cx="200" cy="200" r="190" fill="none" stroke="${primaryHex}" stroke-width="1.2" stroke-dasharray="6 4"/>
-        <circle cx="200" cy="200" r="158" fill="none" stroke="${lightHex}" stroke-width="1"/>
-        <circle cx="200" cy="200" r="126" fill="none" stroke="${primaryHex}" stroke-width="1.2" stroke-dasharray="3 5"/>
-        <circle cx="200" cy="200" r="94" fill="none" stroke="${lightHex}" stroke-width="1"/>
-      </svg>
+      <img src="${logoSrc}" alt="BharatIAS OpenDesk" class="logo-center" onerror="this.style.display='none';" />
+      <div class="desk-name">BHARATIAS OPENDESK</div>
+      <div class="org-line">AN ACADEMIC INITIATIVE OF ${escapeHtml(COMPANY_NAME)}</div>
 
-      ${buildCornerFiligreeSvgMarkup('tl', primaryHex, lightHex)}
-      ${buildCornerFiligreeSvgMarkup('tr', primaryHex, lightHex)}
-      ${buildCornerFiligreeSvgMarkup('bl', primaryHex, lightHex)}
-      ${buildCornerFiligreeSvgMarkup('br', primaryHex, lightHex)}
-
-      <div class="header-lockup">
-        <div class="logo-ring">
-          <img src="${logoSrc}" alt="BharatIAS OpenDesk Logo" onerror="this.onerror=null;this.src='${escapeHtml(safeFallbackLogo)}';" />
-        </div>
-        <div class="header-text">
-          <div class="issuer">${escapeHtml(COMPANY_NAME)}</div>
-          <div class="sub-issuer">BHARATIAS OPENDESK · OFFICIAL ACADEMIC CREDENTIAL</div>
-        </div>
-      </div>
-
+      <div class="tier-chip">${escapeHtml(pillLabel)}</div>
       <h1>${escapeHtml(heroTitle)}</h1>
+      <div class="gold-rule"></div>
 
-      <div class="ribbon-row">
-        <span class="flourish-line"></span>
-        <span class="ribbon-banner">${escapeHtml(ribbonLabel)}</span>
-        <span class="flourish-line right"></span>
-      </div>
-
-      <div class="presented">THIS IS PROUDLY PRESENTED TO</div>
+      <div class="presented">THIS IS TO CERTIFY THAT</div>
       <div class="candidate-name">${escapeHtml(cert.studentName)}</div>
       <div class="roll-line">Roll ID: <strong>${escapeHtml(cert.rollId)}</strong></div>
 
       <p class="citation">
-        For successfully completing <strong>${escapeHtml(cert.rankDisplay)}</strong> (${escapeHtml(cert.rangeLabel)}),
-        fulfilling all Deep 8-Part UPSC Notes, Prelims/Mains Quick Exam Checks, and
-        <strong>${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget}</strong> verified academic units.
+        Has duly fulfilled the institutional curriculum requirements for <strong>${escapeHtml(cert.rankDisplay)}</strong>
+        (${escapeHtml(cert.rangeLabel)}), completing <strong>${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget}</strong>
+        verified study units, Deep 8-Part UPSC Notes, and prescribed Prelims &amp; Mains assessments.
       </p>
 
       <div class="cred-strip">
         <div class="cred-left">
-          <div class="cred-label">Completion Date</div>
-          <div class="cred-value">${escapeHtml(cert.completionDateLabel)}</div>
-          <div class="cred-label" style="margin-top:10px;">Verified Scope</div>
-          <div class="cred-value">${cert.completedLevels}/${cert.totalLevels} Levels · ${cert.totalTopicsCompleted} Topics</div>
+          <div class="cred-label">Date of Issue</div>
+          <div class="cred-value">${escapeHtml(cert.unlocked ? cert.completionDateLabel : 'Pending Completion')}</div>
+          <div class="cred-label" style="margin-top:10px;">Curriculum Record</div>
+          <div class="cred-value">${cert.completedLevels} / ${cert.totalLevels} Levels · ${cert.totalTopicsCompleted} Units</div>
         </div>
 
-        <div>${buildScallopedRibbonSealSvgMarkup(primaryHex, foilMidHex, lightHex)}</div>
+        <div>${buildSovereignSealSvgMarkup()}</div>
 
         <div class="cred-right">
           <div class="sig-wrap">
             ${sigMarkup}
-            <div class="sig-person">NS Sohel Mahiniyaz</div>
-            <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>
           </div>
         </div>
       </div>
 
-      <div class="verification-center">
-        Verification ID: <strong style="color:${lightHex};">${escapeHtml(cert.verificationId)}</strong>
+      <div class="footer-rule">
+        <span>Certificate ID: <strong style="color:#0F1F3A;">${escapeHtml(cert.verificationId)}</strong></span>
+        <span style="color:#9A7B3C;font-weight:700;">&ldquo;${escapeHtml(BRAND_PHILOSOPHY)}&rdquo;</span>
       </div>
-    </div>
-
-    <div class="bottom-motto-strip">
-      <span class="bottom-motto-pill">&ldquo;${escapeHtml(BRAND_TAGLINE)}&rdquo; · ${escapeHtml(BRAND_PHILOSOPHY)}</span>
     </div>
   </main>
 </body>
@@ -831,7 +652,7 @@ export function buildCertificateHtml(
   return { filename, html };
 }
 
-async function loadImageElement(src: string): Promise<HTMLImageElement | null> {
+export async function loadImageElement(src: string): Promise<HTMLImageElement | null> {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   const safePath = sanitizeAssetUrl(src);
   if (!safePath) return null;
@@ -848,15 +669,13 @@ async function loadImageElement(src: string): Promise<HTMLImageElement | null> {
   }
 }
 
-async function loadLogoImage(): Promise<HTMLImageElement | null> {
-  const primary = await loadImageElement(PRIMARY_LOGO_PATH);
-  if (primary) return primary;
-  return loadImageElement(FALLBACK_LOGO_PATH);
+export async function loadPrimaryLogoImage(): Promise<HTMLImageElement | null> {
+  return loadImageElement(PRIMARY_LOGO_PATH);
 }
 
-async function loadEmbeddedLogoDataUrl(): Promise<string | undefined> {
+export async function loadPrimaryLogoDataUrl(): Promise<string | undefined> {
   if (typeof document === 'undefined') return undefined;
-  const img = await loadLogoImage();
+  const img = await loadPrimaryLogoImage();
   if (!img) return undefined;
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
@@ -907,8 +726,8 @@ export async function triggerCertificateHtmlDownload(
   cert: RankCertificateRecord,
 ): Promise<void> {
   const [sigCanvas, embeddedLogoDataUrl] = await Promise.all([
-    loadTintedSignatureCanvas(cert.theme.lightHex),
-    loadEmbeddedLogoDataUrl(),
+    loadTintedSignatureCanvas(SOVEREIGN_NAVY),
+    loadPrimaryLogoDataUrl(),
   ]);
   const embeddedSignatureDataUrl = sigCanvas ? sigCanvas.toDataURL('image/png') : undefined;
   const { filename, html } = buildCertificateHtml(
@@ -917,6 +736,34 @@ export async function triggerCertificateHtmlDownload(
     embeddedLogoDataUrl,
   );
   triggerHtmlDownload(filename, html);
+}
+
+/** Draws curved uppercase text along a circular arc radius for Canvas seals */
+export function drawCanvasArcText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  centerAngleRad: number,
+  clockwise: boolean,
+  stepRad: number,
+): void {
+  const chars = text.split('');
+  const totalSpan = stepRad * Math.max(0, chars.length - 1);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  chars.forEach((ch, idx) => {
+    const offset = -totalSpan / 2 + idx * stepRad;
+    const angle = clockwise ? centerAngleRad + offset : centerAngleRad - offset;
+    ctx.save();
+    ctx.translate(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    ctx.rotate(clockwise ? angle + Math.PI / 2 : angle - Math.PI / 2);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
 }
 
 function wrapCanvasText(
@@ -946,274 +793,52 @@ function wrapCanvasText(
   return currentY;
 }
 
-function drawDiamondLatticeBorder(
-  ctx: CanvasRenderingContext2D,
-  outerX: number,
-  outerY: number,
-  outerW: number,
-  outerH: number,
-  bandThickness: number,
-  primaryHex: string,
-  lightHex: string,
-): void {
-  const innerX = outerX + bandThickness;
-  const innerY = outerY + bandThickness;
-  const innerW = outerW - bandThickness * 2;
-  const innerH = outerH - bandThickness * 2;
-
-  // Outer hairline metallic frame
+function drawSovereignOfficialSeal(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
   ctx.save();
-  ctx.strokeStyle = lightHex;
-  ctx.globalAlpha = 0.78;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(outerX - 8, outerY - 8, outerW + 16, outerH + 16);
-  ctx.restore();
-
-  // Clip strictly to the perimeter ribbon band between outer and inner rectangles
-  ctx.save();
+  // Outer ivory medallion & navy perimeter
   ctx.beginPath();
-  ctx.rect(outerX, outerY, outerW, outerH);
-  ctx.rect(innerX + innerW, innerY, -innerW, innerH);
-  ctx.clip('evenodd');
-
-  // Subtle metallic wash inside the ribbon band
-  ctx.fillStyle = `${primaryHex}14`;
-  ctx.fillRect(outerX, outerY, outerW, outerH);
-
-  // Diagonal criss-cross diamond lattice across the perimeter frame
-  const step = 22;
-  ctx.strokeStyle = primaryHex;
-  ctx.globalAlpha = 0.68;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  const maxSpan = outerW + outerH;
-  for (let d = -outerH; d <= maxSpan; d += step) {
-    ctx.moveTo(outerX + d, outerY);
-    ctx.lineTo(outerX + d - outerH, outerY + outerH);
-    ctx.moveTo(outerX + d, outerY);
-    ctx.lineTo(outerX + d + outerH, outerY + outerH);
-  }
-  ctx.stroke();
-
-  // Central diamond jewel nodes along all 4 rails
-  ctx.fillStyle = lightHex;
-  ctx.globalAlpha = 0.78;
-  const halfBand = bandThickness / 2;
-  for (let x = outerX + halfBand; x < outerX + outerW; x += step) {
-    ctx.beginPath();
-    ctx.arc(x, outerY + halfBand, 2.1, 0, Math.PI * 2);
-    ctx.arc(x, outerY + outerH - halfBand, 2.1, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let y = outerY + halfBand; y < outerY + outerH; y += step) {
-    ctx.beginPath();
-    ctx.arc(outerX + halfBand, y, 2.1, 0, Math.PI * 2);
-    ctx.arc(outerX + outerW - halfBand, y, 2.1, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // Bounding lines around lattice band + inner hairline border
-  ctx.save();
-  ctx.strokeStyle = primaryHex;
-  ctx.lineWidth = 2.2;
-  ctx.strokeRect(outerX, outerY, outerW, outerH);
-  ctx.strokeRect(innerX, innerY, innerW, innerH);
-
-  ctx.strokeStyle = `${lightHex}88`;
-  ctx.lineWidth = 1.4;
-  ctx.strokeRect(innerX + 10, innerY + 10, innerW - 20, innerH - 20);
-  ctx.restore();
-}
-
-function drawOrnateCornerFiligree(
-  ctx: CanvasRenderingContext2D,
-  boxX: number,
-  boxY: number,
-  boxW: number,
-  boxH: number,
-  primaryHex: string,
-  lightHex: string,
-): void {
-  const corners: Array<{ ox: number; oy: number; sx: number; sy: number }> = [
-    { ox: boxX, oy: boxY, sx: 1, sy: 1 },
-    { ox: boxX + boxW, oy: boxY, sx: -1, sy: 1 },
-    { ox: boxX, oy: boxY + boxH, sx: 1, sy: -1 },
-    { ox: boxX + boxW, oy: boxY + boxH, sx: -1, sy: -1 },
-  ];
-
-  for (const c of corners) {
-    ctx.save();
-    ctx.translate(c.ox, c.oy);
-    ctx.scale(c.sx, c.sy);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Outer double scroll stems
-    ctx.strokeStyle = lightHex;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(6, 6);
-    ctx.lineTo(6, 94);
-    ctx.bezierCurveTo(6, 68, 18, 52, 34, 52);
-    ctx.bezierCurveTo(45, 52, 52, 60, 52, 70);
-    ctx.bezierCurveTo(52, 78, 43, 83, 35, 78);
-    ctx.bezierCurveTo(29, 74, 30, 65, 37, 62);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(6, 6);
-    ctx.lineTo(94, 6);
-    ctx.bezierCurveTo(68, 6, 52, 18, 52, 34);
-    ctx.bezierCurveTo(52, 45, 60, 52, 70, 52);
-    ctx.bezierCurveTo(78, 52, 83, 43, 78, 35);
-    ctx.bezierCurveTo(74, 29, 65, 30, 62, 37);
-    ctx.stroke();
-
-    // Inner floral acanthus flourish
-    ctx.strokeStyle = primaryHex;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(16, 16);
-    ctx.quadraticCurveTo(48, 34, 72, 22);
-    ctx.moveTo(16, 16);
-    ctx.quadraticCurveTo(34, 48, 22, 72);
-    ctx.moveTo(74, 9);
-    ctx.quadraticCurveTo(92, 18, 108, 6);
-    ctx.moveTo(9, 74);
-    ctx.quadraticCurveTo(18, 92, 6, 108);
-    ctx.stroke();
-
-    // Jewel diamond + circle florets
-    ctx.fillStyle = lightHex;
-    ctx.beginPath();
-    ctx.arc(18, 18, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = primaryHex;
-    ctx.beginPath();
-    ctx.moveTo(46, 46);
-    ctx.lineTo(52, 40);
-    ctx.lineTo(58, 46);
-    ctx.lineTo(52, 52);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-function drawVectorMrsSeal(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  primaryHex: string,
-  foilMidHex: string,
-  lightHex: string,
-): void {
-  ctx.save();
-
-  // Two angled trailing ribbons underneath the rosette
-  const drawTrailingRibbon = (dir: -1 | 1) => {
-    const rGrad = ctx.createLinearGradient(cx, cy + 40, cx + dir * 70, cy + 148);
-    rGrad.addColorStop(0, foilMidHex);
-    rGrad.addColorStop(0.55, primaryHex);
-    rGrad.addColorStop(1, '#1A1409');
-
-    ctx.beginPath();
-    ctx.moveTo(cx + dir * 10, cy + 46);
-    ctx.lineTo(cx + dir * 68, cy + 146);
-    ctx.lineTo(cx + dir * 42, cy + 128);
-    ctx.lineTo(cx + dir * 24, cy + 150);
-    ctx.lineTo(cx + dir * 3, cy + 58);
-    ctx.closePath();
-    ctx.fillStyle = rGrad;
-    ctx.fill();
-    ctx.strokeStyle = lightHex;
-    ctx.globalAlpha = 0.78;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  };
-  drawTrailingRibbon(-1);
-  drawTrailingRibbon(1);
-
-  // Notched scalloped rosette disc (28 notches)
-  const notches = 28;
-  const outerR = 82;
-  const innerR = 74;
-  ctx.beginPath();
-  for (let i = 0; i < notches * 2; i += 1) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = -Math.PI / 2 + (i * Math.PI) / notches;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  const rosetteGrad = ctx.createRadialGradient(cx - 20, cy - 24, 8, cx, cy, outerR);
-  rosetteGrad.addColorStop(0, lightHex);
-  rosetteGrad.addColorStop(0.5, primaryHex);
-  rosetteGrad.addColorStop(1, foilMidHex);
-  ctx.fillStyle = rosetteGrad;
+  ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+  ctx.fillStyle = ARCHIVAL_IVORY;
   ctx.fill();
-  ctx.strokeStyle = lightHex;
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = SOVEREIGN_NAVY;
+  ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Dark embossed inner medallion face
-  const faceGrad = ctx.createRadialGradient(cx - 12, cy - 18, 6, cx, cy, 66);
-  faceGrad.addColorStop(0, '#1B2438');
-  faceGrad.addColorStop(1, '#070A12');
   ctx.beginPath();
-  ctx.arc(cx, cy, 66, 0, Math.PI * 2);
-  ctx.fillStyle = faceGrad;
-  ctx.fill();
-  ctx.strokeStyle = primaryHex;
-  ctx.lineWidth = 2.4;
+  ctx.arc(cx, cy, 79, 0, Math.PI * 2);
+  ctx.strokeStyle = ANTIQUE_GOLD;
+  ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // Concentric dotted & hairline rings
+  // Inner antique gold ring & solid sovereign navy core
   ctx.beginPath();
-  ctx.setLineDash([4.5, 4.5]);
   ctx.arc(cx, cy, 56, 0, Math.PI * 2);
-  ctx.strokeStyle = lightHex;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 44, 0, Math.PI * 2);
-  ctx.strokeStyle = `${primaryHex}BB`;
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = ANTIQUE_GOLD;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  // Top 5-point crest star
-  ctx.fillStyle = lightHex;
   ctx.beginPath();
-  for (let i = 0; i < 10; i += 1) {
-    const r = i % 2 === 0 ? 10 : 4.2;
-    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy - 36 + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
+  ctx.arc(cx, cy, 50, 0, Math.PI * 2);
+  ctx.fillStyle = SOVEREIGN_NAVY;
   ctx.fill();
+
+  // Arc lettering
+  ctx.fillStyle = SOVEREIGN_NAVY;
+  ctx.font = 'bold 10.5px ui-monospace, Menlo, monospace';
+  drawCanvasArcText(ctx, 'M.R.S. · OFFICIAL ACADEMIC SEAL ·', cx, cy, 67, -Math.PI / 2, true, 0.088);
+
+  ctx.fillStyle = ANTIQUE_GOLD;
+  ctx.font = 'bold 10px ui-monospace, Menlo, monospace';
+  drawCanvasArcText(ctx, 'BHARATIAS OPENDESK', cx, cy, 67, Math.PI / 2, false, 0.095);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = lightHex;
-  ctx.font = 'bold 20px "Cinzel", Georgia, serif';
-  ctx.fillText('M.R.S.', cx, cy - 3);
+  ctx.fillStyle = ARCHIVAL_IVORY;
+  ctx.font = 'bold 18px "Cinzel", Georgia, serif';
+  ctx.fillText('M.R.S.', cx, cy - 4);
 
-  ctx.fillStyle = primaryHex;
+  ctx.fillStyle = '#E6D2A2';
   ctx.font = 'bold 10.5px ui-monospace, Menlo, monospace';
-  ctx.fillText('OFFICIAL SEAL', cx, cy + 16);
-
-  ctx.fillStyle = lightHex;
-  ctx.font = 'bold 10px ui-monospace, Menlo, monospace';
-  ctx.fillText('VERIFIED', cx, cy + 33);
+  ctx.fillText('VERIFIED', cx, cy + 18);
   ctx.restore();
 }
 
@@ -1232,296 +857,201 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
     return;
   }
 
-  const {
-    bgBase,
-    bgEdge,
-    glowRgba,
-    primaryHex,
-    foilMidHex,
-    lightHex,
-    ribbonLabel,
-    heroTitle,
-  } = cert.theme;
+  const { cardAccentHex, pillLabel, heroTitle } = cert.theme;
 
-  // Obsidian / Luxury background gradient + soft top-center foil glow
-  const grad = ctx.createLinearGradient(0, 0, 1800, 1260);
-  grad.addColorStop(0, bgBase);
-  grad.addColorStop(1, bgEdge);
-  ctx.fillStyle = grad;
+  // Archival cotton ivory with soft radial edge vignette
+  const bgGrad = ctx.createRadialGradient(900, 580, 120, 900, 630, 1080);
+  bgGrad.addColorStop(0, ARCHIVAL_IVORY);
+  bgGrad.addColorStop(1, ARCHIVAL_VIGNETTE);
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, 1800, 1260);
 
-  const glow = ctx.createRadialGradient(900, 340, 40, 900, 340, 820);
-  glow.addColorStop(0, glowRgba);
-  glow.addColorStop(1, 'transparent');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 1800, 1260);
+  // Outer Sovereign Navy border & inner Antique Gold hairline rule
+  ctx.strokeStyle = SOVEREIGN_NAVY;
+  ctx.lineWidth = 7;
+  ctx.strokeRect(42, 42, 1716, 1176);
 
-  // Geometric guilloché watermark rings (stronger on Grand Scholar Apex)
-  ctx.save();
-  ctx.strokeStyle = primaryHex;
-  ctx.globalAlpha = cert.isGrandCertificate ? 0.085 : 0.045;
-  [210, 285, 360, 435].forEach((radius, idx) => {
-    ctx.beginPath();
-    if (idx % 2 === 0) ctx.setLineDash([10, 8]);
-    else ctx.setLineDash([]);
-    ctx.arc(900, 610, radius, 0, Math.PI * 2);
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+  ctx.strokeStyle = ANTIQUE_GOLD;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(66, 66, 1668, 1128);
+
+  // Minimal square corner accents
+  const sqSize = 18;
+  const corners: Array<[number, number]> = [
+    [57, 57],
+    [1743 - sqSize, 57],
+    [57, 1203 - sqSize],
+    [1743 - sqSize, 1203 - sqSize],
+  ];
+  corners.forEach(([sx, sy]) => {
+    ctx.fillStyle = ARCHIVAL_IVORY;
+    ctx.fillRect(sx, sy, sqSize, sqSize);
+    ctx.strokeStyle = ANTIQUE_GOLD;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx, sy, sqSize, sqSize);
   });
-  ctx.restore();
 
-  // Ornate Diamond-Lattice Geometric Border & Scroll Corner Filigree
-  drawDiamondLatticeBorder(ctx, 36, 36, 1728, 1188, 34, primaryHex, lightHex);
-  drawOrnateCornerFiligree(ctx, 84, 84, 1632, 1092, primaryHex, lightHex);
-
-  // Preload website logo & real digital founder signature
   const [logoImg, sigCanvas] = await Promise.all([
-    loadLogoImage(),
-    loadTintedSignatureCanvas(lightHex),
+    loadPrimaryLogoImage(),
+    loadTintedSignatureCanvas(SOVEREIGN_NAVY),
   ]);
 
-  // Top Header Lockup with Circular Framed Website Logo
-  const companyLine = 'M.R.S.  ·  MINDS REIMAGINING SOCIETY';
-  const deskLine = 'BHARATIAS OPENDESK  ·  OFFICIAL ACADEMIC CREDENTIAL';
-  ctx.font = 'bold 22px "Cinzel", Georgia, serif';
-  const companyWidth = ctx.measureText(companyLine).width;
-  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  const deskWidth = ctx.measureText(deskLine).width;
-  const textBlockWidth = Math.max(companyWidth, deskWidth);
-  const logoRadius = 38;
-  const logoGap = 24;
-  const totalHeaderWidth = logoRadius * 2 + logoGap + textBlockWidth;
-  const headerStartX = Math.round((1800 - totalHeaderWidth) / 2);
-  const logoCx = headerStartX + logoRadius;
-  const logoCy = 154;
-
-  // Draw circular obsidian + metallic ring for website logo
-  ctx.save();
-  const logoRingGrad = ctx.createRadialGradient(logoCx, logoCy, 4, logoCx, logoCy, logoRadius);
-  logoRingGrad.addColorStop(0, glowRgba);
-  logoRingGrad.addColorStop(1, '#080B12');
-  ctx.beginPath();
-  ctx.arc(logoCx, logoCy, logoRadius, 0, Math.PI * 2);
-  ctx.fillStyle = logoRingGrad;
-  ctx.fill();
-  ctx.strokeStyle = primaryHex;
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-
+  // Single Website Logo centered & blended cleanly on ivory
   if (logoImg) {
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(logoCx, logoCy, logoRadius - 5, 0, Math.PI * 2);
-    ctx.clip();
-    const imgSize = (logoRadius - 5) * 2;
-    ctx.drawImage(
-      logoImg,
-      logoCx - (logoRadius - 5),
-      logoCy - (logoRadius - 5),
-      imgSize,
-      imgSize,
-    );
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(logoImg, 846, 98, 108, 108);
     ctx.restore();
   }
-  ctx.restore();
 
-  const headerTextX = logoCx + logoRadius + logoGap;
-  ctx.textAlign = 'left';
-  ctx.fillStyle = lightHex;
-  ctx.font = 'bold 22px "Cinzel", Georgia, serif';
-  ctx.fillText(companyLine, headerTextX, 146);
-
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  ctx.fillText(deskLine, headerTextX, 176);
-
-  // Hero Small-Caps Foil Gradient Title
   ctx.textAlign = 'center';
-  ctx.font = '800 58px "Cinzel", "Cormorant Garamond", Georgia, serif';
-  const titleGrad = ctx.createLinearGradient(0, 224, 0, 294);
-  titleGrad.addColorStop(0, '#FFFFFF');
-  titleGrad.addColorStop(0.5, lightHex);
-  titleGrad.addColorStop(1, primaryHex);
-  ctx.fillStyle = titleGrad;
-  ctx.fillText(heroTitle, 900, 286);
+  ctx.fillStyle = SOVEREIGN_NAVY;
+  ctx.font = 'bold 25px "Cinzel", Georgia, serif';
+  ctx.fillText('BHARATIAS OPENDESK', 900, 240);
 
-  // Tapered Metallic Ribbon Banner flanked by flourish lines
-  ctx.font = 'bold 18px "Cinzel", ui-monospace, Menlo, monospace';
-  const ribbonTextW = Math.max(320, ctx.measureText(ribbonLabel).width + 92);
-  const ribL = 900 - ribbonTextW / 2;
-  const ribR = 900 + ribbonTextW / 2;
-  const ribTop = 314;
-  const ribBot = 358;
-  const ribMid = (ribTop + ribBot) / 2;
+  ctx.fillStyle = SLATE_MUTED;
+  ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
+  ctx.fillText(`AN ACADEMIC INITIATIVE OF ${COMPANY_NAME}`, 900, 272);
 
-  // Flourish left & right horizontal lines + diamond finials
-  const leftFlGrad = ctx.createLinearGradient(320, ribMid, ribL - 18, ribMid);
-  leftFlGrad.addColorStop(0, 'transparent');
-  leftFlGrad.addColorStop(1, lightHex);
-  ctx.strokeStyle = leftFlGrad;
-  ctx.lineWidth = 2;
+  // Tier Badge rule
+  ctx.strokeStyle = cardAccentHex;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(320, ribMid);
-  ctx.lineTo(ribL - 18, ribMid);
+  ctx.moveTo(690, 304);
+  ctx.lineTo(1110, 304);
   ctx.stroke();
 
-  const rightFlGrad = ctx.createLinearGradient(ribR + 18, ribMid, 1480, ribMid);
-  rightFlGrad.addColorStop(0, lightHex);
-  rightFlGrad.addColorStop(1, 'transparent');
-  ctx.strokeStyle = rightFlGrad;
+  ctx.fillStyle = cardAccentHex;
+  ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
+  ctx.fillText(pillLabel, 900, 336);
+
+  // Formal Sovereign Serif Heading
+  ctx.fillStyle = SOVEREIGN_NAVY;
+  ctx.font = 'bold 58px "Cinzel", "Cormorant Garamond", Georgia, serif';
+  ctx.fillText(heroTitle, 900, 412);
+
+  const ruleGrad = ctx.createLinearGradient(580, 438, 1220, 438);
+  ruleGrad.addColorStop(0, 'transparent');
+  ruleGrad.addColorStop(0.5, ANTIQUE_GOLD);
+  ruleGrad.addColorStop(1, 'transparent');
+  ctx.strokeStyle = ruleGrad;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(ribR + 18, ribMid);
-  ctx.lineTo(1480, ribMid);
+  ctx.moveTo(580, 438);
+  ctx.lineTo(1220, 438);
   ctx.stroke();
 
-  // Tapered ribbon shape
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(ribL + 18, ribTop);
-  ctx.lineTo(ribR - 18, ribTop);
-  ctx.lineTo(ribR, ribMid);
-  ctx.lineTo(ribR - 18, ribBot);
-  ctx.lineTo(ribL + 18, ribBot);
-  ctx.lineTo(ribL, ribMid);
-  ctx.closePath();
-  const ribFill = ctx.createLinearGradient(ribL, ribTop, ribR, ribBot);
-  ribFill.addColorStop(0, `${foilMidHex}38`);
-  ribFill.addColorStop(0.5, `${primaryHex}55`);
-  ribFill.addColorStop(1, `${foilMidHex}38`);
-  ctx.fillStyle = ribFill;
-  ctx.fill();
-  ctx.strokeStyle = lightHex;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = lightHex;
-  ctx.fillText(ribbonLabel, 900, 343);
-
-  // Recipient Block
-  ctx.fillStyle = '#94A3B8';
+  // Candidate Attribution
+  ctx.fillStyle = SLATE_MUTED;
   ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
-  ctx.fillText('THIS IS PROUDLY PRESENTED TO', 900, 418);
+  ctx.fillText('THIS IS TO CERTIFY THAT', 900, 492);
 
-  ctx.fillStyle = lightHex;
-  ctx.font = 'italic bold 72px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText(cert.studentName, 900, 504);
+  ctx.fillStyle = SOVEREIGN_NAVY;
+  ctx.font = 'bold 68px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText(cert.studentName, 900, 574);
 
-  const nameRuleGrad = ctx.createLinearGradient(440, 526, 1360, 526);
-  nameRuleGrad.addColorStop(0, 'transparent');
-  nameRuleGrad.addColorStop(0.2, primaryHex);
-  nameRuleGrad.addColorStop(0.5, lightHex);
-  nameRuleGrad.addColorStop(0.8, primaryHex);
-  nameRuleGrad.addColorStop(1, 'transparent');
-  ctx.strokeStyle = nameRuleGrad;
+  ctx.strokeStyle = ANTIQUE_GOLD;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(440, 526);
-  ctx.lineTo(1360, 526);
+  ctx.moveTo(460, 598);
+  ctx.lineTo(1340, 598);
   ctx.stroke();
 
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = 'bold 21px ui-monospace, Menlo, monospace';
-  ctx.fillText(`Roll ID: ${cert.rollId}`, 900, 570);
+  ctx.fillStyle = SLATE_MUTED;
+  ctx.font = 'bold 20px ui-monospace, Menlo, monospace';
+  ctx.fillText(`Roll ID: ${cert.rollId}`, 900, 636);
 
-  // Concise Citation
-  ctx.fillStyle = '#E2E8F0';
+  // Dignified 2–3 line citation
+  ctx.fillStyle = '#1E293B';
   ctx.font = '25px Georgia, "Times New Roman", serif';
-  const citation = `For successfully completing ${cert.rankDisplay} (${cert.rangeLabel}), fulfilling all Deep 8-Part UPSC Notes, Prelims/Mains Quick Exam Checks, and ${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget} verified study units.`;
-  wrapCanvasText(ctx, citation, 900, 638, 1280, 38);
+  const citation = `Has duly fulfilled the institutional curriculum requirements for ${cert.rankDisplay} (${cert.rangeLabel}), completing ${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget} verified study units, Deep 8-Part UPSC Notes, and prescribed Prelims & Mains assessments.`;
+  wrapCanvasText(ctx, citation, 900, 694, 1260, 38);
 
-  // Bottom Credential Strip Divider
-  ctx.strokeStyle = `${primaryHex}44`;
-  ctx.lineWidth = 1.5;
+  // 3-Column Official Footer Divider
+  ctx.strokeStyle = HAIRLINE_IVORY;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(150, 756);
-  ctx.lineTo(1650, 756);
+  ctx.moveTo(140, 816);
+  ctx.lineTo(1660, 816);
   ctx.stroke();
 
-  // Left Column: Completion Date + Verified Progress
+  // Left: Date of Issue & Curriculum Record
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94A3B8';
+  ctx.fillStyle = '#64748B';
   ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  ctx.fillText('COMPLETION DATE', 160, 828);
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText(cert.completionDateLabel, 160, 864);
+  ctx.fillText('DATE OF ISSUE', 150, 876);
+  ctx.fillStyle = SOVEREIGN_NAVY;
+  ctx.font = 'bold 25px system-ui, -apple-system, sans-serif';
+  ctx.fillText(cert.unlocked ? cert.completionDateLabel : 'Pending Completion', 150, 912);
 
-  ctx.fillStyle = '#94A3B8';
+  ctx.fillStyle = '#64748B';
   ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  ctx.fillText('VERIFIED PROGRESS', 160, 924);
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillText('CURRICULUM RECORD', 150, 968);
+  ctx.fillStyle = SOVEREIGN_NAVY;
   ctx.font = 'bold 23px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    `${cert.completedLevels}/${cert.totalLevels} Levels · ${cert.totalTopicsCompleted} Topics`,
-    160,
-    960,
+    `${cert.completedLevels} / ${cert.totalLevels} Levels · ${cert.totalTopicsCompleted} Units`,
+    150,
+    1004,
   );
 
-  // Center Column: 3D Embossed Scalloped Official Seal with Trailing Ribbons
-  drawVectorMrsSeal(ctx, 900, 892, primaryHex, foilMidHex, lightHex);
+  // Center: Restrained Official Academic Seal
+  drawSovereignOfficialSeal(ctx, 900, 946);
 
-  // Right Column: Real Digital Founder Signature PNG + Name & Designation
+  // Right: Real Navy-Tinted Signature PNG (zero duplicate name on fallback)
+  ctx.textAlign = 'right';
   if (sigCanvas) {
-    const maxW = 360;
-    const maxH = 92;
+    const maxW = 340;
+    const maxH = 88;
     const scale = Math.min(maxW / sigCanvas.width, maxH / sigCanvas.height);
     const drawW = Math.round(sigCanvas.width * scale);
     const drawH = Math.round(sigCanvas.height * scale);
-    const drawX = Math.round(1450 - drawW / 2);
-    const drawY = Math.round(890 - drawH - 10);
+    const drawX = Math.round(1640 - drawW);
+    const drawY = Math.round(944 - drawH - 10);
     ctx.drawImage(sigCanvas, drawX, drawY, drawW, drawH);
   } else {
-    ctx.textAlign = 'right';
-    ctx.fillStyle = lightHex;
+    ctx.fillStyle = SOVEREIGN_NAVY;
     ctx.font = 'italic bold 36px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText('NS Sohel Mahiniyaz', 1640, 874);
+    ctx.fillText('NS Sohel Mahiniyaz', 1640, 926);
   }
 
-  ctx.textAlign = 'right';
-  ctx.strokeStyle = `${primaryHex}BB`;
+  ctx.strokeStyle = SOVEREIGN_NAVY;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(1230, 890);
-  ctx.lineTo(1640, 890);
+  ctx.moveTo(1250, 944);
+  ctx.lineTo(1640, 944);
   ctx.stroke();
 
-  ctx.fillStyle = lightHex;
-  ctx.font = 'bold 20px "Cinzel", Georgia, serif';
-  ctx.fillText('NS Sohel Mahiniyaz', 1640, 924);
+  if (sigCanvas) {
+    ctx.fillStyle = SOVEREIGN_NAVY;
+    ctx.font = 'bold 19px "Cinzel", Georgia, serif';
+    ctx.fillText('NS Sohel Mahiniyaz', 1640, 976);
+    ctx.fillStyle = SLATE_MUTED;
+    ctx.font = '16px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Founder & Academic Director, M.R.S.', 1640, 1004);
+  } else {
+    ctx.fillStyle = SLATE_MUTED;
+    ctx.font = '16px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Founder & Academic Director, M.R.S.', 1640, 976);
+  }
 
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Founder & Academic Director, M.R.S.', 1640, 952);
-
-  // Verification ID centered neatly above the bottom inner border
-  ctx.strokeStyle = `${primaryHex}44`;
-  ctx.lineWidth = 1.4;
+  // Bottom Verification Rule
+  ctx.strokeStyle = ANTIQUE_GOLD;
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(240, 1084);
-  ctx.lineTo(1560, 1084);
+  ctx.moveTo(130, 1094);
+  ctx.lineTo(1670, 1094);
   ctx.stroke();
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = lightHex;
-  ctx.font = 'bold 18px ui-monospace, Menlo, monospace';
-  ctx.fillText(`Verification ID: ${cert.verificationId}`, 900, 1134);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = SLATE_MUTED;
+  ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
+  ctx.fillText(`Certificate ID: ${cert.verificationId}`, 140, 1142);
 
-  // Brand Tagline & Philosophy plaque centered cleanly over the bottom diamond-lattice band
-  const mottoText = `"${BRAND_TAGLINE}"  ·  ${BRAND_PHILOSOPHY}`;
-  ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
-  const mottoW = ctx.measureText(mottoText).width + 58;
-  const mottoX = Math.round(900 - mottoW / 2);
-  const mottoY = 1190;
-  ctx.save();
-  ctx.fillStyle = bgBase;
-  ctx.fillRect(mottoX, mottoY, mottoW, 34);
-  ctx.strokeStyle = primaryHex;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(mottoX, mottoY, mottoW, 34);
-  ctx.fillStyle = lightHex;
-  ctx.fillText(mottoText, 900, mottoY + 23);
-  ctx.restore();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = ANTIQUE_GOLD;
+  ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
+  ctx.fillText(`"${BRAND_PHILOSOPHY}"`, 1660, 1142);
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png', 1),

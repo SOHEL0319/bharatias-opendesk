@@ -13,7 +13,11 @@ import {
   getAspirantInitials,
   resolveAspirantDisplayName,
 } from '../utils/cadreProfile';
-import { FOUNDER_SIGNATURE_PATH } from '../utils/certificateGenerator';
+import {
+  buildScallopedSealPoints,
+  FOUNDER_SIGNATURE_PATH,
+  PRIMARY_LOGO_PATH,
+} from '../utils/certificateGenerator';
 import {
   buildBarcodeBars,
   buildMarksCardTranscriptData,
@@ -43,75 +47,76 @@ function readLocalValue<T>(key: string, fallback: T): T {
 }
 
 function EmbossedIvorySealSvg() {
+  const rosettePoints = buildScallopedSealPoints(70, 70, 64, 58, 28);
   return (
     <svg
-      viewBox="0 0 120 120"
-      className="mx-auto h-20 w-20 sm:h-24 sm:w-24"
+      viewBox="0 0 140 140"
+      className="mx-auto h-24 w-24 sm:h-28 sm:w-28"
       aria-label="Embossed M.R.S. Official Seal"
     >
       <defs>
-        <radialGradient id="ivorySealGrad" cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#F5E6B3" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#C5A059" stopOpacity="0.16" />
+        <linearGradient id="ivoryGoldRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#8C6A22" />
+          <stop offset="50%" stopColor="#D4AF37" />
+          <stop offset="100%" stopColor="#B58E35" />
+        </linearGradient>
+        <radialGradient id="ivoryGoldFaceGrad" cx="38%" cy="32%" r="70%">
+          <stop offset="0%" stopColor="#FDFBF5" />
+          <stop offset="65%" stopColor="#F2E4BA" />
+          <stop offset="100%" stopColor="#D4AF37" />
         </radialGradient>
+        <path id="ivoryModalTopArc" d="M 22,70 A 48,48 0 1,1 118,70" />
+        <path id="ivoryModalBotArc" d="M 118,70 A 48,48 0 1,1 22,70" />
       </defs>
-      <circle
-        cx="60"
-        cy="60"
-        r="54"
-        fill="url(#ivorySealGrad)"
-        stroke="#C5A059"
-        strokeWidth="2.4"
-      />
-      <circle
-        cx="60"
-        cy="60"
-        r="46"
-        fill="none"
-        stroke="#9A7633"
-        strokeWidth="1"
-        strokeDasharray="3 3"
-      />
-      <circle cx="60" cy="60" r="35" fill="#0F172A" stroke="#C5A059" strokeWidth="1.4" />
-      <polygon
-        points="60,21 62.6,27.5 69.5,27.8 64.1,32.1 65.9,38.8 60,34.9 54.1,38.8 55.9,32.1 50.5,27.8 57.4,27.5"
-        fill="#9A7633"
-      />
+      <polygon points={rosettePoints} fill="url(#ivoryGoldRingGrad)" stroke="#8C6A22" strokeWidth="1.2" />
+      <circle cx="70" cy="70" r="55" fill="url(#ivoryGoldFaceGrad)" stroke="#8C6A22" strokeWidth="1.3" />
+      <circle cx="70" cy="70" r="39" fill="none" stroke="#8C6A22" strokeWidth="1" strokeDasharray="2.5 2.5" />
+      <circle cx="70" cy="70" r="35" fill="#0F1F3A" stroke="#D4AF37" strokeWidth="1.5" />
       <text
-        x="60"
-        y="57"
-        textAnchor="middle"
-        fill="#F5E6B3"
+        fill="#0F1F3A"
         fontFamily="ui-monospace, Menlo, monospace"
-        fontSize="11"
+        fontSize="6.1"
         fontWeight="800"
-        letterSpacing="1.4"
+        letterSpacing="1.2"
       >
-        M.R.S.
+        <textPath href="#ivoryModalTopArc" startOffset="50%" textAnchor="middle">
+          • M.R.S. MINDS REIMAGINING SOCIETY •
+        </textPath>
       </text>
       <text
-        x="60"
-        y="70"
-        textAnchor="middle"
-        fill="#C5A059"
+        fill="#0F1F3A"
         fontFamily="ui-monospace, Menlo, monospace"
-        fontSize="7"
+        fontSize="6.1"
+        fontWeight="800"
+        letterSpacing="1.3"
+      >
+        <textPath href="#ivoryModalBotArc" startOffset="50%" textAnchor="middle">
+          • BHARATIAS OPENDESK •
+        </textPath>
+      </text>
+      <text
+        x="70"
+        y="66"
+        textAnchor="middle"
+        fill="#D4AF37"
+        fontFamily="ui-monospace, Menlo, monospace"
+        fontSize="8"
         fontWeight="800"
         letterSpacing="1.1"
       >
-        VERIFIED
+        OFFICIAL SEAL
       </text>
       <text
-        x="60"
-        y="88"
+        x="70"
+        y="80"
         textAnchor="middle"
-        fill="#78350F"
-        fontFamily="system-ui, sans-serif"
-        fontSize="6.5"
+        fill="#FCFBF7"
+        fontFamily="ui-monospace, Menlo, monospace"
+        fontSize="7.4"
         fontWeight="800"
-        letterSpacing="1"
+        letterSpacing="1.4"
       >
-        OPENDESK
+        VERIFIED
       </text>
     </svg>
   );
@@ -295,27 +300,17 @@ export function StudentMarksCardModal({
                 className="pointer-events-none absolute bottom-2 right-2 h-4 w-4 border-b-2 border-r-2 border-[#C5A059]"
               />
 
-              {/* Centered Issuer Crest */}
+              {/* Centered Single Website Logo Issuer Crest */}
               <header className="border-b border-[#C5A059] pb-4 text-center">
-                <div className="flex items-center justify-center gap-3">
-                  <img
-                    src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
-                    alt="IAS Open Desk"
-                    className="h-12 w-12 rounded-lg object-contain sm:h-14 sm:w-14"
-                    onError={(event) => {
-                      event.currentTarget.style.display = 'none';
-                    }}
-                  />
-                  <img
-                    src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-                    alt="M.R.S. — Minds Reimagining Society"
-                    className="h-12 w-12 rounded-full border border-[#C5A059] object-cover sm:h-14 sm:w-14"
-                    onError={(event) => {
-                      event.currentTarget.style.display = 'none';
-                    }}
-                  />
-                </div>
-                <p className="mt-2.5 font-mono-code text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#9A7633] sm:text-xs">
+                <img
+                  src={sanitizeAssetUrl(PRIMARY_LOGO_PATH) ?? undefined}
+                  alt="IAS Open Desk"
+                  className="mx-auto h-14 w-14 object-contain mix-blend-multiply sm:h-16 sm:w-16"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
+                <p className="mt-2 font-mono-code text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#9A7633] sm:text-xs">
                   IAS OPEN DESK
                 </p>
                 <p className="mt-0.5 font-mono-code text-[10px] font-bold uppercase tracking-[0.14em] text-slate-600">
@@ -543,7 +538,7 @@ export function StudentMarksCardModal({
                   <EmbossedIvorySealSvg />
                 </div>
 
-                {/* Right: Founder Signature & Title */}
+                {/* Right: Founder Signature & Title (zero duplicate name on fallback) */}
                 <div className="flex flex-col items-center sm:items-end">
                   <svg
                     width="0"
@@ -553,28 +548,32 @@ export function StudentMarksCardModal({
                   >
                     <defs>
                       <filter id="marks-sig-tint">
-                        <feFlood floodColor="#1E293B" result="flood" />
+                        <feFlood floodColor="#0F1F3A" result="flood" />
                         <feComposite in="flood" in2="SourceAlpha" operator="in" />
                       </filter>
                     </defs>
                   </svg>
-                  <div className="inline-flex min-w-[160px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
-                    {!sigImgError && sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ? (
-                      <img
-                        src={sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? undefined}
-                        alt="NS Sohel Mahiniyaz signature"
-                        onError={() => setSigImgError(true)}
-                        style={{ filter: 'url(#marks-sig-tint)' }}
-                        className="h-11 w-auto max-w-[190px] object-contain"
-                      />
-                    ) : (
+                  {!sigImgError && sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ? (
+                    <>
+                      <div className="inline-flex min-w-[160px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
+                        <img
+                          src={sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? undefined}
+                          alt="NS Sohel Mahiniyaz signature"
+                          onError={() => setSigImgError(true)}
+                          style={{ filter: 'url(#marks-sig-tint)' }}
+                          className="h-11 w-auto max-w-[190px] object-contain"
+                        />
+                      </div>
+                      <p className="mt-1 text-xs font-bold text-[#0F172A]">NS Sohel Mahiniyaz</p>
+                    </>
+                  ) : (
+                    <div className="inline-flex min-w-[160px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
                       <span className="font-editorial text-lg font-bold italic text-[#0F172A]">
                         NS Sohel Mahiniyaz
                       </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs font-bold text-[#0F172A]">NS Sohel Mahiniyaz</p>
-                  <p className="text-[10px] font-medium text-slate-600">
+                    </div>
+                  )}
+                  <p className="mt-0.5 text-[10px] font-medium text-slate-600">
                     Founder &amp; Academic Director, M.R.S.
                   </p>
                 </div>

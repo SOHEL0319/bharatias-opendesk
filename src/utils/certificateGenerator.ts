@@ -346,6 +346,7 @@ export function buildCertificateHtml(
   cert: RankCertificateRecord,
   embeddedSignatureDataUrl?: string,
   embeddedLogoDataUrl?: string,
+  signatureMissing = false,
 ): {
   filename: string;
   html: string;
@@ -362,20 +363,23 @@ export function buildCertificateHtml(
     ? `<div class="sig-rule"><img src="${embeddedSignatureDataUrl}" alt="NS Sohel Mahiniyaz signature" class="sig-img" /></div>
        <div class="sig-person">NS Sohel Mahiniyaz</div>
        <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>`
-    : `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
-         <defs>
-           <filter id="htmlNavySigTint">
-             <feFlood flood-color="#0F1F3A" result="flood" />
-             <feComposite in="flood" in2="SourceAlpha" operator="in" />
-           </filter>
-         </defs>
-       </svg>
-       <div class="sig-rule">
-         <img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" class="sig-img" style="filter:url(#htmlNavySigTint);" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-toggle');if(n)n.style.display='none';" />
-         <span class="sig-fallback" style="display:none;">NS Sohel Mahiniyaz</span>
-       </div>
-       <div class="sig-person sig-person-toggle">NS Sohel Mahiniyaz</div>
-       <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>`;
+    : signatureMissing
+      ? `<div class="sig-rule"><span class="sig-fallback">NS Sohel Mahiniyaz</span></div>
+         <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>`
+      : `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
+           <defs>
+             <filter id="htmlNavySigTint">
+               <feFlood flood-color="#0F1F3A" result="flood" />
+               <feComposite in="flood" in2="SourceAlpha" operator="in" />
+             </filter>
+           </defs>
+         </svg>
+         <div class="sig-rule">
+           <img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" class="sig-img" style="filter:url(#htmlNavySigTint);" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-toggle');if(n)n.style.display='none';" />
+           <span class="sig-fallback" style="display:none;">NS Sohel Mahiniyaz</span>
+         </div>
+         <div class="sig-person sig-person-toggle">NS Sohel Mahiniyaz</div>
+         <div class="sig-title">Founder &amp; Academic Director, M.R.S.</div>`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -734,6 +738,7 @@ export async function triggerCertificateHtmlDownload(
     cert,
     embeddedSignatureDataUrl,
     embeddedLogoDataUrl,
+    !embeddedSignatureDataUrl,
   );
   triggerHtmlDownload(filename, html);
 }

@@ -367,6 +367,7 @@ export function buildMarksCardHtml(
   data: MarksCardTranscriptData,
   embeddedSigDataUrl?: string,
   embeddedLogoDataUrl?: string,
+  signatureMissing = false,
 ): { filename: string; html: string } {
   const safeRoll = data.rollId.replace(/[^a-zA-Z0-9_-]/g, '') || 'LOCAL';
   const filename = `BharatIAS-Official-Marks-Card-${safeRoll}.html`;
@@ -385,9 +386,12 @@ export function buildMarksCardHtml(
     ? `<div class="sig-rule"><img src="${embeddedSigDataUrl}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" /></div>
        <div class="p-val" style="font-size:11px;">NS Sohel Mahiniyaz</div>
        <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`
-    : `<div class="sig-rule"><img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-dup');if(n)n.style.display='none';" /><span style="display:none;font-style:italic;font-weight:700;font-size:20px;color:#0F1F3A;">NS Sohel Mahiniyaz</span></div>
-       <div class="p-val sig-person-dup" style="font-size:11px;">NS Sohel Mahiniyaz</div>
-       <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`;
+    : signatureMissing
+      ? `<div class="sig-rule"><span style="font-style:italic;font-weight:700;font-size:20px;color:#0F1F3A;">NS Sohel Mahiniyaz</span></div>
+         <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`
+      : `<div class="sig-rule"><img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-dup');if(n)n.style.display='none';" /><span style="display:none;font-style:italic;font-weight:700;font-size:20px;color:#0F1F3A;">NS Sohel Mahiniyaz</span></div>
+         <div class="p-val sig-person-dup" style="font-size:11px;">NS Sohel Mahiniyaz</div>
+         <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -549,7 +553,12 @@ export async function triggerMarksCardHtmlDownload(
     loadPrimaryLogoDataUrl(),
   ]);
   const embeddedSigDataUrl = sigCanvas ? sigCanvas.toDataURL('image/png') : undefined;
-  const { filename, html } = buildMarksCardHtml(data, embeddedSigDataUrl, embeddedLogoDataUrl);
+  const { filename, html } = buildMarksCardHtml(
+    data,
+    embeddedSigDataUrl,
+    embeddedLogoDataUrl,
+    !embeddedSigDataUrl,
+  );
   triggerHtmlDownload(filename, html);
 }
 

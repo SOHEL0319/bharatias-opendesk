@@ -41,6 +41,7 @@ import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { SubjectFocusReaderModal } from './SubjectFocusReaderModal';
 import { DailyMainsExamDesk } from './DailyMainsExamDesk';
+import { DeepUpscNotesView } from './DeepUpscNotesView';
 import { LevelNavigatorBar } from './LevelNavigatorBar';
 import { WeaknessRepairQueue } from './WeaknessRepairQueue';
 import { IasPodcast, subscribeToPodcasts } from '../services/podcastAndPresenceService';
@@ -874,75 +875,57 @@ export function DailyWorkspace({
                     </button>
                   </div>
 
-                  {/* Subheading Checklist */}
-                  <div className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-3 dark:border-slate-800">
-                    <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Subheading Checklist ({unit.minutesAllocated} Min)
-                    </p>
-                    {unit.subheadings.map((sub, sIdx) => {
-                      const subKey = `${dayData.day}-${unit.subject}-${sIdx}`;
-                      const checked = Boolean(checkedSubheadings[subKey]);
-                      return (
-                        <button
-                          key={sIdx}
-                          type="button"
-                          onClick={() =>
-                            setCheckedSubheadings((prev) => ({
-                              ...prev,
-                              [subKey]: !prev[subKey],
-                            }))
-                          }
-                          className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left break-words text-sm leading-relaxed transition ${
-                            checked
-                              ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
-                              : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300'
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                              checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
+                  {unit.subheadings.length > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Subheading Checklist ({unit.minutesAllocated} Min)
+                      </p>
+                      {unit.subheadings.map((sub, sIdx) => {
+                        const subKey = `${dayData.day}-${unit.subject}-${sIdx}`;
+                        const checked = Boolean(checkedSubheadings[subKey]);
+                        return (
+                          <button
+                            key={sIdx}
+                            type="button"
+                            onClick={() =>
+                              setCheckedSubheadings((prev) => ({
+                                ...prev,
+                                [subKey]: !prev[subKey],
+                              }))
+                            }
+                            className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left break-words text-sm leading-relaxed transition ${
+                              checked
+                                ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
+                                : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300'
                             }`}
-                          />
-                          <span>{sub}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {sn.detailedStudyNote && (
-                    <div className="mt-3 space-y-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                        Detailed Academic Study Note
-                      </p>
-                      {sn.detailedStudyNote.overviewParagraphs.map((para, pIdx) => (
-                        <p
-                          key={pIdx}
-                          className="font-editorial break-words text-sm leading-relaxed text-[#0F172A] dark:text-slate-200"
-                        >
-                          {para}
-                        </p>
-                      ))}
-                      {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.map((anc) => (
-                            <span
-                              key={anc}
-                              className={`font-mono-code rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
-                                darkMode
-                                  ? 'border-slate-700 bg-slate-950 text-amber-300'
-                                  : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+                          >
+                            <CheckCircle2
+                              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
                               }`}
-                            >
-                              {anc}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <p className="text-[10px] italic text-slate-500 dark:text-slate-400">
-                        Reference: {sn.detailedStudyNote.authoritativeCitation}
-                      </p>
+                            />
+                            <span>{sub}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
+
+                  <div className="mt-4">
+                    <DeepUpscNotesView
+                      dayNumber={dayData.day}
+                      unit={unit}
+                      darkMode={darkMode}
+                      checkedBullets={checkedRevisionBullets}
+                      onToggleBullet={(bKey) =>
+                        setCheckedRevisionBullets((prev) => ({
+                          ...prev,
+                          [bKey]: !prev[bKey],
+                        }))
+                      }
+                      sectionIdPrefix={`ws-${idx}`}
+                    />
+                  </div>
                 </div>
               );
 
@@ -1131,7 +1114,7 @@ export function DailyWorkspace({
                               {(
                                 [
                                   { id: 'summary', label: 'Easy Summary & Short Notes', icon: Sparkles },
-                                  { id: 'textbook', label: 'Full Textbook Reading', icon: BookOpen },
+                                  { id: 'textbook', label: 'Full Textbook / Deep Notes', icon: BookOpen },
                                   { id: 'split', label: 'Split View', icon: Columns2 },
                                 ] as const
                               ).map((tab) => {

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import { matchPyqs } from '../data/pyqMatcher';
+import { DeepUpscNotesView } from './DeepUpscNotesView';
 import { SocraticDoubtTutor } from './SocraticDoubtTutor';
 import { resolveDirectYouTubeWatchUrl, sanitizeHttpsUrl } from '../utils/security';
 
@@ -158,13 +159,15 @@ export function SubjectFocusReaderModal({
           { id: 'sec-citation', label: 'Official Source Citation' },
         ]
       : [
-          { id: 'sec-chapter', label: '1. Chapter Scope & Subheadings' },
-          ...(hasDetailedStudy ? [{ id: 'sec-detailed', label: '2. Full Textbook Exposition' }] : []),
-          { id: 'sec-summary', label: '3. Core Conceptual Summary' },
-          { id: 'sec-bullets', label: `4. High-Yield Facts (${sn.crispRevisionBullets.length})` },
-          ...(hasMainsDimensions ? [{ id: 'sec-mains', label: '5. Mains & Policy Dimensions' }] : []),
-          { id: 'sec-trap', label: '6. #1 UPSC Prelims Trap' },
-          { id: 'sec-glossary', label: '7. Key Terms Glossary' },
+          { id: 'sec-chapter', label: 'Chapter Scope & Subheadings' },
+          { id: 'sec-01', label: '01 · Big Picture & Concept' },
+          { id: 'sec-02', label: '02 · Everyday Analogy' },
+          { id: 'sec-03', label: '03 · Conceptual Breakdown' },
+          { id: 'sec-04', label: '04 · Statutory / History Anchor' },
+          { id: 'sec-05', label: '05 · Indian Cases & Data' },
+          { id: 'sec-06', label: '06 · Mains Answer Framework' },
+          { id: 'sec-07', label: '07 · Prelims Pointers & Traps' },
+          { id: 'sec-08', label: '08 · Rapid Revision & Glossary' },
           { id: 'sec-citation', label: 'Official Source Citation' },
         ];
 
@@ -735,330 +738,278 @@ export function SubjectFocusReaderModal({
 
             {/* BODY SECTIONS */}
             <div className="mt-5 space-y-5">
-              {/* When Textbook Mode is Active -> 1. Chapter Scope & Subheading Checklist + 2. Full Exposition */}
+              {/* Textbook / Deep Notes Mode -> Chapter Checklist + Standardized 8-Part Deep UPSC Notes */}
               {mode === 'textbook' && (
-                <section
-                  id="sec-chapter"
-                  className={`rounded-2xl border p-4 sm:p-6 ${
-                    darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                  }`}
-                >
-                  <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                    1. Built-In Topic-Locked UPSC Chapter • {unit.minutesAllocated} Min Target
-                  </p>
-                  <h2 className="font-editorial mt-1 text-lg font-bold text-[#0F172A] dark:text-white">
-                    {unit.freeBookChapter}
-                  </h2>
-
-                  <div id="sec-subheadings" className="mt-4 space-y-2">
-                    <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Chapter Subheadings &amp; Learning Objectives
-                    </p>
-                    {unit.subheadings.map((sub, sIdx) => {
-                      const subKey = `${dayNumber}-${unit.subject}-${sIdx}`;
-                      const checked = Boolean(checkedSubheadings[subKey]);
-                      return (
-                        <button
-                          key={sIdx}
-                          type="button"
-                          onClick={() => onToggleSubheading(subKey)}
-                          className={`flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition ${compactClass} ${
-                            checked
-                              ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
-                              : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A] hover:border-[#B45309]/60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
-                            }`}
-                          />
-                          <span>{sub}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {/* Textbook Mode: Full Textbook Exposition & Analogy Pull-Quote First */}
-              {mode === 'textbook' && hasDetailedStudy && sn.detailedStudyNote && (
-                <section
-                  id="sec-detailed"
-                  className={`rounded-2xl border p-4 sm:p-6 ${
-                    darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                  }`}
-                >
-                  <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                    2. Comprehensive Textbook Exposition
-                  </p>
-                  <div className="mt-3 space-y-3.5">
-                    {sn.detailedStudyNote.overviewParagraphs.map((para, pIdx) => (
-                      <div key={pIdx} className="flex items-start gap-3">
-                        <span className="font-mono-code mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
-                          {pIdx + 1}
-                        </span>
-                        <p className={`font-editorial ${proseClass} text-[#0F172A] dark:text-slate-100`}>
-                          {para}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Pull-Quote Intuition Box inside Textbook Chapter */}
-                  <blockquote
-                    className={`mt-4 rounded-xl border border-l-4 border-l-[#B45309] px-4 py-3 ${
-                      darkMode
-                        ? 'border-amber-900/70 bg-amber-950/25 text-slate-100'
-                        : 'border-amber-200 bg-[#FAF9F6] text-[#0F172A]'
+                <>
+                  <section
+                    id="sec-chapter"
+                    className={`rounded-2xl border p-4 sm:p-6 ${
+                      darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
                     }`}
                   >
-                    <p className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                      <Lightbulb className="h-3.5 w-3.5" />
-                      <span>Textbook Concept Pull-Quote</span>
+                    <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                      Built-In Topic-Locked UPSC Chapter • {unit.minutesAllocated} Min Target
                     </p>
-                    <p className={`mt-1 italic ${compactClass} text-slate-700 dark:text-slate-200`}>
-                      &ldquo;{sn.everydayAnalogy}&rdquo;
-                    </p>
-                  </blockquote>
+                    <h2 className="font-editorial mt-1 text-lg font-bold text-[#0F172A] dark:text-white">
+                      {unit.freeBookChapter}
+                    </h2>
 
-                  {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.length > 0 && (
-                    <div className="mt-4 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                    <div id="sec-subheadings" className="mt-4 space-y-2">
                       <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Statutory &amp; Empirical Anchors
+                        Chapter Subheadings &amp; Learning Objectives
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.map((anc) => (
-                          <span
-                            key={anc}
-                            className={`font-mono-code rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
-                              darkMode
-                                ? 'border-slate-700 bg-slate-950 text-amber-300'
-                                : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+                      {unit.subheadings.map((sub, sIdx) => {
+                        const subKey = `${dayNumber}-${unit.subject}-${sIdx}`;
+                        const checked = Boolean(checkedSubheadings[subKey]);
+                        return (
+                          <button
+                            key={sIdx}
+                            type="button"
+                            onClick={() => onToggleSubheading(subKey)}
+                            className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-left break-words transition ${compactClass} ${
+                              checked
+                                ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
+                                : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A] hover:border-[#B45309]/60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
                             }`}
                           >
-                            {anc}
-                          </span>
-                        ))}
-                      </div>
+                            <CheckCircle2
+                              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
+                              }`}
+                            />
+                            <span>{sub}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </section>
+                  </section>
+
+                  <DeepUpscNotesView
+                    dayNumber={dayNumber}
+                    unit={unit}
+                    darkMode={darkMode}
+                    checkedBullets={checkedBullets}
+                    onToggleBullet={onToggleBullet}
+                    proseClass={proseClass}
+                    sectionIdPrefix="sec"
+                  />
+                </>
               )}
 
-              {/* Plain-English Summary / Core Concept at a Glance */}
-              <section
-                id="sec-summary"
-                className={`rounded-2xl border p-4 sm:p-6 ${
-                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                    {mode === 'summary'
-                      ? '1. Core Concept at a Glance (Plain-English Summary)'
-                      : '3. Core Concept at a Glance'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setCoreConceptOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-600 transition hover:border-[#B45309] hover:text-[#B45309] dark:border-slate-700 dark:text-slate-300"
-                  >
-                    <span>{coreConceptOpen ? 'Hide' : 'Expand'}</span>
-                    {coreConceptOpen ? (
-                      <ChevronUp className="h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="h-3 w-3" />
-                    )}
-                  </button>
-                </div>
-                {coreConceptOpen && (
-                  <p className={`font-editorial mt-2.5 ${proseClass} text-[#0F172A] dark:text-slate-100`}>
-                    {sn.plainEnglishSummary}
-                  </p>
-                )}
-              </section>
-
-              {/* Everyday Analogy (Summary mode dedicated card) */}
+              {/* Summary Mode Cards (Quick Default Revision View) */}
               {mode === 'summary' && (
-                <section
-                  id="sec-analogy"
-                  className={`rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-5 ${
-                    darkMode
-                      ? 'border-amber-900/70 bg-amber-950/25 text-slate-100'
-                      : 'border-amber-200 bg-white text-[#0F172A] shadow-xs'
-                  }`}
-                >
-                  <p className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                    <Lightbulb className="h-4 w-4" />
-                    <span>2. Everyday Analogy</span>
-                  </p>
-                  <p className={`mt-2 ${compactClass} text-slate-700 dark:text-slate-200`}>
-                    {sn.everydayAnalogy}
-                  </p>
-                </section>
-              )}
-
-              {/* Summary Mode: Step-by-Step Detailed Study Note */}
-              {mode === 'summary' && hasDetailedStudy && sn.detailedStudyNote && (
-                <section
-                  id="sec-detailed"
-                  className={`rounded-2xl border p-4 sm:p-6 ${
-                    darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                  }`}
-                >
-                  <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                    Step-by-Step Detailed Study Note
-                  </p>
-                  <div className="mt-3 space-y-3">
-                    {sn.detailedStudyNote.overviewParagraphs.map((para, pIdx) => (
-                      <div key={pIdx} className="flex items-start gap-3">
-                        <span className="font-mono-code mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
-                          {pIdx + 1}
-                        </span>
-                        <p className={`font-editorial ${proseClass} text-[#0F172A] dark:text-slate-100`}>
-                          {para}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.length > 0 && (
-                    <div className="mt-4 border-t border-slate-200/80 pt-3 dark:border-slate-800">
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Statutory &amp; Empirical Anchors
+                <>
+                  {/* Plain-English Summary / Core Concept at a Glance */}
+                  <section
+                    id="sec-summary"
+                    className={`rounded-2xl border p-4 sm:p-6 ${
+                      darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                        1. Core Concept at a Glance (Plain-English Summary)
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.map((anc) => (
-                          <span
-                            key={anc}
-                            className={`font-mono-code rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
-                              darkMode
-                                ? 'border-slate-700 bg-slate-950 text-amber-300'
-                                : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
-                            }`}
-                          >
-                            {anc}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="mt-3 text-xs italic text-slate-500 dark:text-slate-400">
-                    Authoritative Reference: {sn.detailedStudyNote.authoritativeCitation}
-                  </p>
-                </section>
-              )}
-
-              {/* High-Yield Revision Bullets */}
-              <section
-                id="sec-bullets"
-                className={`rounded-2xl border p-4 sm:p-6 ${
-                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                }`}
-              >
-                <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                  High-Yield Exam Revision Bullets ({sn.crispRevisionBullets.length})
-                </p>
-                <div className="mt-3 space-y-2">
-                  {sn.crispRevisionBullets.map((bullet, bIdx) => {
-                    const bKey = `${dayNumber}-${unit.subject}-bullet-${bIdx}`;
-                    const checked = Boolean(checkedBullets[bKey]);
-                    return (
                       <button
-                        key={bIdx}
                         type="button"
-                        onClick={() => onToggleBullet(bKey)}
-                        className={`flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition ${compactClass} ${
-                          checked
-                            ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
-                            : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A] hover:border-[#B45309]/60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
-                        }`}
+                        onClick={() => setCoreConceptOpen((prev) => !prev)}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-600 transition hover:border-[#B45309] hover:text-[#B45309] dark:border-slate-700 dark:text-slate-300"
                       >
-                        <CheckCircle2
-                          className={`mt-0.5 h-4 w-4 shrink-0 ${
-                            checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
-                          }`}
-                        />
-                        <span>{bullet}</span>
+                        <span>{coreConceptOpen ? 'Hide' : 'Expand'}</span>
+                        {coreConceptOpen ? (
+                          <ChevronUp className="h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3" />
+                        )}
                       </button>
-                    );
-                  })}
-                </div>
-              </section>
+                    </div>
+                    {coreConceptOpen && (
+                      <p className={`font-editorial mt-2.5 ${proseClass} text-[#0F172A] dark:text-slate-100`}>
+                        {sn.plainEnglishSummary}
+                      </p>
+                    )}
+                  </section>
 
-              {/* Mains & Analytical Dimensions */}
-              {hasMainsDimensions && sn.mainsDimensions && (
-                <section
-                  id="sec-mains"
-                  className={`rounded-2xl border border-l-4 border-l-[#0F172A] p-4 sm:p-6 ${
-                    darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                  }`}
-                >
-                  <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
-                    Mains &amp; Analytical Dimensions ({sn.mainsDimensions.length})
-                  </p>
-                  <div className="mt-3 space-y-2.5">
-                    {sn.mainsDimensions.map((dim) => (
-                      <div
-                        key={dim.dimension}
-                        className={`rounded-xl border px-3.5 py-2.5 ${compactClass} ${
-                          darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200/80 bg-[#FAF9F6]'
-                        }`}
-                      >
-                        <span className="font-bold text-[#0F172A] dark:text-amber-300">
-                          {dim.dimension}:{' '}
-                        </span>
-                        <span className="text-slate-700 dark:text-slate-200">{dim.point}</span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+                  {/* Everyday Analogy (Summary mode dedicated card) */}
+                  <section
+                    id="sec-analogy"
+                    className={`rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-5 ${
+                      darkMode
+                        ? 'border-amber-900/70 bg-amber-950/25 text-slate-100'
+                        : 'border-amber-200 bg-white text-[#0F172A] shadow-xs'
+                    }`}
+                  >
+                    <p className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                      <Lightbulb className="h-4 w-4" />
+                      <span>2. Everyday Analogy</span>
+                    </p>
+                    <p className={`mt-2 ${compactClass} text-slate-700 dark:text-slate-200`}>
+                      {sn.everydayAnalogy}
+                    </p>
+                  </section>
 
-              {/* #1 UPSC Prelims Trap */}
-              <section
-                id="sec-trap"
-                className={`rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-5 ${
-                  darkMode
-                    ? 'border-rose-900/70 bg-rose-950/25 text-slate-100'
-                    : 'border-amber-300 bg-amber-50/80 text-[#0F172A]'
-                }`}
-              >
-                <p className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                  <AlertTriangle className="h-4 w-4" />
-                  <span>#1 UPSC Prelims Trap</span>
-                </p>
-                <p className={`mt-2 font-medium ${compactClass} text-slate-800 dark:text-slate-200`}>
-                  {sn.prelimsTrapNote}
-                </p>
-              </section>
-
-              {/* Key Terms Glossary (always shown in main pane on Mobile & Tablet, also echoed smoothly below) */}
-              <section
-                id="sec-glossary"
-                className={`rounded-2xl border p-4 sm:p-6 ${
-                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
-                }`}
-              >
-                <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Key Terms Glossary
-                </p>
-                <dl className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                  {sn.keyTermsGlossary.map((item) => (
-                    <div
-                      key={item.term}
-                      className={`rounded-xl border px-3.5 py-2.5 ${compactClass} ${
-                        darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200/80 bg-[#FAF9F6]'
+                  {/* Summary Mode: Step-by-Step Detailed Study Note */}
+                  {hasDetailedStudy && sn.detailedStudyNote && (
+                    <section
+                      id="sec-detailed"
+                      className={`rounded-2xl border p-4 sm:p-6 ${
+                        darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
                       }`}
                     >
-                      <dt className="font-bold text-[#0F172A] dark:text-amber-300">{item.term}</dt>
-                      <dd className="mt-0.5 text-slate-600 dark:text-slate-300">{item.meaning}</dd>
+                      <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                        Step-by-Step Detailed Study Note
+                      </p>
+                      <div className="mt-3 space-y-3">
+                        {sn.detailedStudyNote.overviewParagraphs.map((para, pIdx) => (
+                          <div key={pIdx} className="flex items-start gap-3">
+                            <span className="font-mono-code mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                              {pIdx + 1}
+                            </span>
+                            <p className={`font-editorial ${proseClass} text-[#0F172A] dark:text-slate-100`}>
+                              {para}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.length > 0 && (
+                        <div className="mt-4 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                          <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Statutory &amp; Empirical Anchors
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {sn.detailedStudyNote.statutoryOrEmpiricalAnchors.map((anc) => (
+                              <span
+                                key={anc}
+                                className={`font-mono-code rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                                  darkMode
+                                    ? 'border-slate-700 bg-slate-950 text-amber-300'
+                                    : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+                                }`}
+                              >
+                                {anc}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <p className="mt-3 text-xs italic text-slate-500 dark:text-slate-400">
+                        Authoritative Reference: {sn.detailedStudyNote.authoritativeCitation}
+                      </p>
+                    </section>
+                  )}
+
+                  {/* High-Yield Revision Bullets */}
+                  <section
+                    id="sec-bullets"
+                    className={`rounded-2xl border p-4 sm:p-6 ${
+                      darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                    }`}
+                  >
+                    <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                      High-Yield Exam Revision Bullets ({sn.crispRevisionBullets.length})
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {sn.crispRevisionBullets.map((bullet, bIdx) => {
+                        const bKey = `${dayNumber}-${unit.subject}-bullet-${bIdx}`;
+                        const checked = Boolean(checkedBullets[bKey]);
+                        return (
+                          <button
+                            key={bIdx}
+                            type="button"
+                            onClick={() => onToggleBullet(bKey)}
+                            className={`flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition ${compactClass} ${
+                              checked
+                                ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
+                                : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A] hover:border-[#B45309]/60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
+                            }`}
+                          >
+                            <CheckCircle2
+                              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
+                              }`}
+                            />
+                            <span>{bullet}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </dl>
-              </section>
+                  </section>
+
+                  {/* Mains & Analytical Dimensions */}
+                  {hasMainsDimensions && sn.mainsDimensions && (
+                    <section
+                      id="sec-mains"
+                      className={`rounded-2xl border border-l-4 border-l-[#0F172A] p-4 sm:p-6 ${
+                        darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                      }`}
+                    >
+                      <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
+                        Mains &amp; Analytical Dimensions ({sn.mainsDimensions.length})
+                      </p>
+                      <div className="mt-3 space-y-2.5">
+                        {sn.mainsDimensions.map((dim) => (
+                          <div
+                            key={dim.dimension}
+                            className={`rounded-xl border px-3.5 py-2.5 ${compactClass} ${
+                              darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200/80 bg-[#FAF9F6]'
+                            }`}
+                          >
+                            <span className="font-bold text-[#0F172A] dark:text-amber-300">
+                              {dim.dimension}:{' '}
+                            </span>
+                            <span className="text-slate-700 dark:text-slate-200">{dim.point}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* #1 UPSC Prelims Trap */}
+                  <section
+                    id="sec-trap"
+                    className={`rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-5 ${
+                      darkMode
+                        ? 'border-rose-900/70 bg-rose-950/25 text-slate-100'
+                        : 'border-amber-300 bg-amber-50/80 text-[#0F172A]'
+                    }`}
+                  >
+                    <p className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                      <AlertTriangle className="h-4 w-4" />
+                      <span>#1 UPSC Prelims Trap</span>
+                    </p>
+                    <p className={`mt-2 font-medium ${compactClass} text-slate-800 dark:text-slate-200`}>
+                      {sn.prelimsTrapNote}
+                    </p>
+                  </section>
+
+                  {/* Key Terms Glossary */}
+                  <section
+                    id="sec-glossary"
+                    className={`rounded-2xl border p-4 sm:p-6 ${
+                      darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                    }`}
+                  >
+                    <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Key Terms Glossary
+                    </p>
+                    <dl className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                      {sn.keyTermsGlossary.map((item) => (
+                        <div
+                          key={item.term}
+                          className={`rounded-xl border px-3.5 py-2.5 ${compactClass} ${
+                            darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200/80 bg-[#FAF9F6]'
+                          }`}
+                        >
+                          <dt className="font-bold text-[#0F172A] dark:text-amber-300">{item.term}</dt>
+                          <dd className="mt-0.5 text-slate-600 dark:text-slate-300">{item.meaning}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                </>
+              )}
 
               {/* Official Primary Source & Standard Book Reference Citation Block */}
               <section

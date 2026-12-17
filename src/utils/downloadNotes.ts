@@ -1,5 +1,6 @@
 import { LibraryBookEntry } from '../data/libraryBooks';
 import { RotationSubjectUnit } from '../types/curriculum';
+import { buildDeepUpscNotes } from './deepUpscNotes';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -52,7 +53,7 @@ export function buildLevelUnitNotesHtml(
   levelNum: number,
   unit: RotationSubjectUnit,
 ): { filename: string; html: string } {
-  const sn = unit.shortNotes;
+  const deep = buildDeepUpscNotes(unit);
   const paddedLevel = String(levelNum).padStart(3, '0');
   const filename = `Level-${paddedLevel}-${slugify(unit.subject)}-Notes.html`;
 
@@ -63,56 +64,93 @@ export function buildLevelUnitNotesHtml(
           .join('')}</ul>`
       : '';
 
-  const mainsMarkup =
-    sn.mainsDimensions && sn.mainsDimensions.length > 0
-      ? `<h2>Mains Analytical Framework &amp; Dimensions</h2><ul>${sn.mainsDimensions
-          .map((m) => `<li><strong>${escapeHtml(m.dimension)}:</strong> ${escapeHtml(m.point)}</li>`)
-          .join('')}</ul>`
-      : `<h2>Mains Analytical Framework</h2><div class="box">Structure a 150-word (10M) or 250-word (15M) response using Constitutional principles, empirical governance anchors from ${escapeHtml(unit.subject)}, and balanced administrative recommendations.</div>`;
-
-  const detailedMarkup = sn.detailedStudyNote
-    ? `<h2>Detailed Academic Study Note</h2>${sn.detailedStudyNote.overviewParagraphs
-        .map((p) => `<p>${escapeHtml(p)}</p>`)
-        .join('')}<div class="box"><strong>Statutory / Empirical Anchors:</strong> ${escapeHtml(
-        sn.detailedStudyNote.statutoryOrEmpiricalAnchors.join(' • '),
-      )}<br/><em>Primary Reference: ${escapeHtml(sn.detailedStudyNote.authoritativeCitation)}</em></div>`
-    : '';
+  const breakdownMarkup = deep.part03ConceptualBreakdown
+    .map(
+      (sub, sIdx) => `
+      <div class="box" style="border-left-color:#0f172a; background:#ffffff;">
+        <p style="margin-top:0;"><strong>${sIdx + 1}. ${escapeHtml(sub.heading)}</strong></p>
+        <p>${escapeHtml(sub.overview)}</p>
+        <ul>${sub.keyPoints
+          .map((kp) => `<li><strong>${escapeHtml(kp.lead)}:</strong> ${escapeHtml(kp.detail)}</li>`)
+          .join('')}</ul>
+      </div>`,
+    )
+    .join('');
 
   const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BharatIAS OpenDesk — Level ${levelNum} ${escapeHtml(unit.subject)} Notes</title>
-  <style>${SHARED_NOTE_STYLES}</style>
+  <title>BharatIAS OpenDesk — Level ${levelNum} ${escapeHtml(unit.subject)} Deep UPSC Notes</title>
+  <style>
+    ${SHARED_NOTE_STYLES}
+    .sec-tag { display:inline-block; background:#0f172a; color:#fcd34d; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800; margin-right:6px; font-family:ui-monospace, monospace; }
+    .mains-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin:10px 0; }
+    .mains-col { border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; background:#faf9f6; font-size:13px; }
+  </style>
 </head>
 <body>
   <article class="sheet">
     <div class="mrs-header">
       <span class="mrs-brand">M.R.S. — MINDS REIMAGINING SOCIETY</span>
-      <span class="mrs-sub">BharatIAS OpenDesk • Offline Study Notes</span>
+      <span class="mrs-sub">BharatIAS OpenDesk • 8-Part UPSC Study Dossier</span>
     </div>
     <div class="meta">Level ${levelNum} • ${escapeHtml(unit.gsPaper)} • ${escapeHtml(unit.subject)} (${escapeHtml(unit.pageRange)})</div>
     <h1>${escapeHtml(unit.topicFocus)}</h1>
     <div class="chapter">Assigned Reference: <strong>${escapeHtml(unit.freeBookChapter)}</strong> (${escapeHtml(unit.chapterProgressNote)})</div>
 
-    <h2>Plain-English Summary</h2>
-    <p>${escapeHtml(sn.plainEnglishSummary)}</p>
-
-    <div class="box"><strong>Everyday Analogy:</strong> ${escapeHtml(sn.everydayAnalogy)}</div>
-
     ${subheadingsMarkup}
 
-    <h2>High-Yield Revision Bullets</h2>
-    <ul>${sn.crispRevisionBullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
+    <h2><span class="sec-tag">01</span>Big Picture &amp; Core Concept (3-Min Plain English)</h2>
+    <p>${escapeHtml(deep.part01BigPicture.summary)}</p>
+    <div class="box" style="border-left-color:#059669;"><strong>Why It Matters for UPSC:</strong> ${escapeHtml(deep.part01BigPicture.whyItExists)}</div>
 
-    <div class="box"><strong>#1 UPSC Prelims Trap:</strong> ${escapeHtml(sn.prelimsTrapNote)}</div>
+    <h2><span class="sec-tag">02</span>Everyday Analogy</h2>
+    <div class="box"><strong>Analogy:</strong> ${escapeHtml(deep.part02Analogy)}</div>
 
-    <h2>Key Terms Glossary</h2>
-    ${sn.keyTermsGlossary.map((g) => `<div class="gloss"><strong>${escapeHtml(g.term)}:</strong> ${escapeHtml(g.meaning)}</div>`).join('')}
+    <h2><span class="sec-tag">03</span>Deep Conceptual Breakdown (Sub-Topic Wise)</h2>
+    ${breakdownMarkup}
 
-    ${detailedMarkup}
-    ${mainsMarkup}
+    <h2><span class="sec-tag">04</span>Constitutional / Statutory / Historical Anchor</h2>
+    <ul>${deep.part04ConstitutionalHistoricalAnchors.anchors.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
+    <p style="font-size:12px; color:#475569;"><em>Verified Reference: ${escapeHtml(deep.part04ConstitutionalHistoricalAnchors.citation)}</em></p>
+
+    <h2><span class="sec-tag">05</span>Real-World Indian Examples, Data &amp; Case Studies</h2>
+    <ul>${deep.part05IndianExamplesAndCases.map((ex) => `<li>${escapeHtml(ex)}</li>`).join('')}</ul>
+
+    <h2><span class="sec-tag">06</span>Mains Analytical Framework (${escapeHtml(deep.part06MainsFramework.practiceQuestion.marksLabel)})</h2>
+    <div class="mains-grid">
+      <div class="mains-col" style="background:#ecfdf5; border-color:#a7f3d0;">
+        <strong>Arguments For / Significance</strong>
+        <ul>${deep.part06MainsFramework.argumentsFor.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+      </div>
+      <div class="mains-col" style="background:#fff1f2; border-color:#fecdd3;">
+        <strong>Key Challenges / Criticisms</strong>
+        <ul>${deep.part06MainsFramework.challenges.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+      </div>
+      <div class="mains-col" style="background:#eff6ff; border-color:#bfdbfe;">
+        <strong>Way Forward / Reforms</strong>
+        <ul>${deep.part06MainsFramework.wayForward.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+      </div>
+    </div>
+    <div class="box">
+      <strong>Sample Mains Practice Question (${escapeHtml(deep.part06MainsFramework.practiceQuestion.marksLabel)}):</strong><br/>
+      <em>${escapeHtml(deep.part06MainsFramework.practiceQuestion.prompt)}</em><br/><br/>
+      <strong>Intro:</strong> ${escapeHtml(deep.part06MainsFramework.practiceQuestion.structureHint.intro)}<br/>
+      <strong>Body:</strong> ${escapeHtml(deep.part06MainsFramework.practiceQuestion.structureHint.body)}<br/>
+      <strong>Conclusion:</strong> ${escapeHtml(deep.part06MainsFramework.practiceQuestion.structureHint.conclusion)}
+    </div>
+
+    <h2><span class="sec-tag">07</span>Prelims High-Yield Pointers &amp; Traps</h2>
+    <div class="box" style="border-left-color:#be123c; background:#fff1f2;">
+      <strong>#1 UPSC Prelims Trap:</strong> ${escapeHtml(deep.part07PrelimsPointersAndTraps.primaryTrap)}
+    </div>
+    <ul>${deep.part07PrelimsPointersAndTraps.verificationChecks.map((chk) => `<li>${escapeHtml(chk)}</li>`).join('')}</ul>
+
+    <h2><span class="sec-tag">08</span>Rapid Revision Summary &amp; Glossary</h2>
+    <ul>${deep.part08RapidRevision.recallBullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
+    ${deep.part08RapidRevision.glossary.map((g) => `<div class="gloss"><strong>${escapeHtml(g.term)}:</strong> ${escapeHtml(g.meaning)}</div>`).join('')}
 
     <div class="footer">M.R.S. — MINDS REIMAGINING SOCIETY • BharatIAS OpenDesk Offline Study Sheet</div>
   </article>

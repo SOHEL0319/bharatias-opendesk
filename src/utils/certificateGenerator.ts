@@ -9,6 +9,16 @@ import { triggerHtmlDownload } from './downloadNotes';
 
 export type CertificateTierId = RankTierId | 'grand';
 
+export interface CertificateVisualTheme {
+  bgBase: string;
+  bgEdge: string;
+  glowRgba: string;
+  primaryHex: string;
+  lightHex: string;
+  pillLabel: string;
+  heroTitle: 'CERTIFICATE OF MASTERY' | 'GRAND SCHOLAR CERTIFICATE';
+}
+
 export interface RankCertificateRecord {
   id: CertificateTierId;
   title: string;
@@ -29,7 +39,65 @@ export interface RankCertificateRecord {
   accentHex: string;
   secondaryHex: string;
   badgeText: string;
+  theme: CertificateVisualTheme;
 }
+
+export const CERTIFICATE_THEMES: Record<CertificateTierId, CertificateVisualTheme> = {
+  gold: {
+    bgBase: '#0B0F19',
+    bgEdge: '#15120A',
+    glowRgba: 'rgba(212, 175, 55, 0.14)',
+    primaryHex: '#D4AF37',
+    lightHex: '#F5E6B3',
+    pillLabel: 'GOLD TIER · 180 LEVELS',
+    heroTitle: 'CERTIFICATE OF MASTERY',
+  },
+  platinum: {
+    bgBase: '#0D1117',
+    bgEdge: '#161C24',
+    glowRgba: 'rgba(203, 213, 225, 0.14)',
+    primaryHex: '#CBD5E1',
+    lightHex: '#F1F5F9',
+    pillLabel: 'PLATINUM TIER · 240 LEVELS',
+    heroTitle: 'CERTIFICATE OF MASTERY',
+  },
+  diamond: {
+    bgBase: '#070E1A',
+    bgEdge: '#0B1A2E',
+    glowRgba: 'rgba(56, 189, 248, 0.14)',
+    primaryHex: '#38BDF8',
+    lightHex: '#BAE6FD',
+    pillLabel: 'DIAMOND TIER · 150 LEVELS',
+    heroTitle: 'CERTIFICATE OF MASTERY',
+  },
+  heroic: {
+    bgBase: '#110D0F',
+    bgEdge: '#1F1413',
+    glowRgba: 'rgba(226, 160, 107, 0.14)',
+    primaryHex: '#E2A06B',
+    lightHex: '#FDE6C4',
+    pillLabel: 'HEROIC TIER · 160 LEVELS',
+    heroTitle: 'CERTIFICATE OF MASTERY',
+  },
+  master: {
+    bgBase: '#0B0A1A',
+    bgEdge: '#17112B',
+    glowRgba: 'rgba(192, 132, 252, 0.15)',
+    primaryHex: '#C084FC',
+    lightHex: '#F3D99B',
+    pillLabel: 'MASTER RANK · 5 APEX LEVELS',
+    heroTitle: 'CERTIFICATE OF MASTERY',
+  },
+  grand: {
+    bgBase: '#050507',
+    bgEdge: '#120F07',
+    glowRgba: 'rgba(212, 175, 55, 0.18)',
+    primaryHex: '#D4AF37',
+    lightHex: '#FFF3C4',
+    pillLabel: 'ALL-INDIA GRAND SCHOLAR · 735 LEVELS',
+    heroTitle: 'GRAND SCHOLAR CERTIFICATE',
+  },
+};
 
 export function generateCertificateVerificationId(
   rollId: string,
@@ -94,18 +162,6 @@ export function computeRankCertificates(
   const safeName = studentName.trim() || 'UPSC Aspirant';
   const safeRoll = rollId.trim() || 'IAS-CADRE';
 
-  const tierTheme: Record<
-    CertificateTierId,
-    { accentHex: string; secondaryHex: string; badgeText: string }
-  > = {
-    gold: { accentHex: '#B45309', secondaryHex: '#FCD34D', badgeText: 'RANK I · GOLD HONORS' },
-    platinum: { accentHex: '#475569', secondaryHex: '#CBD5E1', badgeText: 'RANK II · PLATINUM HONORS' },
-    diamond: { accentHex: '#0369A1', secondaryHex: '#7DD3FC', badgeText: 'RANK III · DIAMOND HONORS' },
-    heroic: { accentHex: '#9F1239', secondaryHex: '#FDA4AF', badgeText: 'RANK IV · HEROIC HONORS' },
-    master: { accentHex: '#78350F', secondaryHex: '#FBBF24', badgeText: 'RANK V · APEX MASTER' },
-    grand: { accentHex: '#D97706', secondaryHex: '#FDE68A', badgeText: 'ALL-INDIA GRAND SCHOLAR' },
-  };
-
   const results: RankCertificateRecord[] = [];
   let allCoreLevelsDone = 0;
 
@@ -125,7 +181,7 @@ export function computeRankCertificates(
 
     const unlocked = completedLevels === totalLevels || adminPreview;
     const latestIso = getLatestCompletedDate(tierRecords);
-    const theme = tierTheme[tier.id];
+    const theme = CERTIFICATE_THEMES[tier.id];
 
     results.push({
       id: tier.id,
@@ -144,7 +200,10 @@ export function computeRankCertificates(
       rollId: safeRoll,
       verificationId: generateCertificateVerificationId(safeRoll, tier.id),
       completionDateLabel: formatIsoDateLabel(latestIso),
-      ...theme,
+      accentHex: theme.primaryHex,
+      secondaryHex: theme.lightHex,
+      badgeText: theme.pillLabel,
+      theme,
     });
   }
 
@@ -159,6 +218,7 @@ export function computeRankCertificates(
     }
   }
   const masterUnlocked = completedMaster === 5 || adminPreview;
+  const masterTheme = CERTIFICATE_THEMES.master;
   results.push({
     id: 'master',
     title: 'Master Rank (Apex) Completion Certificate',
@@ -176,14 +236,21 @@ export function computeRankCertificates(
     rollId: safeRoll,
     verificationId: generateCertificateVerificationId(safeRoll, 'master'),
     completionDateLabel: formatIsoDateLabel(getLatestCompletedDate(masterRecords)),
-    ...tierTheme.master,
+    accentHex: masterTheme.primaryHex,
+    secondaryHex: masterTheme.lightHex,
+    badgeText: masterTheme.pillLabel,
+    theme: masterTheme,
   });
 
   // Top-Most Grand Completion Certificate (All 730 Levels + All 5 Master Levels)
   const grandTotalLevels = 735;
   const grandCompletedLevels = allCoreLevelsDone + completedMaster;
   const grandUnlocked = (allCoreLevelsDone === 730 && completedMaster === 5) || adminPreview;
-  const grandLatestIso = getLatestCompletedDate([...Object.values(userState.dayProgress), ...masterRecords]);
+  const grandLatestIso = getLatestCompletedDate([
+    ...Object.values(userState.dayProgress),
+    ...masterRecords,
+  ]);
+  const grandTheme = CERTIFICATE_THEMES.grand;
 
   results.unshift({
     id: 'grand',
@@ -203,10 +270,17 @@ export function computeRankCertificates(
     rollId: safeRoll,
     verificationId: generateCertificateVerificationId(safeRoll, 'grand'),
     completionDateLabel: formatIsoDateLabel(grandLatestIso),
-    ...tierTheme.grand,
+    accentHex: grandTheme.primaryHex,
+    secondaryHex: grandTheme.lightHex,
+    badgeText: grandTheme.pillLabel,
+    theme: grandTheme,
   });
 
   return results;
+}
+
+export function buildAchievementShareText(cert: RankCertificateRecord): string {
+  return `Proud to earn the ${cert.rankDisplay} (${cert.rangeLabel}) credential on BharatIAS OpenDesk by ${COMPANY_NAME}! Completed ${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget} UPSC curriculum units with Deep 8-Part Notes & Exam Checks. Verification ID: ${cert.verificationId} — https://bharatias-opendesk.vercel.app`;
 }
 
 function escapeHtml(raw: string): string {
@@ -217,14 +291,41 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function buildSealSvgMarkup(primaryHex: string, lightHex: string): string {
+  return `<svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
+    <defs>
+      <radialGradient id="mrsSealGrad" cx="50%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="${lightHex}" stop-opacity="0.32" />
+        <stop offset="100%" stop-color="${primaryHex}" stop-opacity="0.06" />
+      </radialGradient>
+    </defs>
+    <circle cx="60" cy="60" r="54" fill="url(#mrsSealGrad)" stroke="${primaryHex}" stroke-width="2.2" />
+    <circle cx="60" cy="60" r="46" fill="none" stroke="${lightHex}" stroke-width="1" stroke-dasharray="3 3" />
+    <circle cx="60" cy="60" r="35" fill="none" stroke="${primaryHex}" stroke-width="1.2" opacity="0.8" />
+    <path d="M22,62 A38,38 0 0,0 44,94" fill="none" stroke="${lightHex}" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+    <path d="M98,62 A38,38 0 0,1 76,94" fill="none" stroke="${lightHex}" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+    <polygon points="60,21 62.6,27.5 69.5,27.8 64.1,32.1 65.9,38.8 60,34.9 54.1,38.8 55.9,32.1 50.5,27.8 57.4,27.5" fill="${lightHex}" />
+    <text x="60" y="57" text-anchor="middle" fill="${lightHex}" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="800" letter-spacing="1.5">M.R.S.</text>
+    <text x="60" y="71" text-anchor="middle" fill="${primaryHex}" font-family="ui-monospace, Menlo, monospace" font-size="7.5" font-weight="800" letter-spacing="1.2">VERIFIED</text>
+    <text x="60" y="88" text-anchor="middle" fill="${lightHex}" font-family="system-ui, sans-serif" font-size="6.5" font-weight="700" letter-spacing="1">OPENDESK</text>
+  </svg>`;
+}
+
 export function buildCertificateHtml(cert: RankCertificateRecord): {
   filename: string;
   html: string;
 } {
   const slug = cert.id === 'grand' ? 'Grand-Scholar-Apex' : cert.id.toUpperCase();
   const filename = `BharatIAS-Certificate-${slug}-${cert.rollId.replace(/[^a-zA-Z0-9_-]/g, '')}.html`;
-  const bgTop = cert.isGrandCertificate ? '#070B14' : '#0F172A';
-  const bgBottom = cert.isGrandCertificate ? '#141B2D' : '#1E293B';
+  const { bgBase, bgEdge, glowRgba, primaryHex, lightHex, pillLabel, heroTitle } = cert.theme;
+  const watermarkSvg = cert.isGrandCertificate
+    ? `<svg viewBox="0 0 400 400" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;height:440px;opacity:0.06;pointer-events:none;" aria-hidden="true">
+        <circle cx="200" cy="200" r="190" fill="none" stroke="${primaryHex}" stroke-width="1.2" stroke-dasharray="6 4"/>
+        <circle cx="200" cy="200" r="158" fill="none" stroke="${lightHex}" stroke-width="1"/>
+        <circle cx="200" cy="200" r="126" fill="none" stroke="${primaryHex}" stroke-width="1.2" stroke-dasharray="3 5"/>
+        <circle cx="200" cy="200" r="94" fill="none" stroke="${lightHex}" stroke-width="1"/>
+       </svg>`
+    : '';
 
   const html = `<!doctype html>
 <html lang="en">
@@ -233,12 +334,12 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(cert.title)} — ${escapeHtml(cert.studentName)}</title>
   <style>
-    @page { size: landscape; margin: 12mm; }
+    @page { size: landscape; margin: 10mm; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 24px;
-      background: #0b0f17;
+      padding: 20px;
+      background: #05070d;
       font-family: Georgia, 'Times New Roman', serif;
       color: #f8fafc;
       display: flex;
@@ -248,121 +349,158 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
     }
     .frame {
       width: 100%;
-      max-width: 1040px;
-      background: linear-gradient(145deg, ${bgTop} 0%, ${bgBottom} 100%);
-      border: 6px double ${cert.secondaryHex};
-      border-radius: 18px;
-      padding: 36px 42px;
+      max-width: 1080px;
+      background: radial-gradient(circle at 50% 25%, ${glowRgba}, transparent 68%), linear-gradient(145deg, ${bgBase} 0%, ${bgEdge} 100%);
+      border: 4px solid ${primaryHex};
+      border-radius: 16px;
+      padding: 22px;
       position: relative;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
     }
     .inner-rule {
-      border: 1px solid rgba(252, 211, 77, 0.35);
-      border-radius: 12px;
-      padding: 28px 32px;
+      border: 1px solid ${lightHex}55;
+      border-radius: 10px;
+      padding: 32px 40px;
       text-align: center;
+      position: relative;
+      overflow: hidden;
     }
-    .brand {
+    .corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: ${lightHex};
+      border-style: solid;
+      opacity: 0.85;
+    }
+    .corner-tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; }
+    .corner-tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; }
+    .corner-bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; }
+    .corner-br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; }
+    .issuer {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 12px;
       font-weight: 800;
-      letter-spacing: 0.2em;
-      color: ${cert.secondaryHex};
+      letter-spacing: 0.24em;
+      color: ${lightHex};
       text-transform: uppercase;
     }
-    .philosophy {
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      color: #cbd5e1;
+    .sub-issuer {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: #94a3b8;
       text-transform: uppercase;
-      margin-top: 4px;
+      margin-top: 5px;
     }
     .pill {
       display: inline-block;
-      margin-top: 16px;
+      margin-top: 14px;
       padding: 5px 16px;
       border-radius: 999px;
-      border: 1px solid ${cert.secondaryHex};
-      background: rgba(180, 83, 9, 0.22);
-      color: ${cert.secondaryHex};
+      border: 1px solid ${primaryHex};
+      background: ${glowRgba};
+      color: ${lightHex};
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.14em;
     }
     h1 {
-      font-size: 32px;
-      margin: 16px 0 8px;
+      font-size: 34px;
+      margin: 18px 0 10px;
       color: #ffffff;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.08em;
+      font-weight: 700;
     }
-    .certify-text {
-      font-size: 14px;
-      color: #cbd5e1;
-      margin: 12px 0 4px;
+    .taper-divider {
+      height: 1.5px;
+      width: 280px;
+      margin: 0 auto 18px;
+      background: linear-gradient(90deg, transparent, ${primaryHex}, ${lightHex}, ${primaryHex}, transparent);
+    }
+    .presented {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: #94a3b8;
+      text-transform: uppercase;
     }
     .candidate-name {
-      font-size: 38px;
-      font-weight: 800;
-      color: ${cert.secondaryHex};
+      font-size: 42px;
+      font-style: italic;
+      font-weight: 700;
+      color: ${lightHex};
       margin: 8px 0 4px;
-      border-bottom: 1px solid rgba(252, 211, 77, 0.45);
+      border-bottom: 1px solid ${primaryHex}77;
       display: inline-block;
-      padding: 0 28px 6px;
+      padding: 0 32px 6px;
     }
     .roll-line {
       font-family: ui-monospace, Menlo, monospace;
       font-size: 12px;
-      color: #e2e8f0;
-      margin-top: 6px;
+      color: #cbd5e1;
+      margin-top: 8px;
     }
-    .body-copy {
-      max-width: 760px;
-      margin: 16px auto;
-      font-size: 15px;
+    .citation {
+      max-width: 740px;
+      margin: 16px auto 0;
+      font-size: 14.5px;
       line-height: 1.65;
       color: #e2e8f0;
     }
-    .meta-grid {
+    .cred-strip {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-      margin-top: 22px;
-      text-align: left;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 20px;
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
     }
-    .meta-card {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(252, 211, 77, 0.25);
-      border-radius: 10px;
-      padding: 12px 14px;
-    }
-    .meta-label {
+    .cred-left { text-align: left; }
+    .cred-right { text-align: right; }
+    .cred-label {
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 10px;
-      text-transform: uppercase;
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
       color: #94a3b8;
-      font-weight: 700;
+      text-transform: uppercase;
     }
-    .meta-val {
+    .cred-value {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 13px;
       font-weight: 700;
       color: #f8fafc;
-      margin-top: 4px;
-      word-break: break-word;
+      margin-top: 3px;
+    }
+    .sig-name {
+      font-size: 24px;
+      font-style: italic;
+      font-weight: 700;
+      color: ${lightHex};
+      padding-bottom: 4px;
+      border-bottom: 1px solid ${primaryHex}88;
+      display: inline-block;
+    }
+    .sig-title {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 10px;
+      color: #cbd5e1;
+      margin-top: 5px;
     }
     .footer-bar {
-      margin-top: 24px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(252, 211, 77, 0.28);
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px solid ${primaryHex}44;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: 11px;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 10px;
       color: #cbd5e1;
     }
     @media print {
@@ -374,39 +512,49 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
 <body>
   <main class="frame">
     <div class="inner-rule">
-      <div class="brand">${escapeHtml(COMPANY_NAME)}</div>
-      <div class="philosophy">${escapeHtml(BRAND_PHILOSOPHY)}</div>
-      <div class="pill">${escapeHtml(cert.badgeText)}</div>
+      ${watermarkSvg}
+      <span class="corner corner-tl"></span>
+      <span class="corner corner-tr"></span>
+      <span class="corner corner-bl"></span>
+      <span class="corner corner-br"></span>
 
-      <h1>${escapeHtml(cert.title)}</h1>
-      <p class="certify-text">This official academic distinction is proudly conferred upon</p>
+      <div class="issuer">${escapeHtml(COMPANY_NAME)}</div>
+      <div class="sub-issuer">BHARATIAS OPENDESK · OFFICIAL ACADEMIC CREDENTIAL</div>
+      <div class="pill">${escapeHtml(pillLabel)}</div>
+
+      <h1>${escapeHtml(heroTitle)}</h1>
+      <div class="taper-divider"></div>
+
+      <div class="presented">THIS IS PROUDLY PRESENTED TO</div>
       <div class="candidate-name">${escapeHtml(cert.studentName)}</div>
-      <div class="roll-line">Candidate Roll ID: <strong>${escapeHtml(cert.rollId)}</strong></div>
+      <div class="roll-line">Roll ID: <strong>${escapeHtml(cert.rollId)}</strong></div>
 
-      <p class="body-copy">
-        For successfully completing <strong>${escapeHtml(cert.rankDisplay)}</strong>
-        (${escapeHtml(cert.rangeLabel)}) in <strong>BharatIAS OpenDesk</strong>, fulfilling
-        <strong>${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget}</strong> UPSC Civil Services curriculum units with verified academic discipline.
+      <p class="citation">
+        For successfully completing <strong>${escapeHtml(cert.rankDisplay)}</strong> (${escapeHtml(cert.rangeLabel)}),
+        fulfilling all Deep 8-Part UPSC Notes, Prelims/Mains Quick Exam Checks, and
+        <strong>${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget}</strong> verified academic units.
       </p>
 
-      <div class="meta-grid">
-        <div class="meta-card">
-          <div class="meta-label">Verification ID</div>
-          <div class="meta-val">${escapeHtml(cert.verificationId)}</div>
+      <div class="cred-strip">
+        <div class="cred-left">
+          <div class="cred-label">Completion Date</div>
+          <div class="cred-value">${escapeHtml(cert.completionDateLabel)}</div>
+          <div class="cred-label" style="margin-top:10px;">Verified Scope</div>
+          <div class="cred-value">${cert.completedLevels}/${cert.totalLevels} Levels · ${cert.totalTopicsCompleted} Topics</div>
         </div>
-        <div class="meta-card">
-          <div class="meta-label">Completion Date</div>
-          <div class="meta-val">${escapeHtml(cert.completionDateLabel)}</div>
-        </div>
-        <div class="meta-card">
-          <div class="meta-label">Topics Verified</div>
-          <div class="meta-val">${cert.totalTopicsCompleted} Topics (${cert.completedLevels}/${cert.totalLevels} Levels)</div>
+
+        <div>${buildSealSvgMarkup(primaryHex, lightHex)}</div>
+
+        <div class="cred-right">
+          <div class="sig-name">NS Sohel Mahiniyaz</div>
+          <div class="sig-title">Founder · M.R.S. Minds Reimagining Society</div>
         </div>
       </div>
 
       <div class="footer-bar">
-        <span><strong>${escapeHtml(COMPANY_NAME)}</strong> • BharatIAS OpenDesk</span>
+        <span>Verification ID: <strong style="color:${lightHex};">${escapeHtml(cert.verificationId)}</strong></span>
         <span>&ldquo;${escapeHtml(BRAND_TAGLINE)}&rdquo;</span>
+        <span>${escapeHtml(BRAND_PHILOSOPHY)}</span>
       </div>
     </div>
   </main>
@@ -448,6 +596,115 @@ function wrapCanvasText(
   return currentY;
 }
 
+function drawCornerBrackets(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  arm: number,
+  color: string,
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  // Top-left
+  ctx.moveTo(x, y + arm);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + arm, y);
+  // Top-right
+  ctx.moveTo(x + w - arm, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + arm);
+  // Bottom-left
+  ctx.moveTo(x, y + h - arm);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x + arm, y + h);
+  // Bottom-right
+  ctx.moveTo(x + w - arm, y + h);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w, y + h - arm);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawVectorMrsSeal(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  primaryHex: string,
+  lightHex: string,
+): void {
+  ctx.save();
+  const sealGrad = ctx.createRadialGradient(cx, cy - 18, 6, cx, cy, 86);
+  sealGrad.addColorStop(0, `${lightHex}44`);
+  sealGrad.addColorStop(1, `${primaryHex}10`);
+
+  // Outer medallion
+  ctx.beginPath();
+  ctx.arc(cx, cy, 84, 0, Math.PI * 2);
+  ctx.fillStyle = sealGrad;
+  ctx.fill();
+  ctx.strokeStyle = primaryHex;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Concentric dotted ring
+  ctx.beginPath();
+  ctx.setLineDash([5, 5]);
+  ctx.arc(cx, cy, 72, 0, Math.PI * 2);
+  ctx.strokeStyle = lightHex;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Inner circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, 55, 0, Math.PI * 2);
+  ctx.strokeStyle = primaryHex;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Laurel arcs
+  ctx.strokeStyle = lightHex;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 62, Math.PI * 0.62, Math.PI * 0.92);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 62, Math.PI * 0.08, Math.PI * 0.38);
+  ctx.stroke();
+
+  // Top 5-point crest star
+  ctx.fillStyle = lightHex;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 === 0 ? 12 : 5;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy - 42 + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = lightHex;
+  ctx.font = 'bold 18px ui-monospace, Menlo, monospace';
+  ctx.fillText('M.R.S.', cx, cy - 2);
+
+  ctx.fillStyle = primaryHex;
+  ctx.font = 'bold 12px ui-monospace, Menlo, monospace';
+  ctx.fillText('VERIFIED', cx, cy + 19);
+
+  ctx.fillStyle = lightHex;
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.fillText('OPENDESK', cx, cy + 44);
+  ctx.restore();
+}
+
 export async function downloadCertificatePng(cert: RankCertificateRecord): Promise<void> {
   if (typeof document === 'undefined') return;
   if (document.fonts?.ready) {
@@ -463,123 +720,181 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
     return;
   }
 
-  // Luxury dark obsidian / administrative navy background gradient
+  const { bgBase, bgEdge, glowRgba, primaryHex, lightHex, pillLabel, heroTitle } = cert.theme;
+
+  // Obsidian / Luxury background gradient + soft top-center foil glow
   const grad = ctx.createLinearGradient(0, 0, 1800, 1260);
-  if (cert.isGrandCertificate) {
-    grad.addColorStop(0, '#050810');
-    grad.addColorStop(0.5, '#0F172A');
-    grad.addColorStop(1, '#1A1407');
-  } else {
-    grad.addColorStop(0, '#0B1120');
-    grad.addColorStop(1, '#1E293B');
-  }
+  grad.addColorStop(0, bgBase);
+  grad.addColorStop(1, bgEdge);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1800, 1260);
 
-  // Outer gold/metallic frame + subtle inner hairline rule
-  ctx.strokeStyle = cert.secondaryHex;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(44, 44, 1712, 1172);
-  ctx.strokeStyle = 'rgba(252, 211, 77, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(68, 68, 1664, 1124);
+  const glow = ctx.createRadialGradient(900, 360, 40, 900, 360, 820);
+  glow.addColorStop(0, glowRgba);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1800, 1260);
+
+  // Geometric guilloché watermark rings for Grand Scholar Apex Certificate
+  if (cert.isGrandCertificate) {
+    ctx.save();
+    ctx.strokeStyle = primaryHex;
+    ctx.globalAlpha = 0.08;
+    [220, 290, 360, 430].forEach((radius, idx) => {
+      ctx.beginPath();
+      if (idx % 2 === 0) ctx.setLineDash([10, 8]);
+      else ctx.setLineDash([]);
+      ctx.arc(900, 620, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // Outer double metallic border + corner filigree brackets
+  ctx.strokeStyle = primaryHex;
+  ctx.lineWidth = 7;
+  ctx.strokeRect(42, 42, 1716, 1176);
+
+  ctx.strokeStyle = `${lightHex}55`;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(66, 66, 1668, 1128);
+
+  drawCornerBrackets(ctx, 88, 88, 1624, 1084, 34, lightHex);
 
   ctx.textAlign = 'center';
 
-  // Top M.R.S. Organization header & philosophy
-  ctx.fillStyle = cert.secondaryHex;
-  ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(COMPANY_NAME, 900, 145);
-
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '600 18px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${BRAND_PHILOSOPHY.toUpperCase()}  •  BHARATIAS OPENDESK`, 900, 182);
-
-  // Badge pill
-  ctx.fillStyle = 'rgba(180, 83, 9, 0.28)';
-  ctx.fillRect(640, 216, 520, 44);
-  ctx.strokeStyle = cert.secondaryHex;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(640, 216, 520, 44);
-  ctx.fillStyle = cert.secondaryHex;
-  ctx.font = 'bold 20px ui-monospace, Menlo, monospace';
-  ctx.fillText(cert.badgeText, 900, 246);
-
-  // Certificate Title
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 52px Georgia, "Times New Roman", serif';
-  ctx.fillText(cert.title, 900, 345);
+  // Top Header Bar
+  ctx.fillStyle = lightHex;
+  ctx.font = 'bold 21px system-ui, -apple-system, sans-serif';
+  ctx.fillText('M.R.S.  ·  MINDS REIMAGINING SOCIETY', 900, 146);
 
   ctx.fillStyle = '#94A3B8';
-  ctx.font = '24px Georgia, "Times New Roman", serif';
-  ctx.fillText('This official academic distinction is proudly conferred upon', 900, 415);
+  ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
+  ctx.fillText('BHARATIAS OPENDESK  ·  OFFICIAL ACADEMIC CREDENTIAL', 900, 180);
 
-  // Student Name
-  ctx.fillStyle = cert.secondaryHex;
-  ctx.font = 'bold 64px Georgia, "Times New Roman", serif';
-  ctx.fillText(cert.studentName, 900, 505);
+  // Rank Badge Pill
+  ctx.fillStyle = glowRgba;
+  ctx.fillRect(620, 206, 560, 42);
+  ctx.strokeStyle = primaryHex;
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(620, 206, 560, 42);
+  ctx.fillStyle = lightHex;
+  ctx.font = 'bold 18px ui-monospace, Menlo, monospace';
+  ctx.fillText(pillLabel, 900, 234);
 
-  // Gold underline beneath student name
-  ctx.strokeStyle = 'rgba(252, 211, 77, 0.5)';
-  ctx.lineWidth = 2;
+  // Hero Display Title + Tapered Metallic Divider
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 54px Georgia, "Times New Roman", serif';
+  ctx.fillText(heroTitle, 900, 326);
+
+  const divGrad = ctx.createLinearGradient(620, 354, 1180, 354);
+  divGrad.addColorStop(0, 'transparent');
+  divGrad.addColorStop(0.5, lightHex);
+  divGrad.addColorStop(1, 'transparent');
+  ctx.strokeStyle = divGrad;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(460, 530);
-  ctx.lineTo(1340, 530);
+  ctx.moveTo(620, 354);
+  ctx.lineTo(1180, 354);
   ctx.stroke();
 
-  ctx.fillStyle = '#E2E8F0';
-  ctx.font = 'bold 22px ui-monospace, Menlo, monospace';
-  ctx.fillText(`CANDIDATE ROLL ID: ${cert.rollId}`, 900, 575);
+  // Recipient Block
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
+  ctx.fillText('THIS IS PROUDLY PRESENTED TO', 900, 412);
 
-  // Body description
-  ctx.fillStyle = '#E2E8F0';
-  ctx.font = '26px Georgia, "Times New Roman", serif';
-  const bodyCopy = `For successfully completing ${cert.rankDisplay} (${cert.rangeLabel}) with ${cert.totalTopicsCompleted} of ${cert.totalTopicsTarget} UPSC Civil Services study units verified across BharatIAS OpenDesk.`;
-  wrapCanvasText(ctx, bodyCopy, 900, 650, 1280, 40);
+  ctx.fillStyle = lightHex;
+  ctx.font = 'italic bold 68px Georgia, "Times New Roman", serif';
+  ctx.fillText(cert.studentName, 900, 502);
 
-  // Three crisp verification metadata boxes
-  const cards: Array<[string, string]> = [
-    ['VERIFICATION ID', cert.verificationId],
-    ['COMPLETION DATE', cert.completionDateLabel],
-    ['TOPICS COMPLETED', `${cert.totalTopicsCompleted} Units (${cert.completedLevels}/${cert.totalLevels} Levels)`],
-  ];
-  const cardW = 460;
-  const startX = 160;
-  const gap = 50;
-  cards.forEach(([label, val], idx) => {
-    const cx = startX + idx * (cardW + gap);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.fillRect(cx, 820, cardW, 130);
-    ctx.strokeStyle = 'rgba(252, 211, 77, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(cx, 820, cardW, 130);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
-    ctx.fillText(label, cx + 26, 862);
-
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
-    ctx.fillText(val, cx + 26, 912);
-  });
-
-  // Official footer motto
-  ctx.strokeStyle = 'rgba(252, 211, 77, 0.25)';
+  ctx.strokeStyle = `${primaryHex}99`;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(120, 1055);
-  ctx.lineTo(1680, 1055);
+  ctx.moveTo(460, 526);
+  ctx.lineTo(1340, 526);
+  ctx.stroke();
+
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = 'bold 21px ui-monospace, Menlo, monospace';
+  ctx.fillText(`Roll ID: ${cert.rollId}`, 900, 570);
+
+  // Concise 2-line Achievement Statement
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = '25px Georgia, "Times New Roman", serif';
+  const citation = `For successfully completing ${cert.rankDisplay} (${cert.rangeLabel}), fulfilling all Deep 8-Part UPSC Notes, Prelims/Mains Quick Exam Checks, and ${cert.totalTopicsCompleted} / ${cert.totalTopicsTarget} verified study units.`;
+  wrapCanvasText(ctx, citation, 900, 646, 1300, 40);
+
+  // Bottom Credential Strip Divider
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(140, 775);
+  ctx.lineTo(1660, 775);
+  ctx.stroke();
+
+  // Left Column: Completion Date + Total Levels / Topics Completed
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
+  ctx.fillText('COMPLETION DATE', 150, 838);
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+  ctx.fillText(cert.completionDateLabel, 150, 874);
+
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
+  ctx.fillText('VERIFIED PROGRESS', 150, 932);
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = 'bold 23px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    `${cert.completedLevels}/${cert.totalLevels} Levels · ${cert.totalTopicsCompleted} Topics`,
+    150,
+    968,
+  );
+
+  // Center Column: Embossed Vector M.R.S. Official Seal
+  drawVectorMrsSeal(ctx, 900, 895, primaryHex, lightHex);
+
+  // Right Column: Stylized Founder Signature Block
+  ctx.textAlign = 'right';
+  ctx.fillStyle = lightHex;
+  ctx.font = 'italic bold 38px Georgia, "Times New Roman", serif';
+  ctx.fillText('NS Sohel Mahiniyaz', 1650, 876);
+
+  ctx.strokeStyle = `${primaryHex}AA`;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(1230, 894);
+  ctx.lineTo(1650, 894);
+  ctx.stroke();
+
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Founder · M.R.S. Minds Reimagining Society', 1650, 930);
+
+  // Footer Verification Bar
+  ctx.strokeStyle = `${primaryHex}55`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(120, 1058);
+  ctx.lineTo(1680, 1058);
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${COMPANY_NAME}  •  Verified Official Academic Credential`, 130, 1118);
+  ctx.fillStyle = lightHex;
+  ctx.font = 'bold 18px ui-monospace, Menlo, monospace';
+  ctx.fillText(`Verification ID: ${cert.verificationId}`, 130, 1114);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = 'italic 20px Georgia, "Times New Roman", serif';
+  ctx.fillText(`"${BRAND_TAGLINE}"`, 900, 1114);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = cert.secondaryHex;
-  ctx.font = 'italic 22px Georgia, "Times New Roman", serif';
-  ctx.fillText(`"${BRAND_TAGLINE}"`, 1670, 1118);
+  ctx.fillStyle = primaryHex;
+  ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
+  ctx.fillText(BRAND_PHILOSOPHY, 1670, 1114);
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png', 1),

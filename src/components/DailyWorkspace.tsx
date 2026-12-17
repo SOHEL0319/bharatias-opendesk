@@ -110,6 +110,23 @@ function countWords(text: string): number {
   return trimmed.split(/\s+/).length;
 }
 
+function getSubjectPillClasses(subject: string): string {
+  switch (subject) {
+    case 'Indian Polity':
+      return 'border-indigo-200/80 bg-indigo-50 text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-300';
+    case 'History & Culture':
+      return 'border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300';
+    case 'Geography':
+      return 'border-teal-200/80 bg-teal-50 text-teal-700 dark:border-teal-800/70 dark:bg-teal-950/50 dark:text-teal-300';
+    case 'Indian Economy':
+      return 'border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300';
+    case 'Environment & Ecology':
+      return 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300';
+    default:
+      return 'border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-800/70 dark:bg-violet-950/50 dark:text-violet-300';
+  }
+}
+
 function formatVideoTime(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const hrs = Math.floor(s / 3600);
@@ -621,37 +638,69 @@ export function DailyWorkspace({
       {!activeMasterLevel && (
       <div className={examActive ? 'hidden' : 'space-y-5'}>
       {/* 3-Subject Weekly Rotation Administrative Briefing Cards */}
-      {effectiveRotationSubjects.length > 0 && (
+      {effectiveRotationSubjects.length > 0 && (() => {
+        const isSubjectUnitComplete = (unit: RotationSubjectUnit) => {
+          const unitKey = `${dayData.day}-${unit.subject}`;
+          const isUnitRead = Boolean(readUnits[unitKey]);
+          const allSubheadingsChecked =
+            unit.subheadings.length > 0 &&
+            unit.subheadings.every((_, sIdx) =>
+              Boolean(checkedSubheadings[`${dayData.day}-${unit.subject}-${sIdx}`]),
+            );
+          return isUnitRead || allSubheadingsChecked;
+        };
+
+        const completedSubjectsCount = effectiveRotationSubjects.filter(isSubjectUnitComplete).length;
+        const totalSubjectsCount = effectiveRotationSubjects.length;
+        const allSubjectsComplete =
+          totalSubjectsCount > 0 && completedSubjectsCount === totalSubjectsCount;
+
+        return (
         <section
-          className={`rounded-xl border p-4 sm:p-5 ${
-            darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white'
+          className={`rounded-2xl border p-4 sm:p-6 ${
+            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/90 bg-white shadow-xs'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
-            <div>
+          <div className="mb-5 flex flex-col gap-3 border-b border-slate-200/80 pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-[#0F172A] px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
-                  CYCLE {String(dayData.weekNumber).padStart(2, '0')} •{' '}
+                <span className="rounded-full border border-slate-200 bg-slate-100/80 px-3 py-0.5 font-mono-code text-[11px] font-medium tracking-wide text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  CYCLE {String(dayData.weekNumber).padStart(2, '0')} ·{' '}
                   {dayData.day % 7 === 0
                     ? 'EVERY 7TH LEVEL (Simulation)'
                     : dayData.day % 2 === 1
                       ? 'ODD LEVEL (Group A)'
                       : 'EVEN LEVEL (Group B)'}
                 </span>
-                <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <span className="rounded-full border border-slate-200 bg-slate-100/80 px-3 py-0.5 font-mono-code text-[11px] font-medium tracking-wide text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   LEVEL {dayData.day} BRIEFING CAP: {dayData.totalDailyPages} PAGES
                 </span>
               </div>
-              <h3 className="font-editorial mt-2 text-base font-bold text-[#0F172A] dark:text-white">
+              <h3 className="font-editorial mt-2.5 text-base font-bold text-[#0F172A] sm:text-lg dark:text-white">
                 Level {dayData.day} Administrative Reading Briefs (3 Subjects × 5–7 Pages Each)
               </h3>
             </div>
-            <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {activeRank.shortLabel} TIER • GRADUATION MOCK: LEVEL {activeRank.graduationLevel} (250Q)
-            </span>
+
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-col sm:items-end">
+              <span className="font-mono-code text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+                {activeRank.shortLabel} TIER · GRADUATION MOCK: LEVEL {activeRank.graduationLevel} (250Q)
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono-code text-[11px] font-semibold transition-colors ${
+                  allSubjectsComplete
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {allSubjectsComplete && <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
+                <span>
+                  {completedSubjectsCount} / {totalSubjectsCount} Completed
+                </span>
+              </span>
+            </div>
           </div>
 
-          <div className="mt-4">
+          <div>
             {effectiveRotationSubjects.map((unit, idx) => {
               const unitKey = `${dayData.day}-${unit.subject}`;
               const isExpanded = expandedUnitKey === unitKey;
@@ -659,12 +708,9 @@ export function DailyWorkspace({
               const readerMode = unitReaderModes[unitKey] ?? 'summary';
               const sn = unit.shortNotes;
               const isUnitRead = Boolean(readUnits[unitKey]);
-              const allSubheadingsChecked =
-                unit.subheadings.length > 0 &&
-                unit.subheadings.every((_, sIdx) =>
-                  Boolean(checkedSubheadings[`${dayData.day}-${unit.subject}-${sIdx}`]),
-                );
-              const isUnitComplete = isUnitRead || allSubheadingsChecked;
+              const isUnitComplete = isSubjectUnitComplete(unit);
+              const prevUnitComplete =
+                idx > 0 ? isSubjectUnitComplete(effectiveRotationSubjects[idx - 1]) : false;
               const nextUnit = !isLastUnit ? effectiveRotationSubjects[idx + 1] : null;
 
               const toggleExpanded = () => {
@@ -930,53 +976,57 @@ export function DailyWorkspace({
               );
 
               return (
-                <div key={unit.subject} className="flex items-stretch gap-2.5 sm:gap-4">
+                <div key={unit.subject} className="flex items-stretch gap-3 sm:gap-4">
                   {/* Left Timeline Rail + Status Node */}
-                  <div className="flex w-7 shrink-0 flex-col items-center sm:w-8">
+                  <div className="flex w-9 shrink-0 flex-col items-center">
                     <div
-                      className={`w-0.5 h-4 sm:h-5 ${
+                      className={`h-5 w-0.5 transition-colors sm:h-6 ${
                         idx === 0
                           ? 'bg-transparent'
-                          : isUnitComplete
-                            ? 'bg-emerald-500/60'
-                            : 'bg-slate-200 dark:bg-slate-700'
+                          : prevUnitComplete
+                            ? 'bg-emerald-500/70'
+                            : 'bg-slate-200/90 dark:bg-slate-700'
                       }`}
                     />
                     <span
                       aria-hidden="true"
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 font-mono-code text-[10px] font-extrabold transition sm:h-8 sm:w-8 sm:text-[11px] ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 font-mono-code text-xs font-extrabold shadow-xs transition-all ${
                         isUnitComplete
-                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
                           : isExpanded
-                            ? 'border-[#B45309] bg-amber-50 text-[#B45309] dark:border-amber-400 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'border-slate-300 bg-white text-[#0F172A] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:border-amber-400 dark:bg-amber-500/20 dark:text-amber-300'
+                            : 'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
                       }`}
                     >
-                      {isUnitComplete ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : `0${idx + 1}`}
+                      {isUnitComplete ? <Check className="h-4 w-4" /> : `0${idx + 1}`}
                     </span>
                     <div
-                      className={`w-0.5 flex-1 ${
+                      className={`w-0.5 flex-1 transition-colors ${
                         isLastUnit
                           ? 'bg-transparent'
                           : isUnitComplete
-                            ? 'bg-emerald-500/50'
-                            : 'bg-slate-200 dark:bg-slate-700'
+                            ? 'bg-emerald-500/70'
+                            : 'bg-slate-200/90 dark:bg-slate-700'
                       }`}
                     />
                   </div>
 
                   {/* Timeline Accordion Card */}
                   <div
-                    className={`min-w-0 flex-1 overflow-hidden rounded-xl border transition ${
-                      !isLastUnit ? 'mb-3' : ''
+                    className={`min-w-0 flex-1 overflow-hidden rounded-2xl border transition-all ${
+                      !isLastUnit ? 'mb-3.5' : ''
                     } ${
                       isExpanded
                         ? darkMode
                           ? 'border-amber-500/60 bg-slate-950/70 shadow-md'
-                          : 'border-[#B45309]/60 bg-[#FAF9F6] shadow-md'
-                        : darkMode
-                          ? 'border-slate-800 bg-slate-950/40 hover:border-slate-700'
-                          : 'border-slate-200 bg-white hover:border-[#B45309]/50'
+                          : 'border-slate-300 bg-[#FAF9F6] shadow-md'
+                        : isUnitComplete
+                          ? darkMode
+                            ? 'border-emerald-800/70 bg-emerald-950/20 hover:border-emerald-700 hover:shadow-sm'
+                            : 'border-emerald-200 bg-emerald-50/20 hover:border-emerald-300 hover:shadow-sm'
+                          : darkMode
+                            ? 'border-slate-800 bg-slate-900 hover:border-slate-700 hover:shadow-sm'
+                            : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-sm'
                     }`}
                   >
                     {/* Collapsed / Clickable Summary Trigger */}
@@ -984,53 +1034,56 @@ export function DailyWorkspace({
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={toggleExpanded}
-                      className={`w-full px-3.5 py-3 text-left transition sm:px-4 sm:py-3.5 ${
-                        darkMode
-                          ? 'bg-slate-900/95 hover:bg-slate-900'
-                          : 'bg-white hover:bg-[#FAF9F6]/70'
+                      className={`group w-full p-4 text-left transition-colors sm:p-5 ${
+                        isUnitComplete && !isExpanded
+                          ? darkMode
+                            ? 'bg-emerald-950/20 hover:bg-emerald-950/35'
+                            : 'bg-emerald-50/20 hover:bg-emerald-50/40'
+                          : darkMode
+                            ? 'bg-slate-900 hover:bg-slate-900/80'
+                            : 'bg-white hover:bg-slate-50/60'
                       }`}
                     >
-                      {/* Top Row: Subject Pill + GS Paper Tag on left, Pages / Time on right */}
+                      {/* Top Metadata Row */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <span className="rounded-md bg-[#0F172A]/5 px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:bg-amber-500/15 dark:text-amber-300">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${getSubjectPillClasses(
+                              unit.subject,
+                            )}`}
+                          >
                             0{idx + 1} · {unit.subject}
                           </span>
-                          <span className="rounded-md border border-slate-200 bg-[#FAF9F6] px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             {unit.gsPaper}
                           </span>
                           {unit.unitId === dayData.anchorUnitId && (
-                            <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
+                            <span className="rounded-full border border-amber-300/80 bg-amber-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                               Lead Focus
-                            </span>
-                          )}
-                          {isUnitComplete && (
-                            <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                              Done ✓
                             </span>
                           )}
                         </div>
 
-                        <span className="shrink-0 rounded-md border border-amber-700/25 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                        <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
                           {unit.pageRange} · {unit.pageCount}P · {unit.minutesAllocated}m
                         </span>
                       </div>
 
-                      {/* Bottom Row: Bold Wrapping Topic Title + Show/Hide Details Pill */}
-                      <div className="mt-2 flex items-center justify-between gap-2.5">
-                        <p className="font-editorial min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-[#0F172A] sm:text-base dark:text-white">
+                      {/* Bottom Row: Bold Title + Refined Show Details Button */}
+                      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="font-editorial min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-slate-900 sm:text-[17px] dark:text-white">
                           {unit.topicFocus}
                         </p>
                         <span
-                          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition sm:min-h-[36px] ${
+                          className={`inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[42px] sm:w-auto sm:text-sm ${
                             isExpanded
-                              ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-amber-500 dark:bg-[#B45309] dark:text-white'
-                              : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                              ? 'border-slate-900 bg-slate-900 text-white dark:border-amber-500 dark:bg-[#B45309]'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 group-hover:border-slate-900 group-hover:bg-slate-900 group-hover:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:group-hover:border-amber-500 dark:group-hover:bg-[#B45309]'
                           }`}
                         >
                           <span>{isExpanded ? 'Hide Details' : 'Show Details'}</span>
                           <ChevronDown
-                            className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                            className={`h-4 w-4 transition-transform duration-200 ${
                               isExpanded ? 'rotate-180' : ''
                             }`}
                           />
@@ -1220,7 +1273,8 @@ export function DailyWorkspace({
             })}
           </div>
         </section>
-      )}
+        );
+      })()}
 
       {/* World Bank Live India Economy Macro Card on Economy Study Days or Group B Rotation */}
       {(dayData.subject.toLowerCase().includes('econom') ||

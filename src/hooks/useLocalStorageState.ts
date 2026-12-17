@@ -671,6 +671,49 @@ export function useAppUserState() {
     });
   };
 
+  const recordSubjectCompletionTimestamp = (
+    day: number,
+    revisionKey: string,
+    isCompleted: boolean,
+    isRevisionReview = false,
+  ) => {
+    setState((prev) => {
+      const existing = prev.dayProgress[day] ?? getDefaultDayProgress();
+      const nowIso = new Date().toISOString();
+      const safeChecklist = { ...prev.bookChecklist };
+      const checklistKey = `sr_${revisionKey}`.slice(0, 64);
+
+      if (isCompleted) {
+        if (checklistKey in safeChecklist || Object.keys(safeChecklist).length < 950) {
+          safeChecklist[checklistKey] = true;
+        }
+      } else {
+        delete safeChecklist[checklistKey];
+      }
+
+      const updatedRecord: DayProgressRecord = {
+        ...existing,
+        completedAt: isCompleted
+          ? isRevisionReview
+            ? nowIso
+            : existing.completedAt ?? nowIso
+          : existing.completedAt,
+      };
+
+      const next: AppUserState = {
+        ...prev,
+        dayProgress: {
+          ...prev.dayProgress,
+          [day]: updatedRecord,
+        },
+        bookChecklist: safeChecklist,
+      };
+      persistLocalState(activeUidRef.current, next);
+      pushProgressToCloud(next);
+      return next;
+    });
+  };
+
   const toggleSlotCheck = (day: number, slot: 'slot1' | 'slot2' | 'slot3' | 'slot4') => {
     setState((prev) => {
       const existing = prev.dayProgress[day] ?? getDefaultDayProgress();
@@ -982,6 +1025,7 @@ export function useAppUserState() {
     proceedToNextMasterLevel,
     recordMasterAttempt,
     toggleSlotCheck,
+    recordSubjectCompletionTimestamp,
     updateMicroNote,
     updateMainsAnswer,
     toggleBookChapter,

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Award,
   BookOpen,
+  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -40,12 +41,23 @@ import { buildLevelUnitNotesHtml, triggerHtmlDownload } from '../utils/downloadN
 import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { SubjectFocusReaderModal } from './SubjectFocusReaderModal';
+import { SubjectQuickExamCheck } from './SubjectQuickExamCheck';
 import { DailyMainsExamDesk } from './DailyMainsExamDesk';
 import { DeepUpscNotesView } from './DeepUpscNotesView';
 import { LevelNavigatorBar } from './LevelNavigatorBar';
 import { WeaknessRepairQueue } from './WeaknessRepairQueue';
 import { IasPodcast, subscribeToPodcasts } from '../services/podcastAndPresenceService';
 import { getTopicOverrideKey, subscribeTopicOverrides, TopicOverride } from '../services/topicOverrideService';
+import {
+  advanceRevisionInterval,
+  getDueRevisions,
+  getSpacedRevisionStorageKey,
+  loadSpacedRevisionMap,
+  recordSubjectRevisionCompletion,
+  removeSubjectRevisionRecord,
+  saveSpacedRevisionMap,
+  SubjectRevisionRecord,
+} from '../utils/spacedRevision';
 import {
   buildYouTubeEmbedUrl,
   resolveDirectYouTubeWatchUrl,
@@ -70,6 +82,12 @@ interface DailyWorkspaceProps {
     terminatedByMalpractice?: boolean
   ) => void;
   onToggleSlot: (day: number, slot: 'slot1' | 'slot2' | 'slot3' | 'slot4') => void;
+  onSubjectRevisionSynced?: (
+    day: number,
+    revisionKey: string,
+    isCompleted: boolean,
+    isRevisionReview?: boolean,
+  ) => void;
   onUpdateMicroNote: (day: number, text: string, subject?: string) => void;
   onUpdateMainsAnswer: (day: number, text: string, subject?: string) => void;
   onQuizEvaluated: (
@@ -148,6 +166,7 @@ export function DailyWorkspace({
   onProceedToNextMasterLevel,
   onMasterEvaluated,
   onToggleSlot,
+  onSubjectRevisionSynced,
   onUpdateMicroNote,
   onUpdateMainsAnswer,
   onQuizEvaluated,
@@ -162,6 +181,7 @@ export function DailyWorkspace({
   const bulletsStorageKey = `bharatias_checked_bullets_v1_${aspirantRollId || 'local'}`;
   const subheadingsStorageKey = `bharatias_checked_subheadings_v1_${aspirantRollId || 'local'}`;
   const readUnitsStorageKey = `bharatias_read_units_v1_${aspirantRollId || 'local'}`;
+  const spacedRevisionStorageKey = getSpacedRevisionStorageKey(aspirantRollId || 'local');
 
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
@@ -199,6 +219,10 @@ export function DailyWorkspace({
     Record<string, 'summary' | 'textbook' | 'split'>
   >({});
   const [expandedUnitKey, setExpandedUnitKey] = useState<string | null>(null);
+  const [spacedRevisions, setSpacedRevisions] = useState<Record<string, SubjectRevisionRecord>>(() =>
+    loadSpacedRevisionMap(spacedRevisionStorageKey),
+  );
+  const [showAllDueRevisions, setShowAllDueRevisions] = useState(false);
   const [welcomeCelebration, setWelcomeCelebration] = useState<JustClearedCelebration | null>(null);
 
   useEffect(() => {
@@ -240,6 +264,15 @@ export function DailyWorkspace({
       // ignore storage quota errors
     }
   }, [readUnitsStorageKey, readUnits]);
+
+  useEffect(() => {
+    saveSpacedRevisionMap(spacedRevisionStorageKey, spacedRevisions);
+  }, [spacedRevisionStorageKey, spacedRevisions]);
+
+  const dueRevisions = useMemo(
+    () => getDueRevisions(spacedRevisions, userState.dayProgress),
+    [spacedRevisions, userState.dayProgress],
+  );
 
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
 
@@ -375,6 +408,97 @@ export function DailyWorkspace({
               </div>
             </article>
           ))}
+        </section>
+      )}
+
+      {/* Compact Due for Revision Strip (Day 3 / Day 7 / Day 30 Spaced Revision Engine) */}
+      {!examActive && dueRevisions.length > 0 && (
+        <section
+          aria-label="Spaced Revision Reminders"
+          className={`min-w-0 rounded-2xl border p-3.5 sm:px-5 sm:py-4 ${
+            darkMode
+              ? 'border-amber-800/70 bg-amber-950/25 text-slate-100'
+              : 'border-amber-200 bg-amber-50/70 text-[#0F172A]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B45309] px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-white">
+                <CalendarClock className="h-3 w-3 shrink-0" />
+                <span>Due for Revision</span>
+              </span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {dueRevisions.length} {dueRevisions.length === 1 ? 'subject' : 'subjects'} reached Day 3 / 7 / 30 checkpoint
+              </span>
+            </div>
+
+            {dueRevisions.length > 2 && (
+              <button
+                type="button"
+                onClick={() => setShowAllDueRevisions((prev) => !prev)}
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+              >
+                {showAllDueRevisions ? 'Show Top 2' : `Show All (${dueRevisions.length})`}
+              </button>
+            )}
+          </div>
+
+          <div className="mt-2.5 space-y-2">
+            {(showAllDueRevisions ? dueRevisions : dueRevisions.slice(0, 2)).map((item) => (
+              <div
+                key={item.record.key}
+                className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
+                  darkMode
+                    ? 'border-slate-800 bg-slate-900/90'
+                    : 'border-amber-200/80 bg-white'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                      Level {item.record.dayNumber} · {item.record.subject}
+                    </span>
+                    <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      Day {item.dueIntervalDays} Review ({item.daysSinceLastReview}d elapsed)
+                    </span>
+                  </div>
+                  <p className="mt-1 break-words text-xs font-semibold text-slate-800 sm:text-sm dark:text-slate-100">
+                    {item.record.topicFocus}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                  {item.record.dayNumber !== dayData.day && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectDay(item.record.dayNumber)}
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-[#0F172A] transition hover:border-slate-400 sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      Open Level
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSpacedRevisions((prev) =>
+                        advanceRevisionInterval(prev, item.record.key, item.record),
+                      );
+                      onSubjectRevisionSynced?.(
+                        item.record.dayNumber,
+                        `${item.record.dayNumber}_${item.record.subject}_rev`,
+                        true,
+                        true,
+                      );
+                    }}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3.5 text-xs font-bold text-white transition hover:bg-emerald-800 sm:flex-none"
+                  >
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                    <span>Mark Revised ✓</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -722,6 +846,21 @@ export function DailyWorkspace({
                   ...prev,
                   [unitKey]: value,
                 }));
+                if (value) {
+                  setSpacedRevisions((prev) =>
+                    recordSubjectRevisionCompletion(prev, dayData.day, unit),
+                  );
+                } else {
+                  setSpacedRevisions((prev) =>
+                    removeSubjectRevisionRecord(prev, dayData.day, unit.subject),
+                  );
+                }
+                onSubjectRevisionSynced?.(
+                  dayData.day,
+                  `${dayData.day}_${unit.unitId}`,
+                  value,
+                  false,
+                );
               };
 
               const unitWatchHref = resolveDirectYouTubeWatchUrl(
@@ -1217,6 +1356,16 @@ export function DailyWorkspace({
                           )}
                         </div>
 
+                        {/* Interactive Quick Exam Check (Prelims Statement MCQs + Mains Self-Evaluation) */}
+                        <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4">
+                          <SubjectQuickExamCheck
+                            dayNumber={dayData.day}
+                            unit={unit}
+                            aspirantRollId={aspirantRollId}
+                            darkMode={darkMode}
+                          />
+                        </div>
+
                         {/* Bottom Bar: Video Meta + Mark Complete / Next Subject Shortcut */}
                         <div className="flex flex-col gap-2.5 border-t border-slate-200 bg-white px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 dark:border-slate-800 dark:bg-slate-900">
                           <p className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
@@ -1651,12 +1800,33 @@ export function DailyWorkspace({
           initialMode={focusReader.mode}
           darkMode={darkMode}
           readUnits={readUnits}
-          onToggleReadUnit={(uKey) =>
+          onToggleReadUnit={(uKey) => {
+            const nextValue = !readUnits[uKey];
             setReadUnits((prev) => ({
               ...prev,
-              [uKey]: !prev[uKey],
-            }))
-          }
+              [uKey]: nextValue,
+            }));
+            const matchedUnit = effectiveRotationSubjects.find(
+              (u) => `${dayData.day}-${u.subject}` === uKey,
+            );
+            if (matchedUnit) {
+              if (nextValue) {
+                setSpacedRevisions((prev) =>
+                  recordSubjectRevisionCompletion(prev, dayData.day, matchedUnit),
+                );
+              } else {
+                setSpacedRevisions((prev) =>
+                  removeSubjectRevisionRecord(prev, dayData.day, matchedUnit.subject),
+                );
+              }
+              onSubjectRevisionSynced?.(
+                dayData.day,
+                `${dayData.day}_${matchedUnit.unitId}`,
+                nextValue,
+                false,
+              );
+            }
+          }}
           checkedBullets={checkedRevisionBullets}
           onToggleBullet={(bKey) =>
             setCheckedRevisionBullets((prev) => ({

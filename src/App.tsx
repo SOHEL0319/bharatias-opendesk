@@ -45,6 +45,7 @@ export function App() {
     proceedToNextMasterLevel,
     recordMasterAttempt,
     toggleSlotCheck,
+    recordSubjectCompletionTimestamp,
     updateMicroNote,
     updateMainsAnswer,
     toggleBookChapter,
@@ -261,6 +262,7 @@ export function App() {
             }}
             onMasterEvaluated={recordMasterAttempt}
             onToggleSlot={toggleSlotCheck}
+            onSubjectRevisionSynced={recordSubjectCompletionTimestamp}
             onUpdateMicroNote={updateMicroNote}
             onUpdateMainsAnswer={updateMainsAnswer}
             onQuizEvaluated={(scorePercent, passed, nextUnlockedDay, weakConcepts, details) =>

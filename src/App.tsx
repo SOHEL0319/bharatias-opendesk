@@ -17,6 +17,7 @@ import { ResearchPapersHub } from './components/ResearchPapersHub';
 import { Roadmap730 } from './components/Roadmap730';
 import { HomeLandingPage } from './components/HomeLandingPage';
 import { StudentMarksCardModal } from './components/StudentMarksCardModal';
+import { CertificateModal } from './components/CertificateModal';
 import { StudentProfileModal } from './components/StudentProfileModal';
 import { InterviewBoardSimulator } from './components/InterviewBoardSimulator';
 import { AdminControlModal } from './components/AdminControlModal';
@@ -61,6 +62,7 @@ export function App() {
   const [activeView, setActiveView] = useState<AppView>('daily');
   const [isExamOpen, setIsExamOpen] = useState(false);
   const [showMarksCard, setShowMarksCard] = useState(false);
+  const [showCertificates, setShowCertificates] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
   const [showAdminDesk, setShowAdminDesk] = useState(false);
@@ -220,6 +222,7 @@ export function App() {
           onNavigate={(view) => setActiveView(view)}
           onOpenAdmin={() => setShowAdminDesk(true)}
           onOpenMarksCard={() => setShowMarksCard(true)}
+          onOpenCertificates={() => setShowCertificates(true)}
           onOpenProfile={() => setShowProfile(true)}
           onReportIssue={() => setShowStudentMailbox(true)}
           onSignOut={handleSignOut}
@@ -279,6 +282,7 @@ export function App() {
             onAddStudyMinutes={addStudyMinutes}
             onOpenMapLayer={handleOpenMapLayer}
             onOpenResearchPaper={handleOpenResearchPaper}
+            onOpenCertificates={() => setShowCertificates(true)}
             onExamOpenChange={setIsExamOpen}
             isSchoolFoundationMode={isSchoolFoundationMode}
             academicStage={studentProfile.cadre.academicStage}
@@ -419,8 +423,24 @@ export function App() {
             setShowProfile(false);
             setShowMarksCard(true);
           }}
+          onOpenCertificates={() => {
+            setShowProfile(false);
+            setShowCertificates(true);
+          }}
           onExportBackup={exportBackupJson}
           onClose={() => setShowProfile(false)}
+        />
+      )}
+
+      {showCertificates && (
+        <CertificateModal
+          open={showCertificates}
+          userState={state}
+          studentName={studentProfile.displayName}
+          rollId={studentProfile.aspirantRollId}
+          isAdmin={isFounderAdmin}
+          darkMode={state.darkMode}
+          onClose={() => setShowCertificates(false)}
         />
       )}
 

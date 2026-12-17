@@ -1,4 +1,5 @@
 import { RotationSubjectUnit } from '../types/curriculum';
+import { buildDeepUpscNotes } from './deepUpscNotes';
 
 export interface QuickPrelimsMcq {
   id: string;
@@ -26,21 +27,30 @@ function rotateFour(
 }
 
 /**
- * Generates 3 crisp, topic-locked statement-based Prelims MCQs directly from the
- * subject unit's verified revision bullets, glossary, and #1 Prelims Trap note.
+ * Generates 3 crisp, non-overlapping, topic-locked statement-based Prelims MCQs
+ * derived directly from the enriched 8-part study pack, revision bullets, glossary,
+ * and #1 Prelims Trap note.
  */
 export function buildQuickPrelimsStatementMcqs(
   dayNumber: number,
   unit: RotationSubjectUnit,
 ): QuickPrelimsMcq[] {
   const sn = unit.shortNotes;
-  const bullets = sn.crispRevisionBullets;
-  const glossary = sn.keyTermsGlossary;
-  const s1 = bullets[0] ?? sn.plainEnglishSummary;
-  const s2 = bullets[1] ?? bullets[0] ?? sn.everydayAnalogy;
-  const s3 = bullets[2] ?? s1;
-  const s4 = bullets[3] ?? s2;
+  const deep = buildDeepUpscNotes(unit);
+  const pool = deep.part08RapidRevision.recallBullets;
+  const glossary = deep.part08RapidRevision.glossary;
 
+  const s1 = pool[0] ?? sn.plainEnglishSummary;
+  const s2 =
+    pool[1] && pool[1] !== s1
+      ? pool[1]
+      : `${unit.subheadings[0] ?? unit.topicFocus} is an integral component of ${unit.freeBookChapter}.`;
+  const s3 =
+    pool[2] && pool[2] !== s1 && pool[2] !== s2
+      ? pool[2]
+      : `${unit.subheadings[1] ?? unit.topicFocus} is governed strictly within ${unit.subject} (${unit.gsPaper}) standards.`;
+
+  // Q1: Verified Dual-Statement Prelims Synthesis
   const q1Rotate = rotateFour(
     'Both 1 and 2',
     ['1 only', '2 only', 'Neither 1 nor 2'],
@@ -57,13 +67,13 @@ export function buildQuickPrelimsStatementMcqs(
     },
   ];
 
-  // Q2: Statement-based Prelims Elimination Check (Statement 1 verified rule, Statement 2 extreme/inverted distractor)
-  const q2Target = ((dayNumber + 2) % 4) as 0 | 1 | 2 | 3;
+  // Q2: Statement Elimination Check (Statement 1 verified rule vs Statement 2 inverted boundary distractor)
   const q2Rotate = rotateFour(
     '1 only',
     ['2 only', 'Both 1 and 2', 'Neither 1 nor 2'],
-    q2Target,
+    ((dayNumber + 2) % 4) as 0 | 1 | 2 | 3,
   );
+
   mcqs.push({
     id: `qec-${dayNumber}-${unit.unitId}-2`,
     question: `With reference to "${unit.topicFocus}" in ${unit.subject} (${unit.gsPaper}), consider the following statements:\n1. ${s3}\n2. This principle operates purely outside constitutional, statutory, or empirical boundaries in India.\nWhich of the statements given above is/are correct?`,
@@ -72,43 +82,29 @@ export function buildQuickPrelimsStatementMcqs(
     trapExplanation: `Prelims Trap: ${sn.prelimsTrapNote}`,
   });
 
-  // Q3: Glossary / Statement Match
-  if (glossary.length > 0) {
-    const gItem = glossary[dayNumber % glossary.length];
-    const otherMeanings = glossary
-      .filter((g) => g.term !== gItem.term)
-      .map((g) => g.meaning);
-    const q3Rotate = rotateFour(
-      gItem.meaning,
-      [
-        otherMeanings[0] ?? `Provision operating strictly outside ${unit.subject} boundaries.`,
-        otherMeanings[1] ?? `Procedural clause excluding ${unit.topicFocus} from ${unit.gsPaper} review.`,
-        `Temporary guideline disconnected from ${unit.freeBookChapter}.`,
-      ],
-      ((dayNumber + 3) % 4) as 0 | 1 | 2 | 3,
-    );
+  // Q3: Glossary / Statement Precision Check
+  const gItem = glossary[dayNumber % Math.max(1, glossary.length)];
+  const otherMeanings = glossary
+    .filter((g) => g.term !== gItem.term)
+    .map((g) => g.meaning);
 
-    mcqs.push({
-      id: `qec-${dayNumber}-${unit.unitId}-3`,
-      question: `Consider "${gItem.term}" in the context of "${unit.topicFocus}". Which description accurately reflects its meaning?`,
-      options: q3Rotate.options,
-      correctIndex: q3Rotate.correctIndex,
-      trapExplanation: `Prelims Trap: Distinguish "${gItem.term}" cleanly — ${gItem.meaning}`,
-    });
-  } else {
-    const q3Rotate = rotateFour(
-      '1 only',
-      ['2 only', 'Both 1 and 2', 'Neither 1 nor 2'],
-      ((dayNumber + 3) % 4) as 0 | 1 | 2 | 3,
-    );
-    mcqs.push({
-      id: `qec-${dayNumber}-${unit.unitId}-3`,
-      question: `Consider the following statements on "${unit.topicFocus}":\n1. ${s4}\n2. It operates completely outside the purview of ${unit.subject} (${unit.gsPaper}).\nWhich of the statements given above is/are correct?`,
-      options: q3Rotate.options,
-      correctIndex: q3Rotate.correctIndex,
-      trapExplanation: `Prelims Trap: ${sn.prelimsTrapNote}`,
-    });
-  }
+  const q3Rotate = rotateFour(
+    gItem.meaning,
+    [
+      otherMeanings[0] ?? `Provision operating strictly outside ${unit.subject} boundaries.`,
+      otherMeanings[1] ?? `Procedural clause excluding ${unit.topicFocus} from ${unit.gsPaper} review.`,
+      `Temporary guideline disconnected from ${unit.freeBookChapter}.`,
+    ],
+    ((dayNumber + 3) % 4) as 0 | 1 | 2 | 3,
+  );
+
+  mcqs.push({
+    id: `qec-${dayNumber}-${unit.unitId}-3`,
+    question: `Consider "${gItem.term}" in the context of "${unit.topicFocus}". Which description accurately reflects its meaning?`,
+    options: q3Rotate.options,
+    correctIndex: q3Rotate.correctIndex,
+    trapExplanation: `Prelims Trap: Distinguish "${gItem.term}" cleanly — ${gItem.meaning}`,
+  });
 
   return mcqs;
 }

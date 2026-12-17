@@ -7,6 +7,7 @@ import {
   Compass,
   FileText,
   Flame,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   MailPlus,
@@ -37,6 +38,7 @@ interface NavbarProps {
   onNavigate: (view: AppView) => void;
   onOpenAdmin: () => void;
   onOpenMarksCard: () => void;
+  onOpenCertificates?: () => void;
   onOpenProfile: () => void;
   onReportIssue: () => void;
   onSignOut: () => void;
@@ -67,6 +69,7 @@ export function Navbar({
   onNavigate,
   onOpenAdmin,
   onOpenMarksCard,
+  onOpenCertificates,
   onOpenProfile,
   onReportIssue,
   onSignOut,
@@ -199,6 +202,17 @@ export function Navbar({
             >
               <Award className="h-4 w-4" />
             </button>
+            {onOpenCertificates && (
+              <button
+                type="button"
+                onClick={onOpenCertificates}
+                title="Rank & Grand Completion Certificates"
+                aria-label="Rank and Grand Completion Certificates"
+                className="hidden h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-amber-500/60 bg-[#1E293B] text-amber-200 transition hover:bg-slate-700 sm:inline-flex sm:h-9 sm:w-9"
+              >
+                <GraduationCap className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleTheme}
@@ -303,6 +317,19 @@ export function Navbar({
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   <span>Admin Control Dashboard</span>
+                </button>
+              )}
+              {onOpenCertificates && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenCertificates();
+                    setDrawerOpen(false);
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 px-3 text-left text-xs font-bold text-amber-200 sm:col-span-2 md:col-span-3"
+                >
+                  <GraduationCap className="h-4 w-4 shrink-0" />
+                  <span>Rank &amp; Grand Certificates</span>
                 </button>
               )}
             </nav>

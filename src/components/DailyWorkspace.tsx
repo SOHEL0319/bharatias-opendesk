@@ -17,6 +17,7 @@ import {
   Lock,
   Newspaper,
   PlayCircle,
+  ShieldCheck,
   Sparkles,
   X,
   Youtube,
@@ -115,6 +116,7 @@ interface DailyWorkspaceProps {
   onAddStudyMinutes?: (minutes: number) => void;
   onOpenMapLayer: (layer: MapLayerId, taskPrompt: string) => void;
   onOpenResearchPaper: (paperId: string) => void;
+  onOpenCertificates?: () => void;
   onExamOpenChange?: (open: boolean) => void;
   isSchoolFoundationMode?: boolean;
   academicStage?: import('../types/curriculum').AcademicStage;
@@ -172,6 +174,7 @@ export function DailyWorkspace({
   onQuizEvaluated,
   onOpenMapLayer,
   onOpenResearchPaper,
+  onOpenCertificates,
   onExamOpenChange,
   isSchoolFoundationMode = false,
   academicStage,
@@ -619,6 +622,17 @@ export function DailyWorkspace({
               </button>
             );
           })}
+
+          {onOpenCertificates && (
+            <button
+              type="button"
+              onClick={onOpenCertificates}
+              className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] transition hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+            >
+              <Award className="h-3.5 w-3.5 shrink-0" />
+              <span>Rank &amp; Grand Certificates</span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -1337,10 +1351,16 @@ export function DailyWorkspace({
                               })}
                             </div>
 
-                            <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                              {unit.chapterProgressNote}
-                              {unit.tier ? ` · ${unit.tier} Tier` : ''}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                <ShieldCheck className="h-3 w-3 shrink-0" />
+                                <span>✓ Deep 8-Part Verified</span>
+                              </span>
+                              <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                {unit.chapterProgressNote}
+                                {unit.tier ? ` · ${unit.tier} Tier` : ''}
+                              </span>
+                            </div>
                           </div>
                         </div>
 

@@ -59,6 +59,7 @@ interface StudentProfileModalProps {
   cadre: StudentCadreProfile;
   onSave: (cadre: StudentCadreProfile) => Promise<void> | void;
   onOpenMarksCard: () => void;
+  onOpenCertificates?: () => void;
   onExportBackup: () => string;
   onClose: () => void;
 }
@@ -101,6 +102,7 @@ export function StudentProfileModal({
   cadre,
   onSave,
   onOpenMarksCard,
+  onOpenCertificates,
   onExportBackup,
   onClose,
 }: StudentProfileModalProps) {
@@ -799,6 +801,21 @@ export function StudentProfileModal({
               <FileSpreadsheet className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               <span>Open Official Marks Card</span>
             </button>
+
+            {onOpenCertificates && (
+              <button
+                type="button"
+                onClick={onOpenCertificates}
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
+                  darkMode
+                    ? 'border-amber-700/70 bg-amber-950/30 text-amber-300 hover:border-amber-500'
+                    : 'border-amber-300 bg-amber-50 text-[#B45309] hover:border-[#B45309]'
+                }`}
+              >
+                <Award className="h-3.5 w-3.5 shrink-0" />
+                <span>Rank &amp; Grand Certificates</span>
+              </button>
+            )}
 
             <button
               type="button"

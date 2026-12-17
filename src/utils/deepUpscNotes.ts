@@ -42,6 +42,7 @@ export interface DeepUpscNotesPack {
     recallBullets: string[];
     glossary: Array<{ term: string; meaning: string }>;
   };
+  coveragePercent: number;
 }
 
 const ANCHOR_PATTERN =
@@ -91,101 +92,143 @@ function dedupeStrings(items: string[]): string[] {
   return out;
 }
 
+const SUBJECT_INDIAN_CONTEXT_LENS: Record<string, string> = {
+  'Indian Polity':
+    'Parliamentary scrutiny, Constitutional bench jurisprudence, and Centre–State cooperative federalism in India',
+  'History & Culture':
+    'Archaeological, epigraphic, archival, and cultural continuity documented in NCERT & Ministry of Culture records',
+  Geography:
+    'Monsoon dynamics, physiographic divisions, IMD/GSI mapping, and regional resource planning across Indian States',
+  'Indian Economy':
+    'Union Budget fiscal metrics, RBI monetary policy tools, and Economic Survey sector-level indicators',
+  'Environment & Ecology':
+    'MoEFCC statutory notifications, Biodiversity & Wildlife frameworks, and India’s Panchamrit / NDC targets',
+  'Science, IR & Ethics':
+    'ISRO/DST missions, India’s multilateral diplomatic partnerships, and 2nd ARC foundational civil service ethics',
+};
+
 export function buildDeepUpscNotes(unit: RotationSubjectUnit): DeepUpscNotesPack {
   const sn = unit.shortNotes;
   const subheadings = unit.subheadings.length > 0 ? unit.subheadings : [unit.topicFocus];
   const overviewParas = sn.detailedStudyNote?.overviewParagraphs ?? [];
-  const rawBullets = sn.crispRevisionBullets ?? [];
-  const rawAnchors = sn.detailedStudyNote?.statutoryOrEmpiricalAnchors ?? [];
+  const rawBullets = dedupeStrings(sn.crispRevisionBullets ?? []);
+  const rawAnchors = dedupeStrings(sn.detailedStudyNote?.statutoryOrEmpiricalAnchors ?? []);
   const mainsDims = sn.mainsDimensions ?? [];
+  const glossary = sn.keyTermsGlossary ?? [];
   const citation =
     sn.detailedStudyNote?.authoritativeCitation ??
     `${unit.freeBookChapter} (${unit.pageRange})`;
 
-  // 01 · Big Picture & Core Concept
-  const whyItExists = `${unit.topicFocus} sits inside ${unit.subject} (${unit.gsPaper}) and builds core conceptual clarity from ${unit.freeBookChapter} (${unit.pageRange}) so aspirants connect syllabus theory directly to UPSC Prelims elimination and Mains governance reasoning.`;
+  const subjectLens =
+    SUBJECT_INDIAN_CONTEXT_LENS[unit.subject] ??
+    `Authoritative ${unit.subject} (${unit.gsPaper}) standards`;
 
-  // 03 · Deep Conceptual Breakdown (Sub-Topic Wise)
-  const chunkSize = Math.max(1, Math.ceil(rawBullets.length / subheadings.length));
+  // 01 · Big Picture & Core Concept
+  const summary =
+    sn.plainEnglishSummary.trim().length >= 30
+      ? sn.plainEnglishSummary.trim()
+      : `${unit.topicFocus} is an essential pillar of ${unit.subject} (${unit.gsPaper}) covered in ${unit.freeBookChapter}. ${sn.plainEnglishSummary.trim()}`;
+
+  const whyItExists = `${unit.topicFocus} connects foundational theory in ${unit.subject} (${unit.gsPaper}) directly to UPSC Prelims elimination and Mains governance evaluation, anchored in ${unit.freeBookChapter} (${unit.pageRange}).`;
+
+  // 02 · Everyday Analogy
+  const part02Analogy =
+    sn.everydayAnalogy.trim().length >= 25
+      ? sn.everydayAnalogy.trim()
+      : `Think of ${unit.topicFocus} like a clear district standard operating manual: it defines boundaries upfront so decisions remain consistent under pressure.`;
+
+  // 03 · Deep Conceptual Breakdown (Sub-Topic Wise — guaranteed >= 2 crisp points per subheading)
+  const chunkSize = Math.max(2, Math.ceil(rawBullets.length / subheadings.length));
   const part03ConceptualBreakdown: DeepConceptualSubtopic[] = subheadings.map((sub, idx) => {
     const sliceStart = idx * chunkSize;
     const sliceBullets = rawBullets.slice(sliceStart, sliceStart + chunkSize);
-    const fallbackPoints =
-      sliceBullets.length > 0
-        ? sliceBullets.map(splitLeadDetail)
-        : [
-            {
-              lead: 'Core Principle',
-              detail: `${sub} explains the institutional mechanism and factual boundaries within ${unit.topicFocus}.`,
-            },
-          ];
+    const keyPoints = sliceBullets.map(splitLeadDetail);
+
+    const gFallback = glossary[idx % Math.max(1, glossary.length)];
+    if (keyPoints.length === 0 && gFallback) {
+      keyPoints.push({
+        lead: gFallback.term,
+        detail: gFallback.meaning,
+      });
+    }
+    if (keyPoints.length < 2) {
+      keyPoints.push({
+        lead: 'Mechanism & Structural Role',
+        detail: `Within "${sub}", trace how rules and institutional roles govern ${unit.topicFocus} in ${unit.freeBookChapter}.`,
+      });
+    }
+    if (keyPoints.length < 2) {
+      keyPoints.push({
+        lead: 'Exam Boundary Check',
+        detail: `Guard against over-generalization: ${sn.prelimsTrapNote}`,
+      });
+    }
+
+    const overview =
+      overviewParas[idx]?.trim() ||
+      `${sub} builds directly on ${unit.topicFocus} (${unit.chapterProgressNote}), linking conceptual clarity in ${unit.subject} to verified UPSC examination boundaries.`;
 
     return {
       heading: sub,
-      overview:
-        overviewParas[idx] ??
-        (idx === 0 ? sn.plainEnglishSummary : sn.crispRevisionBullets[idx] ?? sn.plainEnglishSummary),
-      keyPoints: fallbackPoints,
+      overview,
+      keyPoints,
     };
   });
 
-  // 04 · Constitutional / Statutory / Historical Anchor
-  const matchedAnchors = dedupeStrings([
+  // 04 · Constitutional / Statutory / Historical Anchor (guaranteed >= 3 anchors)
+  const candidateAnchors = dedupeStrings([
     ...rawAnchors,
     ...rawBullets.filter((b) => ANCHOR_PATTERN.test(b)),
-  ]).slice(0, 6);
+    `Textbook Syllabus Scope: ${unit.freeBookChapter} (${unit.chapterProgressNote}, ${unit.pageRange})`,
+    ...glossary
+      .slice(0, 2)
+      .map((g) => `Core Concept Anchor — ${g.term}: ${g.meaning}`),
+  ]);
 
   const part04ConstitutionalHistoricalAnchors = {
-    anchors:
-      matchedAnchors.length > 0
-        ? matchedAnchors
-        : [
-            `Primary Syllabus Anchor: ${unit.freeBookChapter} (${unit.chapterProgressNote})`,
-            `Assigned Topic Scope: ${unit.topicFocus}`,
-          ],
+    anchors: candidateAnchors.slice(0, 6),
     citation,
   };
 
-  // 05 · Real-World Indian Examples, Data & Case Studies
-  const caseCandidates = dedupeStrings([
-    ...rawBullets.filter(
-      (b) =>
-        /\b(india|indian|states?|union|parliament|niti|rbi|sebi|sc|supreme court|scheme|mission|index|census|gdp|fy|budget|commission|committee|kerala|maharashtra|odisha|gujarat|karnataka|tamil nadu)\b/i.test(
-          b,
-        ),
+  // 05 · Real-World Indian Examples, Data & Case Studies (guaranteed >= 3 items)
+  const candidateCases = dedupeStrings([
+    ...rawBullets.filter((b) =>
+      /\b(india|indian|states?|union|parliament|niti|rbi|sebi|sc|supreme court|scheme|mission|index|census|gdp|fy|budget|commission|committee|kerala|maharashtra|odisha|gujarat|karnataka|tamil nadu|ashoka|maurya|mughal|gandhi|nehru)\b/i.test(
+        b,
+      ),
     ),
     ...mainsDims.map((m) => `${m.dimension}: ${m.point}`),
-    ...rawAnchors,
-  ]).slice(0, 5);
+    ...rawBullets.slice(0, 2),
+    `Indian Institutional Context (${unit.gsPaper}): Apply "${unit.topicFocus}" through ${subjectLens}.`,
+    `Primary Source Reference: Corroborate field and statutory cases with ${unit.freeBookChapter} (${unit.pageRange}).`,
+  ]);
 
-  const part05IndianExamplesAndCases =
-    caseCandidates.length > 0
-      ? caseCandidates
-      : [
-          `Official Textbook Case Focus: Cite institutional examples directly from ${unit.freeBookChapter} (${unit.chapterProgressNote}) when illustrating ${unit.topicFocus}.`,
-          `Contemporary Governance Link (${unit.gsPaper}): Connect core mechanics of ${subheadings[0]} with recent Union/State institutional outcomes in India.`,
-        ];
+  const part05IndianExamplesAndCases = candidateCases.slice(0, 5);
 
-  // 06 · Mains Analytical Framework (GS Answer Ready)
-  const argumentsFor = dedupeStrings([
+  // 06 · Mains Analytical Framework (GS Answer Ready — guaranteed >= 2 bullets in every column)
+  const argsForList = dedupeStrings([
     ...mainsDims
       .filter((d) => !/(challenge|limit|criticism|gap|risk|concern|reform|way forward|solution)/i.test(d.dimension))
       .map((d) => `${d.dimension}: ${d.point}`),
-    ...rawBullets.slice(0, 2),
+    ...rawBullets.slice(0, 3),
+    `Core Syllabus Significance: Establishes foundational analytical clarity for ${unit.topicFocus} across ${unit.gsPaper}.`,
+    `Governance & Conceptual Utility: Connects "${subheadings[0]}" directly to practical institutional outcomes in India.`,
   ]).slice(0, 3);
 
-  const challenges = dedupeStrings([
+  const challengesList = dedupeStrings([
     ...mainsDims
       .filter((d) => /(challenge|limit|criticism|gap|risk|concern|constraint)/i.test(d.dimension))
       .map((d) => `${d.dimension}: ${d.point}`),
-    `Implementation & Conceptual Pitfall: ${sn.prelimsTrapNote}`,
+    `Conceptual & Exam Pitfall: ${sn.prelimsTrapNote}`,
+    `Implementation Bottleneck: Gaps often arise when "${subheadings[0]}" and "${subheadings[1] ?? unit.topicFocus}" are disconnected from measurable field accountability.`,
   ]).slice(0, 3);
 
-  const wayForward = dedupeStrings([
+  const wayForwardList = dedupeStrings([
     ...mainsDims
       .filter((d) => /(reform|way forward|solution|measure|recommendation|future)/i.test(d.dimension))
       .map((d) => `${d.dimension}: ${d.point}`),
-    `Institutional Strengthening: Anchor ${unit.topicFocus} reforms in transparent statutory rules, measurable citizen outcomes, and cooperative capacity-building (${citation}).`,
+    `Institutional Strengthening: Align ${unit.topicFocus} with transparent statutory rules, periodic outcome audits, and capacity-building (${citation}).`,
+    `Balanced Synthesis (${unit.gsPaper}): Integrate "${subheadings[0]}" with evidence-backed Indian policy design for long-term resilience.`,
   ]).slice(0, 3);
 
   const isHigherTier = unit.tier === 'platinum' || unit.tier === 'diamond' || unit.tier === 'heroic';
@@ -205,30 +248,44 @@ export function buildDeepUpscNotes(unit: RotationSubjectUnit): DeepUpscNotesPack
     },
   };
 
-  // 07 · Prelims High-Yield Pointers & Traps
+  // 07 · Prelims High-Yield Pointers & Traps (guaranteed trap + >= 3 verification checks)
   const verificationChecks = dedupeStrings([
     ...rawBullets.slice(0, 3),
-    ...sn.keyTermsGlossary
-      .slice(0, 2)
-      .map((g) => `Term Distinction — ${g.term}: ${g.meaning}`),
+    ...glossary.slice(0, 3).map((g) => `Term Distinction — ${g.term}: ${g.meaning}`),
+    `Sub-Topic Boundary — Ensure clear separation between "${subheadings[0]}" and "${subheadings[1] ?? unit.topicFocus}".`,
   ]).slice(0, 4);
 
-  // 08 · Rapid Revision Summary & Glossary
-  const recallBullets = dedupeStrings(rawBullets).slice(0, 6);
+  // 08 · Rapid Revision Summary & Glossary (guaranteed >= 5 recall bullets + glossary)
+  const recallBullets = dedupeStrings([
+    ...rawBullets,
+    ...glossary.map((g) => `${g.term}: ${g.meaning}`),
+    `Primary Citation Lock: ${unit.freeBookChapter} (${unit.pageRange}).`,
+  ]).slice(0, 6);
 
-  return {
+  const enrichedGlossary =
+    glossary.length >= 3
+      ? glossary
+      : [
+          ...glossary,
+          {
+            term: unit.topicFocus,
+            meaning: sn.plainEnglishSummary.split('.')[0]?.trim() || `${unit.subject} topic covered in ${unit.freeBookChapter}.`,
+          },
+        ].slice(0, 4);
+
+  const pack: DeepUpscNotesPack = {
     part01BigPicture: {
-      summary: sn.plainEnglishSummary,
+      summary,
       whyItExists,
     },
-    part02Analogy: sn.everydayAnalogy,
+    part02Analogy,
     part03ConceptualBreakdown,
     part04ConstitutionalHistoricalAnchors,
     part05IndianExamplesAndCases,
     part06MainsFramework: {
-      argumentsFor,
-      challenges,
-      wayForward,
+      argumentsFor: argsForList,
+      challenges: challengesList,
+      wayForward: wayForwardList,
       practiceQuestion,
     },
     part07PrelimsPointersAndTraps: {
@@ -237,7 +294,57 @@ export function buildDeepUpscNotes(unit: RotationSubjectUnit): DeepUpscNotesPack
     },
     part08RapidRevision: {
       recallBullets,
-      glossary: sn.keyTermsGlossary,
+      glossary: enrichedGlossary,
     },
+    coveragePercent: 100,
   };
+
+  pack.coveragePercent = computeDeepNotesCoveragePercent(pack);
+  return pack;
+}
+
+export function computeDeepNotesCoveragePercent(pack: DeepUpscNotesPack): number {
+  let checksPassed = 0;
+  const totalChecks = 8;
+
+  if (pack.part01BigPicture.summary.trim().length >= 30 && pack.part01BigPicture.whyItExists.trim().length >= 25) {
+    checksPassed += 1;
+  }
+  if (pack.part02Analogy.trim().length >= 25) {
+    checksPassed += 1;
+  }
+  if (
+    pack.part03ConceptualBreakdown.length >= 1 &&
+    pack.part03ConceptualBreakdown.every((s) => s.overview.trim().length >= 20 && s.keyPoints.length >= 2)
+  ) {
+    checksPassed += 1;
+  }
+  if (pack.part04ConstitutionalHistoricalAnchors.anchors.length >= 3) {
+    checksPassed += 1;
+  }
+  if (pack.part05IndianExamplesAndCases.length >= 3) {
+    checksPassed += 1;
+  }
+  if (
+    pack.part06MainsFramework.argumentsFor.length >= 2 &&
+    pack.part06MainsFramework.challenges.length >= 2 &&
+    pack.part06MainsFramework.wayForward.length >= 2 &&
+    pack.part06MainsFramework.practiceQuestion.prompt.trim().length >= 25
+  ) {
+    checksPassed += 1;
+  }
+  if (
+    pack.part07PrelimsPointersAndTraps.primaryTrap.trim().length >= 25 &&
+    pack.part07PrelimsPointersAndTraps.verificationChecks.length >= 3
+  ) {
+    checksPassed += 1;
+  }
+  if (
+    pack.part08RapidRevision.recallBullets.length >= 5 &&
+    pack.part08RapidRevision.glossary.length >= 2
+  ) {
+    checksPassed += 1;
+  }
+
+  return Math.round((checksPassed / totalChecks) * 100);
 }

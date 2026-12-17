@@ -26,9 +26,11 @@ import {
   CertificateTierId,
   computeRankCertificates,
   downloadCertificatePng,
+  FOUNDER_SIGNATURE_PATH,
   RankCertificateRecord,
   triggerCertificateHtmlDownload,
 } from '../utils/certificateGenerator';
+import { sanitizeAssetUrl } from '../utils/security';
 
 export interface CertificateModalProps {
   open: boolean;
@@ -159,6 +161,7 @@ export function CertificateModal({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [sigImgError, setSigImgError] = useState(false);
 
   const certificates = useMemo(
     () =>
@@ -752,16 +755,41 @@ export function CertificateModal({
                     <OfficialMrsSealSvg primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
                   </div>
 
-                  <div className="text-center sm:text-right">
-                    <p
-                      style={{
-                        color: pTheme.lightHex,
-                        borderBottomColor: `${pTheme.primaryHex}88`,
-                      }}
-                      className="font-editorial inline-block border-b pb-1 text-lg font-bold italic sm:text-xl"
+                  <div className="flex flex-col items-center sm:items-end">
+                    <svg
+                      width="0"
+                      height="0"
+                      style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}
+                      aria-hidden="true"
                     >
-                      NS Sohel Mahiniyaz
-                    </p>
+                      <defs>
+                        <filter id={`mrs-sig-tint-${activePreviewCert.id}`}>
+                          <feFlood floodColor={pTheme.lightHex} result="flood" />
+                          <feComposite in="flood" in2="SourceAlpha" operator="in" />
+                        </filter>
+                      </defs>
+                    </svg>
+                    <div
+                      style={{ borderBottomColor: `${pTheme.primaryHex}88` }}
+                      className="inline-flex min-w-[160px] items-end justify-center border-b pb-1 sm:justify-end"
+                    >
+                      {!sigImgError && sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ? (
+                        <img
+                          src={sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? undefined}
+                          alt="NS Sohel Mahiniyaz signature"
+                          onError={() => setSigImgError(true)}
+                          style={{ filter: `url(#mrs-sig-tint-${activePreviewCert.id})` }}
+                          className="h-11 w-auto max-w-[200px] object-contain sm:h-13"
+                        />
+                      ) : (
+                        <span
+                          style={{ color: pTheme.lightHex }}
+                          className="font-editorial text-lg font-bold italic sm:text-xl"
+                        >
+                          NS Sohel Mahiniyaz
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-1 text-[10px] font-medium text-slate-300">
                       Founder · M.R.S. Minds Reimagining Society
                     </p>

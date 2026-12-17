@@ -7,6 +7,10 @@ import { MASTER_RANK_META, RANK_TIERS, RankTierId } from '../data/rankSystem';
 import { AppUserState } from '../types/curriculum';
 import { triggerHtmlDownload } from './downloadNotes';
 
+import { sanitizeAssetUrl } from './security';
+
+export const FOUNDER_SIGNATURE_PATH = '/assets/founder-signature.png';
+
 export type CertificateTierId = RankTierId | 'grand';
 
 export interface CertificateVisualTheme {
@@ -311,7 +315,10 @@ function buildSealSvgMarkup(primaryHex: string, lightHex: string): string {
   </svg>`;
 }
 
-export function buildCertificateHtml(cert: RankCertificateRecord): {
+export function buildCertificateHtml(
+  cert: RankCertificateRecord,
+  embeddedSignatureDataUrl?: string,
+): {
   filename: string;
   html: string;
 } {
@@ -326,6 +333,22 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
         <circle cx="200" cy="200" r="94" fill="none" stroke="${lightHex}" stroke-width="1"/>
        </svg>`
     : '';
+
+  const safeAssetSig = sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? FOUNDER_SIGNATURE_PATH;
+  const sigMarkup = embeddedSignatureDataUrl
+    ? `<div class="sig-rule"><img src="${embeddedSignatureDataUrl}" alt="NS Sohel Mahiniyaz signature" class="sig-img" /></div>`
+    : `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
+         <defs>
+           <filter id="htmlSigTint">
+             <feFlood flood-color="${lightHex}" result="flood" />
+             <feComposite in="flood" in2="SourceAlpha" operator="in" />
+           </filter>
+         </defs>
+       </svg>
+       <div class="sig-rule">
+         <img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" class="sig-img" style="filter:url(#htmlSigTint);" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" />
+         <span class="sig-name" style="display:none;border-bottom:none;padding-bottom:0;">NS Sohel Mahiniyaz</span>
+       </div>`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -475,6 +498,26 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
       color: #f8fafc;
       margin-top: 3px;
     }
+    .sig-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .sig-rule {
+      border-bottom: 1px solid ${primaryHex}88;
+      padding-bottom: 4px;
+      min-width: 180px;
+      display: inline-flex;
+      justify-content: flex-end;
+      align-items: flex-end;
+    }
+    .sig-img {
+      height: 52px;
+      width: auto;
+      max-width: 220px;
+      object-fit: contain;
+      display: block;
+    }
     .sig-name {
       font-size: 24px;
       font-style: italic;
@@ -546,8 +589,10 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
         <div>${buildSealSvgMarkup(primaryHex, lightHex)}</div>
 
         <div class="cred-right">
-          <div class="sig-name">NS Sohel Mahiniyaz</div>
-          <div class="sig-title">Founder · M.R.S. Minds Reimagining Society</div>
+          <div class="sig-wrap">
+            ${sigMarkup}
+            <div class="sig-title">Founder · M.R.S. Minds Reimagining Society</div>
+          </div>
         </div>
       </div>
 
@@ -564,8 +609,46 @@ export function buildCertificateHtml(cert: RankCertificateRecord): {
   return { filename, html };
 }
 
-export function triggerCertificateHtmlDownload(cert: RankCertificateRecord): void {
-  const { filename, html } = buildCertificateHtml(cert);
+async function loadTintedSignatureCanvas(accentHex: string): Promise<HTMLCanvasElement | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  const safePath = sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH);
+  if (!safePath) return null;
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Signature image not found'));
+      el.src = safePath;
+    });
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) return null;
+
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+
+    octx.drawImage(img, 0, 0, w, h);
+    octx.globalCompositeOperation = 'source-in';
+    octx.fillStyle = accentHex;
+    octx.fillRect(0, 0, w, h);
+    octx.globalCompositeOperation = 'source-over';
+    return off;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerCertificateHtmlDownload(
+  cert: RankCertificateRecord,
+): Promise<void> {
+  const sigCanvas = await loadTintedSignatureCanvas(cert.theme.lightHex);
+  const embeddedSignatureDataUrl = sigCanvas ? sigCanvas.toDataURL('image/png') : undefined;
+  const { filename, html } = buildCertificateHtml(cert, embeddedSignatureDataUrl);
   triggerHtmlDownload(filename, html);
 }
 
@@ -856,12 +939,25 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
   // Center Column: Embossed Vector M.R.S. Official Seal
   drawVectorMrsSeal(ctx, 900, 895, primaryHex, lightHex);
 
-  // Right Column: Stylized Founder Signature Block
-  ctx.textAlign = 'right';
-  ctx.fillStyle = lightHex;
-  ctx.font = 'italic bold 38px Georgia, "Times New Roman", serif';
-  ctx.fillText('NS Sohel Mahiniyaz', 1650, 876);
+  // Right Column: Tinted Real Founder Signature Image (or stylized fallback if asset not yet uploaded)
+  const sigCanvas = await loadTintedSignatureCanvas(lightHex);
+  if (sigCanvas) {
+    const maxW = 360;
+    const maxH = 92;
+    const scale = Math.min(maxW / sigCanvas.width, maxH / sigCanvas.height);
+    const drawW = Math.round(sigCanvas.width * scale);
+    const drawH = Math.round(sigCanvas.height * scale);
+    const drawX = Math.round(1440 - drawW / 2);
+    const drawY = Math.round(894 - drawH - 10);
+    ctx.drawImage(sigCanvas, drawX, drawY, drawW, drawH);
+  } else {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = lightHex;
+    ctx.font = 'italic bold 38px Georgia, "Times New Roman", serif';
+    ctx.fillText('NS Sohel Mahiniyaz', 1650, 876);
+  }
 
+  ctx.textAlign = 'right';
   ctx.strokeStyle = `${primaryHex}AA`;
   ctx.lineWidth = 1.8;
   ctx.beginPath();

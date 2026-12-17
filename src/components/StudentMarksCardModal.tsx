@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Award, CheckCircle2, Printer, X } from 'lucide-react';
-import { getDayCurriculum } from '../data/curriculum730';
+import { Award, CheckCircle2, Download, FileText, X } from 'lucide-react';
+import {
+  BRAND_PHILOSOPHY,
+  BRAND_TAGLINE,
+  COMPANY_NAME,
+} from '../config/brandConfig';
 import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
 import { AppUserState, StudentCadreProfile } from '../types/curriculum';
 import {
@@ -9,6 +13,14 @@ import {
   getAspirantInitials,
   resolveAspirantDisplayName,
 } from '../utils/cadreProfile';
+import { FOUNDER_SIGNATURE_PATH } from '../utils/certificateGenerator';
+import {
+  buildBarcodeBars,
+  buildMarksCardTranscriptData,
+  downloadMarksCardPng,
+  StoredMainsSubmission,
+  triggerMarksCardHtmlDownload,
+} from '../utils/marksCardGenerator';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 
 interface StudentMarksCardModalProps {
@@ -21,14 +33,6 @@ interface StudentMarksCardModalProps {
   onClose: () => void;
 }
 
-interface StoredMainsSubmission {
-  dayNumber: number;
-  evaluation?: {
-    marksAwarded?: number;
-    maxMarks?: number;
-  };
-}
-
 function readLocalValue<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -38,24 +42,79 @@ function readLocalValue<T>(key: string, fallback: T): T {
   }
 }
 
-function formatAverageMainsScore(submissions: StoredMainsSubmission[]): string {
-  const scored = submissions.filter(
-    (submission) =>
-      typeof submission.evaluation?.marksAwarded === 'number' &&
-      typeof submission.evaluation.maxMarks === 'number' &&
-      submission.evaluation.maxMarks > 0,
+function EmbossedIvorySealSvg() {
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      className="mx-auto h-20 w-20 sm:h-24 sm:w-24"
+      aria-label="Embossed M.R.S. Official Seal"
+    >
+      <defs>
+        <radialGradient id="ivorySealGrad" cx="50%" cy="35%" r="65%">
+          <stop offset="0%" stopColor="#F5E6B3" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#C5A059" stopOpacity="0.16" />
+        </radialGradient>
+      </defs>
+      <circle
+        cx="60"
+        cy="60"
+        r="54"
+        fill="url(#ivorySealGrad)"
+        stroke="#C5A059"
+        strokeWidth="2.4"
+      />
+      <circle
+        cx="60"
+        cy="60"
+        r="46"
+        fill="none"
+        stroke="#9A7633"
+        strokeWidth="1"
+        strokeDasharray="3 3"
+      />
+      <circle cx="60" cy="60" r="35" fill="#0F172A" stroke="#C5A059" strokeWidth="1.4" />
+      <polygon
+        points="60,21 62.6,27.5 69.5,27.8 64.1,32.1 65.9,38.8 60,34.9 54.1,38.8 55.9,32.1 50.5,27.8 57.4,27.5"
+        fill="#9A7633"
+      />
+      <text
+        x="60"
+        y="57"
+        textAnchor="middle"
+        fill="#F5E6B3"
+        fontFamily="ui-monospace, Menlo, monospace"
+        fontSize="11"
+        fontWeight="800"
+        letterSpacing="1.4"
+      >
+        M.R.S.
+      </text>
+      <text
+        x="60"
+        y="70"
+        textAnchor="middle"
+        fill="#C5A059"
+        fontFamily="ui-monospace, Menlo, monospace"
+        fontSize="7"
+        fontWeight="800"
+        letterSpacing="1.1"
+      >
+        VERIFIED
+      </text>
+      <text
+        x="60"
+        y="88"
+        textAnchor="middle"
+        fill="#78350F"
+        fontFamily="system-ui, sans-serif"
+        fontSize="6.5"
+        fontWeight="800"
+        letterSpacing="1"
+      >
+        OPENDESK
+      </text>
+    </svg>
   );
-  if (scored.length === 0) return '—';
-  const averageOutOfTen =
-    scored.reduce(
-      (total, submission) =>
-        total +
-        ((submission.evaluation?.marksAwarded ?? 0) /
-          (submission.evaluation?.maxMarks ?? 10)) *
-          10,
-      0,
-    ) / scored.length;
-  return `${averageOutOfTen.toFixed(1)}/10`;
 }
 
 export function StudentMarksCardModal({
@@ -68,11 +127,16 @@ export function StudentMarksCardModal({
   onClose,
 }: StudentMarksCardModalProps) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [sigImgError, setSigImgError] = useState(false);
+  const [downloadingPng, setDownloadingPng] = useState(false);
+  const [downloadingHtml, setDownloadingHtml] = useState(false);
+
   const resolvedAspirantName = resolveAspirantDisplayName(aspirantName, email);
   const avatarInitials = getAspirantInitials(aspirantName, email);
   const safeAvatarUrl = sanitizeAssetUrl(photoURL) || sanitizeHttpsUrl(photoURL) || '';
   const showAvatarImage = Boolean(safeAvatarUrl) && failedAvatarUrl !== safeAvatarUrl;
   const storageRollId = rollId || 'local';
+
   const mainsSubmissions = readLocalValue<StoredMainsSubmission[]>(
     `bharatias_mains_submissions_v1_${storageRollId}`,
     [],
@@ -81,45 +145,76 @@ export function StudentMarksCardModal({
     `bharatias_read_units_v1_${storageRollId}`,
     {},
   );
-  const completedCount = Object.values(userState.dayProgress).filter((record) => record.completed).length;
-  const attemptedLevels = Object.values(userState.dayProgress).filter((record) => record.attempts > 0);
-  const overallAccuracy =
-    attemptedLevels.length > 0
-      ? attemptedLevels.reduce((total, record) => total + record.bestScorePercent, 0) /
-        attemptedLevels.length
-      : null;
-  const currentLevelProgress = userState.dayProgress[userState.currentDay];
-  const currentGateCleared = Boolean(
-    currentLevelProgress?.completed || currentLevelProgress?.bestScorePercent >= 65,
-  );
+
   const currentRank = userState.activeMasterLevel
     ? MASTER_RANK_META
     : getRankForLevel(userState.unlockedUpToDay);
+  const rankDisplay =
+    currentRank.id === 'master' ? 'Master Rank' : currentRank.name;
+
   const generatedDate = new Intl.DateTimeFormat('en-IN', {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
   }).format(new Date());
-  const mainsCount = mainsSubmissions.filter(
-    (submission) => typeof submission.evaluation?.marksAwarded === 'number',
-  ).length;
-  const levels = Object.entries(userState.dayProgress)
-    .map(([level, progress]) => ({ level: Number(level), progress }))
-    .filter(({ progress }) => progress.attempts > 0 || progress.completed)
-    .sort((first, second) => first.level - second.level);
 
-  const mainsByLevel = new Map<number, StoredMainsSubmission[]>();
-  for (const submission of mainsSubmissions) {
-    const records = mainsByLevel.get(submission.dayNumber) ?? [];
-    records.push(submission);
-    mainsByLevel.set(submission.dayNumber, records);
-  }
+  const transcript = useMemo(
+    () =>
+      buildMarksCardTranscriptData({
+        userState,
+        readUnits,
+        mainsSubmissions,
+        aspirantName: resolvedAspirantName,
+        rollId: rollId || 'LOCAL',
+        rankLabel: rankDisplay,
+        academicCadre: cadre ? ACADEMIC_STAGE_LABELS[cadre.academicStage] : 'General Studies Cadre',
+        targetUpscYear: cadre?.targetAttemptYear || '2027',
+        institutionName: cadre?.institutionName || 'Not Specified',
+        homeState: cadre?.homeState || 'India',
+        generatedDate,
+      }),
+    [
+      userState,
+      readUnits,
+      mainsSubmissions,
+      resolvedAspirantName,
+      rollId,
+      rankDisplay,
+      cadre,
+      generatedDate,
+    ],
+  );
 
-  const readUnitCount = Object.values(readUnits).filter(Boolean).length;
+  const barcodeBars = useMemo(
+    () => buildBarcodeBars(transcript.verificationId),
+    [transcript.verificationId],
+  );
+  const barcodeWidth =
+    barcodeBars.length > 0
+      ? barcodeBars[barcodeBars.length - 1].x + barcodeBars[barcodeBars.length - 1].w + 4
+      : 160;
+
+  const handleDownloadPng = async () => {
+    setDownloadingPng(true);
+    try {
+      await downloadMarksCardPng(transcript);
+    } finally {
+      setDownloadingPng(false);
+    }
+  };
+
+  const handleDownloadHtml = async () => {
+    setDownloadingHtml(true);
+    try {
+      await triggerMarksCardHtmlDownload(transcript);
+    } finally {
+      setDownloadingHtml(false);
+    }
+  };
 
   return createPortal(
     <div
-      className="marks-card-backdrop fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-[#0F172A]/75 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-[#0F172A]/80 p-2 sm:p-5"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -128,257 +223,367 @@ export function StudentMarksCardModal({
       <section
         aria-labelledby="marks-card-title"
         aria-modal="true"
-        className="marks-card-modal-panel my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-[980px] flex-col overflow-y-auto rounded-lg bg-[#FAF9F6] shadow-2xl"
+        className="my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl border border-[#C5A059]/60 bg-[#EDE7D6] shadow-2xl"
         role="dialog"
       >
-        <div className="marks-card-actions sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
-          <p className="text-sm font-bold text-[#0F172A]">Official Student Marks Card</p>
-          <div className="flex items-center gap-2">
+        {/* Top Action Bar (Direct Downloads Only — No window.print) */}
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[#C5A059]/40 bg-white px-3.5 py-2.5 sm:px-6">
+          <div className="min-w-0">
+            <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#9A7633]">
+              M.R.S. Official Academic Credential
+            </p>
+            <p className="truncate text-sm font-bold text-[#0F172A]">
+              Student Marks Card &amp; Transcript
+            </p>
+          </div>
+
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#0F172A] px-3.5 text-xs font-bold text-white hover:bg-slate-800"
+              disabled={downloadingPng}
+              onClick={() => {
+                void handleDownloadPng();
+              }}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 text-xs font-extrabold text-[#F5E6B3] transition hover:bg-slate-800 disabled:opacity-60 sm:flex-none"
             >
-              <Printer className="h-4 w-4" />
-              Print / Save Official PDF
+              <Download className="h-4 w-4 shrink-0" />
+              <span>{downloadingPng ? 'Rendering PNG…' : 'Download Marks Card (PNG)'}</span>
             </button>
+
+            <button
+              type="button"
+              disabled={downloadingHtml}
+              onClick={() => {
+                void handleDownloadHtml();
+              }}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C5A059] bg-[#FDFBF5] px-3.5 text-xs font-bold text-[#0F172A] transition hover:bg-[#F7F3E9] disabled:opacity-60 sm:flex-none"
+            >
+              <FileText className="h-4 w-4 shrink-0 text-[#9A7633]" />
+              <span>{downloadingHtml ? 'Preparing…' : 'Download Transcript (HTML)'}</span>
+            </button>
+
             <button
               type="button"
               onClick={onClose}
               aria-label="Close marks card"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="marks-card-print-root flex-1 p-4 sm:p-7">
-          <article className="mx-auto max-w-[820px] border border-[#B45309]/50 bg-white shadow-sm">
-            <header className="border-b-[5px] border-[#B45309] bg-[#0F172A] px-5 py-5 text-white sm:px-8 sm:py-7">
-              <div className="mb-4 flex flex-col items-center text-center">
-                <img
-                  src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
-                  alt="BharatIAS OpenDesk official seal"
-                  className="h-16 w-16 rounded-lg object-contain"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
-                <p className="font-mono-code mt-2 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                  BHARATIAS OPENDESK
-                </p>
-              </div>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono-code text-[10px] font-bold uppercase text-amber-300 sm:text-xs">
-                    BharatIAS OpenDesk — An Official Initiative by M.R.S. (MINDS REIMAGINING SOCIETY)
-                  </p>
-                  <h1 id="marks-card-title" className="font-editorial mt-3 text-2xl font-bold sm:text-3xl">
-                    Official Student Marks Card
-                  </h1>
-                  <p className="mt-1 text-xs text-slate-300">Curriculum Progress & Assessment Record</p>
-                </div>
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center border border-amber-400/70 bg-white/5 text-amber-300">
-                  <Award className="h-7 w-7" />
-                </div>
-              </div>
+        {/* Scrollable Parchment-Ivory Transcript Sheet */}
+        <div className="flex-1 overflow-y-auto p-2.5 sm:p-6">
+          <article className="mx-auto max-w-[880px] border-[3px] border-[#C5A059] bg-[#FDFBF5] p-2 text-[#0F172A] shadow-lg sm:p-3">
+            <div className="relative border border-[#C5A059] px-3.5 py-5 sm:px-8 sm:py-7">
+              {/* Subtle Corner Guilloché Accents */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2 top-2 h-4 w-4 border-l-2 border-t-2 border-[#C5A059]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r-2 border-t-2 border-[#C5A059]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-2 left-2 h-4 w-4 border-b-2 border-l-2 border-[#C5A059]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-2 right-2 h-4 w-4 border-b-2 border-r-2 border-[#C5A059]"
+              />
 
-              <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/15 pt-4 sm:grid-cols-4">
-                <div className="col-span-2 flex min-w-0 items-center gap-3">
-                  {showAvatarImage ? (
-                    <img
-                      src={safeAvatarUrl}
-                      alt={resolvedAspirantName}
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedAvatarUrl(safeAvatarUrl)}
-                      className="h-10 w-10 shrink-0 rounded-full border border-amber-400/80 object-cover"
-                    />
-                  ) : (
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-amber-400/80 bg-[#1E293B] font-mono-code text-xs font-extrabold text-amber-300">
-                      {avatarInitials}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-bold uppercase text-slate-400">Aspirant Name</p>
-                    <p className="mt-0.5 truncate text-sm font-bold">{resolvedAspirantName}</p>
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Roll ID</p>
-                  <p className="font-mono-code mt-0.5 truncate text-xs font-bold">{rollId || 'LOCAL'}</p>
-                </div>
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Generated Date</p>
-                  <p className="mt-0.5 text-xs font-semibold">{generatedDate}</p>
-                </div>
-                <div className="col-span-2 flex items-center gap-2 sm:col-span-4">
-                  <span className="text-[9px] font-bold uppercase text-slate-400">Current Rank Tier</span>
-                  <span className="inline-flex items-center gap-1 border border-amber-400/70 bg-amber-300/10 px-2 py-1 font-mono-code text-[10px] font-extrabold text-amber-300">
-                    <Award className="h-3 w-3" />
-                    {currentRank.id === 'master' ? 'Master' : currentRank.name.replace(' Tier', '')}
-                  </span>
-                  <span className="ml-auto text-[10px] text-slate-300">
-                    Study Streak: <strong className="text-white">{userState.studyStreakDays} days</strong>
-                  </span>
-                </div>
-
-                {cadre && (
-                  <>
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-bold uppercase text-slate-400">Academic Cadre</p>
-                      <p className="mt-0.5 truncate text-xs font-semibold text-white">
-                        {ACADEMIC_STAGE_LABELS[cadre.academicStage]}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-bold uppercase text-slate-400">Institution Name</p>
-                      <p className="mt-0.5 truncate text-xs font-semibold text-white">
-                        {cadre.institutionName || 'Not Specified'}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-bold uppercase text-slate-400">Home State</p>
-                      <p className="mt-0.5 truncate text-xs font-semibold text-white">
-                        {cadre.homeState || 'Not Specified'}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-bold uppercase text-slate-400">Target UPSC Year</p>
-                      <p className="font-mono-code mt-0.5 truncate text-xs font-bold text-amber-300">
-                        CSE {cadre.targetAttemptYear}
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-            </header>
-
-            <div className="space-y-6 p-4 sm:p-7">
-              <section aria-label="Executive summary">
-                <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                  <KpiTile label="Levels Cleared" value={`${completedCount} / 730`} detail="Official curriculum levels" />
-                  <KpiTile
-                    label="Overall Prelims CBT Accuracy"
-                    value={overallAccuracy === null ? '—' : `${overallAccuracy.toFixed(1)}%`}
-                    detail={`${attemptedLevels.length} levels attempted`}
-                  />
-                  <KpiTile
-                    label="Mains Answers Evaluated (Avg Score)"
-                    value={formatAverageMainsScore(mainsSubmissions)}
-                    detail={`${mainsCount} evaluated submissions; 10-mark equivalent`}
-                  />
-                  <KpiTile
-                    label="Current Gate Status (≥ 65% Standard)"
-                    value={currentGateCleared ? 'CLEARED' : 'PENDING'}
-                    detail={`Level ${userState.currentDay} · best ${currentLevelProgress?.bestScorePercent ?? 0}%`}
-                    status={currentGateCleared ? 'success' : 'pending'}
-                  />
-                </div>
-              </section>
-
-              <section>
-                <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-[#0F172A] pb-2">
-                  <div>
-                    <h2 className="font-editorial text-base font-bold text-[#0F172A] sm:text-lg">
-                      Level & Subject Marks Ledger
-                    </h2>
-                    <p className="mt-0.5 text-[10px] text-slate-500">
-                      Attempted or completed levels · {readUnitCount} reading units marked complete
-                    </p>
-                  </div>
-                  <p className="font-mono-code text-[9px] font-bold uppercase text-[#B45309]">
-                    {levels.length} ledger entr{levels.length === 1 ? 'y' : 'ies'}
-                  </p>
-                </div>
-
-                {levels.length > 0 ? (
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="marks-card-ledger w-full min-w-[760px] border-collapse text-left text-[10px]">
-                      <thead>
-                        <tr className="bg-[#0F172A] text-white">
-                          <th className="w-14 px-2 py-2">Level #</th>
-                          <th className="px-2 py-2">Topic & GS Paper</th>
-                          <th className="w-24 px-2 py-2">Best Prelims</th>
-                          <th className="w-16 px-2 py-2">Attempts</th>
-                          <th className="w-24 px-2 py-2">Mains Rubric</th>
-                          <th className="w-20 px-2 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {levels.map(({ level, progress }) => {
-                          const curriculum = getDayCurriculum(level);
-                          const submissions = mainsByLevel.get(level) ?? [];
-                          const scored = submissions.filter(
-                            (submission) => typeof submission.evaluation?.marksAwarded === 'number',
-                          );
-                          const mainsScore =
-                            scored.length > 0
-                              ? `${(
-                                  scored.reduce(
-                                    (total, submission) =>
-                                      total +
-                                      ((submission.evaluation?.marksAwarded ?? 0) /
-                                        (submission.evaluation?.maxMarks ?? 10)) *
-                                        10,
-                                    0,
-                                  ) / scored.length
-                                ).toFixed(1)}/10`
-                              : '—';
-                          return (
-                            <tr key={level} className="border-b border-slate-200 odd:bg-[#FAF9F6]">
-                              <td className="font-mono-code px-2 py-2 font-bold text-[#0F172A]">{level}</td>
-                              <td className="px-2 py-2">
-                                <span className="block font-semibold text-slate-800">{curriculum.topicTitle}</span>
-                                <span className="mt-0.5 block text-[9px] text-slate-500">
-                                  {curriculum.subject} · {curriculum.gsPaper}
-                                </span>
-                              </td>
-                              <td className="font-mono-code px-2 py-2 font-bold">
-                                {progress.bestScorePercent.toFixed(1)}%
-                              </td>
-                              <td className="font-mono-code px-2 py-2">{progress.attempts}</td>
-                              <td className="font-mono-code px-2 py-2">
-                                {mainsScore}
-                                {scored.length > 1 && <span className="block text-[8px] text-slate-500">{scored.length} submissions</span>}
-                              </td>
-                              <td className="px-2 py-2">
-                                {progress.completed ? (
-                                  <span className="inline-flex items-center gap-1 whitespace-nowrap border border-emerald-300 bg-emerald-50 px-1.5 py-1 text-[8px] font-extrabold text-emerald-800">
-                                    <CheckCircle2 className="h-3 w-3" /> CLEARED ✓
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex border border-slate-300 bg-white px-1.5 py-1 text-[8px] font-extrabold text-slate-600">
-                                    PENDING
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="mt-4 border border-dashed border-slate-300 bg-[#FAF9F6] px-4 py-6 text-center text-xs text-slate-500">
-                    No level assessments have been attempted yet. Your ledger will populate as you complete CBTs.
-                  </p>
-                )}
-              </section>
-
-              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[9px] text-slate-500">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+              {/* Centered Issuer Crest */}
+              <header className="border-b border-[#C5A059] pb-4 text-center">
+                <div className="flex items-center justify-center gap-3">
                   <img
-                    src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-                    alt="M.R.S."
-                    className="h-6 w-6 rounded object-cover"
+                    src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+                    alt="IAS Open Desk"
+                    className="h-12 w-12 rounded-lg object-contain sm:h-14 sm:w-14"
                     onError={(event) => {
                       event.currentTarget.style.display = 'none';
                     }}
                   />
-                  An Initiative by M.R.S. — Minds Reimagining Society
-                </span>
-                <span>Generated {generatedDate} · Keep this record with your personal study files</span>
+                  <img
+                    src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
+                    alt="M.R.S. — Minds Reimagining Society"
+                    className="h-12 w-12 rounded-full border border-[#C5A059] object-cover sm:h-14 sm:w-14"
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
+                </div>
+                <p className="mt-2.5 font-mono-code text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#9A7633] sm:text-xs">
+                  IAS OPEN DESK
+                </p>
+                <p className="mt-0.5 font-mono-code text-[10px] font-bold uppercase tracking-[0.14em] text-slate-600">
+                  {COMPANY_NAME}
+                </p>
+                <h1
+                  id="marks-card-title"
+                  className="font-editorial mt-2 text-xl font-bold text-[#0F172A] sm:text-3xl"
+                >
+                  Official Student Marks Card &amp; Transcript
+                </h1>
+              </header>
+
+              {/* Aspirant & Enrollment Profile Block */}
+              <section
+                aria-label="Aspirant and enrollment profile"
+                className="mt-4 rounded-xl border border-[#D9C395] bg-[#F7F3E9] p-3.5 sm:p-5"
+              >
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {/* Left Profile Summary */}
+                  <div className="flex min-w-0 items-center gap-3">
+                    {showAvatarImage ? (
+                      <img
+                        src={safeAvatarUrl}
+                        alt={resolvedAspirantName}
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedAvatarUrl(safeAvatarUrl)}
+                        className="h-12 w-12 shrink-0 rounded-full border-2 border-[#C5A059] object-cover"
+                      />
+                    ) : (
+                      <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#C5A059] bg-[#0F172A] font-mono-code text-xs font-extrabold text-[#F5E6B3]">
+                        {avatarInitials}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-mono-code text-[9px] font-bold uppercase tracking-wider text-stone-500">
+                        Aspirant Name
+                      </p>
+                      <p className="font-editorial truncate text-base font-bold text-[#0F172A]">
+                        {transcript.aspirantName}
+                      </p>
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[#C5A059] bg-[#0F172A] px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-[#F5E6B3]">
+                        <Award className="h-3 w-3 shrink-0" />
+                        <span>{transcript.rankLabel}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Right Enrollment Metadata Grid */}
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-mono-code text-[9px] font-bold uppercase text-stone-500">
+                        Roll ID
+                      </p>
+                      <p className="font-mono-code mt-0.5 truncate font-bold text-[#0F172A]">
+                        {transcript.rollId}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-mono-code text-[9px] font-bold uppercase text-stone-500">
+                        Target UPSC Year
+                      </p>
+                      <p className="font-mono-code mt-0.5 font-bold text-[#9A7633]">
+                        CSE {transcript.targetUpscYear}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-mono-code text-[9px] font-bold uppercase text-stone-500">
+                        Academic Cadre
+                      </p>
+                      <p className="mt-0.5 truncate font-semibold text-[#0F172A]">
+                        {transcript.academicCadre}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-mono-code text-[9px] font-bold uppercase text-stone-500">
+                        Generated · Streak
+                      </p>
+                      <p className="mt-0.5 truncate font-semibold text-[#0F172A]">
+                        {transcript.generatedDate} · <strong>{transcript.studyStreakDays}d</strong>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* 4 Executive KPI Cards */}
+              <section aria-label="Executive summary" className="mt-4">
+                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                  <KpiTile
+                    label="Levels Completed"
+                    value={`${transcript.completedCount} / 730`}
+                    detail={`${transcript.readUnitCount} reading units cleared`}
+                  />
+                  <KpiTile
+                    label="Prelims CBT Accuracy"
+                    value={transcript.overallAccuracyLabel}
+                    detail={`${transcript.attemptedCount} levels attempted`}
+                  />
+                  <KpiTile
+                    label="Mains Evaluation Score"
+                    value={transcript.mainsAvgLabel}
+                    detail={`${transcript.mainsEvaluatedCount} graded submissions`}
+                  />
+                  <KpiTile
+                    label="Academic Gate Status"
+                    value={transcript.gateStatus}
+                    detail={transcript.gateDetail}
+                    status={transcript.gateStatus}
+                  />
+                </div>
+              </section>
+
+              {/* Detailed Subject & Level Marks Ledger Table */}
+              <section className="mt-5">
+                <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-[#0F172A] pb-2">
+                  <div>
+                    <h2 className="font-editorial text-base font-bold text-[#0F172A] sm:text-lg">
+                      Subject &amp; Assessment Marks Ledger
+                    </h2>
+                    <p className="text-[11px] text-slate-600">
+                      Live aggregation across GS-I through GS-IV, Prelims Series, and Mains Drills
+                    </p>
+                  </div>
+                  <span className="font-mono-code text-[10px] font-bold uppercase text-[#9A7633]">
+                    8 Official Ledger Rows
+                  </span>
+                </div>
+
+                <div className="mt-3 overflow-x-auto rounded-lg border border-[#D9C395]">
+                  <table className="w-full min-w-[660px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="bg-[#0F172A] text-[#F5E6B3]">
+                        <th className="px-3 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                          Subject / Track
+                        </th>
+                        <th className="px-3 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                          Scope Completed
+                        </th>
+                        <th className="px-3 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                          Attempts
+                        </th>
+                        <th className="px-3 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                          Prelims Avg
+                        </th>
+                        <th className="px-3 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                          Mains Rubric
+                        </th>
+                        <th className="px-3 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                          Status
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transcript.ledgerRows.map((row, idx) => (
+                        <tr
+                          key={row.subject}
+                          className={
+                            row.isSummary
+                              ? 'border-t-2 border-[#C5A059] bg-[#0F172A] font-extrabold text-[#FDFBF5]'
+                              : idx % 2 === 0
+                                ? 'border-b border-[#E5DCC5] bg-[#FDFBF5]'
+                                : 'border-b border-[#E5DCC5] bg-[#F7F3E9]'
+                          }
+                        >
+                          <td
+                            className={`px-3 py-2.5 font-semibold ${
+                              row.isSummary ? 'text-[#F5E6B3]' : 'text-[#0F172A]'
+                            }`}
+                          >
+                            {row.subject}
+                          </td>
+                          <td className="px-3 py-2.5">{row.unitsTracked}</td>
+                          <td className="font-mono-code px-3 py-2.5">{row.attemptsLabel}</td>
+                          <td className="font-mono-code px-3 py-2.5 font-bold">
+                            {row.prelimsAvgLabel}
+                          </td>
+                          <td className="font-mono-code px-3 py-2.5 font-bold">
+                            {row.mainsAvgLabel}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono-code text-[10px] font-extrabold ${
+                                row.status === 'QUALIFIED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : row.status === 'IN PROGRESS'
+                                    ? 'bg-amber-100 text-[#9A7633]'
+                                    : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {row.status === 'QUALIFIED' && <CheckCircle2 className="h-3 w-3" />}
+                              <span>{row.status}</span>
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* Official Endorsement & Verification Strip */}
+              <section className="mt-6 grid grid-cols-1 items-center gap-5 border-t-2 border-[#C5A059] pt-5 sm:grid-cols-3">
+                {/* Left: Verification ID & Inline Barcode */}
+                <div className="text-center sm:text-left">
+                  <p className="font-mono-code text-[9px] font-bold uppercase tracking-wider text-stone-500">
+                    Transcript Verification ID
+                  </p>
+                  <p className="font-mono-code mt-0.5 break-all text-xs font-extrabold text-[#0F172A]">
+                    {transcript.verificationId}
+                  </p>
+                  <svg
+                    viewBox={`0 0 ${barcodeWidth} 28`}
+                    className="mx-auto mt-2 h-7 w-44 sm:mx-0"
+                    aria-label="Transcript verification barcode"
+                  >
+                    {barcodeBars.map((b, bIdx) => (
+                      <rect key={bIdx} x={b.x} y={0} width={b.w} height={26} fill="#0F172A" />
+                    ))}
+                  </svg>
+                </div>
+
+                {/* Center: Embossed M.R.S. Seal */}
+                <div>
+                  <EmbossedIvorySealSvg />
+                </div>
+
+                {/* Right: Founder Signature & Title */}
+                <div className="flex flex-col items-center sm:items-end">
+                  <svg
+                    width="0"
+                    height="0"
+                    style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <filter id="marks-sig-tint">
+                        <feFlood floodColor="#1E293B" result="flood" />
+                        <feComposite in="flood" in2="SourceAlpha" operator="in" />
+                      </filter>
+                    </defs>
+                  </svg>
+                  <div className="inline-flex min-w-[160px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
+                    {!sigImgError && sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ? (
+                      <img
+                        src={sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? undefined}
+                        alt="NS Sohel Mahiniyaz signature"
+                        onError={() => setSigImgError(true)}
+                        style={{ filter: 'url(#marks-sig-tint)' }}
+                        className="h-11 w-auto max-w-[190px] object-contain"
+                      />
+                    ) : (
+                      <span className="font-editorial text-lg font-bold italic text-[#0F172A]">
+                        NS Sohel Mahiniyaz
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs font-bold text-[#0F172A]">NS Sohel Mahiniyaz</p>
+                  <p className="text-[10px] font-medium text-slate-600">
+                    Founder &amp; Academic Director, M.R.S.
+                  </p>
+                </div>
+              </section>
+
+              {/* Tagline & Philosophy Footer */}
+              <footer className="mt-4 flex flex-col items-center justify-between gap-2 border-t border-[#D9C395] pt-3 font-mono-code text-[10px] text-[#78350F] sm:flex-row">
+                <span className="italic">&ldquo;{BRAND_TAGLINE}&rdquo;</span>
+                <span className="font-bold text-[#0F172A]">{BRAND_PHILOSOPHY}</span>
               </footer>
             </div>
           </article>
@@ -398,25 +603,27 @@ function KpiTile({
   label: string;
   value: string;
   detail: string;
-  status?: 'success' | 'pending';
+  status?: 'QUALIFIED' | 'IN PROGRESS' | 'PENDING';
 }) {
   return (
-    <div className="min-w-0 border border-slate-200 border-l-[3px] border-l-[#B45309] bg-[#FAF9F6] p-2.5 sm:p-3.5">
-      <p className="min-h-[2.4em] text-[9px] font-extrabold uppercase leading-snug text-slate-500 sm:text-[10px]">
+    <div className="min-w-0 rounded-lg border border-[#D9C395] border-l-4 border-l-[#C5A059] bg-white p-2.5 sm:p-3.5">
+      <p className="min-h-[2.2em] font-mono-code text-[9px] font-extrabold uppercase leading-snug text-slate-500 sm:text-[10px]">
         {label}
       </p>
       <p
         className={`mt-1 break-words font-mono-code text-base font-extrabold sm:text-xl ${
-          status === 'success'
+          status === 'QUALIFIED'
             ? 'text-emerald-700'
-            : status === 'pending'
+            : status === 'IN PROGRESS'
               ? 'text-[#B45309]'
               : 'text-[#0F172A]'
         }`}
       >
         {value}
       </p>
-      <p className="mt-1 text-[9px] leading-snug text-slate-500">{detail}</p>
+      <p className="mt-1 break-words text-[9px] leading-snug text-slate-500 sm:text-[10px]">
+        {detail}
+      </p>
     </div>
   );
 }

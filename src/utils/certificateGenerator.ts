@@ -609,7 +609,9 @@ export function buildCertificateHtml(
   return { filename, html };
 }
 
-async function loadTintedSignatureCanvas(accentHex: string): Promise<HTMLCanvasElement | null> {
+export async function loadTintedSignatureCanvas(
+  accentHex: string,
+): Promise<HTMLCanvasElement | null> {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   const safePath = sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH);
   if (!safePath) return null;

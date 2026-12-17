@@ -23,10 +23,16 @@ import {
 import { AppUserState } from '../types/curriculum';
 import {
   buildAchievementShareText,
+  buildScallopedSealPoints,
   CertificateTierId,
   computeRankCertificates,
+  CORNER_FILIGREE_ACCENT_PATHS,
+  CORNER_FILIGREE_PRIMARY_PATHS,
+  CORNER_FILIGREE_SIZE,
   downloadCertificatePng,
+  FALLBACK_LOGO_PATH,
   FOUNDER_SIGNATURE_PATH,
+  PRIMARY_LOGO_PATH,
   RankCertificateRecord,
   triggerCertificateHtmlDownload,
 } from '../utils/certificateGenerator';
@@ -42,106 +48,162 @@ export interface CertificateModalProps {
   onClose: () => void;
 }
 
-function OfficialMrsSealSvg({
+function OrnateCornerFiligreeSvg({
+  position,
   primaryHex,
   lightHex,
 }: {
+  position: 'tl' | 'tr' | 'bl' | 'br';
   primaryHex: string;
   lightHex: string;
 }) {
+  const transforms: Record<'tl' | 'tr' | 'bl' | 'br', string> = {
+    tl: '',
+    tr: `translate(${CORNER_FILIGREE_SIZE}, 0) scale(-1, 1)`,
+    bl: `translate(0, ${CORNER_FILIGREE_SIZE}) scale(1, -1)`,
+    br: `translate(${CORNER_FILIGREE_SIZE}, ${CORNER_FILIGREE_SIZE}) scale(-1, -1)`,
+  };
+  const posClasses: Record<'tl' | 'tr' | 'bl' | 'br', string> = {
+    tl: 'left-1.5 top-1.5',
+    tr: 'right-1.5 top-1.5',
+    bl: 'bottom-1.5 left-1.5',
+    br: 'bottom-1.5 right-1.5',
+  };
+
   return (
     <svg
-      viewBox="0 0 120 120"
-      className="mx-auto h-20 w-20 sm:h-24 sm:w-24"
+      viewBox={`0 0 ${CORNER_FILIGREE_SIZE} ${CORNER_FILIGREE_SIZE}`}
+      className={`pointer-events-none absolute h-10 w-10 opacity-90 sm:h-14 sm:w-14 ${posClasses[position]}`}
+      aria-hidden="true"
+    >
+      <g transform={transforms[position]} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {CORNER_FILIGREE_PRIMARY_PATHS.map((d, idx) => (
+          <path key={`p-${idx}`} d={d} stroke={lightHex} strokeWidth="1.35" />
+        ))}
+        {CORNER_FILIGREE_ACCENT_PATHS.map((d, idx) => (
+          <path key={`a-${idx}`} d={d} stroke={primaryHex} strokeWidth="1.15" />
+        ))}
+        <circle cx="14" cy="14" r="2.2" fill={lightHex} />
+        <circle cx="34" cy="34" r="1.8" fill={primaryHex} />
+      </g>
+    </svg>
+  );
+}
+
+function OfficialMrsSealSvg({
+  certId,
+  primaryHex,
+  foilMidHex,
+  lightHex,
+}: {
+  certId: CertificateTierId;
+  primaryHex: string;
+  foilMidHex: string;
+  lightHex: string;
+}) {
+  const rosettePoints = buildScallopedSealPoints(70, 56, 48, 43.5, 28);
+  const uid = `preview-${certId}`;
+
+  return (
+    <svg
+      viewBox="0 0 140 142"
+      className="mx-auto h-24 w-24 sm:h-28 sm:w-28"
       aria-label="M.R.S. Official Verified Seal"
     >
       <defs>
-        <radialGradient id="previewMrsSeal" cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stopColor={lightHex} stopOpacity="0.32" />
-          <stop offset="100%" stopColor={primaryHex} stopOpacity="0.06" />
+        <linearGradient id={`${uid}-rib-l`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={foilMidHex} />
+          <stop offset="50%" stopColor={primaryHex} />
+          <stop offset="100%" stopColor="#1E180B" />
+        </linearGradient>
+        <linearGradient id={`${uid}-rib-r`} x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={foilMidHex} />
+          <stop offset="50%" stopColor={primaryHex} />
+          <stop offset="100%" stopColor="#1E180B" />
+        </linearGradient>
+        <radialGradient id={`${uid}-rosette`} cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stopColor={lightHex} stopOpacity="0.45" />
+          <stop offset="55%" stopColor={primaryHex} stopOpacity="0.22" />
+          <stop offset="100%" stopColor={foilMidHex} stopOpacity="0.42" />
+        </radialGradient>
+        <radialGradient id={`${uid}-core`} cx="40%" cy="32%" r="70%">
+          <stop offset="0%" stopColor="#182032" />
+          <stop offset="100%" stopColor="#070A12" />
         </radialGradient>
       </defs>
-      <circle
-        cx="60"
-        cy="60"
-        r="54"
-        fill="url(#previewMrsSeal)"
-        stroke={primaryHex}
-        strokeWidth="2.2"
-      />
-      <circle
-        cx="60"
-        cy="60"
-        r="46"
-        fill="none"
+      {/* Two angled trailing ribbons */}
+      <polygon
+        points="48,88 30,136 46,125 56,138 66,94"
+        fill={`url(#${uid}-rib-l)`}
         stroke={lightHex}
-        strokeWidth="1"
-        strokeDasharray="3 3"
-      />
-      <circle
-        cx="60"
-        cy="60"
-        r="35"
-        fill="none"
-        stroke={primaryHex}
-        strokeWidth="1.2"
-        strokeOpacity="0.8"
-      />
-      <path
-        d="M22,62 A38,38 0 0,0 44,94"
-        fill="none"
-        stroke={lightHex}
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeOpacity="0.85"
-      />
-      <path
-        d="M98,62 A38,38 0 0,1 76,94"
-        fill="none"
-        stroke={lightHex}
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeOpacity="0.85"
+        strokeWidth="0.9"
+        strokeOpacity="0.75"
       />
       <polygon
-        points="60,21 62.6,27.5 69.5,27.8 64.1,32.1 65.9,38.8 60,34.9 54.1,38.8 55.9,32.1 50.5,27.8 57.4,27.5"
+        points="92,88 110,136 94,125 84,138 74,94"
+        fill={`url(#${uid}-rib-r)`}
+        stroke={lightHex}
+        strokeWidth="0.9"
+        strokeOpacity="0.75"
+      />
+      {/* Scalloped rosette */}
+      <polygon
+        points={rosettePoints}
+        fill={`url(#${uid}-rosette)`}
+        stroke={lightHex}
+        strokeWidth="1.35"
+      />
+      <circle cx="70" cy="56" r="39" fill={`url(#${uid}-core)`} stroke={primaryHex} strokeWidth="1.6" />
+      <circle
+        cx="70"
+        cy="56"
+        r="33.5"
+        fill="none"
+        stroke={lightHex}
+        strokeWidth="0.9"
+        strokeDasharray="2.6 2.6"
+        strokeOpacity="0.85"
+      />
+      <circle cx="70" cy="56" r="27" fill="none" stroke={primaryHex} strokeWidth="0.9" strokeOpacity="0.7" />
+      <polygon
+        points="70,28 72.1,33.2 77.7,33.5 73.3,36.9 74.8,42.3 70,39.2 65.2,42.3 66.7,36.9 62.3,33.5 67.9,33.2"
         fill={lightHex}
       />
       <text
-        x="60"
-        y="57"
+        x="70"
+        y="54"
         textAnchor="middle"
         fill={lightHex}
-        fontFamily="ui-monospace, Menlo, monospace"
-        fontSize="11"
+        fontFamily="Cinzel, Georgia, serif"
+        fontSize="11.5"
         fontWeight="800"
-        letterSpacing="1.5"
+        letterSpacing="1.4"
       >
         M.R.S.
       </text>
       <text
-        x="60"
-        y="71"
+        x="70"
+        y="65.5"
         textAnchor="middle"
         fill={primaryHex}
         fontFamily="ui-monospace, Menlo, monospace"
-        fontSize="7.5"
+        fontSize="6.4"
         fontWeight="800"
-        letterSpacing="1.2"
-      >
-        VERIFIED
-      </text>
-      <text
-        x="60"
-        y="88"
-        textAnchor="middle"
-        fill={lightHex}
-        fontFamily="system-ui, sans-serif"
-        fontSize="6.5"
-        fontWeight="700"
         letterSpacing="1"
       >
-        OPENDESK
+        OFFICIAL SEAL
+      </text>
+      <text
+        x="70"
+        y="76"
+        textAnchor="middle"
+        fill={lightHex}
+        fontFamily="ui-monospace, Menlo, monospace"
+        fontSize="6.2"
+        fontWeight="700"
+        letterSpacing="1.1"
+      >
+        VERIFIED
       </text>
     </svg>
   );
@@ -162,6 +224,10 @@ export function CertificateModal({
   const [copiedId, setCopiedId] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [sigImgError, setSigImgError] = useState(false);
+  const [logoSrc, setLogoSrc] = useState<string>(
+    sanitizeAssetUrl(PRIMARY_LOGO_PATH) ?? PRIMARY_LOGO_PATH,
+  );
+  const [logoImgError, setLogoImgError] = useState(false);
 
   const certificates = useMemo(
     () =>
@@ -601,115 +667,216 @@ export function CertificateModal({
             {/* Museum Credential Preview Frame */}
             <div
               style={{
-                background: `radial-gradient(circle at 50% 25%, ${pTheme.glowRgba}, transparent 68%), linear-gradient(145deg, ${pTheme.bgBase} 0%, ${pTheme.bgEdge} 100%)`,
+                background: `radial-gradient(circle at 50% 24%, ${pTheme.glowRgba}, transparent 66%), linear-gradient(145deg, ${pTheme.bgBase} 0%, ${pTheme.bgEdge} 100%)`,
                 borderColor: pTheme.primaryHex,
               }}
-              className="relative overflow-hidden rounded-2xl border-4 p-3 text-center text-white shadow-2xl sm:p-6"
+              className="relative overflow-hidden rounded-2xl border p-4 text-center text-white shadow-2xl sm:p-6"
             >
-              <div
-                style={{ borderColor: `${pTheme.lightHex}55` }}
-                className="relative overflow-hidden rounded-xl border px-4 py-6 sm:px-10 sm:py-8"
+              {/* Outer Hairline + Ornate Diamond-Lattice Geometric Border Band */}
+              <svg
+                viewBox="0 0 1000 680"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)]"
+                aria-hidden="true"
               >
-                {/* Guilloché Concentric Watermark Rings on Grand Scholar Apex Certificate */}
-                {activePreviewCert.isGrandCertificate && (
-                  <svg
-                    viewBox="0 0 400 400"
-                    className="pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 opacity-[0.07] sm:h-[420px] sm:w-[420px]"
-                    aria-hidden="true"
+                <defs>
+                  <pattern
+                    id={`previewLattice-${activePreviewCert.id}`}
+                    width="14"
+                    height="14"
+                    patternUnits="userSpaceOnUse"
                   >
-                    <circle
-                      cx="200"
-                      cy="200"
-                      r="190"
+                    <path
+                      d="M 0,7 L 7,0 L 14,7 L 7,14 Z"
                       fill="none"
                       stroke={pTheme.primaryHex}
-                      strokeWidth="1.2"
-                      strokeDasharray="6 4"
+                      strokeWidth="0.95"
+                      strokeOpacity="0.72"
                     />
-                    <circle cx="200" cy="200" r="158" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
-                    <circle
-                      cx="200"
-                      cy="200"
-                      r="126"
-                      fill="none"
-                      stroke={pTheme.primaryHex}
-                      strokeWidth="1.2"
-                      strokeDasharray="3 5"
-                    />
-                    <circle cx="200" cy="200" r="94" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
-                  </svg>
-                )}
+                    <circle cx="7" cy="7" r="1.15" fill={pTheme.lightHex} fillOpacity="0.78" />
+                  </pattern>
+                  <mask id={`previewLatticeMask-${activePreviewCert.id}`}>
+                    <rect x="0" y="0" width="1000" height="680" fill="white" />
+                    <rect x="16" y="16" width="968" height="648" fill="black" />
+                  </mask>
+                </defs>
+                <rect
+                  x="0"
+                  y="0"
+                  width="1000"
+                  height="680"
+                  fill={`url(#previewLattice-${activePreviewCert.id})`}
+                  mask={`url(#previewLatticeMask-${activePreviewCert.id})`}
+                />
+                <rect
+                  x="1"
+                  y="1"
+                  width="998"
+                  height="678"
+                  fill="none"
+                  stroke={pTheme.lightHex}
+                  strokeWidth="1.2"
+                  strokeOpacity="0.7"
+                />
+                <rect
+                  x="15.5"
+                  y="15.5"
+                  width="969"
+                  height="649"
+                  fill="none"
+                  stroke={pTheme.primaryHex}
+                  strokeWidth="1.2"
+                  strokeOpacity="0.88"
+                />
+              </svg>
 
-                {/* Corner Filigree Brackets */}
-                <span
+              <div
+                style={{ borderColor: `${pTheme.lightHex}77` }}
+                className="relative z-10 overflow-hidden rounded-md border px-4 py-6 sm:px-10 sm:py-7"
+              >
+                {/* Guilloché Concentric Watermark Rings */}
+                <svg
+                  viewBox="0 0 400 400"
+                  className={`pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 sm:h-[420px] sm:w-[420px] ${
+                    activePreviewCert.isGrandCertificate ? 'opacity-[0.08]' : 'opacity-[0.04]'
+                  }`}
                   aria-hidden="true"
-                  style={{ borderColor: pTheme.lightHex }}
-                  className="pointer-events-none absolute left-2.5 top-2.5 h-5 w-5 border-l-2 border-t-2 opacity-80"
-                />
-                <span
-                  aria-hidden="true"
-                  style={{ borderColor: pTheme.lightHex }}
-                  className="pointer-events-none absolute right-2.5 top-2.5 h-5 w-5 border-r-2 border-t-2 opacity-80"
-                />
-                <span
-                  aria-hidden="true"
-                  style={{ borderColor: pTheme.lightHex }}
-                  className="pointer-events-none absolute bottom-2.5 left-2.5 h-5 w-5 border-b-2 border-l-2 opacity-80"
-                />
-                <span
-                  aria-hidden="true"
-                  style={{ borderColor: pTheme.lightHex }}
-                  className="pointer-events-none absolute bottom-2.5 right-2.5 h-5 w-5 border-b-2 border-r-2 opacity-80"
-                />
-
-                {/* Top Header Bar */}
-                <p
-                  style={{ color: pTheme.lightHex }}
-                  className="font-mono-code text-[10px] font-extrabold uppercase tracking-[0.22em] sm:text-xs"
                 >
-                  {COMPANY_NAME}
-                </p>
-                <p className="mt-1 font-mono-code text-[9px] uppercase tracking-[0.16em] text-slate-400 sm:text-[10px]">
-                  BHARATIAS OPENDESK · OFFICIAL ACADEMIC CREDENTIAL
-                </p>
+                  <circle
+                    cx="200"
+                    cy="200"
+                    r="190"
+                    fill="none"
+                    stroke={pTheme.primaryHex}
+                    strokeWidth="1.2"
+                    strokeDasharray="6 4"
+                  />
+                  <circle cx="200" cy="200" r="158" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
+                  <circle
+                    cx="200"
+                    cy="200"
+                    r="126"
+                    fill="none"
+                    stroke={pTheme.primaryHex}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 5"
+                  />
+                  <circle cx="200" cy="200" r="94" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
+                </svg>
 
-                <span
+                {/* Ornate Scroll & Floral Corner Filigree */}
+                <OrnateCornerFiligreeSvg position="tl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                <OrnateCornerFiligreeSvg position="tr" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                <OrnateCornerFiligreeSvg position="bl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                <OrnateCornerFiligreeSvg position="br" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+
+                {/* Top Header Lockup with Website Logo */}
+                <div className="mx-auto inline-flex max-w-full flex-wrap items-center justify-center gap-3 sm:flex-nowrap">
+                  <div
+                    style={{
+                      borderColor: pTheme.primaryHex,
+                      background: `radial-gradient(circle, ${pTheme.glowRgba} 0%, #090C14 78%)`,
+                      boxShadow: `0 0 18px ${pTheme.glowRgba}`,
+                    }}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border p-1.5"
+                  >
+                    {!logoImgError ? (
+                      <img
+                        src={logoSrc}
+                        alt="BharatIAS OpenDesk Logo"
+                        onError={() => {
+                          const fallback = sanitizeAssetUrl(FALLBACK_LOGO_PATH) ?? FALLBACK_LOGO_PATH;
+                          if (logoSrc !== fallback) {
+                            setLogoSrc(fallback);
+                          } else {
+                            setLogoImgError(true);
+                          }
+                        }}
+                        className="h-full w-full rounded-full object-contain"
+                      />
+                    ) : (
+                      <span
+                        style={{ color: pTheme.lightHex }}
+                        className="font-mono-code text-[10px] font-extrabold"
+                      >
+                        IAS
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 text-center sm:text-left">
+                    <p
+                      style={{
+                        color: pTheme.lightHex,
+                        fontFamily: "'Cinzel', Georgia, serif",
+                      }}
+                      className="text-xs font-extrabold uppercase tracking-[0.2em] sm:text-sm"
+                    >
+                      {COMPANY_NAME}
+                    </p>
+                    <p className="mt-0.5 font-mono-code text-[9px] uppercase tracking-[0.16em] text-slate-300 sm:text-[10px]">
+                      BHARATIAS OPENDESK · OFFICIAL ACADEMIC CREDENTIAL
+                    </p>
+                  </div>
+                </div>
+
+                {/* Executive Small-Caps Foil Title */}
+                <h3
                   style={{
-                    borderColor: pTheme.primaryHex,
-                    backgroundColor: pTheme.glowRgba,
-                    color: pTheme.lightHex,
+                    fontFamily: "'Cinzel', 'Cormorant Garamond', Georgia, serif",
+                    fontVariantCaps: 'small-caps',
+                    backgroundImage: `linear-gradient(180deg, #FFFFFF 0%, ${pTheme.lightHex} 48%, ${pTheme.primaryHex} 100%)`,
                   }}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 font-mono-code text-[10px] font-extrabold uppercase tracking-wider"
+                  className="mt-4 bg-clip-text text-2xl font-extrabold tracking-[0.11em] text-transparent sm:text-4xl"
                 >
-                  {activePreviewCert.isGrandCertificate ? (
-                    <Crown className="h-3.5 w-3.5" />
-                  ) : (
-                    <Award className="h-3.5 w-3.5" />
-                  )}
-                  <span>{pTheme.pillLabel}</span>
-                </span>
-
-                {/* Hero Display Title & Tapered Metallic Divider */}
-                <h3 className="font-editorial mt-4 text-xl font-bold tracking-wider text-white sm:text-3xl">
                   {pTheme.heroTitle}
                 </h3>
-                <div
-                  style={{
-                    background: `linear-gradient(90deg, transparent, ${pTheme.primaryHex}, ${pTheme.lightHex}, ${pTheme.primaryHex}, transparent)`,
-                  }}
-                  className="mx-auto mt-2.5 h-[1.5px] w-48 sm:w-72"
-                />
+
+                {/* Tapered Metallic Ribbon Banner flanked by flourish lines */}
+                <div className="mx-auto mt-3 flex max-w-xl items-center justify-center gap-2.5 sm:gap-3.5">
+                  <span
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${pTheme.primaryHex}, ${pTheme.lightHex})`,
+                    }}
+                    className="h-[1.5px] flex-1"
+                  />
+                  <span
+                    style={{
+                      fontFamily: "'Cinzel', ui-monospace, Menlo, monospace",
+                      background: `linear-gradient(90deg, ${pTheme.foilMidHex}33, ${pTheme.primaryHex}55, ${pTheme.foilMidHex}33)`,
+                      borderTop: `1px solid ${pTheme.lightHex}`,
+                      borderBottom: `1px solid ${pTheme.primaryHex}`,
+                      color: pTheme.lightHex,
+                      clipPath:
+                        'polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%)',
+                    }}
+                    className="inline-flex items-center gap-1.5 px-6 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] sm:text-[11px]"
+                  >
+                    {activePreviewCert.isGrandCertificate ? (
+                      <Crown className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Award className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{pTheme.ribbonLabel}</span>
+                  </span>
+                  <span
+                    style={{
+                      background: `linear-gradient(90deg, ${pTheme.lightHex}, ${pTheme.primaryHex}, transparent)`,
+                    }}
+                    className="h-[1.5px] flex-1"
+                  />
+                </div>
 
                 {/* Recipient Block */}
-                <p className="mt-5 font-mono-code text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">
+                <p className="mt-5 font-mono-code text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400">
                   THIS IS PROUDLY PRESENTED TO
                 </p>
                 <p
                   style={{
                     color: pTheme.lightHex,
                     borderBottomColor: `${pTheme.primaryHex}88`,
+                    fontFamily: "'Cormorant Garamond', Georgia, serif",
                   }}
-                  className="font-editorial mx-auto mt-2 inline-block border-b px-4 pb-1.5 text-2xl font-bold italic break-words sm:px-8 sm:text-4xl"
+                  className="mx-auto mt-1.5 inline-block border-b px-4 pb-1 text-3xl font-bold italic break-words sm:px-9 sm:text-5xl"
                 >
                   {activePreviewCert.studentName}
                 </p>
@@ -718,7 +885,7 @@ export function CertificateModal({
                 </p>
 
                 {/* Achievement Statement */}
-                <p className="mx-auto mt-4 max-w-2xl break-words text-xs leading-relaxed text-slate-200 sm:text-sm">
+                <p className="mx-auto mt-3.5 max-w-2xl break-words text-xs leading-relaxed text-slate-200 sm:text-sm">
                   For successfully completing <strong>{activePreviewCert.rankDisplay}</strong> (
                   {activePreviewCert.rangeLabel}), fulfilling all Deep 8-Part UPSC Notes,
                   Prelims/Mains Quick Exam Checks, and{' '}
@@ -731,8 +898,11 @@ export function CertificateModal({
                 </p>
 
                 {/* Bottom Credential Strip (3 Balanced Columns) */}
-                <div className="mt-6 grid grid-cols-1 items-center gap-5 border-t border-slate-700/60 pt-5 sm:grid-cols-3">
-                  <div className="text-center sm:text-left">
+                <div
+                  style={{ borderTopColor: `${pTheme.primaryHex}3A` }}
+                  className="mt-5 grid grid-cols-1 items-end gap-5 border-t pt-4 sm:grid-cols-3"
+                >
+                  <div className="pb-1 text-center sm:text-left">
                     <span className="font-mono-code block text-[9px] font-bold uppercase tracking-wider text-slate-400">
                       Completion Date
                     </span>
@@ -752,10 +922,15 @@ export function CertificateModal({
                   </div>
 
                   <div>
-                    <OfficialMrsSealSvg primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                    <OfficialMrsSealSvg
+                      certId={activePreviewCert.id}
+                      primaryHex={pTheme.primaryHex}
+                      foilMidHex={pTheme.foilMidHex}
+                      lightHex={pTheme.lightHex}
+                    />
                   </div>
 
-                  <div className="flex flex-col items-center sm:items-end">
+                  <div className="flex flex-col items-center pb-1 sm:items-end">
                     <svg
                       width="0"
                       height="0"
@@ -770,8 +945,8 @@ export function CertificateModal({
                       </defs>
                     </svg>
                     <div
-                      style={{ borderBottomColor: `${pTheme.primaryHex}88` }}
-                      className="inline-flex min-w-[160px] items-end justify-center border-b pb-1 sm:justify-end"
+                      style={{ borderBottomColor: `${pTheme.primaryHex}AA` }}
+                      className="inline-flex min-w-[180px] items-end justify-center border-b pb-1 sm:justify-end"
                     >
                       {!sigImgError && sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ? (
                         <img
@@ -783,35 +958,55 @@ export function CertificateModal({
                         />
                       ) : (
                         <span
-                          style={{ color: pTheme.lightHex }}
-                          className="font-editorial text-lg font-bold italic sm:text-xl"
+                          style={{
+                            color: pTheme.lightHex,
+                            fontFamily: "'Cormorant Garamond', Georgia, serif",
+                          }}
+                          className="text-2xl font-bold italic sm:text-[26px]"
                         >
                           NS Sohel Mahiniyaz
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[10px] font-medium text-slate-300">
-                      Founder · M.R.S. Minds Reimagining Society
+                    <p
+                      style={{
+                        color: pTheme.lightHex,
+                        fontFamily: "'Cinzel', Georgia, serif",
+                      }}
+                      className="mt-1.5 text-[11px] font-bold tracking-wider"
+                    >
+                      NS Sohel Mahiniyaz
+                    </p>
+                    <p className="mt-0.5 text-[10px] font-medium text-slate-300">
+                      Founder &amp; Academic Director, M.R.S.
                     </p>
                   </div>
                 </div>
 
-                {/* Footer Verification Bar */}
+                {/* Verification ID centered above bottom inner border */}
                 <div
-                  style={{ borderTopColor: `${pTheme.primaryHex}44` }}
-                  className="mt-5 flex flex-col items-center justify-between gap-2 border-t pt-3 font-mono-code text-[10px] text-slate-300 sm:flex-row"
+                  style={{ borderTopColor: `${pTheme.primaryHex}33` }}
+                  className="mt-4 border-t pt-2.5 text-center font-mono-code text-[10px] tracking-[0.12em] text-slate-300"
                 >
-                  <span className="break-all">
-                    Verification ID:{' '}
-                    <strong style={{ color: pTheme.lightHex }}>
-                      {activePreviewCert.verificationId}
-                    </strong>
-                  </span>
-                  <span className="italic text-slate-200">&ldquo;{BRAND_TAGLINE}&rdquo;</span>
-                  <span style={{ color: pTheme.primaryHex }} className="font-bold">
-                    {BRAND_PHILOSOPHY}
-                  </span>
+                  Verification ID:{' '}
+                  <strong style={{ color: pTheme.lightHex }} className="break-all">
+                    {activePreviewCert.verificationId}
+                  </strong>
                 </div>
+              </div>
+
+              {/* Brand Tagline & Philosophy inside bottom diamond-lattice plaque */}
+              <div className="relative z-10 mt-1 text-center">
+                <span
+                  style={{
+                    backgroundColor: pTheme.bgBase,
+                    borderColor: `${pTheme.primaryHex}88`,
+                    color: pTheme.lightHex,
+                  }}
+                  className="inline-block rounded-full border px-4 py-0.5 font-mono-code text-[9px] tracking-wider sm:text-[10px]"
+                >
+                  &ldquo;{BRAND_TAGLINE}&rdquo; · {BRAND_PHILOSOPHY}
+                </span>
               </div>
             </div>
           </section>

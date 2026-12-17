@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   BookOpen,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Columns2,
   Compass,
   Download,
@@ -177,6 +180,7 @@ export function DailyWorkspace({
   const [unitReaderModes, setUnitReaderModes] = useState<
     Record<string, 'summary' | 'textbook' | 'split'>
   >({});
+  const [expandedUnitKey, setExpandedUnitKey] = useState<string | null>(null);
   const [welcomeCelebration, setWelcomeCelebration] = useState<JustClearedCelebration | null>(null);
 
   useEffect(() => {
@@ -240,6 +244,7 @@ export function DailyWorkspace({
 
   useEffect(() => {
     setUnitReaderModes({});
+    setExpandedUnitKey(null);
     setFocusReader(null);
     const saved = readJustClearedCelebration();
     const activeLvlKey = userState.activeMasterLevel
@@ -645,12 +650,40 @@ export function DailyWorkspace({
             </span>
           </div>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-4">
             {effectiveRotationSubjects.map((unit, idx) => {
               const unitKey = `${dayData.day}-${unit.subject}`;
+              const isExpanded = expandedUnitKey === unitKey;
+              const isLastUnit = idx === effectiveRotationSubjects.length - 1;
               const readerMode = unitReaderModes[unitKey] ?? 'summary';
               const sn = unit.shortNotes;
               const isUnitRead = Boolean(readUnits[unitKey]);
+              const allSubheadingsChecked =
+                unit.subheadings.length > 0 &&
+                unit.subheadings.every((_, sIdx) =>
+                  Boolean(checkedSubheadings[`${dayData.day}-${unit.subject}-${sIdx}`]),
+                );
+              const isUnitComplete = isUnitRead || allSubheadingsChecked;
+              const nextUnit = !isLastUnit ? effectiveRotationSubjects[idx + 1] : null;
+
+              const toggleExpanded = () => {
+                setExpandedUnitKey((prev) => (prev === unitKey ? null : unitKey));
+              };
+
+              const markUnitComplete = (value: boolean) => {
+                setReadUnits((prev) => ({
+                  ...prev,
+                  [unitKey]: value,
+                }));
+              };
+
+              const unitWatchHref = resolveDirectYouTubeWatchUrl(
+                unit.youtubeUrl,
+                unit.youtubeVideoId,
+                unit.startSeconds,
+              );
+              const videoViewedKey = `${dayData.day}-${unit.unitId}`;
+              const wasViewed = Boolean(viewedVideos[videoViewedKey]);
 
               const summaryContent = (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
@@ -820,11 +853,11 @@ export function DailyWorkspace({
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-400">
                         Assigned Textbook Chapter • {unit.pageRange} ({unit.pageCount} Pages)
                       </p>
-                      <p className="mt-0.5 text-xs font-bold text-[#0F172A] dark:text-white">
+                      <p className="mt-0.5 break-words text-xs font-bold text-[#0F172A] dark:text-white">
                         {unit.freeBookChapter} •{' '}
                         <span className="font-mono-code text-[#B45309] dark:text-amber-400">
                           {unit.chapterProgressNote}
@@ -834,7 +867,7 @@ export function DailyWorkspace({
                     <button
                       type="button"
                       onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800 sm:min-h-[36px] sm:w-auto"
                     >
                       <BookOpen className="h-3 w-3" />
                       <span>Open Full Free Text</span>
@@ -914,209 +947,290 @@ export function DailyWorkspace({
               );
 
               return (
-                <div
-                  key={unit.subject}
-                  className={`overflow-hidden rounded-xl border ${
-                    darkMode
-                      ? 'border-slate-800 bg-slate-950/60'
-                      : 'border-slate-200 bg-[#FAF9F6]'
-                  }`}
-                >
-                  {/* Briefing Card Top Strip + Dedicated Reader Launchers & Segmented Switcher */}
-                  <div className="flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-400">
-                            0{idx + 1} • {unit.subject}
+                <div key={unit.subject} className="flex items-stretch gap-2.5 sm:gap-4">
+                  {/* Left Timeline Rail + Status Node */}
+                  <div className="flex w-7 shrink-0 flex-col items-center sm:w-8">
+                    <div
+                      className={`w-0.5 h-4 sm:h-5 ${
+                        idx === 0
+                          ? 'bg-transparent'
+                          : isUnitComplete
+                            ? 'bg-emerald-500/60'
+                            : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 font-mono-code text-[10px] font-extrabold transition sm:h-8 sm:w-8 sm:text-[11px] ${
+                        isUnitComplete
+                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                          : isExpanded
+                            ? 'border-[#B45309] bg-amber-50 text-[#B45309] dark:border-amber-400 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'border-slate-300 bg-white text-[#0F172A] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200'
+                      }`}
+                    >
+                      {isUnitComplete ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : `0${idx + 1}`}
+                    </span>
+                    <div
+                      className={`w-0.5 flex-1 ${
+                        isLastUnit
+                          ? 'bg-transparent'
+                          : isUnitComplete
+                            ? 'bg-emerald-500/50'
+                            : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    />
+                  </div>
+
+                  {/* Timeline Accordion Card */}
+                  <div
+                    className={`min-w-0 flex-1 overflow-hidden rounded-xl border transition ${
+                      !isLastUnit ? 'mb-3' : ''
+                    } ${
+                      isExpanded
+                        ? darkMode
+                          ? 'border-amber-500/60 bg-slate-950/70 shadow-md'
+                          : 'border-[#B45309]/60 bg-[#FAF9F6] shadow-md'
+                        : darkMode
+                          ? 'border-slate-800 bg-slate-950/40 hover:border-slate-700'
+                          : 'border-slate-200 bg-white hover:border-[#B45309]/50'
+                    }`}
+                  >
+                    {/* Collapsed / Clickable Summary Trigger */}
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={toggleExpanded}
+                      className={`w-full px-3.5 py-3 text-left transition sm:px-4 sm:py-3.5 ${
+                        darkMode
+                          ? 'bg-slate-900/95 hover:bg-slate-900'
+                          : 'bg-white hover:bg-[#FAF9F6]/70'
+                      }`}
+                    >
+                      {/* Top Row: Subject Pill + GS Paper Tag on left, Pages / Time on right */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-[#0F172A]/5 px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:bg-amber-500/15 dark:text-amber-300">
+                            0{idx + 1} · {unit.subject}
+                          </span>
+                          <span className="rounded-md border border-slate-200 bg-[#FAF9F6] px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            {unit.gsPaper}
                           </span>
                           {unit.unitId === dayData.anchorUnitId && (
-                            <span className="font-mono-code rounded-md bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
-                              Lead Focus • {unit.gsPaper}
+                            <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
+                              Lead Focus
                             </span>
                           )}
-                          <span className="font-mono-code rounded-md border border-amber-700/30 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                            {unit.pageRange} • {unit.pageCount}P
-                          </span>
-                          {unit.tier && (
-                            <span className="font-mono-code rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                              {unit.tier} Tier
+                          {isUnitComplete && (
+                            <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              Done ✓
                             </span>
                           )}
-                          {isUnitRead && (
-                            <span className="font-mono-code rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                              Read ✓
-                            </span>
-                          )}
-                          <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                            {unit.chapterProgressNote}
-                          </span>
                         </div>
-                        <p className="font-editorial mt-1 text-base font-bold leading-snug text-[#0F172A] dark:text-white">
+
+                        <span className="shrink-0 rounded-md border border-amber-700/25 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                          {unit.pageRange} · {unit.pageCount}P · {unit.minutesAllocated}m
+                        </span>
+                      </div>
+
+                      {/* Bottom Row: Bold Wrapping Topic Title + Show/Hide Details Pill */}
+                      <div className="mt-2 flex items-center justify-between gap-2.5">
+                        <p className="font-editorial min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-[#0F172A] sm:text-base dark:text-white">
                           {unit.topicFocus}
                         </p>
-                      </div>
-
-                      {/* Header Distraction-Free Reader Launchers */}
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:shrink-0 lg:flex-wrap lg:items-center">
-                        <button
-                          type="button"
-                          onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E293B] dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                        <span
+                          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition sm:min-h-[36px] ${
+                            isExpanded
+                              ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-amber-500 dark:bg-[#B45309] dark:text-white'
+                              : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                          }`}
                         >
-                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
-                          <span>Open Summary &amp; Short Notes →</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                        >
-                          <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
-                          <span>Read Full Textbook</span>
-                        </button>
+                          <span>{isExpanded ? 'Hide Details' : 'Show Details'}</span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </span>
                       </div>
-                    </div>
+                    </button>
 
-                    {/* Inline Dual-View Segmented Switcher */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div
-                        className={`inline-flex flex-wrap items-center gap-1 rounded-lg border p-1 ${
-                          darkMode
-                            ? 'border-slate-700 bg-slate-950'
-                            : 'border-slate-200 bg-[#FAF9F6]'
-                        }`}
-                        role="tablist"
-                        aria-label={`${unit.subject} reader mode`}
-                      >
-                        {(
-                          [
-                            { id: 'summary', label: 'Easy Summary & Short Notes', icon: Sparkles },
-                            { id: 'textbook', label: 'Full Textbook Reading', icon: BookOpen },
-                            { id: 'split', label: 'Split View', icon: Columns2 },
-                          ] as const
-                        ).map((tab) => {
-                          const TabIcon = tab.icon;
-                          const active = readerMode === tab.id;
-                          return (
+                    {/* Expandable Details Drawer */}
+                    {isExpanded && (
+                      <div className="border-t border-slate-200 dark:border-slate-800">
+                        {/* Action Row + Study Mode Switcher */}
+                        <div className="space-y-3 bg-white px-3.5 py-3 sm:px-4 dark:bg-slate-900">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {unitWatchHref ? (
+                              <a
+                                href={unitWatchHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() =>
+                                  setViewedVideos((prev) => ({
+                                    ...prev,
+                                    [videoViewedKey]: true,
+                                  }))
+                                }
+                                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition sm:w-auto ${
+                                  wasViewed
+                                    ? 'bg-emerald-700 hover:bg-emerald-800'
+                                    : 'bg-[#0F172A] hover:bg-[#1E293B] dark:bg-slate-700 dark:hover:bg-slate-600'
+                                }`}
+                              >
+                                <Youtube className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                <span>{wasViewed ? 'Watch Concept Video ✓' : 'Watch Concept Video'}</span>
+                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-300" />
+                              </a>
+                            ) : (
+                              <span className="inline-flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold text-slate-600 opacity-70 sm:w-auto dark:bg-slate-800 dark:text-slate-400">
+                                <Youtube className="h-3.5 w-3.5" />
+                                <span>Video Unavailable</span>
+                              </span>
+                            )}
+
                             <button
-                              key={tab.id}
                               type="button"
-                              role="tab"
-                              aria-selected={active}
-                              onClick={() =>
-                                setUnitReaderModes((prev) => ({
-                                  ...prev,
-                                  [unitKey]: tab.id,
-                                }))
-                              }
-                              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
-                                active
-                                  ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
-                                  : 'text-slate-600 hover:bg-white hover:text-[#0F172A] dark:text-slate-300 dark:hover:bg-slate-800'
+                              onClick={() => downloadUnitNotes(dayData.day, unit)}
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-2 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                            >
+                              <Download className="h-3.5 w-3.5 shrink-0" />
+                              <span>Download Notes</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                            >
+                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                              <span>Open Summary &amp; Short Notes →</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            >
+                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                              <span>Read Full Textbook</span>
+                            </button>
+                          </div>
+
+                          {/* Study Tabs Inside Expanded Panel */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 dark:border-slate-800">
+                            <div
+                              className={`inline-flex w-full flex-wrap items-center gap-1 rounded-lg border p-1 sm:w-auto ${
+                                darkMode
+                                  ? 'border-slate-700 bg-slate-950'
+                                  : 'border-slate-200 bg-[#FAF9F6]'
+                              }`}
+                              role="tablist"
+                              aria-label={`${unit.subject} reader mode`}
+                            >
+                              {(
+                                [
+                                  { id: 'summary', label: 'Easy Summary & Short Notes', icon: Sparkles },
+                                  { id: 'textbook', label: 'Full Textbook Reading', icon: BookOpen },
+                                  { id: 'split', label: 'Split View', icon: Columns2 },
+                                ] as const
+                              ).map((tab) => {
+                                const TabIcon = tab.icon;
+                                const active = readerMode === tab.id;
+                                return (
+                                  <button
+                                    key={tab.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() =>
+                                      setUnitReaderModes((prev) => ({
+                                        ...prev,
+                                        [unitKey]: tab.id,
+                                      }))
+                                    }
+                                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition sm:min-h-[38px] sm:flex-none ${
+                                      active
+                                        ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
+                                        : 'text-slate-600 hover:bg-white hover:text-[#0F172A] dark:text-slate-300 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span>{tab.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                              {unit.chapterProgressNote}
+                              {unit.tier ? ` · ${unit.tier} Tier` : ''}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Reader Body */}
+                        <div className="p-3.5 sm:p-4">
+                          {readerMode === 'summary' && summaryContent}
+                          {readerMode === 'textbook' && textbookContent}
+                          {readerMode === 'split' && (
+                            <div className="space-y-4">
+                              {textbookContent}
+                              {summaryContent}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Bottom Bar: Video Meta + Mark Complete / Next Subject Shortcut */}
+                        <div className="flex flex-col gap-2.5 border-t border-slate-200 bg-white px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                            {unit.youtubeChannel} · {formatVideoTime(unit.startSeconds)}–
+                            {formatVideoTime(unit.endSeconds)}
+                          </p>
+
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <button
+                              type="button"
+                              onClick={() => markUnitComplete(!isUnitRead)}
+                              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
+                                isUnitComplete
+                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                  : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
                               }`}
                             >
-                              <TabIcon className="h-3.5 w-3.5" />
-                              <span>{tab.label}</span>
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              <span>{isUnitComplete ? 'Completed ✓' : 'Mark Subject Complete'}</span>
                             </button>
-                          );
-                        })}
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => downloadUnitNotes(dayData.day, unit)}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
-                      >
-                        <Download className="h-3.5 w-3.5 shrink-0" />
-                        <span>Download Notes</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Card Body: Dual-View Reader */}
-                  <div className="p-4">
-                    {readerMode === 'summary' && summaryContent}
-                    {readerMode === 'textbook' && textbookContent}
-                    {readerMode === 'split' && (
-                      <div className="space-y-4">
-                        {textbookContent}
-                        {summaryContent}
+                            {nextUnit ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markUnitComplete(true);
+                                  setExpandedUnitKey(`${dayData.day}-${nextUnit.subject}`);
+                                }}
+                                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-800 sm:w-auto"
+                              >
+                                <span>Mark Complete &amp; Next: {nextUnit.subject}</span>
+                                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markUnitComplete(true);
+                                  setExpandedUnitKey(null);
+                                }}
+                                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-800 sm:w-auto"
+                              >
+                                <Check className="h-3.5 w-3.5 shrink-0" />
+                                <span>Mark Complete &amp; Done</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     )}
-                  </div>
-
-                  {/* Card Footer Actions */}
-                  <div className="flex flex-col gap-2.5 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
-                      <button
-                        type="button"
-                        onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#1E293B] dark:border dark:border-[#B45309]"
-                      >
-                        <Sparkles className="h-3 w-3 shrink-0 text-[#B45309]" />
-                        <span>Open Summary &amp; Short Notes →</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-slate-300 bg-[#FAF9F6] px-2.5 py-1.5 text-[11px] font-bold text-[#0F172A] transition hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                      >
-                        <BookOpen className="h-3 w-3 shrink-0 text-[#B45309]" />
-                        <span>Read Full Textbook</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => downloadUnitNotes(dayData.day, unit)}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800"
-                      >
-                        <Download className="h-3 w-3 shrink-0" />
-                        <span>Download Notes</span>
-                      </button>
-                      {(() => {
-                        const unitWatchHref = resolveDirectYouTubeWatchUrl(
-                          unit.youtubeUrl,
-                          unit.youtubeVideoId,
-                          unit.startSeconds,
-                        );
-                        const videoViewedKey = `${dayData.day}-${unit.unitId}`;
-                        const wasViewed = Boolean(viewedVideos[videoViewedKey]);
-                        if (!unitWatchHref) {
-                          return (
-                            <span className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center gap-1 rounded-lg bg-slate-300 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 opacity-60 dark:bg-slate-800 dark:text-slate-400">
-                              <Youtube className="h-3 w-3" />
-                              <span>Video Unavailable</span>
-                            </span>
-                          );
-                        }
-                        return (
-                          <a
-                            href={unitWatchHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() =>
-                              setViewedVideos((prev) => ({
-                                ...prev,
-                                [videoViewedKey]: true,
-                              }))
-                            }
-                            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white transition ${
-                              wasViewed
-                                ? 'bg-emerald-700 hover:bg-emerald-800'
-                                : 'bg-[#0F172A] hover:bg-[#1E293B] dark:bg-slate-700 dark:hover:bg-slate-600'
-                            }`}
-                          >
-                            <Youtube className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                            <span>{wasViewed ? 'Watch Concept Video ✓' : 'Watch Concept Video'}</span>
-                            <ExternalLink className="h-3 w-3 shrink-0 text-slate-300" />
-                          </a>
-                        );
-                      })()}
-                    </div>
-                    <p className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                      {unit.youtubeChannel} · {formatVideoTime(unit.startSeconds)}–
-                      {formatVideoTime(unit.endSeconds)}
-                    </p>
                   </div>
                 </div>
               );

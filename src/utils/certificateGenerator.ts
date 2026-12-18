@@ -51,20 +51,20 @@ export interface RankCertificateRecord {
 
 export const CERTIFICATE_THEMES: Record<CertificateTierId, CertificateVisualTheme> = {
   gold: {
-    bgBase: '#0F1218',
-    bgEdge: '#18140B',
-    glowRgba: 'rgba(201, 162, 39, 0.16)',
-    primaryHex: '#C9A227',
-    foilMidHex: '#9A7815',
-    lightHex: '#F3DF9A',
+    bgBase: '#090A0E',
+    bgEdge: '#0E1016',
+    glowRgba: 'rgba(201, 169, 98, 0.11)',
+    primaryHex: '#C9A962',
+    foilMidHex: '#9A7D3D',
+    lightHex: '#F3E3B3',
     pillLabel: 'GOLD TIER · 180 LEVELS',
     ribbonLabel: 'GOLD TIER · LEVELS 1–180',
     heroTitle: 'CERTIFICATE OF MASTERY',
   },
   platinum: {
-    bgBase: '#101620',
-    bgEdge: '#192231',
-    glowRgba: 'rgba(203, 213, 225, 0.15)',
+    bgBase: '#090A0E',
+    bgEdge: '#0E1016',
+    glowRgba: 'rgba(203, 213, 225, 0.10)',
     primaryHex: '#CBD5E1',
     foilMidHex: '#94A3B8',
     lightHex: '#F1F5F9',
@@ -73,44 +73,44 @@ export const CERTIFICATE_THEMES: Record<CertificateTierId, CertificateVisualThem
     heroTitle: 'CERTIFICATE OF MASTERY',
   },
   diamond: {
-    bgBase: '#08111F',
-    bgEdge: '#0E1C34',
-    glowRgba: 'rgba(56, 189, 248, 0.16)',
-    primaryHex: '#38BDF8',
-    foilMidHex: '#0284C7',
-    lightHex: '#BAE6FD',
+    bgBase: '#090A0E',
+    bgEdge: '#0E1016',
+    glowRgba: 'rgba(125, 211, 252, 0.10)',
+    primaryHex: '#7DD3FC',
+    foilMidHex: '#38BDF8',
+    lightHex: '#E0F2FE',
     pillLabel: 'DIAMOND TIER · 150 LEVELS',
     ribbonLabel: 'DIAMOND TIER · LEVELS 421–570',
     heroTitle: 'CERTIFICATE OF MASTERY',
   },
   heroic: {
-    bgBase: '#140F11',
-    bgEdge: '#221717',
-    glowRgba: 'rgba(217, 147, 98, 0.16)',
-    primaryHex: '#D99362',
-    foilMidHex: '#A66337',
-    lightHex: '#FCD9B8',
+    bgBase: '#090A0E',
+    bgEdge: '#0E1016',
+    glowRgba: 'rgba(200, 138, 91, 0.10)',
+    primaryHex: '#C88A5B',
+    foilMidHex: '#9A633A',
+    lightHex: '#F6D7BE',
     pillLabel: 'HEROIC TIER · 160 LEVELS',
     ribbonLabel: 'HEROIC TIER · LEVELS 571–730',
     heroTitle: 'CERTIFICATE OF MASTERY',
   },
   master: {
-    bgBase: '#0D0A1A',
-    bgEdge: '#18122E',
-    glowRgba: 'rgba(192, 132, 252, 0.16)',
-    primaryHex: '#C084FC',
-    foilMidHex: '#9333EA',
-    lightHex: '#F3D99B',
+    bgBase: '#090A0E',
+    bgEdge: '#0E1016',
+    glowRgba: 'rgba(183, 148, 244, 0.11)',
+    primaryHex: '#B794F4',
+    foilMidHex: '#8B5CF6',
+    lightHex: '#EDE9FE',
     pillLabel: 'MASTER RANK · 5 APEX LEVELS',
     ribbonLabel: 'MASTER RANK · MASTER 1–5',
     heroTitle: 'CERTIFICATE OF MASTERY',
   },
   grand: {
-    bgBase: '#0B0D12',
-    bgEdge: '#141008',
-    glowRgba: 'rgba(212, 175, 55, 0.19)',
+    bgBase: '#090A0E',
+    bgEdge: '#0D0F14',
+    glowRgba: 'rgba(212, 175, 55, 0.13)',
     primaryHex: '#D4AF37',
-    foilMidHex: '#A47D12',
+    foilMidHex: '#A6893B',
     lightHex: '#F7E7B4',
     pillLabel: 'ALL-INDIA GRAND SCHOLAR · 735 LEVELS',
     ribbonLabel: 'APEX UPSC MASTERY',
@@ -497,20 +497,20 @@ export function buildCertificateHtml(
       pointer-events: none;
     }
     .header-lockup {
-      display: inline-flex;
+      display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      gap: 10px;
       margin: 0 auto;
     }
     .logo-ring {
-      width: 52px;
-      height: 52px;
+      width: 54px;
+      height: 54px;
       border-radius: 999px;
-      padding: 5px;
-      border: 1.5px solid ${primaryHex};
-      background: radial-gradient(circle, ${glowRgba} 0%, #090c14 75%);
-      box-shadow: 0 0 18px ${glowRgba};
+      padding: 6px;
+      border: 1px solid ${primaryHex}88;
+      background: radial-gradient(circle, ${glowRgba} 0%, #090a0e 78%);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -522,7 +522,7 @@ export function buildCertificateHtml(
       object-fit: contain;
       border-radius: 999px;
     }
-    .header-text { text-align: left; }
+    .header-text { text-align: center; }
     .issuer {
       font-family: 'Cinzel', Georgia, serif;
       font-size: 13.5px;
@@ -706,8 +706,8 @@ export function buildCertificateHtml(
     <svg class="lattice-layer" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <pattern id="htmlDiamondLattice" width="14" height="14" patternUnits="userSpaceOnUse">
-          <path d="M 0,7 L 7,0 L 14,7 L 7,14 Z" fill="none" stroke="${primaryHex}" stroke-width="0.95" stroke-opacity="0.72" />
-          <circle cx="7" cy="7" r="1.15" fill="${lightHex}" fill-opacity="0.78" />
+          <path d="M 0,7 L 7,0 L 14,7 L 7,14 Z" fill="none" stroke="${primaryHex}" stroke-width="0.9" stroke-opacity="0.48" />
+          <circle cx="7" cy="7" r="1" fill="${lightHex}" fill-opacity="0.55" />
         </pattern>
         <mask id="htmlBorderMask">
           <rect x="0" y="0" width="1000" height="680" fill="white" />
@@ -715,8 +715,8 @@ export function buildCertificateHtml(
         </mask>
       </defs>
       <rect x="0" y="0" width="1000" height="680" fill="url(#htmlDiamondLattice)" mask="url(#htmlBorderMask)" />
-      <rect x="1" y="1" width="998" height="678" fill="none" stroke="${lightHex}" stroke-width="1.2" stroke-opacity="0.72" />
-      <rect x="15.5" y="15.5" width="969" height="649" fill="none" stroke="${primaryHex}" stroke-width="1.2" stroke-opacity="0.88" />
+      <rect x="1" y="1" width="998" height="678" fill="none" stroke="${lightHex}" stroke-width="1" stroke-opacity="0.55" />
+      <rect x="15.5" y="15.5" width="969" height="649" fill="none" stroke="${primaryHex}" stroke-width="1.1" stroke-opacity="0.72" />
     </svg>
 
     <div class="inner-frame">
@@ -956,13 +956,13 @@ function drawDiamondLatticeBorder(
   ctx.rect(innerX + innerW, innerY, -innerW, innerH);
   ctx.clip('evenodd');
 
-  ctx.fillStyle = `${primaryHex}14`;
+  ctx.fillStyle = `${primaryHex}0D`;
   ctx.fillRect(outerX, outerY, outerW, outerH);
 
   const step = 22;
   ctx.strokeStyle = primaryHex;
-  ctx.globalAlpha = 0.68;
-  ctx.lineWidth = 1.4;
+  ctx.globalAlpha = 0.48;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
   const maxSpan = outerW + outerH;
   for (let d = -outerH; d <= maxSpan; d += step) {
@@ -974,7 +974,7 @@ function drawDiamondLatticeBorder(
   ctx.stroke();
 
   ctx.fillStyle = lightHex;
-  ctx.globalAlpha = 0.78;
+  ctx.globalAlpha = 0.56;
   const halfBand = bandThickness / 2;
   for (let x = outerX + halfBand; x < outerX + outerW; x += step) {
     ctx.beginPath();
@@ -1244,31 +1244,21 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
 
   const logoImg = await loadPrimaryLogoImage();
 
-  // Single Website Logo Header Lockup
-  const companyLine = 'M.R.S.  ·  MINDS REIMAGINING SOCIETY';
-  const deskLine = 'BHARATIAS OPENDESK  ·  OFFICIAL ACADEMIC CREDENTIAL';
-  ctx.font = 'bold 22px "Cinzel", Georgia, serif';
-  const companyWidth = ctx.measureText(companyLine).width;
-  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  const deskWidth = ctx.measureText(deskLine).width;
-  const textBlockWidth = Math.max(companyWidth, deskWidth);
-  const logoRadius = 38;
-  const logoGap = 24;
-  const totalHeaderWidth = logoRadius * 2 + logoGap + textBlockWidth;
-  const headerStartX = Math.round((1800 - totalHeaderWidth) / 2);
-  const logoCx = headerStartX + logoRadius;
-  const logoCy = 154;
+  // Single Website Logo Centered Inside Dark-Rimmed Metallic Crest Above Lockup
+  const logoRadius = 32;
+  const logoCx = 900;
+  const logoCy = 136;
 
   ctx.save();
   const logoRingGrad = ctx.createRadialGradient(logoCx, logoCy, 4, logoCx, logoCy, logoRadius);
   logoRingGrad.addColorStop(0, glowRgba);
-  logoRingGrad.addColorStop(1, '#080B12');
+  logoRingGrad.addColorStop(1, '#090A0E');
   ctx.beginPath();
   ctx.arc(logoCx, logoCy, logoRadius, 0, Math.PI * 2);
   ctx.fillStyle = logoRingGrad;
   ctx.fill();
-  ctx.strokeStyle = primaryHex;
-  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = `${primaryHex}AA`;
+  ctx.lineWidth = 1.8;
   ctx.stroke();
 
   if (logoImg) {
@@ -1288,33 +1278,31 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
   }
   ctx.restore();
 
-  const headerTextX = logoCx + logoRadius + logoGap;
-  ctx.textAlign = 'left';
+  ctx.textAlign = 'center';
   ctx.fillStyle = lightHex;
-  ctx.font = 'bold 22px "Cinzel", Georgia, serif';
-  ctx.fillText(companyLine, headerTextX, 146);
+  ctx.font = 'bold 21px "Cinzel", Georgia, serif';
+  ctx.fillText('M.R.S.  ·  MINDS REIMAGINING SOCIETY', 900, 198);
 
   ctx.fillStyle = '#CBD5E1';
-  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  ctx.fillText(deskLine, headerTextX, 176);
+  ctx.font = 'bold 14.5px ui-monospace, Menlo, monospace';
+  ctx.fillText('BHARATIAS OPENDESK  ·  OFFICIAL ACADEMIC CREDENTIAL', 900, 224);
 
   // Hero Small-Caps Foil Gradient Title
-  ctx.textAlign = 'center';
-  ctx.font = '800 58px "Cinzel", "Cormorant Garamond", Georgia, serif';
-  const titleGrad = ctx.createLinearGradient(0, 224, 0, 294);
+  ctx.font = '800 56px "Cinzel", "Cormorant Garamond", Georgia, serif';
+  const titleGrad = ctx.createLinearGradient(0, 246, 0, 312);
   titleGrad.addColorStop(0, '#FFFFFF');
   titleGrad.addColorStop(0.5, lightHex);
   titleGrad.addColorStop(1, primaryHex);
   ctx.fillStyle = titleGrad;
-  ctx.fillText(heroTitle, 900, 286);
+  ctx.fillText(heroTitle, 900, 302);
 
   // Tapered Metallic Ribbon Banner flanked by flourish lines
   ctx.font = 'bold 18px "Cinzel", ui-monospace, Menlo, monospace';
   const ribbonTextW = Math.max(320, ctx.measureText(ribbonLabel).width + 92);
   const ribL = 900 - ribbonTextW / 2;
   const ribR = 900 + ribbonTextW / 2;
-  const ribTop = 314;
-  const ribBot = 358;
+  const ribTop = 326;
+  const ribBot = 368;
   const ribMid = (ribTop + ribBot) / 2;
 
   const leftFlGrad = ctx.createLinearGradient(320, ribMid, ribL - 18, ribMid);
@@ -1357,18 +1345,18 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
   ctx.restore();
 
   ctx.fillStyle = lightHex;
-  ctx.fillText(ribbonLabel, 900, 343);
+  ctx.fillText(ribbonLabel, 900, 354);
 
   // Recipient Block
   ctx.fillStyle = '#94A3B8';
   ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
-  ctx.fillText('THIS IS PROUDLY PRESENTED TO', 900, 418);
+  ctx.fillText('THIS IS PROUDLY PRESENTED TO', 900, 424);
 
   ctx.fillStyle = lightHex;
   ctx.font = 'italic bold 72px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText(cert.studentName, 900, 504);
+  ctx.fillText(cert.studentName, 900, 506);
 
-  const nameRuleGrad = ctx.createLinearGradient(440, 526, 1360, 526);
+  const nameRuleGrad = ctx.createLinearGradient(440, 528, 1360, 528);
   nameRuleGrad.addColorStop(0, 'transparent');
   nameRuleGrad.addColorStop(0.2, primaryHex);
   nameRuleGrad.addColorStop(0.5, lightHex);
@@ -1377,8 +1365,8 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
   ctx.strokeStyle = nameRuleGrad;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(440, 526);
-  ctx.lineTo(1360, 526);
+  ctx.moveTo(440, 528);
+  ctx.lineTo(1360, 528);
   ctx.stroke();
 
   ctx.fillStyle = '#CBD5E1';

@@ -71,18 +71,18 @@ function OrnateCornerFiligreeSvg({
   return (
     <svg
       viewBox={`0 0 ${CORNER_FILIGREE_SIZE} ${CORNER_FILIGREE_SIZE}`}
-      className={`pointer-events-none absolute h-10 w-10 opacity-90 sm:h-14 sm:w-14 ${posClasses[position]}`}
+      className={`pointer-events-none absolute h-10 w-10 opacity-85 sm:h-14 sm:w-14 ${posClasses[position]}`}
       aria-hidden="true"
     >
       <g transform={transforms[position]} fill="none" strokeLinecap="round" strokeLinejoin="round">
         {CORNER_FILIGREE_PRIMARY_PATHS.map((d, idx) => (
-          <path key={`p-${idx}`} d={d} stroke={lightHex} strokeWidth="1.35" />
+          <path key={`p-${idx}`} d={d} stroke={lightHex} strokeWidth="1.25" />
         ))}
         {CORNER_FILIGREE_ACCENT_PATHS.map((d, idx) => (
-          <path key={`a-${idx}`} d={d} stroke={primaryHex} strokeWidth="1.15" />
+          <path key={`a-${idx}`} d={d} stroke={primaryHex} strokeWidth="1.1" />
         ))}
-        <circle cx="14" cy="14" r="2.2" fill={lightHex} />
-        <circle cx="34" cy="34" r="1.8" fill={primaryHex} />
+        <circle cx="14" cy="14" r="2.1" fill={lightHex} />
+        <circle cx="34" cy="34" r="1.7" fill={primaryHex} />
       </g>
     </svg>
   );
@@ -112,21 +112,21 @@ function ScallopedRibbonSealSvg({
         <linearGradient id={`${uid}-rib-l`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor={foilMidHex} />
           <stop offset="50%" stopColor={primaryHex} />
-          <stop offset="100%" stopColor="#1E180B" />
+          <stop offset="100%" stopColor="#16140D" />
         </linearGradient>
         <linearGradient id={`${uid}-rib-r`} x1="100%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor={foilMidHex} />
           <stop offset="50%" stopColor={primaryHex} />
-          <stop offset="100%" stopColor="#1E180B" />
+          <stop offset="100%" stopColor="#16140D" />
         </linearGradient>
         <radialGradient id={`${uid}-rosette`} cx="35%" cy="28%" r="72%">
-          <stop offset="0%" stopColor={lightHex} stopOpacity="0.45" />
+          <stop offset="0%" stopColor={lightHex} stopOpacity="0.42" />
           <stop offset="55%" stopColor={primaryHex} stopOpacity="0.22" />
-          <stop offset="100%" stopColor={foilMidHex} stopOpacity="0.42" />
+          <stop offset="100%" stopColor={foilMidHex} stopOpacity="0.4" />
         </radialGradient>
         <radialGradient id={`${uid}-core`} cx="40%" cy="32%" r="70%">
-          <stop offset="0%" stopColor="#182032" />
-          <stop offset="100%" stopColor="#070A12" />
+          <stop offset="0%" stopColor="#161923" />
+          <stop offset="100%" stopColor="#07080C" />
         </radialGradient>
       </defs>
       <polygon
@@ -134,22 +134,22 @@ function ScallopedRibbonSealSvg({
         fill={`url(#${uid}-rib-l)`}
         stroke={lightHex}
         strokeWidth="0.9"
-        strokeOpacity="0.75"
+        strokeOpacity="0.72"
       />
       <polygon
         points="92,88 110,136 94,125 84,138 74,94"
         fill={`url(#${uid}-rib-r)`}
         stroke={lightHex}
         strokeWidth="0.9"
-        strokeOpacity="0.75"
+        strokeOpacity="0.72"
       />
       <polygon
         points={rosettePoints}
         fill={`url(#${uid}-rosette)`}
         stroke={lightHex}
-        strokeWidth="1.35"
+        strokeWidth="1.3"
       />
-      <circle cx="70" cy="56" r="39" fill={`url(#${uid}-core)`} stroke={primaryHex} strokeWidth="1.6" />
+      <circle cx="70" cy="56" r="39" fill={`url(#${uid}-core)`} stroke={primaryHex} strokeWidth="1.5" />
       <circle
         cx="70"
         cy="56"
@@ -158,9 +158,9 @@ function ScallopedRibbonSealSvg({
         stroke={lightHex}
         strokeWidth="0.9"
         strokeDasharray="2.6 2.6"
-        strokeOpacity="0.85"
+        strokeOpacity="0.82"
       />
-      <circle cx="70" cy="56" r="27" fill="none" stroke={primaryHex} strokeWidth="0.9" strokeOpacity="0.7" />
+      <circle cx="70" cy="56" r="27" fill="none" stroke={primaryHex} strokeWidth="0.9" strokeOpacity="0.68" />
       <polygon
         points="70,28 72.1,33.2 77.7,33.5 73.3,36.9 74.8,42.3 70,39.2 65.2,42.3 66.7,36.9 62.3,33.5 67.9,33.2"
         fill={lightHex}
@@ -211,7 +211,6 @@ export function CertificateModal({
   studentName,
   rollId,
   isAdmin = false,
-  darkMode,
   onClose,
 }: CertificateModalProps) {
   const [adminPreviewAll, setAdminPreviewAll] = useState(false);
@@ -299,7 +298,7 @@ export function CertificateModal({
         window.setTimeout(() => setShareFeedback(null), 2500);
         return;
       } catch {
-        // User cancelled or share unsupported; fall back to clipboard
+        // User cancelled or share unsupported; fall back cleanly to clipboard
       }
     }
     try {
@@ -318,49 +317,39 @@ export function CertificateModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Rank Completion and Grand Scholar Certificates"
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/85 p-2 sm:p-4"
+      aria-label="Rank Credentials and Grand Scholar Certificate"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-2 backdrop-blur-md sm:p-5"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
-        className={`flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${
-          darkMode
-            ? 'border-slate-700 bg-[#07090E] text-slate-100'
-            : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
-        }`}
-      >
-        {/* Sticky Modal Header */}
-        <header
-          className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6 ${
-            darkMode ? 'border-slate-800 bg-[#0B0D12]' : 'border-slate-200 bg-white'
-          }`}
-        >
+      <div className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#23262E] bg-[#090A0E] text-[#F5F2EB] shadow-2xl">
+        {/* Matte-Black Header */}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F222A] bg-[#090A0E] px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
-            <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A962]">
               {COMPANY_NAME}
             </p>
-            <h2 className="font-editorial truncate text-lg font-bold sm:text-xl">
+            <h2 className="font-editorial truncate text-lg font-bold text-[#F5F2EB] sm:text-xl">
               Rank Credentials &amp; Grand Scholar Certificate
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 font-mono-code text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <span className="rounded-full border border-[#2B2F3A] bg-[#12141B] px-3 py-1 font-mono-code text-[11px] font-semibold tabular-nums text-[#E5E0D5]">
               {unlockedCount} / {certificates.length} Unlocked
             </span>
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => setAdminPreviewAll((p) => !p)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition sm:min-h-[38px] ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition sm:min-h-[38px] ${
                   adminPreviewAll
-                    ? 'border-emerald-500 bg-emerald-600 text-white'
-                    : 'border-slate-300 bg-white text-slate-700 hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                    ? 'border-[#C9A962] bg-[#1A1710] text-[#F7E7B4]'
+                    : 'border-[#2B2F3A] bg-[#12141B] text-[#E5E0D5] hover:border-[#C9A962]/60'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="h-3.5 w-3.5 text-[#C9A962]" />
                 <span>{adminPreviewAll ? 'Admin Preview: On' : 'Admin Preview'}</span>
               </button>
             )}
@@ -368,7 +357,7 @@ export function CertificateModal({
               type="button"
               onClick={onClose}
               aria-label="Close certificates modal"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 sm:min-h-[38px] sm:min-w-[38px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#2B2F3A] bg-[#12141B] text-[#E5E0D5] transition hover:border-[#C9A962]/60 hover:text-white sm:min-h-[38px] sm:min-w-[38px]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -376,66 +365,54 @@ export function CertificateModal({
         </header>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-3.5 sm:p-6">
-          {/* 1. Top-Most Grand Scholar Featured Banner */}
+        <div className="flex-1 space-y-6 overflow-y-auto bg-[#090A0E] p-3.5 sm:p-6">
+          {/* 1. Refined Grand Scholar Hero Card */}
           <section
             style={{
-              background: `radial-gradient(circle at 80% 20%, ${grandCert.theme.glowRgba}, transparent 60%), linear-gradient(145deg, ${grandCert.theme.bgBase} 0%, ${grandCert.theme.bgEdge} 100%)`,
-              borderColor: grandCert.theme.primaryHex,
+              background:
+                'radial-gradient(circle at 12% 15%, rgba(201,169,98,0.08), transparent 55%), #0D0F14',
             }}
-            className="overflow-hidden rounded-2xl border-2 p-4 text-white shadow-xl sm:p-6"
+            className="overflow-hidden rounded-2xl border border-[#C9A962]/35 p-5 shadow-lg sm:p-7"
           >
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    style={{
-                      borderColor: `${grandCert.theme.primaryHex}99`,
-                      color: grandCert.theme.lightHex,
-                      backgroundColor: grandCert.theme.glowRgba,
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider"
-                  >
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2B2F3A] bg-[#12141B] px-3 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#C9A962]">
                     <Crown className="h-3.5 w-3.5" />
                     <span>{grandCert.badgeText}</span>
                   </span>
                   {grandCert.unlocked ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" /> Earned
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#C9A962]/50 bg-[#12141B] px-2.5 py-0.5 font-mono-code text-[10px] font-semibold text-[#F7E7B4]">
+                      <CheckCircle2 className="h-3 w-3 text-[#C9A962]" /> Earned
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-slate-300">
-                      <Lock className="h-3 w-3" /> {grandCert.completedLevels} / {grandCert.totalLevels} Levels
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2B2F3A] bg-[#12141B] px-2.5 py-0.5 font-mono-code text-[10px] font-semibold tabular-nums text-[#E5E0D5]">
+                      <Lock className="h-3 w-3 text-[#C9A962]" /> {grandCert.completedLevels} /{' '}
+                      {grandCert.totalLevels} Levels
                     </span>
                   )}
                 </div>
 
-                <h3
-                  style={{ color: grandCert.theme.lightHex }}
-                  className="font-editorial text-xl font-bold sm:text-2xl"
-                >
+                <h3 className="font-editorial text-xl font-bold text-[#F7F3E9] sm:text-2xl">
                   {grandCert.title}
                 </h3>
-                <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                <p className="text-xs leading-relaxed text-[#A8AEB8] sm:text-sm">
                   {grandCert.subtitle}
                 </p>
-                <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-slate-800">
+
+                <div className="h-[2px] w-full max-w-md overflow-hidden rounded-full bg-[#1F222A]">
                   <div
-                    style={{
-                      width: `${grandCert.progressPercent}%`,
-                      background: `linear-gradient(90deg, ${grandCert.theme.primaryHex}, ${grandCert.theme.lightHex})`,
-                    }}
-                    className="h-full rounded-full transition-all"
+                    style={{ width: `${grandCert.progressPercent}%` }}
+                    className="h-full rounded-full bg-[#D4AF37] transition-all"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
                 <button
                   type="button"
                   onClick={() => setSelectedCertId(grandCert.id)}
-                  style={{ borderColor: `${grandCert.theme.primaryHex}88`, color: grandCert.theme.lightHex }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border bg-slate-900/90 px-3.5 text-xs font-bold transition hover:bg-slate-800 sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#090A0E] transition hover:brightness-110 sm:flex-none"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>Preview</span>
@@ -446,13 +423,9 @@ export function CertificateModal({
                   onClick={() => {
                     void handlePngDownload(grandCert);
                   }}
-                  style={{
-                    backgroundColor: grandCert.theme.primaryHex,
-                    color: '#050507',
-                  }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-extrabold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-3.5 w-3.5 text-[#C9A962]" />
                   <span>{downloadingId === 'grand-png' ? 'Rendering PNG…' : 'PNG (1800×1260)'}</span>
                 </button>
                 <button
@@ -461,72 +434,79 @@ export function CertificateModal({
                   onClick={() => {
                     void triggerCertificateHtmlDownload(grandCert);
                   }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3.5 text-xs font-bold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>Offline HTML</span>
+                  <FileText className="h-3.5 w-3.5 text-[#C9A962]" />
+                  <span>Printable HTML</span>
                 </button>
               </div>
             </div>
           </section>
 
-          {/* 2. Per-Rank Certificates Grid (Dark-Obsidian Metallic Foil Cards) */}
+          {/* 2. 5 Ultra-Clean Metallic Tier Cards (Unified Matte-Black Surface) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                Per-Rank Mastery Credentials (5 Metallic Tiers)
+              <h3 className="font-mono-code text-xs font-bold uppercase tracking-wider text-[#C9A962]">
+                Per-Rank Mastery Credentials (5 Tiers)
               </h3>
-              <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
-                Tap Preview to inspect in the luxury credential stage below
+              <span className="font-mono-code text-[11px] text-[#7E8594]">
+                Select Preview to inspect in the credential stage below
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {rankCerts.map((cert) => {
                 const isSelected = activePreviewCert.id === cert.id;
-                const ct = cert.theme;
+                const accent = cert.theme.primaryHex;
                 return (
                   <article
                     key={cert.id}
-                    style={{
-                      background: `radial-gradient(circle at 90% 10%, ${ct.glowRgba}, transparent 60%), linear-gradient(145deg, ${ct.bgBase} 0%, ${ct.bgEdge} 100%)`,
-                      borderColor: isSelected ? ct.lightHex : `${ct.primaryHex}66`,
-                    }}
-                    className={`flex min-w-0 flex-col justify-between rounded-2xl border p-4 text-white transition ${
-                      isSelected ? 'ring-2 ring-amber-400/50 shadow-lg' : 'hover:shadow-md'
+                    className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border bg-[#0E1016] p-4 transition ${
+                      isSelected
+                        ? 'border-[#C9A962] shadow-[inset_0_0_24px_rgba(201,169,98,0.08)]'
+                        : 'border-[#23262E] hover:border-[#343946]'
                     }`}
                   >
+                    {/* Razor-Thin 1px Top Accent Rule */}
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: accent }}
+                      className="pointer-events-none absolute inset-x-0 top-0 h-[1px]"
+                    />
+
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span
-                          style={{ color: ct.lightHex }}
-                          className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider"
-                        >
-                          {ct.pillLabel}
+                        <span className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#E5E0D5]">
+                          <span
+                            aria-hidden="true"
+                            style={{ backgroundColor: accent }}
+                            className="h-1.5 w-1.5 rounded-full"
+                          />
+                          <span>{cert.theme.pillLabel}</span>
                         </span>
                         {cert.unlocked ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono-code text-[10px] font-bold text-emerald-300">
-                            <CheckCircle2 className="h-3 w-3" /> Unlocked
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#C9A962]/40 bg-[#12141B] px-2 py-0.5 font-mono-code text-[10px] font-semibold text-[#F7E7B4]">
+                            <CheckCircle2 className="h-3 w-3 text-[#C9A962]" /> Unlocked
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/90 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#2B2F3A] bg-[#12141B] px-2 py-0.5 font-mono-code text-[10px] font-semibold tabular-nums text-[#A8AEB8]">
                             <Lock className="h-3 w-3" /> {cert.completedLevels}/{cert.totalLevels}
                           </span>
                         )}
                       </div>
 
-                      <h4 className="font-editorial mt-2 text-base font-bold text-white">
+                      <h4 className="font-editorial mt-2.5 text-base font-bold text-[#F5F2EB]">
                         {cert.rankDisplay}
                       </h4>
-                      <p className="font-mono-code text-[11px] text-slate-300">
+                      <p className="font-mono-code text-[11px] tabular-nums text-[#8F96A4]">
                         {cert.rangeLabel} · {cert.totalTopicsTarget} Topics
                       </p>
 
-                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div className="mt-3 h-[2px] w-full overflow-hidden rounded-full bg-[#1F222A]">
                         <div
                           style={{
                             width: `${cert.progressPercent}%`,
-                            backgroundColor: cert.unlocked ? '#10B981' : ct.primaryHex,
+                            backgroundColor: accent,
                           }}
                           className="h-full rounded-full transition-all"
                         />
@@ -537,9 +517,9 @@ export function CertificateModal({
                       <button
                         type="button"
                         onClick={() => setSelectedCertId(cert.id)}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg border border-slate-600 bg-slate-900/90 px-2.5 text-xs font-bold text-slate-100 hover:bg-slate-800"
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#2E3340] bg-[#181B24] px-2.5 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/50"
                       >
-                        <Eye className="h-3.5 w-3.5" />
+                        <Eye className="h-3.5 w-3.5 text-[#C9A962]" />
                         <span>Preview</span>
                       </button>
                       <button
@@ -548,11 +528,7 @@ export function CertificateModal({
                         onClick={() => {
                           void handlePngDownload(cert);
                         }}
-                        style={{
-                          backgroundColor: ct.primaryHex,
-                          color: '#05070D',
-                        }}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#262A34] bg-[#11131A] px-2.5 text-xs font-bold text-[#A8AEB8] transition hover:border-[#C9A962]/50 hover:text-[#F5F2EB] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Download className="h-3.5 w-3.5" />
                         <span>PNG</span>
@@ -563,7 +539,7 @@ export function CertificateModal({
                         onClick={() => {
                           void triggerCertificateHtmlDownload(cert);
                         }}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 text-xs font-bold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-[#262A34] bg-[#11131A] px-2.5 text-xs font-bold text-[#A8AEB8] transition hover:border-[#C9A962]/50 hover:text-[#F5F2EB] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <FileText className="h-3.5 w-3.5" />
                         <span>HTML</span>
@@ -575,21 +551,21 @@ export function CertificateModal({
             </div>
           </section>
 
-          {/* 3. Live Luxury Obsidian & Metallic-Foil Certificate Preview Stage */}
+          {/* 3. Live Luxury Obsidian Credential Preview Stage */}
           <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="inline-flex items-center gap-1.5 font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
-                <Sparkles className="h-3.5 w-3.5 text-[#B45309]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F222A] pt-4">
+              <p className="inline-flex items-center gap-1.5 font-mono-code text-xs font-bold uppercase tracking-wider text-[#F5F2EB]">
+                <Sparkles className="h-3.5 w-3.5 text-[#C9A962]" />
                 <span>Live Credential Stage — {activePreviewCert.rankDisplay}</span>
               </p>
               {!activePreviewCert.unlocked && (
-                <span className="font-mono-code text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                <span className="font-mono-code text-[11px] font-semibold text-[#C9A962]">
                   Locked Preview — Complete {activePreviewCert.totalLevels - activePreviewCert.completedLevels} more level(s) to unlock downloads
                 </span>
               )}
             </div>
 
-            {/* Action & Sharing Bar */}
+            {/* Stage Action & Sharing Bar */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -597,11 +573,7 @@ export function CertificateModal({
                 onClick={() => {
                   void handlePngDownload(activePreviewCert);
                 }}
-                style={{
-                  backgroundColor: pTheme.primaryHex,
-                  color: '#050507',
-                }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-extrabold shadow-xs transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#090A0E] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
               >
                 <Download className="h-4 w-4 shrink-0" />
                 <span>
@@ -617,14 +589,10 @@ export function CertificateModal({
                 onClick={() => {
                   void triggerCertificateHtmlDownload(activePreviewCert);
                 }}
-                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto ${
-                  darkMode
-                    ? 'border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800'
-                    : 'border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
-                }`}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
               >
-                <FileText className="h-4 w-4 shrink-0 text-[#B45309]" />
-                <span>Offline HTML</span>
+                <FileText className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                <span>Printable HTML</span>
               </button>
 
               <button
@@ -634,13 +602,11 @@ export function CertificateModal({
                 }}
                 className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition sm:flex-none ${
                   copiedId
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                    : darkMode
-                      ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                    ? 'border-[#C9A962] bg-[#1A1710] text-[#F7E7B4]'
+                    : 'border-[#2E3340] bg-[#14171F] text-[#E5E0D5] hover:border-[#C9A962]/60'
                 }`}
               >
-                {copiedId ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
+                {copiedId ? <Check className="h-4 w-4 shrink-0 text-[#C9A962]" /> : <Copy className="h-4 w-4 shrink-0 text-[#C9A962]" />}
                 <span>{copiedId ? 'Copied!' : 'Copy Verification ID'}</span>
               </button>
 
@@ -649,28 +615,24 @@ export function CertificateModal({
                 onClick={() => {
                   void handleShareAchievement(activePreviewCert);
                 }}
-                className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition sm:flex-none ${
-                  darkMode
-                    ? 'border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800'
-                    : 'border-amber-300 bg-amber-50 text-[#B45309] hover:bg-amber-100'
-                }`}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-3.5 text-xs font-bold text-[#E5E0D5] transition hover:border-[#C9A962]/60 sm:flex-none"
               >
-                <Share2 className="h-4 w-4 shrink-0" />
+                <Share2 className="h-4 w-4 shrink-0 text-[#C9A962]" />
                 <span>Share Achievement</span>
               </button>
 
               {shareFeedback && (
-                <span className="font-mono-code text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="font-mono-code text-xs font-bold text-[#F7E7B4]">
                   {shareFeedback}
                 </span>
               )}
             </div>
 
-            {/* Luxury Dark-Obsidian & Metallic-Foil Certificate Frame */}
+            {/* Luxury Obsidian & Metallic-Foil Certificate Document */}
             <div
               style={{
                 background: `radial-gradient(circle at 50% 24%, ${pTheme.glowRgba}, transparent 66%), linear-gradient(145deg, ${pTheme.bgBase} 0%, ${pTheme.bgEdge} 100%)`,
-                borderColor: pTheme.primaryHex,
+                borderColor: `${pTheme.primaryHex}CC`,
               }}
               className="relative overflow-hidden rounded-2xl border p-4 text-center text-white shadow-2xl sm:p-6"
             >
@@ -692,10 +654,10 @@ export function CertificateModal({
                       d="M 0,7 L 7,0 L 14,7 L 7,14 Z"
                       fill="none"
                       stroke={pTheme.primaryHex}
-                      strokeWidth="0.95"
-                      strokeOpacity="0.72"
+                      strokeWidth="0.9"
+                      strokeOpacity="0.48"
                     />
-                    <circle cx="7" cy="7" r="1.15" fill={pTheme.lightHex} fillOpacity="0.78" />
+                    <circle cx="7" cy="7" r="1" fill={pTheme.lightHex} fillOpacity="0.55" />
                   </pattern>
                   <mask id={`previewLatticeMask-${activePreviewCert.id}`}>
                     <rect x="0" y="0" width="1000" height="680" fill="white" />
@@ -717,8 +679,8 @@ export function CertificateModal({
                   height="678"
                   fill="none"
                   stroke={pTheme.lightHex}
-                  strokeWidth="1.2"
-                  strokeOpacity="0.7"
+                  strokeWidth="1"
+                  strokeOpacity="0.55"
                 />
                 <rect
                   x="15.5"
@@ -727,20 +689,20 @@ export function CertificateModal({
                   height="649"
                   fill="none"
                   stroke={pTheme.primaryHex}
-                  strokeWidth="1.2"
-                  strokeOpacity="0.88"
+                  strokeWidth="1.1"
+                  strokeOpacity="0.72"
                 />
               </svg>
 
               <div
-                style={{ borderColor: `${pTheme.lightHex}77` }}
+                style={{ borderColor: `${pTheme.lightHex}66` }}
                 className="relative z-10 overflow-hidden rounded-md border px-4 py-6 sm:px-10 sm:py-7"
               >
                 {/* Guilloché Concentric Watermark Rings */}
                 <svg
                   viewBox="0 0 400 400"
                   className={`pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 sm:h-[420px] sm:w-[420px] ${
-                    activePreviewCert.isGrandCertificate ? 'opacity-[0.08]' : 'opacity-[0.04]'
+                    activePreviewCert.isGrandCertificate ? 'opacity-[0.07]' : 'opacity-[0.035]'
                   }`}
                   aria-hidden="true"
                 >
@@ -772,15 +734,14 @@ export function CertificateModal({
                 <OrnateCornerFiligreeSvg position="bl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
                 <OrnateCornerFiligreeSvg position="br" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
 
-                {/* Top Header Lockup with Single Website Logo Only */}
-                <div className="mx-auto inline-flex max-w-full flex-wrap items-center justify-center gap-3 sm:flex-nowrap">
+                {/* Single Centered Website Logo Crest Above Institutional Lockup */}
+                <div className="mx-auto flex flex-col items-center justify-center gap-2.5">
                   <div
                     style={{
-                      borderColor: pTheme.primaryHex,
-                      background: `radial-gradient(circle, ${pTheme.glowRgba} 0%, #090C14 78%)`,
-                      boxShadow: `0 0 18px ${pTheme.glowRgba}`,
+                      borderColor: `${pTheme.primaryHex}88`,
+                      background: `radial-gradient(circle, ${pTheme.glowRgba} 0%, #090A0E 78%)`,
                     }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border p-1.5"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border p-1.5 sm:h-14 sm:w-14"
                   >
                     {!logoImgError && safeLogoUrl ? (
                       <img
@@ -798,13 +759,13 @@ export function CertificateModal({
                       </span>
                     )}
                   </div>
-                  <div className="min-w-0 text-center sm:text-left">
+                  <div className="text-center">
                     <p
                       style={{
                         color: pTheme.lightHex,
                         fontFamily: "'Cinzel', Georgia, serif",
                       }}
-                      className="text-xs font-extrabold uppercase tracking-[0.2em] sm:text-sm"
+                      className="text-xs font-extrabold uppercase tracking-[0.22em] sm:text-sm"
                     >
                       {COMPANY_NAME}
                     </p>
@@ -924,7 +885,7 @@ export function CertificateModal({
                     />
                   </div>
 
-                  {/* Digital Signature Only (Zero /assets/founder-signature.png, Zero Duplicate Name) */}
+                  {/* Digital Signature Only */}
                   <div className="flex flex-col items-center pb-1 sm:items-end">
                     <div
                       style={{ borderBottomColor: `${pTheme.primaryHex}AA` }}
@@ -963,7 +924,7 @@ export function CertificateModal({
                 <span
                   style={{
                     backgroundColor: pTheme.bgBase,
-                    borderColor: `${pTheme.primaryHex}88`,
+                    borderColor: `${pTheme.primaryHex}77`,
                     color: pTheme.lightHex,
                   }}
                   className="inline-block rounded-full border px-4 py-0.5 font-mono-code text-[9px] tracking-wider sm:text-[10px]"

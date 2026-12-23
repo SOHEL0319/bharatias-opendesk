@@ -19,6 +19,7 @@ import { startStudentPresenceHeartbeat } from './services/podcastAndPresenceServ
 import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
+import { LiveNewsTicker } from './components/LiveNewsTicker';
 import { checkAndFireDueReminder } from './utils/studyReminders';
 
 const VisualMapsStudio = lazy(() =>
@@ -131,6 +132,7 @@ export function App() {
   const [showMarksCard, setShowMarksCard] = useState(false);
   const [showCertificates, setShowCertificates] = useState(false);
   const [showLiveNews, setShowLiveNews] = useState(false);
+  const [liveNewsFocusId, setLiveNewsFocusId] = useState<string | null>(null);
   const [showSyllabusTracker, setShowSyllabusTracker] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
@@ -307,25 +309,37 @@ export function App() {
       }`}
     >
       {!isExamOpen && (
-        <Navbar
-          activeView={activeView}
-          studentProfile={studentProfile}
-          rankLabel={currentRank.shortLabel}
-          levelLabel={state.activeMasterLevel ? `M${state.activeMasterLevel}` : `LVL ${state.unlockedUpToDay}`}
-          admin={isFounderAdmin}
-          cloudSyncing={cloudSyncing}
-          darkMode={darkMode}
-          onNavigate={(view) => setActiveView(view)}
-          onOpenAdmin={() => setShowAdminDesk(true)}
-          onOpenMarksCard={() => setShowMarksCard(true)}
-          onOpenCertificates={() => setShowCertificates(true)}
-          onOpenLiveNews={() => setShowLiveNews(true)}
-          onOpenSyllabusTracker={() => setShowSyllabusTracker(true)}
-          onOpenProfile={() => setShowProfile(true)}
-          onReportIssue={() => setShowStudentMailbox(true)}
-          onSignOut={handleSignOut}
-          onToggleTheme={toggleDarkMode}
-        />
+        <>
+          <Navbar
+            activeView={activeView}
+            studentProfile={studentProfile}
+            rankLabel={currentRank.shortLabel}
+            levelLabel={state.activeMasterLevel ? `M${state.activeMasterLevel}` : `LVL ${state.unlockedUpToDay}`}
+            admin={isFounderAdmin}
+            cloudSyncing={cloudSyncing}
+            darkMode={darkMode}
+            onNavigate={(view) => setActiveView(view)}
+            onOpenAdmin={() => setShowAdminDesk(true)}
+            onOpenMarksCard={() => setShowMarksCard(true)}
+            onOpenCertificates={() => setShowCertificates(true)}
+            onOpenLiveNews={() => {
+              setLiveNewsFocusId(null);
+              setShowLiveNews(true);
+            }}
+            onOpenSyllabusTracker={() => setShowSyllabusTracker(true)}
+            onOpenProfile={() => setShowProfile(true)}
+            onReportIssue={() => setShowStudentMailbox(true)}
+            onSignOut={handleSignOut}
+            onToggleTheme={toggleDarkMode}
+          />
+          <LiveNewsTicker
+            levelNumber={state.currentDay}
+            onSelectHeadline={(headline) => {
+              setLiveNewsFocusId(headline.id);
+              setShowLiveNews(true);
+            }}
+          />
+        </>
       )}
 
       {/* Main Content Container */}
@@ -575,7 +589,11 @@ export function App() {
             levelNumber={state.currentDay}
             uid={studentProfile.uid}
             aspirantRollId={studentProfile.aspirantRollId}
-            onClose={() => setShowLiveNews(false)}
+            highlightHeadlineId={liveNewsFocusId}
+            onClose={() => {
+              setShowLiveNews(false);
+              setLiveNewsFocusId(null);
+            }}
           />
         </Suspense>
       )}

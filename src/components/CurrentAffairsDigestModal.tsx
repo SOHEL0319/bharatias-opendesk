@@ -26,6 +26,7 @@ export interface CurrentAffairsDigestModalProps {
   levelNumber: number;
   uid?: string | null;
   aspirantRollId: string;
+  highlightHeadlineId?: string | null;
   onClose: () => void;
 }
 
@@ -153,6 +154,7 @@ export function CurrentAffairsDigestModal({
   levelNumber,
   uid = null,
   aspirantRollId,
+  highlightHeadlineId = null,
   onClose,
 }: CurrentAffairsDigestModalProps) {
   const [modalTab, setModalTab] = useState<ModalTab>('live');
@@ -218,6 +220,7 @@ export function CurrentAffairsDigestModal({
 
   useEffect(() => {
     if (!open) return;
+    setModalTab('live');
     recordStudyActivity(uid || aspirantRollId || 'local', 'current_affairs');
     void fetchLiveHeadlines();
 
@@ -232,6 +235,15 @@ export function CurrentAffairsDigestModal({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, uid, aspirantRollId, onClose, fetchLiveHeadlines]);
+
+  useEffect(() => {
+    if (!open || !highlightHeadlineId || modalTab !== 'live') return;
+    const timer = window.setTimeout(() => {
+      const targetEl = document.getElementById(`ca-item-${highlightHeadlineId}`);
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [open, highlightHeadlineId, modalTab, liveItems.length]);
 
   const handleGetExamAngle = async (item: LiveHeadlineItem) => {
     if (aiAngles[item.id] || loadingAiId === item.id) return;
@@ -421,16 +433,27 @@ export function CurrentAffairsDigestModal({
                   <strong>All</strong> or click <strong>Refresh</strong>.
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div
+                  key={`${lastUpdatedIso ?? 'init'}-${liveFilter}`}
+                  className="headline-flip-in space-y-4"
+                >
                   {filteredLiveItems.map((item) => {
                     const safeHref = item.link ? sanitizeHttpsUrl(item.link) : null;
                     const angle = aiAngles[item.id];
                     const isLoadingAi = loadingAiId === item.id;
+                    const isHighlighted = Boolean(
+                      highlightHeadlineId && highlightHeadlineId === item.id,
+                    );
 
                     return (
                       <article
+                        id={`ca-item-${item.id}`}
                         key={item.id}
-                        className="anim-fade-up rounded-2xl border border-[#23262E] border-l-4 border-l-[#C9A962] bg-[#101219] p-4 sm:p-5"
+                        className={`rounded-2xl border border-l-4 border-l-[#C9A962] bg-[#101219] p-4 transition sm:p-5 ${
+                          isHighlighted
+                            ? 'border-[#C9A962] ring-2 ring-[#C9A962]/40'
+                            : 'border-[#23262E]'
+                        }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">

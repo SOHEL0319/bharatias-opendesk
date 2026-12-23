@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookMarked,
   CalendarClock,
   Compass,
@@ -73,6 +74,50 @@ const SYLLABUS_ROTATION_MATRIX = [
   },
 ];
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function useCountUpWhenVisible(
+  targetValue: number,
+  active: boolean,
+  durationMs = 900,
+): number {
+  const [displayValue, setDisplayValue] = useState<number>(() =>
+    prefersReducedMotion() ? targetValue : 0,
+  );
+
+  useEffect(() => {
+    if (!active) return;
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
+      setDisplayValue(targetValue);
+      return;
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      // Smooth ease-out cubic curve
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayValue(Math.round(targetValue * eased));
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [active, targetValue, durationMs]);
+
+  return displayValue;
+}
+
 export function HomeLandingPage({
   onGoogleLogin,
   authLoading,
@@ -85,6 +130,10 @@ export function HomeLandingPage({
   onToggleDarkMode,
 }: HomeLandingPageProps) {
   const [dailyHours, setDailyHours] = useState<DailyStudyHoursOption>(() => getSavedDailyStudyHours());
+  const mainRef = useRef<HTMLElement | null>(null);
+  const metricsRef = useRef<HTMLElement | null>(null);
+  const [metricsVisible, setMetricsVisible] = useState<boolean>(() => prefersReducedMotion());
+
   const homeEstimate = estimateLevel730Completion({
     unlockedUpToDay: 1,
     completedLevelsCount: 0,
@@ -96,6 +145,48 @@ export function HomeLandingPage({
     setDailyHours(hrs);
     saveDailyStudyHours(hrs);
   };
+
+  useEffect(() => {
+    const root = mainRef.current;
+    if (!root) return;
+
+    const revealNodes = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'));
+    if (
+      prefersReducedMotion() ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      for (const node of revealNodes) {
+        node.classList.add('is-visible');
+      }
+      setMetricsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('is-visible');
+          if (entry.target === metricsRef.current) {
+            setMetricsVisible(true);
+          }
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.12 },
+    );
+
+    for (const node of revealNodes) {
+      observer.observe(node);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
+  const levelsCount = useCountUpWhenVisible(730, metricsVisible, 900);
+  const unitsCount = useCountUpWhenVisible(2190, metricsVisible, 900);
+  const masterCount = useCountUpWhenVisible(5, metricsVisible, 700);
+  const mockQuestionsCount = useCountUpWhenVisible(250, metricsVisible, 850);
 
   return (
     <div
@@ -165,25 +256,39 @@ export function HomeLandingPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <main ref={mainRef} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         {/* Executive Portal Hero + Formal Aspirant Roll ID Specimen */}
         <section
-          className={`anim-fade-up grid gap-6 rounded-xl border p-6 lg:grid-cols-12 lg:p-8 ${
+          className={`relative grid gap-6 overflow-hidden rounded-xl border p-6 lg:grid-cols-12 lg:p-8 ${
             darkMode
-              ? 'border-slate-800 bg-slate-900'
+              ? 'border-[#C9A962]/25 bg-[#090A0E]'
               : 'border-slate-200 bg-white shadow-xs'
           }`}
         >
-          <div className="border-l-4 border-[#B45309] pl-5 lg:col-span-8">
-            <p className="font-mono-code text-[11px] font-bold uppercase tracking-widest text-[#B45309] dark:text-amber-400">
+          {/* Ambient Champagne-Gold Hairline & Atmospheric Glow */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#C9A962] to-transparent opacity-70"
+          />
+          <span
+            aria-hidden="true"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 58% at 24% 18%, rgba(201, 169, 98, 0.9), transparent 72%)',
+            }}
+            className="hero-ambient-glow pointer-events-none absolute -inset-x-10 -top-20 h-72"
+          />
+
+          <div className="relative z-10 border-l-4 border-[#B45309] pl-5 lg:col-span-8">
+            <p className="hero-choreo-0 font-mono-code text-[11px] font-bold uppercase tracking-widest text-[#B45309] dark:text-[#C9A962]">
               MISSION LBSNAA • 730-LEVEL OPEN-ACCESS FELLOWSHIP
             </p>
 
-            <h2 className="font-editorial mt-2.5 text-2xl font-bold leading-snug tracking-tight sm:text-4xl">
+            <h2 className="hero-choreo-90 font-editorial mt-2.5 text-2xl font-bold leading-snug tracking-tight sm:text-4xl">
               Authoritative 730-Level Civil Services Preparation Command Center
             </h2>
 
-            <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="hero-choreo-180 mt-3.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Engineered for serious self-study aspirants across India. Complete{' '}
               <strong>15–20 calibrated micro-pages per level</strong> across a 6-subject level
               rotation, drill interactive spatial maps, and clear topic-locked proctored{' '}
@@ -191,12 +296,12 @@ export function HomeLandingPage({
               <strong>250-Question Prelims Mega Boss Challenges</strong>.
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-4">
+            <div className="hero-choreo-260 mt-6 flex flex-wrap items-center gap-4">
               <button
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('hero')}
-                className="btn-luxury btn-gold-sweep inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-[#0F172A] px-6 py-3 text-sm font-bold text-white hover:bg-[#1E293B] disabled:opacity-60 dark:bg-[#B45309] dark:hover:bg-amber-700"
+                className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-[#0F172A] px-6 py-3 text-sm font-bold text-white hover:bg-[#1E293B] disabled:opacity-60 dark:border dark:border-[#C9A962]/50 dark:bg-[#B45309] dark:hover:bg-amber-700"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-4 w-4 animate-spin text-amber-400 dark:text-white" />
@@ -210,6 +315,7 @@ export function HomeLandingPage({
                       ? 'Verifying Aspirant Session...'
                     : 'Sign in with Google to Enter Preparation'}
                 </span>
+                {!isSigningIn && <ArrowRight className="h-4 w-4 text-amber-300 dark:text-white" />}
               </button>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 Private per-candidate Firestore isolation • Instant resume
@@ -221,9 +327,9 @@ export function HomeLandingPage({
 
             {/* Dynamic Pace-Aware Level 730 Completion Preview */}
             <div
-              className={`mt-5 rounded-xl border p-3.5 ${
+              className={`hero-choreo-260 mt-5 rounded-xl border p-3.5 ${
                 darkMode
-                  ? 'border-slate-700 bg-slate-950/60'
+                  ? 'border-[#C9A962]/20 bg-[#12151D]'
                   : 'border-amber-200/80 bg-[#FFFBEB]/60'
               }`}
             >
@@ -263,36 +369,36 @@ export function HomeLandingPage({
           </div>
 
           {/* Formal Aspirant Roll ID Specimen Card */}
-          <div className="lg:col-span-4">
-            <div className="overflow-hidden rounded-xl border border-slate-300 bg-[#F8FAFC] dark:border-slate-700 dark:bg-slate-950">
-              <div className="flex items-center justify-between border-b border-[#B45309]/50 bg-[#0F172A] px-4 py-2.5 text-white">
-                <span className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-amber-400">
+          <div className="hero-choreo-260 relative z-10 lg:col-span-4">
+            <div className="anim-sheen overflow-hidden rounded-xl border border-[#C9A962]/40 bg-[#090A0E] text-slate-100 shadow-lg transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/75">
+              <div className="flex items-center justify-between border-b border-[#C9A962]/30 bg-[#10131A] px-4 py-2.5 text-white">
+                <span className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-[#C9A962]">
                   CADRE DOSSIER SPECIMEN
                 </span>
-                <Landmark className="h-3.5 w-3.5 text-amber-400" />
+                <Landmark className="h-3.5 w-3.5 text-[#C9A962]" />
               </div>
               <div className="space-y-3 p-4 text-xs">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     Assigned Aspirant Roll ID
                   </p>
-                  <p className="font-mono-code mt-0.5 text-base font-bold tracking-wide text-[#0F172A] dark:text-amber-400">
+                  <p className="font-mono-code mt-0.5 text-base font-bold tracking-wide text-[#F3E3B3]">
                     IAS-2026-XXXXXX
                   </p>
                 </div>
-                <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2.5 dark:border-slate-800">
+                <div className="grid grid-cols-2 gap-2 border-t border-[#1E222D] pt-2.5">
                   <div>
-                    <p className="text-[10px] uppercase text-slate-500">Tuition Fee</p>
-                    <p className="font-mono-code font-bold text-emerald-700 dark:text-emerald-400">
+                    <p className="text-[10px] uppercase text-slate-400">Tuition Fee</p>
+                    <p className="font-mono-code font-bold text-emerald-400">
                       Open-Access Fellowship
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase text-slate-500">Pass Criterion</p>
-                    <p className="font-mono-code font-bold">≥ 65.0% Gate</p>
+                    <p className="text-[10px] uppercase text-slate-400">Pass Criterion</p>
+                    <p className="font-mono-code font-bold text-[#F3E3B3]">≥ 65.0% Gate</p>
                   </div>
                 </div>
-                <div className="border-t border-slate-200 pt-2.5 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                <div className="border-t border-[#1E222D] pt-2.5 text-[11px] leading-relaxed text-slate-300">
                   Every authenticated aspirant receives an isolated cloud record storing unlocked
                   levels, 1-page micro-notes, Mains answers, and proctored evaluation logs.
                 </div>
@@ -301,9 +407,58 @@ export function HomeLandingPage({
           </div>
         </section>
 
+        {/* Sovereign Key Metric Counters Ribbon */}
+        <section
+          ref={metricsRef}
+          data-reveal
+          aria-label="Academy Structural Benchmarks"
+          className="reveal-on-scroll mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"
+        >
+          {[
+            {
+              value: String(levelsCount),
+              label: 'Progressive Levels',
+              sub: 'Gold -> Platinum -> Diamond -> Heroic',
+            },
+            {
+              value: unitsCount.toLocaleString('en-IN'),
+              label: 'Topic-Locked Units',
+              sub: 'Deep 8-Part UPSC Study Notes',
+            },
+            {
+              value: String(masterCount),
+              label: 'Master Ranks',
+              sub: 'Apex IAS Ranker Simulation Tiers',
+            },
+            {
+              value: `${mockQuestionsCount}Q`,
+              label: 'Graduation Mocks',
+              sub: 'Negative Marking +1 / −0.33 Gate',
+            },
+          ].map((metric, idx) => (
+            <div
+              key={metric.label}
+              className={`anim-stagger-${idx + 1} relative overflow-hidden rounded-xl border border-[#C9A962]/30 bg-[#090A0E] p-4 text-[#F5F2EB] transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/70`}
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#C9A962]/70 to-transparent"
+              />
+              <p className="font-mono-code text-2xl font-extrabold tracking-tight text-[#C9A962] sm:text-3xl">
+                {metric.value}
+              </p>
+              <p className="font-editorial mt-1 text-xs font-bold text-white sm:text-sm">
+                {metric.label}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">{metric.sub}</p>
+            </div>
+          ))}
+        </section>
+
         {/* Structured Syllabus Rotation Matrix */}
         <section
-          className={`mt-6 overflow-hidden rounded-xl border ${
+          data-reveal
+          className={`reveal-on-scroll mt-6 overflow-hidden rounded-xl border ${
             darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
           }`}
         >
@@ -392,7 +547,8 @@ export function HomeLandingPage({
             return (
               <div
                 key={card.title}
-                className={`anim-fade-up ${staggerClass} rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#B45309]/50 ${
+                data-reveal
+                className={`reveal-on-scroll ${staggerClass} rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/70 ${
                   darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
                 }`}
               >
@@ -410,7 +566,8 @@ export function HomeLandingPage({
 
         {/* Footer Integrity & Parent Organization Strip */}
         <footer
-          className={`mt-6 flex flex-col gap-3 rounded-xl border px-5 py-4 text-xs sm:flex-row sm:items-center sm:justify-between ${
+          data-reveal
+          className={`reveal-on-scroll mt-6 flex flex-col gap-3 rounded-xl border px-5 py-4 text-xs sm:flex-row sm:items-center sm:justify-between ${
             darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
           }`}
         >

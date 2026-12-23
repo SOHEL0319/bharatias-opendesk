@@ -5,7 +5,9 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -207,9 +209,14 @@ export interface StudentDirectoryRecord {
   dataSource: 'users_and_presence' | 'presence_only' | 'users_only';
 }
 
+export const DIRECTORY_PAGE_SIZE = 50;
+export const DIRECTORY_MAX_LIMIT = 1000;
+
 export interface StudentDirectorySnapshot {
   students: StudentDirectoryRecord[];
   usersReadNotice: string | null;
+  hasMoreUsers: boolean;
+  loadedLimit: number;
 }
 
 function toTimestampMs(value: unknown): number {
@@ -255,12 +262,18 @@ function resolveCurrentTopicTitle(levelNumber: number): string {
 export function subscribeToStudentDirectory(
   onChange: (snapshot: StudentDirectorySnapshot) => void,
   onError?: (error: Error) => void,
-): { unsubscribe: Unsubscribe; refreshUsers: () => Promise<void> } {
+): {
+  unsubscribe: Unsubscribe;
+  refreshUsers: () => Promise<void>;
+  loadMoreUsers: () => Promise<void>;
+} {
   const firestore = requireFirestore();
   let presenceDocs: ActiveStudentPresence[] = [];
   const profileByUid = new Map<string, Record<string, unknown>>();
   const progressByUid = new Map<string, Record<string, unknown>>();
   let usersReadNotice: string | null = null;
+  let currentLimit = DIRECTORY_PAGE_SIZE;
+  let hasMoreUsers = false;
 
   const emitMerged = () => {
     const now = Date.now();
@@ -406,14 +419,18 @@ export function subscribeToStudentDirectory(
     onChange({
       students: records.sort((a, b) => b.lastActiveMs - a.lastActiveMs),
       usersReadNotice,
+      hasMoreUsers,
+      loadedLimit: currentLimit,
     });
   };
 
-  const refreshUsers = async () => {
+  const refreshUsers = async (requestedLimit = currentLimit) => {
+    const safeLimit = Math.max(DIRECTORY_PAGE_SIZE, Math.min(DIRECTORY_MAX_LIMIT, requestedLimit));
+    currentLimit = safeLimit;
     try {
       const [profileSnap, progressSnap] = await Promise.all([
-        getDocs(collectionGroup(firestore, 'profile')),
-        getDocs(collectionGroup(firestore, 'progress')),
+        getDocs(query(collectionGroup(firestore, 'profile'), limit(safeLimit))),
+        getDocs(query(collectionGroup(firestore, 'progress'), limit(safeLimit))),
       ]);
       profileByUid.clear();
       progressByUid.clear();
@@ -426,15 +443,19 @@ export function subscribeToStudentDirectory(
         const uid = snap.ref.parent.parent?.id;
         if (uid) progressByUid.set(uid, snap.data());
       }
+      hasMoreUsers =
+        (profileSnap.docs.length >= safeLimit || progressSnap.docs.length >= safeLimit) &&
+        safeLimit < DIRECTORY_MAX_LIMIT;
       usersReadNotice = null;
     } catch {
+      hasMoreUsers = false;
       usersReadNotice =
         'Showing all tracked students from active_students. Deploy updated firestore.rules to also merge offline users/*/progress records.';
     }
     emitMerged();
   };
 
-  void refreshUsers();
+  void refreshUsers(DIRECTORY_PAGE_SIZE);
   const refreshTimerId = window.setInterval(emitMerged, 15_000);
   const unsubPresence = onSnapshot(
     collection(firestore, ACTIVE_STUDENTS_COLLECTION),
@@ -450,7 +471,8 @@ export function subscribeToStudentDirectory(
       window.clearInterval(refreshTimerId);
       unsubPresence();
     },
-    refreshUsers,
+    refreshUsers: () => refreshUsers(currentLimit),
+    loadMoreUsers: () => refreshUsers(Math.min(DIRECTORY_MAX_LIMIT, currentLimit + DIRECTORY_PAGE_SIZE)),
   };
 }
 

@@ -9,8 +9,6 @@ import { triggerHtmlDownload } from './downloadNotes';
 import { sanitizeAssetUrl } from './security';
 
 export const PRIMARY_LOGO_PATH = '/ias-opendesk-logo.png';
-// Retained as exported constant for StudentMarksCardModal & marksCardGenerator
-export const FOUNDER_SIGNATURE_PATH = '/assets/founder-signature.png';
 
 export type CertificateTierId = RankTierId | 'grand';
 
@@ -833,35 +831,6 @@ export async function loadPrimaryLogoDataUrl(): Promise<string | undefined> {
     return off.toDataURL('image/png');
   } catch {
     return undefined;
-  }
-}
-
-export async function loadTintedSignatureCanvas(
-  accentHex: string,
-): Promise<HTMLCanvasElement | null> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
-  const img = await loadImageElement(FOUNDER_SIGNATURE_PATH);
-  if (!img) return null;
-
-  try {
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    if (!w || !h) return null;
-
-    const off = document.createElement('canvas');
-    off.width = w;
-    off.height = h;
-    const octx = off.getContext('2d');
-    if (!octx) return null;
-
-    octx.drawImage(img, 0, 0, w, h);
-    octx.globalCompositeOperation = 'source-in';
-    octx.fillStyle = accentHex;
-    octx.fillRect(0, 0, w, h);
-    octx.globalCompositeOperation = 'source-over';
-    return off;
-  } catch {
-    return null;
   }
 }
 

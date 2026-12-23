@@ -23,6 +23,7 @@ import { InterviewBoardSimulator } from './components/InterviewBoardSimulator';
 import { AdminControlModal } from './components/AdminControlModal';
 import { StudentMailboxModal } from './components/StudentMailboxModal';
 import { startStudentPresenceHeartbeat } from './services/podcastAndPresenceService';
+import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
 
@@ -94,6 +95,16 @@ export function App() {
       setTopicOverrides,
       (error) => console.warn('[BharatIAS topic overrides] Live subscription failed.', error),
     );
+  }, [isFirebaseConfigured, studentProfile?.uid]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !studentProfile?.uid) return;
+    void flushQueuedLocalTickets().catch(() => {});
+    const onOnline = () => {
+      void flushQueuedLocalTickets().catch(() => {});
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
   }, [isFirebaseConfigured, studentProfile?.uid]);
   useEffect(() => {
     if (!studentProfile?.uid) return;
@@ -478,6 +489,7 @@ export function App() {
         <StudentMailboxModal
           studentProfile={studentProfile}
           pageContext={`${activeView === 'daily' ? (state.activeMasterLevel ? `Master Level ${state.activeMasterLevel}` : `Level ${state.currentDay} · ${dayData.topicTitle}`) : activeView}`}
+          onGoogleLogin={() => void handleGoogleSignIn('header')}
           onClose={() => setShowStudentMailbox(false)}
         />
       )}

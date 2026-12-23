@@ -398,7 +398,38 @@ async function runTests() {
       assert.equal(/Live-Fetched Cache: 0 Papers/.test(researchHubSrc), true);
     });
 
-    console.log(`\nALL ${passedTests} STAGE 1, STAGE 2 & STAGE 3 TESTS PASSED.`);
+    // 7. Stage 4 Ticket UI, offline flush, Google-only auth, directory pagination & digital-only signature
+    const ticketServiceSrc = await fs.readFile(path.join(ROOT, 'src', 'services', 'ticketService.ts'), 'utf8');
+    const mailboxModalSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'StudentMailboxModal.tsx'), 'utf8');
+    const presenceServiceSrc = await fs.readFile(path.join(ROOT, 'src', 'services', 'podcastAndPresenceService.ts'), 'utf8');
+    const adminModalSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'AdminControlModal.tsx'), 'utf8');
+    const certGenSrc = await fs.readFile(path.join(ROOT, 'src', 'utils', 'certificateGenerator.ts'), 'utf8');
+    const certModalSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'CertificateModal.tsx'), 'utf8');
+
+    test('ticketService removes signInAnonymously and StudentMailboxModal wires My Tickets + offline flush', () => {
+      assert.equal(/signInAnonymously/.test(ticketServiceSrc), false);
+      assert.equal(/ensureStudentTicketAuth/.test(ticketServiceSrc), false);
+      assert.equal(/flushQueuedLocalTickets/.test(ticketServiceSrc), true);
+      assert.equal(/subscribeToMyTickets/.test(mailboxModalSrc), true);
+      assert.equal(/flushQueuedLocalTickets/.test(mailboxModalSrc), true);
+      assert.equal(/addEventListener\('online'/.test(mailboxModalSrc), true);
+      assert.equal(/My Tickets/.test(mailboxModalSrc), true);
+      assert.equal(/ensureStudentTicketAuth/.test(mailboxModalSrc), false);
+    });
+
+    test('Admin student directory paginates collectionGroup queries and keeps digital-only founder signature', () => {
+      assert.equal(/DIRECTORY_PAGE_SIZE/.test(presenceServiceSrc), true);
+      assert.equal(/DIRECTORY_MAX_LIMIT/.test(presenceServiceSrc), true);
+      assert.equal(/collectionGroup\(firestore,\s*'profile'\),\s*limit\(/.test(presenceServiceSrc), true);
+      assert.equal(/collectionGroup\(firestore,\s*'progress'\),\s*limit\(/.test(presenceServiceSrc), true);
+      assert.equal(/loadMoreUsers/.test(presenceServiceSrc), true);
+      assert.equal(/Load More Students/.test(adminModalSrc), true);
+      assert.equal(/FOUNDER_SIGNATURE_PATH|founder-signature/.test(certGenSrc), false);
+      assert.equal(/FOUNDER_SIGNATURE_PATH|founder-signature/.test(certModalSrc), false);
+      assert.equal(/NS Sohel Mahiniyaz/.test(certGenSrc) && /NS Sohel Mahiniyaz/.test(certModalSrc), true);
+    });
+
+    console.log(`\nALL ${passedTests} STAGE 1, STAGE 2, STAGE 3 & STAGE 4 TESTS PASSED.`);
   } finally {
     await fs.unlink(TEMP_OUT).catch(() => {});
   }

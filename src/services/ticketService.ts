@@ -1,4 +1,3 @@
-import { signInAnonymously } from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -48,16 +47,34 @@ export interface QueuedLocalTicket {
   reason: string;
 }
 
-export function saveQueuedTicketLocally(ticket: Omit<QueuedLocalTicket, 'localId' | 'savedAt'>): QueuedLocalTicket {
+export function getQueuedLocalTickets(): QueuedLocalTicket[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_TICKET_QUEUE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is QueuedLocalTicket =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as QueuedLocalTicket).localId === 'string' &&
+        typeof (item as QueuedLocalTicket).subject === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveQueuedTicketLocally(
+  ticket: Omit<QueuedLocalTicket, 'localId' | 'savedAt'>,
+): QueuedLocalTicket {
   const entry: QueuedLocalTicket = {
     ...ticket,
     localId: `local_ticket_${Date.now()}`,
     savedAt: new Date().toISOString(),
   };
   try {
-    const raw = localStorage.getItem(LOCAL_TICKET_QUEUE_KEY);
-    const existing = raw ? (JSON.parse(raw) as QueuedLocalTicket[]) : [];
-    const next = [entry, ...(Array.isArray(existing) ? existing : [])].slice(0, 20);
+    const existing = getQueuedLocalTickets();
+    const next = [entry, ...existing].slice(0, 20);
     localStorage.setItem(LOCAL_TICKET_QUEUE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage errors in private browsing.
@@ -65,29 +82,24 @@ export function saveQueuedTicketLocally(ticket: Omit<QueuedLocalTicket, 'localId
   return entry;
 }
 
-function requireFirestore() {
-  if (!db) throw new Error('Student issue mailbox is unavailable because Firestore is not configured.');
-  return db;
+export function removeQueuedLocalTicket(localId: string): void {
+  try {
+    const remaining = getQueuedLocalTickets().filter((item) => item.localId !== localId);
+    if (remaining.length === 0) {
+      localStorage.removeItem(LOCAL_TICKET_QUEUE_KEY);
+    } else {
+      localStorage.setItem(LOCAL_TICKET_QUEUE_KEY, JSON.stringify(remaining));
+    }
+  } catch {
+    // Ignore storage errors cleanly.
+  }
 }
 
-export async function ensureStudentTicketAuth(): Promise<string> {
-  if (!auth) throw new Error('Student issue mailbox is unavailable because Firebase Auth is not configured.');
-  const existingUid = auth.currentUser?.uid;
-  if (existingUid) return existingUid;
-
-  try {
-    const credential = await signInAnonymously(auth);
-    return credential.user.uid;
-  } catch (error) {
-    const code =
-      typeof error === 'object' && error !== null && 'code' in error
-        ? String(error.code)
-        : '';
-    if (code === 'auth/operation-not-allowed') {
-      throw new Error('Anonymous Firebase sign-in is disabled. Enable the Anonymous provider in Firebase Console → Authentication → Sign-in method.');
-    }
-    throw error;
+function requireFirestore() {
+  if (!db) {
+    throw new Error('Student issue mailbox is unavailable because Firestore is not configured.');
   }
+  return db;
 }
 
 export async function submitStudentTicket(input: {
@@ -99,9 +111,6 @@ export async function submitStudentTicket(input: {
   subject: string;
   description: string;
 }): Promise<string> {
-  if (!auth?.currentUser?.uid) {
-    await ensureStudentTicketAuth();
-  }
   const activeUser = auth?.currentUser;
   if (!activeUser?.uid) {
     throw new Error('Please sign in with your Google account before submitting a report.');
@@ -131,17 +140,85 @@ export async function submitStudentTicket(input: {
   return docRef.id;
 }
 
+let flushInFlight: Promise<{ flushedCount: number; remainingCount: number }> | null = null;
+
+export async function flushQueuedLocalTickets(): Promise<{
+  flushedCount: number;
+  remainingCount: number;
+}> {
+  if (flushInFlight) return flushInFlight;
+
+  flushInFlight = (async () => {
+    const queued = getQueuedLocalTickets();
+    if (queued.length === 0) {
+      return { flushedCount: 0, remainingCount: 0 };
+    }
+    if (!auth?.currentUser?.uid || !db) {
+      return { flushedCount: 0, remainingCount: queued.length };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { flushedCount: 0, remainingCount: queued.length };
+    }
+
+    let flushedCount = 0;
+    const stillQueued: QueuedLocalTicket[] = [];
+    for (const item of queued) {
+      if (!item.subject?.trim() || !item.description?.trim()) {
+        continue;
+      }
+      try {
+        await submitStudentTicket({
+          studentName: item.studentName,
+          studentEmail: item.studentEmail,
+          rollId: item.rollId,
+          category: item.category,
+          pageContext: item.pageContext,
+          subject: item.subject,
+          description: item.description,
+        });
+        flushedCount += 1;
+      } catch {
+        stillQueued.push(item);
+      }
+    }
+
+    try {
+      if (stillQueued.length === 0) {
+        localStorage.removeItem(LOCAL_TICKET_QUEUE_KEY);
+      } else {
+        localStorage.setItem(LOCAL_TICKET_QUEUE_KEY, JSON.stringify(stillQueued));
+      }
+    } catch {
+      // Ignore storage errors cleanly.
+    }
+
+    return { flushedCount, remainingCount: stillQueued.length };
+  })();
+
+  try {
+    return await flushInFlight;
+  } finally {
+    flushInFlight = null;
+  }
+}
+
 export function subscribeToAllTickets(
   onChange: (tickets: StudentTicket[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
-  const ticketsQuery = query(collection(requireFirestore(), 'student_tickets'), orderBy('createdAt', 'desc'));
+  const ticketsQuery = query(
+    collection(requireFirestore(), 'student_tickets'),
+    orderBy('createdAt', 'desc'),
+  );
   return onSnapshot(
     ticketsQuery,
-    (snapshot) => onChange(snapshot.docs.map((ticketDoc) => ({
-      id: ticketDoc.id,
-      ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
-    }))),
+    (snapshot) =>
+      onChange(
+        snapshot.docs.map((ticketDoc) => ({
+          id: ticketDoc.id,
+          ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
+        })),
+      ),
     (error) => onError?.(error),
   );
 }
@@ -158,10 +235,13 @@ export function subscribeToMyTickets(
   );
   return onSnapshot(
     ticketsQuery,
-    (snapshot) => onChange(snapshot.docs.map((ticketDoc) => ({
-      id: ticketDoc.id,
-      ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
-    }))),
+    (snapshot) =>
+      onChange(
+        snapshot.docs.map((ticketDoc) => ({
+          id: ticketDoc.id,
+          ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
+        })),
+      ),
     (error) => onError?.(error),
   );
 }

@@ -32,6 +32,7 @@ import { DAY_CURRICULUM, getDayCurriculum } from '../data/curriculum730';
 import { MASTER_LEVEL_SPECS } from '../data/rankSystem';
 import {
   deletePodcast,
+  DIRECTORY_PAGE_SIZE,
   IasPodcast,
   parseYouTubeVideoId,
   publishPodcast,
@@ -171,7 +172,10 @@ export function AdminControlModal({
   const [podcasts, setPodcasts] = useState<IasPodcast[]>([]);
   const [directoryStudents, setDirectoryStudents] = useState<StudentDirectoryRecord[]>([]);
   const [directoryUsersNotice, setDirectoryUsersNotice] = useState<string | null>(null);
+  const [directoryHasMore, setDirectoryHasMore] = useState(false);
+  const [directoryLoadingMore, setDirectoryLoadingMore] = useState(false);
   const [directoryRefreshFn, setDirectoryRefreshFn] = useState<(() => Promise<void>) | null>(null);
+  const [directoryLoadMoreFn, setDirectoryLoadMoreFn] = useState<(() => Promise<void>) | null>(null);
   const [directorySearch, setDirectorySearch] = useState('');
   const [directoryStatusFilter, setDirectoryStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
   const [directoryTierFilter, setDirectoryTierFilter] = useState<'all' | 'gold' | 'platinum' | 'diamond' | 'heroic' | 'master'>('all');
@@ -240,10 +244,12 @@ export function AdminControlModal({
       (snap) => {
         setDirectoryStudents(snap.students);
         setDirectoryUsersNotice(snap.usersReadNotice);
+        setDirectoryHasMore(snap.hasMoreUsers);
       },
       (subscriptionError) => setError(subscriptionError.message),
     );
     setDirectoryRefreshFn(() => directorySub.refreshUsers);
+    setDirectoryLoadMoreFn(() => directorySub.loadMoreUsers);
     const unsubscribeOverrides = subscribeTopicOverrides(
       setTopicOverrides,
       (subscriptionError) => setError(subscriptionError.message),
@@ -1265,6 +1271,32 @@ export function AdminControlModal({
                 </tbody>
               </table>
             </div>
+
+            {directoryHasMore && directoryLoadMoreFn && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-[#F7F5EF] px-4 py-3 dark:border-slate-800 dark:bg-[#0B0F17]">
+                <span className="font-mono-code text-[11px] text-stone-600 dark:text-slate-400">
+                  Loaded {directoryStudents.length} student record{directoryStudents.length === 1 ? '' : 's'} (batch size {DIRECTORY_PAGE_SIZE})
+                </span>
+                <button
+                  type="button"
+                  disabled={directoryLoadingMore}
+                  onClick={() => {
+                    setDirectoryLoadingMore(true);
+                    void directoryLoadMoreFn().finally(() => setDirectoryLoadingMore(false));
+                  }}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#0F172A] bg-[#0F172A] px-4 text-xs font-bold text-amber-300 transition hover:bg-slate-800 disabled:opacity-50 dark:border-amber-500 dark:bg-[#B45309] dark:text-white"
+                >
+                  {directoryLoadingMore ? (
+                    <>
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                      <span>Loading more…</span>
+                    </>
+                  ) : (
+                    <span>Load More Students (+{DIRECTORY_PAGE_SIZE})</span>
+                  )}
+                </button>
+              </div>
+            )}
           </section>
         ) : activeSection === 'inbox' ? (
           <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">

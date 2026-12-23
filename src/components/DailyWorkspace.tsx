@@ -720,20 +720,20 @@ export function DailyWorkspace({
             <button
               type="button"
               onClick={() => setShowCurrentAffairs(true)}
-              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#23262E] bg-[#090A0E] px-3 py-1 font-mono-code text-[10px] font-bold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962]"
+              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
-              <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
               <span>Current Affairs Digest</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowFlashcards(true)}
-              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962]/60 bg-[#090A0E] px-3 py-1 font-mono-code text-[10px] font-bold text-[#C9A962] hover:border-[#C9A962] hover:bg-[#141720]"
+              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
               <span>Flashcards</span>
-              <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 text-[9px] font-extrabold text-[#090A0E]">
+              <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0F172A]">
                 {dueFlashcardsCount} Due
               </span>
             </button>
@@ -742,9 +742,9 @@ export function DailyWorkspace({
               type="button"
               onClick={() => void handleDownloadLevelPack()}
               disabled={downloadingPack}
-              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962]/60 bg-[#141720] px-3 py-1 font-mono-code text-[10px] font-bold text-[#F5E6B3] hover:border-[#C9A962] disabled:opacity-55"
+              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 disabled:opacity-55 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
-              <Download className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <Download className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
               <span>{downloadingPack ? 'Bundling Pack…' : 'Download Level Pack'}</span>
             </button>
 
@@ -1174,9 +1174,9 @@ export function DailyWorkspace({
                             <button
                               type="button"
                               onClick={() => void downloadUnitNotes(dayData.day, unit, readerMode)}
-                              className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#C9A962] bg-[#090A0E] px-3 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#141720] sm:w-auto"
+                              className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-[#C9A962]"
                             >
-                              <Download className="h-3.5 w-3.5 shrink-0" />
+                              <Download className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
                               <span>Print / Download Notes</span>
                             </button>
 
@@ -1265,7 +1265,7 @@ export function DailyWorkspace({
                                     }
                                     className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-bold transition sm:min-h-[38px] sm:flex-none ${
                                       active
-                                        ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
+                                        ? 'bg-[#C9A962] text-[#0F172A] shadow-xs'
                                         : 'text-slate-600 hover:bg-white hover:text-[#0F172A] dark:text-slate-300 dark:hover:bg-slate-800'
                                     }`}
                                   >
@@ -1388,39 +1388,39 @@ export function DailyWorkspace({
       {dayData.day < 181 ? (
         <section
           aria-label="Officer Case Challenges Unlock Milestone"
-          className="rounded-2xl border border-[#C9A962]/40 bg-[#090A0E] px-4 py-4 text-[#F5F2EB] shadow-sm sm:px-6 sm:py-5"
+          className="rounded-2xl border border-[#E5E0D5] border-l-4 border-l-[#C9A962] bg-white px-4 py-4 text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:px-6 sm:py-5"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A962]/45 bg-[#141720] px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#C9A962]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B48A3E]/50 bg-amber-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B48A3E] dark:border-[#C9A962]/50 dark:bg-amber-950/40 dark:text-[#C9A962]">
                   <Lock className="h-3 w-3 shrink-0" />
                   <span>Platinum Milestone · Level 181+</span>
                 </span>
-                <span className="font-mono-code text-[11px] font-bold text-slate-400">
+                <span className="font-mono-code text-[11px] font-bold text-[#64748B] dark:text-slate-400">
                   Level {dayData.day} / 181
                 </span>
               </div>
-              <h3 className="font-editorial mt-2 text-base font-bold text-white sm:text-lg">
+              <h3 className="font-editorial mt-2 text-base font-bold text-[#0F172A] dark:text-white sm:text-lg">
                 Officer Case Challenges · Unlocks at Platinum (Level 181)
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
+              <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-slate-300 sm:text-sm">
                 Build your core Polity, History, Geography, Economy, and Governance foundation through Levels 1–180 first. Real-world administrative case solving begins at Platinum (Level 181).
               </p>
             </div>
 
             <div className="w-full shrink-0 sm:w-48">
-              <div className="flex items-center justify-between font-mono-code text-[10px] font-bold text-[#C9A962]">
+              <div className="flex items-center justify-between font-mono-code text-[10px] font-bold text-[#B48A3E] dark:text-[#C9A962]">
                 <span>FOUNDATION PROGRESS</span>
                 <span>{Math.min(100, Math.round((dayData.day / 181) * 100))}%</span>
               </div>
-              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E5E0D5] dark:bg-slate-800">
                 <div
                   className="anim-progress-sweep h-full rounded-full bg-[#C9A962]"
                   style={{ width: `${Math.min(100, Math.round((dayData.day / 181) * 100))}%` }}
                 />
               </div>
-              <p className="mt-1 text-right font-mono-code text-[10px] text-slate-400">
+              <p className="mt-1 text-right font-mono-code text-[10px] text-[#64748B] dark:text-slate-400">
                 Level {dayData.day} / 181
               </p>
             </div>

@@ -365,7 +365,7 @@ export function Navbar({
                           onOpenLiveNews();
                           setDrawerOpen(false);
                         }}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/60 bg-[#090A0E] px-3 text-left text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962]"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/60 bg-[#1E293B] px-3 text-left text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962]"
                       >
                         <span
                           aria-hidden="true"
@@ -382,7 +382,7 @@ export function Navbar({
                           onOpenSyllabusTracker();
                           setDrawerOpen(false);
                         }}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/50 bg-[#12141B] px-3 text-left text-xs font-bold text-slate-100 hover:border-[#C9A962] hover:text-[#C9A962]"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/50 bg-[#1E293B] px-3 text-left text-xs font-bold text-slate-100 hover:border-[#C9A962] hover:text-[#C9A962]"
                       >
                         <PieChart className="h-4 w-4 shrink-0 text-[#C9A962]" />
                         <span>Syllabus Tracker</span>
@@ -511,7 +511,7 @@ export function Navbar({
             <button
               type="button"
               onClick={onOpenLiveNews}
-              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/55 bg-[#090A0E] px-2.5 text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962] hover:bg-[#141720] sm:min-h-[44px] lg:min-h-9"
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/55 bg-[#1E293B] px-2.5 text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962] hover:bg-slate-700 sm:min-h-[44px] lg:min-h-9"
             >
               <span
                 aria-hidden="true"
@@ -525,7 +525,7 @@ export function Navbar({
             <button
               type="button"
               onClick={onOpenSyllabusTracker}
-              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/45 bg-[#12141B] px-2.5 text-xs font-bold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962] sm:min-h-[44px] lg:min-h-9"
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/45 bg-[#1E293B] px-2.5 text-xs font-bold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962] sm:min-h-[44px] lg:min-h-9"
             >
               <PieChart className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
               <span>Syllabus Tracker</span>

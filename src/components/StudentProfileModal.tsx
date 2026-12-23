@@ -990,20 +990,20 @@ export function StudentProfileModal({
           {/* Section F — Daily Streak & Consistency Heatmap */}
           <StudyHeatmapCard scope={activityScope} />
 
-          {/* Section F — Step 6: Opt-In Daily Study Reminder (PWA Local Notifications) */}
+          {/* Section G — Opt-In Daily Study Reminder (PWA Local Notifications) */}
           <section
             aria-label="Opt-In Daily Study Reminder Settings"
-            className="rounded-xl border border-[#23262E] bg-[#090A0E] p-4 text-[#F5F2EB]"
+            className="rounded-xl border border-[#E5E0D5] border-l-4 border-l-[#C9A962] bg-[#F8F6F1] p-4 text-[#0F172A] shadow-xs"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#C9A962]">
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#B48A3E]">
                   OPTIONAL PWA NUDGE · OFF BY DEFAULT
                 </p>
-                <h3 className="font-editorial mt-1 text-base font-bold text-white">
+                <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A]">
                   Daily Study Reminder
                 </h3>
-                <p className="mt-1 text-xs text-slate-300">
+                <p className="mt-1 text-xs text-[#475569]">
                   Receive a quiet local device reminder during your chosen study window whenever you open or install the app.
                 </p>
               </div>
@@ -1015,8 +1015,8 @@ export function StudentProfileModal({
                 onClick={handleToggleReminder}
                 className={`btn-luxury inline-flex min-h-[42px] items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold ${
                   reminderPrefs.enabled
-                    ? 'border-[#C9A962] bg-[#C9A962] text-[#090A0E]'
-                    : 'border-[#2E323D] bg-[#141720] text-slate-200 hover:border-[#C9A962]/60'
+                    ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
+                    : 'border-[#E5E0D5] bg-white text-[#475569] hover:border-[#C9A962] hover:text-[#0F172A]'
                 }`}
               >
                 {reminderPrefs.enabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
@@ -1024,7 +1024,7 @@ export function StudentProfileModal({
               </button>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1D2028] pt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E5E0D5] pt-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {REMINDER_TIME_SLOTS.map((slot) => {
                   const active = reminderPrefs.timeSlot === slot.value;
@@ -1035,8 +1035,8 @@ export function StudentProfileModal({
                       onClick={() => handleReminderSlotChange(slot.value)}
                       className={`btn-luxury min-h-[38px] rounded-lg border px-2.5 py-1 font-mono-code text-[11px] font-bold ${
                         active
-                          ? 'border-[#C9A962] bg-[#1F1A10] text-[#F5E6B3]'
-                          : 'border-[#23262E] bg-[#141720] text-slate-300 hover:border-[#C9A962]/45'
+                          ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
+                          : 'border-[#E5E0D5] bg-white text-[#475569] hover:border-[#C9A962] hover:text-[#0F172A]'
                       }`}
                     >
                       {slot.label}
@@ -1049,15 +1049,15 @@ export function StudentProfileModal({
                 type="button"
                 onClick={handleSendTestReminder}
                 disabled={testingReminder}
-                className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962]/60 bg-[#141720] px-3 py-1.5 text-xs font-bold text-[#C9A962] hover:bg-[#1E222E] disabled:opacity-50"
+                className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1.5 text-xs font-bold text-[#0F172A] hover:border-[#C9A962] disabled:opacity-50"
               >
-                <Bell className="h-3.5 w-3.5" />
+                <Bell className="h-3.5 w-3.5 text-[#B48A3E]" />
                 <span>{testingReminder ? 'Sending…' : 'Send Test Reminder'}</span>
               </button>
             </div>
 
             {reminderStatus && (
-              <p className="mt-2 font-mono-code text-[11px] text-[#E6CFA0]" role="status">
+              <p className="mt-2 font-mono-code text-[11px] font-semibold text-[#B48A3E]" role="status">
                 {reminderStatus}
               </p>
             )}

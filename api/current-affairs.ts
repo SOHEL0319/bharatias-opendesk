@@ -80,11 +80,15 @@ function decodeXmlEntities(raw: string): string {
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
       const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
     })
     .replace(/&#([0-9]+);/g, (_, dec: string) => {
       const code = Number.parseInt(dec, 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
     })
     .replace(/&([a-zA-Z]+);/g, (full, name: string) => ENTITIES[name.toLowerCase()] ?? full);
 }
@@ -115,6 +119,8 @@ function extractXmlTag(block: string, tagNames: string[]): string {
 }
 
 function extractAtomHref(block: string): string {
+  const alternate = block.match(/<link\b[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+  if (alternate?.[1]) return alternate[1].trim();
   const m = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
   return m?.[1]?.trim() ?? '';
 }
@@ -284,51 +290,59 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
     return;
   }
 
-  const results = await Promise.allSettled(RSS_FEEDS.map((feed) => fetchFeedWithTimeout(feed)));
-
-  const collected: LiveCurrentAffairsItem[] = [];
-  let sourcesOkCount = 0;
-
-  for (const r of results) {
-    if (r.status === 'fulfilled' && r.value.length > 0) {
-      sourcesOkCount += 1;
-      collected.push(...r.value);
-    }
-  }
-
-  const deduped: LiveCurrentAffairsItem[] = [];
-  const seenTitleKeys = new Set<string>();
-  const seenLinks = new Set<string>();
-
-  for (const item of collected) {
-    const titleKey = normalizeTitleKey(item.title);
-    if (!titleKey || seenTitleKeys.has(titleKey) || seenLinks.has(item.link)) {
-      continue;
-    }
-    seenTitleKeys.add(titleKey);
-    seenLinks.add(item.link);
-    deduped.push(item);
-  }
-
-  deduped.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
-  const topItems = deduped.slice(0, MAX_HEADLINES);
-
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
 
-  if (topItems.length === 0) {
+  try {
+    const results = await Promise.allSettled(RSS_FEEDS.map((feed) => fetchFeedWithTimeout(feed)));
+
+    const collected: LiveCurrentAffairsItem[] = [];
+    let sourcesOkCount = 0;
+
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value.length > 0) {
+        sourcesOkCount += 1;
+        collected.push(...r.value);
+      }
+    }
+
+    const deduped: LiveCurrentAffairsItem[] = [];
+    const seenTitleKeys = new Set<string>();
+    const seenLinks = new Set<string>();
+
+    for (const item of collected) {
+      const titleKey = normalizeTitleKey(item.title);
+      if (!titleKey || seenTitleKeys.has(titleKey) || seenLinks.has(item.link)) {
+        continue;
+      }
+      seenTitleKeys.add(titleKey);
+      seenLinks.add(item.link);
+      deduped.push(item);
+    }
+
+    deduped.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+    const topItems = deduped.slice(0, MAX_HEADLINES);
+
+    if (topItems.length === 0) {
+      res.status(503).json({
+        items: [],
+        fallback: true,
+        fetchedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    res.status(200).json({
+      items: topItems,
+      fallback: false,
+      sourcesOkCount,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch {
     res.status(503).json({
       items: [],
       fallback: true,
       fetchedAt: new Date().toISOString(),
     });
-    return;
   }
-
-  res.status(200).json({
-    items: topItems,
-    fallback: false,
-    sourcesOkCount,
-    fetchedAt: new Date().toISOString(),
-  });
 }

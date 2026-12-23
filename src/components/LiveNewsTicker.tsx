@@ -191,13 +191,13 @@ export function LiveNewsTicker({
           )}
 
           {/* Animated Flipping Headline Button */}
-          <div className="min-w-0 flex-1 overflow-hidden">
+          <div className="-my-1 min-w-0 flex-1 overflow-x-hidden py-1">
             <button
               key={`${current.id}-${flipNonce}`}
               type="button"
               onClick={() => onSelectHeadline(current)}
               title={`${current.title} — Click to inspect Live Headlines & AI Exam Angle`}
-              className="headline-flip-in group flex min-h-[32px] w-full min-w-0 items-center gap-2 rounded-lg border border-transparent px-2 py-0.5 text-left transition-all duration-150 hover:border-[#E5E0D5] hover:bg-white active:scale-[0.99]"
+              className="headline-flip-in group flex min-h-[36px] w-full min-w-0 items-center gap-2 rounded-lg border border-transparent px-2 py-0.5 text-left transition-all duration-150 hover:border-[#E5E0D5] hover:bg-white active:scale-[0.99]"
             >
               <span className="hidden shrink-0 rounded border border-[#E5E0D5] bg-white px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#64748B] sm:inline-block">
                 {formatSourceShortBadge(current.source)}
@@ -223,7 +223,7 @@ export function LiveNewsTicker({
             onClick={handlePrev}
             aria-label="Previous headline"
             title="Previous headline"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -234,7 +234,7 @@ export function LiveNewsTicker({
             aria-label={pausedByUser ? 'Resume live headline ticker' : 'Pause live headline ticker'}
             aria-pressed={pausedByUser}
             title={pausedByUser ? 'Resume ticker' : 'Pause ticker'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#0F172A] transition-all duration-150 hover:border-[#C9A962] hover:bg-amber-50 active:scale-[0.98]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#0F172A] transition-all duration-150 hover:border-[#C9A962] hover:bg-amber-50 active:scale-[0.98]"
           >
             {pausedByUser ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           </button>
@@ -244,7 +244,7 @@ export function LiveNewsTicker({
             onClick={handleNext}
             aria-label="Next headline"
             title="Next headline"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

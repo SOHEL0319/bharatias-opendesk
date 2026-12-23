@@ -7,11 +7,11 @@ interface StudyHeatmapCardProps {
 }
 
 const INTENSITY_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'border-[#23262E] bg-[#141720] hover:border-[#C9A962]/40',
-  1: 'border-[#C9A962]/30 bg-[#3B3018] hover:border-[#C9A962]/70',
-  2: 'border-[#C9A962]/55 bg-[#6E5623] hover:border-[#C9A962]',
-  3: 'border-[#C9A962]/80 bg-[#A7883E] hover:border-[#F5E6B3]',
-  4: 'border-[#F5E6B3] bg-[#C9A962] hover:border-white',
+  0: 'border-[#E5E0D5] bg-white hover:border-[#C9A962]',
+  1: 'border-[#E5D3A3] bg-[#F5E6B3] hover:border-[#B48A3E]',
+  2: 'border-[#D9BA6B] bg-[#DFC17B] hover:border-[#B48A3E]',
+  3: 'border-[#B48A3E] bg-[#C9A962] hover:border-[#0F172A]',
+  4: 'border-[#8C6826] bg-[#B48A3E] hover:border-[#0F172A]',
 };
 
 function formatHumanDate(isoDate: string): string {
@@ -34,41 +34,41 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
   return (
     <section
       aria-label="Daily Study Streak and 12-Week Consistency Heatmap"
-      className="rounded-xl border border-[#23262E] bg-[#090A0E] p-4 text-[#F5F2EB] shadow-sm"
+      className="rounded-xl border border-[#E5E0D5] border-l-4 border-l-[#C9A962] bg-[#F8F6F1] p-4 text-[#0F172A] shadow-xs"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#C9A962]">
+          <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#B48A3E]">
             CONSISTENCY &amp; DISCIPLINE LOG · LAST 12 WEEKS
           </p>
-          <h3 className="font-editorial mt-1 text-base font-bold text-white">
+          <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A]">
             Daily Streak &amp; Preparation Heatmap
           </h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#C9A962]/45 bg-[#12141B] px-2.5 py-1.5">
-            <Flame className="h-3.5 w-3.5 text-[#C9A962]" />
-            <span className="font-mono-code text-xs font-extrabold text-white">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-2.5 py-1.5">
+            <Flame className="h-3.5 w-3.5 text-[#B48A3E]" />
+            <span className="font-mono-code text-xs font-extrabold text-[#0F172A]">
               {summary.currentStreak}d Streak
             </span>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#23262E] bg-[#12141B] px-2.5 py-1.5">
-            <Trophy className="h-3.5 w-3.5 text-amber-300" />
-            <span className="font-mono-code text-xs font-semibold text-slate-200">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-2.5 py-1.5">
+            <Trophy className="h-3.5 w-3.5 text-[#B48A3E]" />
+            <span className="font-mono-code text-xs font-semibold text-[#475569]">
               Best: {summary.longestStreak}d
             </span>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#23262E] bg-[#12141B] px-2.5 py-1.5">
-            <CalendarDays className="h-3.5 w-3.5 text-emerald-300" />
-            <span className="font-mono-code text-xs font-semibold text-slate-200">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-2.5 py-1.5">
+            <CalendarDays className="h-3.5 w-3.5 text-emerald-700" />
+            <span className="font-mono-code text-xs font-semibold text-[#475569]">
               {summary.activeDaysLast90} Active Days
             </span>
           </div>
         </div>
       </div>
 
-      {/* 12-week grid (responsive horizontal scroll safe on very narrow phones) */}
+      {/* 12-week grid */}
       <div className="mt-4 overflow-x-auto pb-1">
         <div className="inline-flex min-w-full justify-between gap-1.5 sm:gap-2">
           {summary.weeks.map((week, wIdx) => (
@@ -86,7 +86,7 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
                     aria-label={`${readableDate}: ${cell.count} study ${cell.count === 1 ? 'action' : 'actions'}`}
                     title={`${readableDate}: ${cell.count} study ${cell.count === 1 ? 'action' : 'actions'}`}
                     className={`h-3.5 w-3.5 rounded-[4px] border transition-transform sm:h-4 sm:w-4 ${INTENSITY_CLASSES[cell.level]} ${
-                      isSelected ? 'ring-2 ring-[#C9A962] ring-offset-1 ring-offset-[#090A0E]' : ''
+                      isSelected ? 'ring-2 ring-[#B48A3E] ring-offset-1 ring-offset-[#F8F6F1]' : ''
                     }`}
                   />
                 );
@@ -96,11 +96,11 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#1D2028] pt-2.5 text-[11px] text-slate-300">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E0D5] pt-2.5 text-[11px] text-[#475569]">
         <span className="font-mono-code">
           {selectedCell ? (
             <>
-              <strong className="text-[#C9A962]">{formatHumanDate(selectedCell.dateKey)}:</strong>{' '}
+              <strong className="text-[#0F172A]">{formatHumanDate(selectedCell.dateKey)}:</strong>{' '}
               {selectedCell.count} logged {selectedCell.count === 1 ? 'session' : 'sessions'} ·{' '}
               {summary.totalActivitiesLast90} total actions (90d)
             </>
@@ -109,7 +109,7 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
           )}
         </span>
 
-        <div className="flex items-center gap-1.5 font-mono-code text-[10px] text-slate-400">
+        <div className="flex items-center gap-1.5 font-mono-code text-[10px] text-[#64748B]">
           <span>Less</span>
           {([0, 1, 2, 3, 4] as const).map((lvl) => (
             <span

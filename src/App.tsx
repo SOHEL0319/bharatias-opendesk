@@ -20,6 +20,8 @@ import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
 import { LiveNewsTicker } from './components/LiveNewsTicker';
+import { Footer } from './components/Footer';
+import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
 
 const VisualMapsStudio = lazy(() =>
@@ -51,6 +53,21 @@ const CurrentAffairsDigestModal = lazy(() =>
 const SubjectSyllabusTrackerModal = lazy(() =>
   import('./components/SubjectSyllabusTrackerModal').then((m) => ({
     default: m.SubjectSyllabusTrackerModal,
+  })),
+);
+const SavedRevisionModal = lazy(() =>
+  import('./components/SavedRevisionModal').then((m) => ({
+    default: m.SavedRevisionModal,
+  })),
+);
+const MainsWritingPadModal = lazy(() =>
+  import('./components/MainsWritingPadModal').then((m) => ({
+    default: m.MainsWritingPadModal,
+  })),
+);
+const FullMockExamModal = lazy(() =>
+  import('./components/FullMockExamModal').then((m) => ({
+    default: m.FullMockExamModal,
   })),
 );
 
@@ -134,6 +151,10 @@ export function App() {
   const [showLiveNews, setShowLiveNews] = useState(false);
   const [liveNewsFocusId, setLiveNewsFocusId] = useState<string | null>(null);
   const [showSyllabusTracker, setShowSyllabusTracker] = useState(false);
+  const [showSavedModal, setShowSavedModal] = useState(false);
+  const [showMainsPad, setShowMainsPad] = useState(false);
+  const [showFullMock, setShowFullMock] = useState(false);
+  const [savedBookmarksCount, setSavedBookmarksCount] = useState(0);
   const [showProfile, setShowProfile] = useState(false);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
   const [showAdminDesk, setShowAdminDesk] = useState(false);
@@ -233,6 +254,13 @@ export function App() {
 
   useEffect(() => {
     if (!studentProfile?.uid) return;
+    const scope = studentProfile.uid || studentProfile.aspirantRollId;
+    setSavedBookmarksCount(countBookmarks(scope));
+    return subscribeBookmarks(() => setSavedBookmarksCount(countBookmarks(scope)));
+  }, [studentProfile?.uid, studentProfile?.aspirantRollId]);
+
+  useEffect(() => {
+    if (!studentProfile?.uid) return;
     void checkAndFireDueReminder(
       studentProfile.uid || studentProfile.aspirantRollId,
       state.unlockedUpToDay,
@@ -327,6 +355,10 @@ export function App() {
               setShowLiveNews(true);
             }}
             onOpenSyllabusTracker={() => setShowSyllabusTracker(true)}
+            onOpenSaved={() => setShowSavedModal(true)}
+            savedBookmarksCount={savedBookmarksCount}
+            onOpenMainsPad={() => setShowMainsPad(true)}
+            onOpenFullMock={() => setShowFullMock(true)}
             onOpenProfile={() => setShowProfile(true)}
             onReportIssue={() => setShowStudentMailbox(true)}
             onSignOut={handleSignOut}
@@ -474,6 +506,8 @@ export function App() {
         </div>
       </main>
 
+      {!isExamOpen && <Footer />}
+
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}
       {!isExamOpen && (
         <footer
@@ -564,6 +598,7 @@ export function App() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onExportBackup={exportBackupJson}
+          onImportBackup={importBackupJson}
           onClose={() => setShowProfile(false)}
         />
       )}
@@ -611,6 +646,48 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onClose={() => setShowSyllabusTracker(false)}
+          />
+        </Suspense>
+      )}
+
+      {showSavedModal && (
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Saved Revision Vault…" darkMode={darkMode} modal />}>
+          <SavedRevisionModal
+            open={showSavedModal}
+            scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
+            onJumpToLevel={(day) => {
+              setShowSavedModal(false);
+              selectMasterLevel(null, isFounderAdmin);
+              setCurrentDay(day, isFounderAdmin);
+              setActiveView('daily');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenLiveNews={(headlineId) => {
+              setShowSavedModal(false);
+              setLiveNewsFocusId(headlineId ?? null);
+              setShowLiveNews(true);
+            }}
+            onClose={() => setShowSavedModal(false)}
+          />
+        </Suspense>
+      )}
+
+      {showMainsPad && (
+        <Suspense fallback={<ModuleLoadingFallback label="Opening Mains Answer Pad…" darkMode={darkMode} modal />}>
+          <MainsWritingPadModal
+            open={showMainsPad}
+            scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
+            onClose={() => setShowMainsPad(false)}
+          />
+        </Suspense>
+      )}
+
+      {showFullMock && (
+        <Suspense fallback={<ModuleLoadingFallback label="Preparing 100Q Prelims Mock…" darkMode={darkMode} modal />}>
+          <FullMockExamModal
+            open={showFullMock}
+            scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
+            onClose={() => setShowFullMock(false)}
           />
         </Suspense>
       )}

@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   Award,
+  Bookmark,
   BookMarked,
   CalendarDays,
   ClipboardList,
   Compass,
+  FileCheck2,
   FileText,
   Flame,
   GraduationCap,
@@ -15,6 +17,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  PenTool,
   PieChart,
   ShieldCheck,
   Sun,
@@ -45,6 +48,10 @@ interface NavbarProps {
   onOpenCertificates?: () => void;
   onOpenLiveNews?: () => void;
   onOpenSyllabusTracker?: () => void;
+  onOpenSaved?: () => void;
+  savedBookmarksCount?: number;
+  onOpenMainsPad?: () => void;
+  onOpenFullMock?: () => void;
   onOpenProfile: () => void;
   onReportIssue: () => void;
   onSignOut: () => void;
@@ -78,6 +85,10 @@ export function Navbar({
   onOpenCertificates,
   onOpenLiveNews,
   onOpenSyllabusTracker,
+  onOpenSaved,
+  savedBookmarksCount = 0,
+  onOpenMainsPad,
+  onOpenFullMock,
   onOpenProfile,
   onReportIssue,
   onSignOut,
@@ -183,7 +194,7 @@ export function Navbar({
 
   return (
     <header
-      className={`sticky top-0 z-30 border-b text-white transition-all duration-300 ${
+      className={`sticky top-0 z-30 w-full max-w-full overflow-x-hidden border-b text-white transition-all duration-300 ${
         scrolled
           ? 'border-[#C9A962]/60 bg-[#0F172A]/90 shadow-md backdrop-blur-md'
           : 'border-[#B45309]/50 bg-[#0F172A] shadow-sm'
@@ -377,6 +388,50 @@ export function Navbar({
                         <span>Syllabus Tracker</span>
                       </button>
                     )}
+                    {onOpenMainsPad && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenMainsPad();
+                          setDrawerOpen(false);
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/50 bg-[#1E293B] px-3 text-left text-xs font-bold text-slate-100 hover:border-[#C9A962]"
+                      >
+                        <PenTool className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                        <span>Mains Pad</span>
+                      </button>
+                    )}
+                    {onOpenFullMock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenFullMock();
+                          setDrawerOpen(false);
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/50 bg-[#1E293B] px-3 text-left text-xs font-bold text-slate-100 hover:border-[#C9A962]"
+                      >
+                        <FileCheck2 className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                        <span>Full Mock (100Q)</span>
+                      </button>
+                    )}
+                    {onOpenSaved && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenSaved();
+                          setDrawerOpen(false);
+                        }}
+                        className="inline-flex min-h-[44px] items-center justify-between gap-2 rounded-md border border-[#C9A962]/50 bg-[#1E293B] px-3 text-left text-xs font-bold text-slate-100 hover:border-[#C9A962]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Bookmark className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                          <span>Saved</span>
+                        </span>
+                        <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold text-[#0F172A]">
+                          {savedBookmarksCount}
+                        </span>
+                      </button>
+                    )}
                     {item.id === 'library' && (
                       <button
                         type="button"
@@ -474,6 +529,39 @@ export function Navbar({
             >
               <PieChart className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
               <span>Syllabus Tracker</span>
+            </button>
+          )}
+          {onOpenMainsPad && (
+            <button
+              type="button"
+              onClick={onOpenMainsPad}
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/45 bg-[#1E293B] px-2.5 text-xs font-semibold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962] sm:min-h-[44px] lg:min-h-9"
+            >
+              <PenTool className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>Mains Pad</span>
+            </button>
+          )}
+          {onOpenFullMock && (
+            <button
+              type="button"
+              onClick={onOpenFullMock}
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/45 bg-[#1E293B] px-2.5 text-xs font-semibold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962] sm:min-h-[44px] lg:min-h-9"
+            >
+              <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>Full Mock (100Q)</span>
+            </button>
+          )}
+          {onOpenSaved && (
+            <button
+              type="button"
+              onClick={onOpenSaved}
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/55 bg-[#1E293B] px-2.5 text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962] sm:min-h-[44px] lg:min-h-9"
+            >
+              <Bookmark className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>Saved</span>
+              <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold text-[#0F172A]">
+                {savedBookmarksCount}
+              </span>
             </button>
           )}
         </nav>

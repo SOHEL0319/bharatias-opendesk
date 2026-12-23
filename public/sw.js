@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bharatias-opendesk-v1';
+const CACHE_VERSION = 'bharatias-opendesk-v2-ivory';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const PRECACHE_URLS = [

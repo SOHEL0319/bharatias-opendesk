@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
@@ -16,11 +16,13 @@ import {
   Flame,
   GraduationCap,
   MapPin,
+  Printer,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   Target,
   TrendingUp,
+  Upload,
   User,
   Wifi,
   WifiOff,
@@ -54,6 +56,8 @@ import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 import { OFFICIAL_ATTRIBUTION } from '../config/brandConfig';
 import { StudyHeatmapCard } from './StudyHeatmapCard';
 import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
+import { computeSyllabusProgress } from '../utils/syllabusProgress';
+import { getStudyHeatmapSummary } from '../utils/studyStreak';
 import {
   loadReminderPrefs,
   REMINDER_TIME_SLOTS,
@@ -80,6 +84,7 @@ interface StudentProfileModalProps {
   onOpenCertificates?: () => void;
   onJumpToLevel?: (levelNumber: number) => void;
   onExportBackup: () => string;
+  onImportBackup?: (rawJson: string) => boolean;
   onClose: () => void;
 }
 
@@ -125,6 +130,7 @@ export function StudentProfileModal({
   onOpenCertificates,
   onJumpToLevel,
   onExportBackup,
+  onImportBackup,
   onClose,
 }: StudentProfileModalProps) {
   const [form, setForm] = useState<StudentCadreProfile>(() =>
@@ -145,6 +151,8 @@ export function StudentProfileModal({
   );
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [testingReminder, setTestingReminder] = useState(false);
+  const [restoreFeedback, setRestoreFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const { isClosing, requestClose } = useAnimatedPresence(true, 190);
   const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
 
@@ -368,6 +376,73 @@ export function StudentProfileModal({
       setErrorNotice('Could not generate backup file in this browser.');
     }
   };
+
+  const handleExportProgressJson = () => {
+    try {
+      const json = onExportBackup();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bharatias-progress-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setRestoreFeedback({ ok: true, msg: 'Exported bharatias-progress-backup.json safely.' });
+    } catch {
+      setRestoreFeedback({ ok: false, msg: 'Unable to export JSON backup in this browser.' });
+    }
+  };
+
+  const handleImportProgressJson = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setRestoreFeedback({ ok: false, msg: 'File exceeds 4 MB safety limit.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setRestoreFeedback({ ok: false, msg: 'Could not read selected JSON file.' });
+        return;
+      }
+      if (!onImportBackup) {
+        setRestoreFeedback({ ok: false, msg: 'Import restore handler unavailable.' });
+        return;
+      }
+      const ok = onImportBackup(reader.result);
+      setRestoreFeedback(
+        ok
+          ? { ok: true, msg: 'Progress backup validated and restored successfully!' }
+          : { ok: false, msg: 'Invalid backup schema. Please select a genuine BharatIAS JSON file.' },
+      );
+    };
+    reader.onerror = () => setRestoreFeedback({ ok: false, msg: 'Failed reading backup file.' });
+    reader.readAsText(file);
+  };
+
+  const weeklySummary = useMemo(() => {
+    const syl = computeSyllabusProgress(userState);
+    const streak = getStudyHeatmapSummary(activityScope);
+    const scores = Object.values(userState.dayProgress)
+      .filter((d) => d.attempts > 0)
+      .map((d) => d.bestScorePercent);
+    const avgAccuracy =
+      scores.length > 0
+        ? (scores.reduce((acc, s) => acc + s, 0) / scores.length).toFixed(1)
+        : '0.0';
+    return {
+      clearedLevels: syl.completedLevels,
+      totalLevels: syl.totalLevels,
+      overallPct: syl.displayPercentage,
+      avgAccuracy,
+      streakDays: Math.max(userState.studyStreakDays || 0, streak.currentStreak),
+      subjects: syl.subjects,
+    };
+  }, [userState, activityScope]);
 
   const handleSave = async () => {
     setErrorNotice(null);
@@ -986,6 +1061,127 @@ export function StudentProfileModal({
                 {reminderStatus}
               </p>
             )}
+          </section>
+
+          {/* Section H — Backup, Restore JSON & Printable Weekly Progress Card */}
+          <section
+            aria-label="Progress Backup and Printable Weekly Report"
+            className="rounded-xl border border-[#E5E0D5] bg-[#F8F6F1] p-4 text-[#0F172A] shadow-xs"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.16em] text-[#B48A3E]">
+                  DATA SAFETY &amp; WEEKLY PROGRESS CARD
+                </p>
+                <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A]">
+                  Backup Restore JSON &amp; Printable Report
+                </h3>
+                <p className="mt-0.5 text-xs text-[#475569]">
+                  Export or restore <code>bharatias-progress-backup.json</code> anytime, or print a crisp Weekly Report PDF.
+                </p>
+              </div>
+
+              <div className="no-print flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportProgressJson}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#C9A962]"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#B48A3E]" />
+                  <span>Export Progress JSON</span>
+                </button>
+
+                {onImportBackup && (
+                  <>
+                    <input
+                      ref={importInputRef}
+                      type="file"
+                      accept=".json,.bharatias,application/json"
+                      onChange={handleImportProgressJson}
+                      className="hidden"
+                      aria-label="Import progress JSON file"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => importInputRef.current?.click()}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#C9A962]"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-emerald-700" />
+                      <span>Import Restore JSON</span>
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E293B]"
+                >
+                  <Printer className="h-3.5 w-3.5 text-[#C9A962]" />
+                  <span>Print / Save Weekly PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {restoreFeedback && (
+              <p
+                role="status"
+                className={`mt-2.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                  restoreFeedback.ok
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-rose-200 bg-rose-50 text-rose-800'
+                }`}
+              >
+                {restoreFeedback.msg}
+              </p>
+            )}
+
+            {/* Printable Weekly Report Summary Sheet */}
+            <div className="mt-3 rounded-xl border border-[#E5E0D5] border-l-4 border-l-[#C9A962] bg-white p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0D5] pb-2">
+                <span className="font-editorial text-sm font-bold text-[#0F172A]">
+                  {effectiveDisplayName} ({rollId}) — Weekly Academic Summary
+                </span>
+                <span className="font-mono-code text-[10px] font-bold text-[#64748B]">
+                  {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date())}
+                </span>
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg border border-[#E5E0D5] bg-[#F8F6F1] p-2">
+                  <p className="font-mono-code text-[9px] font-bold uppercase text-[#64748B]">Cleared</p>
+                  <p className="font-mono-code text-sm font-extrabold text-[#0F172A]">
+                    {weeklySummary.clearedLevels}/{weeklySummary.totalLevels} ({weeklySummary.overallPct})
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#E5E0D5] bg-[#F8F6F1] p-2">
+                  <p className="font-mono-code text-[9px] font-bold uppercase text-[#64748B]">Avg Accuracy</p>
+                  <p className="font-mono-code text-sm font-extrabold text-emerald-800">
+                    {weeklySummary.avgAccuracy}%
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#E5E0D5] bg-[#F8F6F1] p-2">
+                  <p className="font-mono-code text-[9px] font-bold uppercase text-[#64748B]">Study Streak</p>
+                  <p className="font-mono-code text-sm font-extrabold text-[#B48A3E]">
+                    {weeklySummary.streakDays} Days
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {weeklySummary.subjects.map((s) => (
+                  <div
+                    key={s.key}
+                    className="flex items-center justify-between rounded-md border border-[#E5E0D5] bg-[#F8F6F1] px-2 py-1 text-[10px]"
+                  >
+                    <span className="truncate font-semibold text-[#475569]">{s.label}</span>
+                    <span className="ml-1 font-mono-code font-bold text-[#0F172A]">
+                      {s.displayPercentage}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </section>
         </div>
 

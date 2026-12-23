@@ -173,19 +173,19 @@ export function LiveNewsTicker({
       onMouseLeave={() => setPointerSuspended(false)}
       onFocusCapture={() => setPointerSuspended(true)}
       onBlurCapture={() => setPointerSuspended(false)}
-      className="border-b border-[#C9A962]/30 bg-[#090A0E] text-[#F5F2EB]"
+      className="w-full max-w-full overflow-x-hidden border-b border-[#E5E0D5] bg-[#F8F6F1] text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.04)]"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-1.5 sm:px-6">
         {/* Left Live Status & Clicking Area */}
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {isLiveFeed ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/45 bg-emerald-950/50 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-emerald-300">
-              <span aria-hidden="true" className="live-beacon h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-emerald-800">
+              <span aria-hidden="true" className="live-beacon h-1.5 w-1.5 rounded-full bg-[#059669]" />
               <span>LIVE</span>
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#C9A962]/45 bg-[#18140B] px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-[#F5E6B3]">
-              <WifiOff className="h-2.5 w-2.5 text-[#C9A962]" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B48A3E] bg-[#C9A962] px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-[#0F172A]">
+              <WifiOff className="h-2.5 w-2.5 text-[#0F172A]" />
               <span className="hidden sm:inline">DIGEST</span>
             </span>
           )}
@@ -197,15 +197,15 @@ export function LiveNewsTicker({
               type="button"
               onClick={() => onSelectHeadline(current)}
               title={`${current.title} — Click to inspect Live Headlines & AI Exam Angle`}
-              className="headline-flip-in group flex min-h-[32px] w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-[#141720]"
+              className="headline-flip-in group flex min-h-[32px] w-full min-w-0 items-center gap-2 rounded-lg border border-transparent px-2 py-0.5 text-left transition-all duration-150 hover:border-[#E5E0D5] hover:bg-white active:scale-[0.99]"
             >
-              <span className="hidden shrink-0 rounded bg-[#1D212D] px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#F5E6B3] sm:inline-block">
+              <span className="hidden shrink-0 rounded border border-[#E5E0D5] bg-white px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#64748B] sm:inline-block">
                 {formatSourceShortBadge(current.source)}
               </span>
-              <span className="shrink-0 rounded bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-[#090A0E]">
+              <span className="shrink-0 rounded border border-[#B48A3E] bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[9px] font-semibold uppercase text-[#0F172A]">
                 {formatTagShort(current.tag)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#F5F2EB] transition-colors group-hover:text-[#F5E6B3]">
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#0F172A] transition-colors group-hover:text-[#B48A3E]">
                 {current.title}
               </span>
             </button>
@@ -214,7 +214,7 @@ export function LiveNewsTicker({
 
         {/* Right Compact Controls */}
         <div className="flex shrink-0 items-center gap-1">
-          <span className="hidden font-mono-code text-[10px] font-bold text-slate-400 md:inline-block md:px-1">
+          <span className="hidden font-mono-code text-[10px] font-bold text-[#64748B] md:inline-block md:px-1">
             {activeIndex + 1} / {headlines.length}
           </span>
 
@@ -223,7 +223,7 @@ export function LiveNewsTicker({
             onClick={handlePrev}
             aria-label="Previous headline"
             title="Previous headline"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#23262E] bg-[#12141C] text-slate-300 transition hover:border-[#C9A962]/60 hover:text-[#C9A962]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -234,7 +234,7 @@ export function LiveNewsTicker({
             aria-label={pausedByUser ? 'Resume live headline ticker' : 'Pause live headline ticker'}
             aria-pressed={pausedByUser}
             title={pausedByUser ? 'Resume ticker' : 'Pause ticker'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#23262E] bg-[#12141C] text-[#C9A962] transition hover:border-[#C9A962]/60 hover:bg-[#191C26]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#0F172A] transition-all duration-150 hover:border-[#C9A962] hover:bg-amber-50 active:scale-[0.98]"
           >
             {pausedByUser ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           </button>
@@ -244,7 +244,7 @@ export function LiveNewsTicker({
             onClick={handleNext}
             aria-label="Next headline"
             title="Next headline"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#23262E] bg-[#12141C] text-slate-300 transition hover:border-[#C9A962]/60 hover:text-[#C9A962]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

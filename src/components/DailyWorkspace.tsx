@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import {
   ArrowRight,
   Award,
+  Bookmark,
   BookOpen,
   CalendarClock,
   Check,
@@ -44,6 +45,7 @@ import {
 } from '../utils/downloadNotes';
 import { loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
 import { countDueFlashcards } from '../utils/flashcardsStore';
+import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 import { recordStudyActivity } from '../utils/studyStreak';
 import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
@@ -314,6 +316,8 @@ export function DailyWorkspace({
   const [showCurrentAffairs, setShowCurrentAffairs] = useState(false);
   const [showFlashcards, setShowFlashcards] = useState(false);
   const [downloadingPack, setDownloadingPack] = useState(false);
+  const [bookmarkTick, setBookmarkTick] = useState(0);
+  const bookmarkScope = uid || aspirantRollId || 'local';
 
   const downloadUnitNotes = async (
     levelNum: number,
@@ -1195,6 +1199,35 @@ export function DailyWorkspace({
                             >
                               <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
                               <span>Read Full Textbook</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              data-bt={bookmarkTick}
+                              onClick={() => {
+                                toggleBookmark(bookmarkScope, {
+                                  id: `unit_${dayData.day}_${unit.unitId}`,
+                                  kind: 'reading',
+                                  title: unit.topicFocus,
+                                  subtitle: `Level ${dayData.day} · ${unit.subject} (${unit.gsPaper})`,
+                                  detail: unit.shortNotes.plainEnglishSummary,
+                                  levelNumber: dayData.day,
+                                  tag: unit.subject,
+                                });
+                                setBookmarkTick((t) => t + 1);
+                              }}
+                              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
+                                isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
+                                  ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
+                                  : 'border-slate-300 bg-white text-[#475569] hover:border-[#C9A962] hover:text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                              }`}
+                            >
+                              <Bookmark className="h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
+                                  ? 'Saved for Revision ✓'
+                                  : 'Save for Revision'}
+                              </span>
                             </button>
                           </div>
 

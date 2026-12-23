@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, RotateCcw, Sparkles, Target } from 'lucide-react';
+import { Bookmark, CheckCircle2, RotateCcw, Sparkles, Target } from 'lucide-react';
 import {
   createRedemptionDrill,
   getMistakeVaultEntries,
@@ -8,6 +8,7 @@ import {
   recordRedemptionFailure,
   subscribeToMistakeVault,
 } from '../services/mistakeVaultService';
+import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 
 const DRILL_LENGTH = 15;
 
@@ -25,6 +26,8 @@ export function WeaknessRepairQueue({
   const [position, setPosition] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
+  const [bookmarkTick, setBookmarkTick] = useState(0);
+  const bookmarkScope = uid || 'local';
 
   useEffect(() => {
     setVault(getMistakeVaultEntries(uid));
@@ -111,7 +114,36 @@ export function WeaknessRepairQueue({
         <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309]">Redemption {position + 1} / {drill.length} · Level {active.levelNumber} · {active.gsPaper}</p>
-            <p className="text-[10px] text-slate-500">Prior misses: {active.missedCount}</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-bt={bookmarkTick}
+                onClick={() => {
+                  toggleBookmark(bookmarkScope, {
+                    id: `mcq_${active.id}`,
+                    kind: 'mcq',
+                    title: active.questionStem,
+                    subtitle:
+                      typeof active.correctIndex === 'number' && active.options[active.correctIndex]
+                        ? `Answer: ${active.options[active.correctIndex]}`
+                        : active.topic,
+                    detail: active.explanation,
+                    levelNumber: active.levelNumber,
+                    tag: active.gsPaper,
+                  });
+                  setBookmarkTick((t) => t + 1);
+                }}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                  isBookmarked(bookmarkScope, `mcq_${active.id}`)
+                    ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
+                    : 'border-slate-300 bg-white text-slate-700 hover:border-[#C9A962]'
+                }`}
+              >
+                <Bookmark className="h-3 w-3" />
+                <span>{isBookmarked(bookmarkScope, `mcq_${active.id}`) ? 'Saved ✓' : 'Save MCQ'}</span>
+              </button>
+              <p className="text-[10px] text-slate-500">Prior misses: {active.missedCount}</p>
+            </div>
           </div>
           <h3 className="mt-2 text-sm font-bold leading-relaxed text-[#0F172A] dark:text-white">{active.questionStem}</h3>
           <div className="mt-3 grid gap-2">

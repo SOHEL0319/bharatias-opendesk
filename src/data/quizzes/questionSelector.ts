@@ -793,6 +793,67 @@ export function buildWeeklyMegaTestQuestions(weekNumber: number): QuizQuestion[]
   return selectCumulativeRangeQuestions(bossLevel, bossLevel - 6, bossLevel - 1, 250, 'boss');
 }
 
+export function buildFullLength100QPrelimsMock(attemptSeed = 0): QuizQuestion[] {
+  const quotas: Array<[WeeklySubjectCategory, number]> = [
+    ['Indian Polity', 18],
+    ['History & Culture', 17],
+    ['Geography', 16],
+    ['Indian Economy', 17],
+    ['Environment & Ecology', 16],
+    ['Science, IR & Ethics', 16],
+  ];
+
+  const picked: QuizQuestion[] = [];
+  const seen = new Set<string>();
+
+  for (const [subject, target] of quotas) {
+    const pool = SUBJECT_POOLS.get(subject) ?? [];
+    if (pool.length === 0) continue;
+    const offset = attemptSeed % pool.length;
+    let added = 0;
+    for (let i = 0; i < pool.length && added < target; i += 1) {
+      const q = pool[(offset + i) % pool.length];
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      picked.push({
+        ...q,
+        id: `fullmock100_${picked.length + 1}_${q.id}`,
+      });
+      added += 1;
+    }
+  }
+
+  // Top up from remaining ALL_POOL if any subject pool had fewer unique entries
+  const nonCsatPool = ALL_POOL.filter((q) => !q.id.startsWith('csat_'));
+  for (let i = 0; i < nonCsatPool.length && picked.length < 100; i += 1) {
+    const q = nonCsatPool[(attemptSeed + i) % nonCsatPool.length];
+    if (seen.has(q.id)) continue;
+    seen.add(q.id);
+    picked.push({
+      ...q,
+      id: `fullmock100_${picked.length + 1}_${q.id}`,
+    });
+  }
+
+  if (picked.length < 100) {
+    const extra = selectCumulativeRangeQuestions(
+      730,
+      1,
+      730,
+      100 - picked.length,
+      `fullmock_${attemptSeed}`,
+    );
+    for (const q of extra) {
+      picked.push({
+        ...q,
+        id: `fullmock100_${picked.length + 1}_${q.id}`,
+      });
+    }
+  }
+
+  return picked.slice(0, 100);
+}
+
 export function buildAssessmentQuestions(
   spec: LevelExamSpec,
   dailyQuestions: QuizQuestion[]

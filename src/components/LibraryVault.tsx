@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { LIBRARY_BOOKS, LibraryBookEntry, LibraryLayerCategory } from '../data/libraryBooks';
 import { TopicOverride } from '../services/topicOverrideService';
-import { buildLibraryBookNotesHtml, triggerHtmlDownload } from '../utils/downloadNotes';
+import { buildLibraryBookNotesHtml, NotesExportTab, triggerHtmlDownload } from '../utils/downloadNotes';
 import { sanitizeHttpsUrl } from '../utils/security';
 
 interface LibraryVaultProps {
@@ -132,11 +132,12 @@ export function LibraryVault({
   const [tierFilter, setTierFilter] = useState<LibraryTierId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [readerBook, setReaderBook] = useState<LibraryBookEntry | null>(null);
+  const [readerTab, setReaderTab] = useState<NotesExportTab>('full-textbook');
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
-  const handleDownloadBookNotes = (book: LibraryBookEntry) => {
-    const { filename, html } = buildLibraryBookNotesHtml(book);
+  const handleDownloadBookNotes = (book: LibraryBookEntry, tab: NotesExportTab = 'full-textbook') => {
+    const { filename, html } = buildLibraryBookNotesHtml(book, tab);
     triggerHtmlDownload(filename, html);
     setDownloadToast(`Saved ${filename}`);
     window.setTimeout(() => {
@@ -579,17 +580,20 @@ export function LibraryVault({
                   <div className="mt-4 flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:flex-wrap dark:border-slate-800">
                     <button
                       type="button"
-                      onClick={() => setReaderBook(book)}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                      onClick={() => {
+                        setReaderTab('full-textbook');
+                        setReaderBook(book);
+                      }}
+                      className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto dark:border dark:border-[#C9A962] dark:bg-[#090A0E] dark:text-[#C9A962]"
                     >
-                      <BookOpen className="h-4 w-4 shrink-0 text-amber-300" />
+                      <BookOpen className="h-4 w-4 shrink-0 text-[#C9A962]" />
                       <span>Read Free Notes</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => handleDownloadBookNotes(book)}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B45309] bg-[#B45309] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                      onClick={() => handleDownloadBookNotes(book, 'full-textbook')}
+                      className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#C9A962] bg-[#090A0E] px-3.5 py-2 text-xs font-bold text-[#C9A962] transition hover:bg-[#141720] sm:w-auto"
                     >
                       <Download className="h-4 w-4 shrink-0" />
                       <span>Download Notes</span>
@@ -684,92 +688,171 @@ export function LibraryVault({
                 </button>
               </div>
 
-              {/* Modal Body (14px-16px Readable Mobile Typography) */}
-              <div className="space-y-4 p-4 sm:p-6">
-                <div className="rounded-xl border border-amber-200 bg-white p-4 text-sm leading-relaxed sm:text-base dark:border-slate-800 dark:bg-slate-950">
-                  <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                    UPSC Examination Relevance &amp; Coverage
-                  </p>
-                  <p className="mt-1.5 break-words">{readerBook.upscRelevance}</p>
-                  <p className="mt-2 break-words text-sm text-slate-600 dark:text-slate-400">
-                    <strong>Free Official Access:</strong> {readerBook.freeAlternative}
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
-                      Chapter-Wise Revision Notes ({readerBook.chapters.length} Units)
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleWholeBook(readerBook)}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>
-                        {readerBook.chapters.every((c) => bookChecklist[c.id])
-                          ? 'Completed ✓ (Unmark All)'
-                          : 'Mark All Chapters Completed'}
-                      </span>
-                    </button>
-                  </div>
-
-                  {readerBook.chapters.map((ch, idx) => {
-                    const checked = Boolean(bookChecklist[ch.id]);
-                    return (
-                      <article
-                        key={ch.id}
-                        className={`rounded-xl border p-4 transition ${
-                          checked
-                            ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30'
-                            : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950'
+              {/* Modal Body — 3-Tier Reading Experience (max-w-3xl mx-auto) */}
+              <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
+                {/* 3-Tab Tier Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    role="tablist"
+                    aria-label="Book study tier tabs"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    {(
+                      [
+                        { id: 'full-textbook', label: 'Full Textbook' },
+                        { id: 'detailed-notes', label: 'Detailed Notes' },
+                        { id: 'short-notes', label: 'Short Notes' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={readerTab === tab.id}
+                        onClick={() => setReaderTab(tab.id)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          readerTab === tab.id
+                            ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
+                            : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
                         }`}
                       >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="min-w-0 flex-1">
-                            <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
-                              Unit 0{idx + 1}
-                            </p>
-                            <h5 className="font-editorial mt-0.5 break-words text-base font-bold text-[#0F172A] dark:text-white">
-                              {ch.title}
-                            </h5>
-                            <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-700 sm:text-base dark:text-slate-300">
-                              {ch.summary}
-                            </p>
-                          </div>
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
 
-                          <button
-                            type="button"
-                            onClick={() => onToggleChapter(ch.id)}
-                            className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBookNotes(readerBook, readerTab)}
+                    className="btn-luxury btn-gold-sweep inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#C9A962] bg-[#090A0E] px-3.5 py-1.5 text-xs font-bold text-[#C9A962]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Print / Download Active Tab</span>
+                  </button>
+                </div>
+
+                {readerTab === 'short-notes' ? (
+                  <div key={`${readerBook.id}-short`} className="anim-fade-up space-y-4">
+                    <div className="rounded-xl border border-[#C9A962]/50 bg-[#090A0E] p-4 text-[#F5F2EB]">
+                      <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-widest text-[#C9A962]">
+                        1-Minute Rapid Revision Hook
+                      </p>
+                      <p className="font-editorial mt-1.5 text-base font-bold leading-relaxed text-white">
+                        {readerBook.bookTitle}: {readerBook.upscRelevance}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+                      <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                        High-Yield Unit Takeaways ({readerBook.chapters.length})
+                      </p>
+                      <ul className="mt-3 space-y-2 text-sm leading-[1.75]">
+                        {readerBook.chapters.map((ch, idx) => (
+                          <li key={ch.id} className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-[#FAF9F6] px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                            <span className="font-mono-code text-[11px] font-bold text-[#B45309] dark:text-[#C9A962]">
+                              0{idx + 1}.
+                            </span>
+                            <span>
+                              <strong>{ch.title}: </strong>
+                              {ch.summary}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={`${readerBook.id}-${readerTab}`} className="anim-fade-up space-y-4">
+                    <div className="rounded-xl border border-l-4 border-l-[#C9A962] border-slate-200 bg-white p-4 text-sm leading-[1.75] sm:text-base dark:border-slate-800 dark:bg-slate-950">
+                      <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                        {readerTab === 'full-textbook'
+                          ? 'Core Examination Context & Real-World Utility'
+                          : 'Detailed Syllabus Mapping & Access Scope'}
+                      </p>
+                      <p className="mt-1.5 break-words">{readerBook.upscRelevance}</p>
+                      <p className="mt-2 break-words text-sm text-slate-600 dark:text-slate-400">
+                        <strong>Free Official Access:</strong> {readerBook.freeAlternative}
+                      </p>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-[#C9A962]">
+                          {readerTab === 'full-textbook'
+                            ? `Structured Chapters (${readerBook.chapters.length} Units)`
+                            : `Detailed Revision Hierarchy (${readerBook.chapters.length} Units)`}
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleWholeBook(readerBook)}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>
+                            {readerBook.chapters.every((c) => bookChecklist[c.id])
+                              ? 'Completed ✓ (Unmark All)'
+                              : 'Mark All Chapters Completed'}
+                          </span>
+                        </button>
+                      </div>
+
+                      {readerBook.chapters.map((ch, idx) => {
+                        const checked = Boolean(bookChecklist[ch.id]);
+                        return (
+                          <article
+                            key={ch.id}
+                            className={`rounded-xl border p-4 transition ${
                               checked
-                                ? 'border-emerald-400 bg-emerald-600 text-white'
-                                : 'border-slate-300 bg-[#FAF9F6] text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                                ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30'
+                                : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950'
                             }`}
                           >
-                            {checked ? (
-                              <CheckSquare className="h-4 w-4" />
-                            ) : (
-                              <Square className="h-4 w-4" />
-                            )}
-                            <span>{checked ? 'Done' : 'Mark Done'}</span>
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-[#C9A962]">
+                                  Unit 0{idx + 1} · {readerBook.gsPaper}
+                                </p>
+                                <h5 className="font-editorial mt-0.5 break-words text-base font-bold text-[#0F172A] dark:text-white">
+                                  {ch.title}
+                                </h5>
+                                <p className="mt-1.5 break-words text-sm leading-[1.75] text-slate-700 sm:text-[15px] dark:text-slate-300">
+                                  {ch.summary}
+                                </p>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => onToggleChapter(ch.id)}
+                                className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                                  checked
+                                    ? 'border-emerald-400 bg-emerald-600 text-white'
+                                    : 'border-slate-300 bg-[#FAF9F6] text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                                }`}
+                              >
+                                {checked ? (
+                                  <CheckSquare className="h-4 w-4" />
+                                ) : (
+                                  <Square className="h-4 w-4" />
+                                )}
+                                <span>{checked ? 'Done' : 'Mark Done'}</span>
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Official Source Links & Download Notes Footer */}
                 <div className="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => handleDownloadBookNotes(readerBook)}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B45309] bg-[#B45309] px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                    onClick={() => handleDownloadBookNotes(readerBook, readerTab)}
+                    className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#C9A962] bg-[#090A0E] px-4 py-2 text-xs font-bold text-[#C9A962] transition hover:bg-[#141720] sm:w-auto"
                   >
                     <Download className="h-4 w-4" />
-                    <span>Download Notes</span>
+                    <span>Print / Download Notes</span>
                   </button>
                   {sanitizeHttpsUrl(readerBook.officialUrl) && (
                     <a

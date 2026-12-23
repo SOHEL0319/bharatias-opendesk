@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   Award,
   BookOpen,
@@ -8,12 +7,10 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Columns2,
   Compass,
   Download,
   ExternalLink,
   FileText,
-  Lightbulb,
   Lock,
   Newspaper,
   PlayCircle,
@@ -38,14 +35,21 @@ import {
   readJustClearedCelebration,
 } from '../utils/levelGreetings';
 import { getDefaultDayProgress, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
-import { buildLevelUnitNotesHtml, triggerHtmlDownload } from '../utils/downloadNotes';
+import { buildLevelUnitNotesHtml, NotesExportTab, triggerHtmlDownload } from '../utils/downloadNotes';
+import { loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
 import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
-import { SubjectFocusReaderModal } from './SubjectFocusReaderModal';
+import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
 import { SubjectQuickExamCheck } from './SubjectQuickExamCheck';
+import { OfficerCaseChallengeCard } from './OfficerCaseChallengeCard';
 import { DailyMainsExamDesk } from './DailyMainsExamDesk';
-import { DeepUpscNotesView } from './DeepUpscNotesView';
 import { LevelNavigatorBar } from './LevelNavigatorBar';
+
+const SubjectFocusReaderModal = lazy(() =>
+  import('./SubjectFocusReaderModal').then((m) => ({
+    default: m.SubjectFocusReaderModal,
+  })),
+);
 import { WeaknessRepairQueue } from './WeaknessRepairQueue';
 import { IasPodcast, subscribeToPodcasts } from '../services/podcastAndPresenceService';
 import { getTopicOverrideKey, subscribeTopicOverrides, TopicOverride } from '../services/topicOverrideService';
@@ -198,7 +202,7 @@ export function DailyWorkspace({
   const [examActive, setExamActive] = useState(false);
   const [focusReader, setFocusReader] = useState<{
     unitIndex: number;
-    mode: 'summary' | 'textbook';
+    mode: AcademyReadingTab | 'summary' | 'textbook';
   } | null>(null);
   const [readUnits, setReadUnits] = useState<Record<string, boolean>>(() => {
     try {
@@ -224,9 +228,7 @@ export function DailyWorkspace({
       return {};
     }
   });
-  const [unitReaderModes, setUnitReaderModes] = useState<
-    Record<string, 'summary' | 'textbook' | 'split'>
-  >({});
+  const [unitReaderModes, setUnitReaderModes] = useState<Record<string, AcademyReadingTab>>({});
   const [expandedUnitKey, setExpandedUnitKey] = useState<string | null>(null);
   const [spacedRevisions, setSpacedRevisions] = useState<Record<string, SubjectRevisionRecord>>(() =>
     loadSpacedRevisionMap(spacedRevisionStorageKey),
@@ -285,8 +287,13 @@ export function DailyWorkspace({
 
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
 
-  const downloadUnitNotes = (levelNum: number, unit: RotationSubjectUnit) => {
-    const { filename, html } = buildLevelUnitNotesHtml(levelNum, unit);
+  const downloadUnitNotes = async (
+    levelNum: number,
+    unit: RotationSubjectUnit,
+    activeTab: NotesExportTab = 'full-textbook',
+  ) => {
+    const enrichment = await loadAcademyEnrichmentForUnit(unit.unitId);
+    const { filename, html } = buildLevelUnitNotesHtml(levelNum, unit, activeTab, enrichment);
     triggerHtmlDownload(filename, html);
     setDownloadToast(`Saved ${filename}`);
     window.setTimeout(() => {
@@ -853,8 +860,7 @@ export function DailyWorkspace({
               const unitKey = `${dayData.day}-${unit.subject}`;
               const isExpanded = expandedUnitKey === unitKey;
               const isLastUnit = idx === effectiveRotationSubjects.length - 1;
-              const readerMode = unitReaderModes[unitKey] ?? 'summary';
-              const sn = unit.shortNotes;
+              const readerMode: AcademyReadingTab = unitReaderModes[unitKey] ?? 'detailed-notes';
               const isUnitRead = Boolean(readUnits[unitKey]);
               const isUnitComplete = isSubjectUnitComplete(unit);
               const prevUnitComplete =
@@ -894,249 +900,6 @@ export function DailyWorkspace({
               );
               const videoViewedKey = `${dayData.day}-${unit.unitId}`;
               const wasViewed = Boolean(viewedVideos[videoViewedKey]);
-
-              const summaryContent = (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
-                  {/* Left Col: Plain-English Summary + Everyday Analogy + Prelims Trap + Mains Dimensions */}
-                  <div className="space-y-3 md:col-span-1 lg:col-span-7">
-                    <div
-                      className={`rounded-xl border p-4 ${
-                        darkMode
-                          ? 'border-slate-800 bg-slate-900'
-                          : 'border-slate-200 bg-white'
-                      }`}
-                    >
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        3-Minute Plain-English Summary
-                      </p>
-                      <p className="font-editorial mt-1.5 text-sm leading-relaxed text-[#0F172A] dark:text-slate-100">
-                        {sn.plainEnglishSummary}
-                      </p>
-                    </div>
-
-                    <div
-                      className={`rounded-xl border border-l-4 border-l-[#B45309] p-3.5 ${
-                        darkMode
-                          ? 'border-amber-900/70 bg-amber-950/25 text-slate-100'
-                          : 'border-amber-200 bg-[#FAF9F6] text-[#0F172A]'
-                      }`}
-                    >
-                      <p className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                        <Lightbulb className="h-3.5 w-3.5" />
-                        <span>Everyday Analogy</span>
-                      </p>
-                      <p className="mt-1 break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                        {sn.everydayAnalogy}
-                      </p>
-                    </div>
-
-                    <div
-                      className={`rounded-xl border border-l-4 border-l-[#B45309] p-3.5 ${
-                        darkMode
-                          ? 'border-rose-900/70 bg-rose-950/25 text-slate-100'
-                          : 'border-amber-300 bg-amber-50/70 text-[#0F172A]'
-                      }`}
-                    >
-                      <p className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        <span>#1 UPSC Prelims Trap</span>
-                      </p>
-                      <p className="mt-1 break-words text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-200">
-                        {sn.prelimsTrapNote}
-                      </p>
-                    </div>
-
-                    {sn.mainsDimensions && sn.mainsDimensions.length > 0 && (
-                      <div
-                        className={`rounded-xl border border-l-4 border-l-[#0F172A] p-3.5 ${
-                          darkMode
-                            ? 'border-slate-700 bg-slate-900 text-slate-100'
-                            : 'border-slate-200 bg-white text-[#0F172A]'
-                        }`}
-                      >
-                        <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
-                          Mains &amp; Analytical Dimensions ({sn.mainsDimensions.length})
-                        </p>
-                        <ul className="mt-2 space-y-1.5">
-                          {sn.mainsDimensions.map((dim) => (
-                            <li
-                              key={dim.dimension}
-                              className={`rounded-lg border px-3 py-2 break-words text-sm leading-relaxed ${
-                                darkMode
-                                  ? 'border-slate-800 bg-slate-950 text-slate-200'
-                                  : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700'
-                              }`}
-                            >
-                              <span className="font-bold text-[#0F172A] dark:text-amber-300">
-                                {dim.dimension}:{' '}
-                              </span>
-                              <span>{dim.point}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right Col: Checkable Crisp Revision Bullets + Key Terms Glossary */}
-                  <div className="space-y-3 md:col-span-1 lg:col-span-5">
-                    <div
-                      className={`rounded-xl border p-3.5 ${
-                        darkMode
-                          ? 'border-slate-800 bg-slate-900'
-                          : 'border-slate-200 bg-white'
-                      }`}
-                    >
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                        High-Yield Revision Bullets ({sn.crispRevisionBullets.length})
-                      </p>
-                      <div className="mt-2 space-y-1.5">
-                        {sn.crispRevisionBullets.map((bullet, bIdx) => {
-                          const bKey = `${dayData.day}-${unit.subject}-bullet-${bIdx}`;
-                          const checked = Boolean(checkedRevisionBullets[bKey]);
-                          return (
-                            <button
-                              key={bIdx}
-                              type="button"
-                              onClick={() =>
-                                setCheckedRevisionBullets((prev) => ({
-                                  ...prev,
-                                  [bKey]: !prev[bKey],
-                                }))
-                              }
-                              className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left break-words text-sm leading-relaxed transition ${
-                                checked
-                                  ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
-                                  : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700 hover:border-[#B45309]/50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
-                              }`}
-                            >
-                              <CheckCircle2
-                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                                  checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
-                                }`}
-                              />
-                              <span>{bullet}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`rounded-xl border p-3.5 ${
-                        darkMode
-                          ? 'border-slate-800 bg-slate-900'
-                          : 'border-slate-200 bg-[#FAF9F6]'
-                      }`}
-                    >
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Key Terms Glossary
-                      </p>
-                      <dl className="mt-2 space-y-1.5">
-                        {sn.keyTermsGlossary.map((item) => (
-                          <div
-                            key={item.term}
-                            className={`rounded-lg border px-3 py-2 break-words text-sm ${
-                              darkMode
-                                ? 'border-slate-800 bg-slate-950'
-                                : 'border-slate-200/80 bg-white'
-                            }`}
-                          >
-                            <dt className="font-bold text-[#0F172A] dark:text-amber-300">
-                              {item.term}
-                            </dt>
-                            <dd className="mt-0.5 text-slate-600 dark:text-slate-300">
-                              {item.meaning}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  </div>
-                </div>
-              );
-
-              const textbookContent = (
-                <div
-                  className={`rounded-xl border p-4 ${
-                    darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-400">
-                        Assigned Textbook Chapter • {unit.pageRange} ({unit.pageCount} Pages)
-                      </p>
-                      <p className="mt-0.5 break-words text-xs font-bold text-[#0F172A] dark:text-white">
-                        {unit.freeBookChapter} •{' '}
-                        <span className="font-mono-code text-[#B45309] dark:text-amber-400">
-                          {unit.chapterProgressNote}
-                        </span>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-800 sm:min-h-[36px] sm:w-auto"
-                    >
-                      <BookOpen className="h-3 w-3" />
-                      <span>Open Full Free Text</span>
-                    </button>
-                  </div>
-
-                  {unit.subheadings.length > 0 && (
-                    <div className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-3 dark:border-slate-800">
-                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Subheading Checklist ({unit.minutesAllocated} Min)
-                      </p>
-                      {unit.subheadings.map((sub, sIdx) => {
-                        const subKey = `${dayData.day}-${unit.subject}-${sIdx}`;
-                        const checked = Boolean(checkedSubheadings[subKey]);
-                        return (
-                          <button
-                            key={sIdx}
-                            type="button"
-                            onClick={() =>
-                              setCheckedSubheadings((prev) => ({
-                                ...prev,
-                                [subKey]: !prev[subKey],
-                              }))
-                            }
-                            className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left break-words text-sm leading-relaxed transition ${
-                              checked
-                                ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 line-through dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
-                                : 'border-slate-200/80 bg-[#FAF9F6] text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300'
-                            }`}
-                          >
-                            <CheckCircle2
-                              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                                checked ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600'
-                              }`}
-                            />
-                            <span>{sub}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div className="mt-4">
-                    <DeepUpscNotesView
-                      dayNumber={dayData.day}
-                      unit={unit}
-                      darkMode={darkMode}
-                      checkedBullets={checkedRevisionBullets}
-                      onToggleBullet={(bKey) =>
-                        setCheckedRevisionBullets((prev) => ({
-                          ...prev,
-                          [bKey]: !prev[bKey],
-                        }))
-                      }
-                      sectionIdPrefix={`ws-${idx}`}
-                    />
-                  </div>
-                </div>
-              );
 
               return (
                 <div key={unit.subject} className="flex items-stretch gap-3 sm:gap-4">
@@ -1295,19 +1058,19 @@ export function DailyWorkspace({
 
                             <button
                               type="button"
-                              onClick={() => downloadUnitNotes(dayData.day, unit)}
-                              className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-2 text-xs font-bold text-white hover:bg-amber-800 sm:w-auto"
+                              onClick={() => void downloadUnitNotes(dayData.day, unit, readerMode)}
+                              className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#C9A962] bg-[#090A0E] px-3 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#141720] sm:w-auto"
                             >
                               <Download className="h-3.5 w-3.5 shrink-0" />
-                              <span>Download Notes</span>
+                              <span>Print / Download Notes</span>
                             </button>
 
                             <button
                               type="button"
-                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
-                              className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'short-notes' })}
+                              className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#C9A962] dark:hover:bg-slate-800"
                             >
-                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
                               <span>
                                 Open Summary &amp; Short Notes{' '}
                                 <span className="btn-arrow inline-block">→</span>
@@ -1316,15 +1079,15 @@ export function DailyWorkspace({
 
                             <button
                               type="button"
-                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                              className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#B45309] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'full-textbook' })}
+                              className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             >
-                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
                               <span>Read Full Textbook</span>
                             </button>
                           </div>
 
-                          {/* Study Tabs Inside Expanded Panel */}
+                          {/* 3-Tier Study Tabs Inside Expanded Panel */}
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 dark:border-slate-800">
                             <div
                               className={`inline-flex w-full flex-wrap items-center gap-1 rounded-lg border p-1 sm:w-auto ${
@@ -1337,9 +1100,9 @@ export function DailyWorkspace({
                             >
                               {(
                                 [
-                                  { id: 'summary', label: 'Easy Summary & Short Notes', icon: Sparkles },
-                                  { id: 'textbook', label: 'Full Textbook / Deep Notes', icon: BookOpen },
-                                  { id: 'split', label: 'Split View', icon: Columns2 },
+                                  { id: 'full-textbook', label: 'Full Textbook', icon: BookOpen },
+                                  { id: 'detailed-notes', label: 'Detailed Notes', icon: FileText },
+                                  { id: 'short-notes', label: 'Short Notes', icon: Sparkles },
                                 ] as const
                               ).map((tab) => {
                                 const TabIcon = tab.icon;
@@ -1356,9 +1119,9 @@ export function DailyWorkspace({
                                         [unitKey]: tab.id,
                                       }))
                                     }
-                                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition sm:min-h-[38px] sm:flex-none ${
+                                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-bold transition sm:min-h-[38px] sm:flex-none ${
                                       active
-                                        ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
+                                        ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
                                         : 'text-slate-600 hover:bg-white hover:text-[#0F172A] dark:text-slate-300 dark:hover:bg-slate-800'
                                     }`}
                                   >
@@ -1372,7 +1135,7 @@ export function DailyWorkspace({
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                                 <ShieldCheck className="h-3 w-3 shrink-0" />
-                                <span>✓ Deep 8-Part Verified</span>
+                                <span>✓ Deep 3-Tier Verified</span>
                               </span>
                               <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                                 {unit.chapterProgressNote}
@@ -1383,15 +1146,28 @@ export function DailyWorkspace({
                         </div>
 
                         {/* Reader Body */}
-                        <div className="p-3.5 sm:p-4">
-                          {readerMode === 'summary' && summaryContent}
-                          {readerMode === 'textbook' && textbookContent}
-                          {readerMode === 'split' && (
-                            <div className="space-y-4">
-                              {textbookContent}
-                              {summaryContent}
-                            </div>
-                          )}
+                        <div className="p-3.5 sm:p-5">
+                          <AcademyThreeTierView
+                            dayNumber={dayData.day}
+                            unit={unit}
+                            activeTab={readerMode}
+                            darkMode={darkMode}
+                            checkedBullets={checkedRevisionBullets}
+                            onToggleBullet={(bKey) =>
+                              setCheckedRevisionBullets((prev) => ({
+                                ...prev,
+                                [bKey]: !prev[bKey],
+                              }))
+                            }
+                            checkedSubheadings={checkedSubheadings}
+                            onToggleSubheading={(sKey) =>
+                              setCheckedSubheadings((prev) => ({
+                                ...prev,
+                                [sKey]: !prev[sKey],
+                              }))
+                            }
+                            sectionIdPrefix={`ws-${idx}`}
+                          />
                         </div>
 
                         {/* Interactive Quick Exam Check (Prelims Statement MCQs + Mains Self-Evaluation) */}
@@ -1753,6 +1529,16 @@ export function DailyWorkspace({
         </article>
       </div>
 
+      {/* Real-World Case Challenge — Solve Like an Officer */}
+      <OfficerCaseChallengeCard
+        levelNumber={dayData.day}
+        primarySubject={effectiveRotationSubjects[0]?.subject}
+        gsPaper={effectiveRotationSubjects[0]?.gsPaper}
+        topicFocus={effectiveRotationSubjects[0]?.topicFocus}
+        uid={uid}
+        aspirantRollId={aspirantRollId}
+      />
+
       {/* Dedicated Daily UPSC Mains Exam & Handwritten Paper Evaluator */}
       <DailyMainsExamDesk
         dayData={dayData}
@@ -1831,6 +1617,7 @@ export function DailyWorkspace({
       <WeaknessRepairQueue darkMode={darkMode} uid={uid} />
 
       {focusReader && effectiveRotationSubjects.length > 0 && (
+        <Suspense fallback={null}>
         <SubjectFocusReaderModal
           open={Boolean(focusReader)}
           dayNumber={dayData.day}
@@ -1882,7 +1669,9 @@ export function DailyWorkspace({
               [sKey]: !prev[sKey],
             }))
           }
-          onDownloadNotes={downloadUnitNotes}
+          onDownloadNotes={(lvl, u, tab) => {
+            void downloadUnitNotes(lvl, u, tab);
+          }}
           onClose={() => setFocusReader(null)}
           isSchoolFoundationMode={isSchoolFoundationMode}
           academicStage={academicStage}
@@ -1890,6 +1679,7 @@ export function DailyWorkspace({
           levelId={`day-${dayData.day}`}
           onEditTopicOverride={onEditTopicOverride}
         />
+        </Suspense>
       )}
 
       {downloadToast && (

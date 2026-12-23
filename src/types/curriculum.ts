@@ -33,6 +33,69 @@ export interface DetailedStudyNote {
   authoritativeCitation: string;
 }
 
+export interface AcademyComparisonTable {
+  caption: string;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface AcademyRealWorldExample {
+  title: string;
+  contextTag: string;
+  narrative: string;
+  takeaway: string;
+}
+
+export interface AcademySelfCheckQuestion {
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
+export interface AcademyUnitEnrichment {
+  coreContext?: {
+    definition: string;
+    background: string;
+    whyItMatters: string;
+  };
+  structuredSubtopics?: Array<{
+    title: string;
+    explanation: string;
+    keyPoints: Array<{ lead: string; detail: string }>;
+    references: string[];
+  }>;
+  comparisonTable?: AcademyComparisonTable;
+  realWorldExamples?: AcademyRealWorldExample[];
+  prelimsTrapAlerts?: Array<{
+    confusionPair: string;
+    realityCheck: string;
+  }>;
+  mainsAngle?: {
+    paperTag: string;
+    marksLabel: '10 Marks · 150 Words' | '15 Marks · 250 Words';
+    questionPrompt: string;
+    introHook: string;
+    bodyDimensions: string[];
+    wayForward: string;
+  };
+  detailedHierarchy?: {
+    definitions: string[];
+    causesOrDrivers: string[];
+    coreFeatures: string[];
+    significance: string[];
+    challenges: string[];
+    reformsAndWayForward: string[];
+    keyFactsArticlesDates: string[];
+  };
+  shortNotesCard?: {
+    keyTakeaways: string[];
+    mustRememberFacts: string[];
+    memoryHook: string;
+    quickSelfCheck: AcademySelfCheckQuestion;
+  };
+}
+
 export interface SubjectShortNotes {
   plainEnglishSummary: string;
   everydayAnalogy: string;
@@ -41,6 +104,7 @@ export interface SubjectShortNotes {
   keyTermsGlossary: ShortNoteGlossaryItem[];
   mainsDimensions?: MainsDimensionItem[];
   detailedStudyNote?: DetailedStudyNote;
+  academyEnrichment?: AcademyUnitEnrichment;
 }
 
 export interface RotationSubjectUnit {

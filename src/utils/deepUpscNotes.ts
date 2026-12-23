@@ -1,9 +1,16 @@
-import { RotationSubjectUnit } from '../types/curriculum';
+import {
+  AcademyComparisonTable,
+  AcademyRealWorldExample,
+  AcademySelfCheckQuestion,
+  AcademyUnitEnrichment,
+  RotationSubjectUnit,
+} from '../types/curriculum';
 
 export interface DeepConceptualSubtopic {
   heading: string;
   overview: string;
   keyPoints: Array<{ lead: string; detail: string }>;
+  references?: string[];
 }
 
 export interface DeepMainsFramework {
@@ -19,6 +26,48 @@ export interface DeepMainsFramework {
       conclusion: string;
     };
   };
+}
+
+export interface AcademyFullTextbookTier {
+  coreConceptAndContext: {
+    definition: string;
+    background: string;
+    whyItMatters: string;
+    analogy: string;
+  };
+  structuredSubTopics: DeepConceptualSubtopic[];
+  comparisonTable: AcademyComparisonTable;
+  realWorldExamples: AcademyRealWorldExample[];
+  prelimsTrapAlerts: {
+    primaryTrap: string;
+    confusionPairs: Array<{ confusionPair: string; realityCheck: string }>;
+  };
+  mainsAngle: {
+    paperTag: string;
+    marksLabel: '10 Marks · 150 Words' | '15 Marks · 250 Words';
+    questionPrompt: string;
+    introHook: string;
+    bodyDimensions: string[];
+    wayForward: string;
+  };
+  sourceCitation: string;
+}
+
+export interface AcademyDetailedNotesTier {
+  definitions: string[];
+  causesOrDrivers: string[];
+  coreFeatures: string[];
+  significance: string[];
+  challenges: string[];
+  reformsAndWayForward: string[];
+  keyFactsArticlesDates: string[];
+}
+
+export interface AcademyShortNotesTier {
+  keyTakeaways: string[];
+  mustRememberFacts: string[];
+  memoryHook: string;
+  quickSelfCheck: AcademySelfCheckQuestion;
 }
 
 export interface DeepUpscNotesPack {
@@ -41,6 +90,12 @@ export interface DeepUpscNotesPack {
   part08RapidRevision: {
     recallBullets: string[];
     glossary: Array<{ term: string; meaning: string }>;
+  };
+  academyThreeTiers: {
+    fullTextbook: AcademyFullTextbookTier;
+    detailedNotes: AcademyDetailedNotesTier;
+    shortNotes: AcademyShortNotesTier;
+    isFlagshipEnriched: boolean;
   };
   coveragePercent: number;
 }
@@ -107,7 +162,108 @@ const SUBJECT_INDIAN_CONTEXT_LENS: Record<string, string> = {
     'ISRO/DST missions, India’s multilateral diplomatic partnerships, and 2nd ARC foundational civil service ethics',
 };
 
-export function buildDeepUpscNotes(unit: RotationSubjectUnit): DeepUpscNotesPack {
+function buildFallbackComparisonTable(
+  unit: RotationSubjectUnit,
+  subheadings: string[],
+  glossary: Array<{ term: string; meaning: string }>,
+): AcademyComparisonTable {
+  const g0 = glossary[0];
+  const g1 = glossary[1];
+  const s0 = subheadings[0] ?? unit.topicFocus;
+  const s1 = subheadings[1] ?? `${unit.subject} Scope`;
+
+  if (g0 && g1) {
+    return {
+      caption: `${unit.subject} Key Distinctions — ${unit.topicFocus}`,
+      columns: ['Dimension', g0.term, g1.term],
+      rows: [
+        ['Core Mechanism', g0.meaning, g1.meaning],
+        ['Sub-Topic Focus', s0, s1],
+        ['UPSC Prelims Check', `Verify exact scope of ${g0.term} vs ${g1.term}`, unit.shortNotes.prelimsTrapNote],
+      ],
+    };
+  }
+
+  return {
+    caption: `Analytical Matrix — ${unit.topicFocus}`,
+    columns: ['Parameter', s0, s1],
+    rows: [
+      ['Primary Basis', `Anchored in ${unit.freeBookChapter}`, `${unit.gsPaper} syllabus linkage (${unit.pageRange})`],
+      ['Exam Application', 'Direct factual / conceptual elimination in Prelims', 'Structured institutional examples in Mains'],
+    ],
+  };
+}
+
+function buildFallbackRealWorldExamples(
+  unit: RotationSubjectUnit,
+  anchors: string[],
+): AcademyRealWorldExample[] {
+  const firstAnchor = anchors[0] ?? `${unit.freeBookChapter} (${unit.pageRange})`;
+  const secondBullet = unit.shortNotes.crispRevisionBullets[1] ?? unit.shortNotes.plainEnglishSummary;
+
+  const domainTagBySubject: Record<string, [string, string]> = {
+    'Indian Polity': ['India · Constitutional Practice', 'Comparative Global Governance'],
+    'History & Culture': ['India · Archaeological & Archival Evidence', 'Regional Continuity & Heritage'],
+    Geography: ['India · Physiographic / Monsoon Case', 'Global Earth-System Analogue'],
+    'Indian Economy': ['India · RBI / Union Budget Application', 'Global Macro Benchmark'],
+    'Environment & Ecology': ['India · Ecological Field Site', 'Global Treaty & Conservation Model'],
+    'Science, IR & Ethics': ['India · Mission & Public Case', 'Global Technology / Diplomacy Case'],
+  };
+  const [tag1, tag2] = domainTagBySubject[unit.subject] ?? ['India Case Study', 'Global Context'];
+
+  return [
+    {
+      title: `Indian Application — ${unit.topicFocus}`,
+      contextTag: tag1,
+      narrative: firstAnchor,
+      takeaway: `Cite this directly in ${unit.gsPaper} answers to ground abstract theory in verified Indian evidence (${unit.freeBookChapter}).`,
+    },
+    {
+      title: `Applied Field Mechanism`,
+      contextTag: tag2,
+      narrative: secondBullet,
+      takeaway: `Watch for boundary exceptions highlighted in Prelims: ${unit.shortNotes.prelimsTrapNote}`,
+    },
+  ];
+}
+
+function buildFallbackSelfCheck(
+  unit: RotationSubjectUnit,
+  glossary: Array<{ term: string; meaning: string }>,
+): AcademySelfCheckQuestion {
+  const trap = unit.shortNotes.prelimsTrapNote;
+  const g0 = glossary[0];
+  if (g0) {
+    return {
+      question: `In the context of "${unit.topicFocus}", which statement best captures "${g0.term}"?`,
+      options: [
+        g0.meaning,
+        `It contradicts the core principle of ${unit.freeBookChapter}.`,
+        `It operates exclusively outside the ${unit.gsPaper} framework.`,
+        `It removes all institutional checks described in ${unit.subject}.`,
+      ],
+      correctIndex: 0,
+      explanation: `${g0.term}: ${g0.meaning} Boundary check: ${trap}`,
+    };
+  }
+  return {
+    question: `Which high-alert checkpoint must be verified when answering MCQs on "${unit.topicFocus}"?`,
+    options: [
+      trap,
+      `Ignore the prescribed ${unit.freeBookChapter} scope completely.`,
+      `Treat all exceptions as uniform rules across every Indian state.`,
+      `Assume this topic falls solely under Optional papers and not ${unit.gsPaper}.`,
+    ],
+    correctIndex: 0,
+    explanation: `Prelims Verification: ${trap}`,
+  };
+}
+
+export function buildDeepUpscNotes(
+  unit: RotationSubjectUnit,
+  externalEnrichment?: AcademyUnitEnrichment,
+): DeepUpscNotesPack {
+  const enrichment = externalEnrichment ?? unit.shortNotes.academyEnrichment;
   const sn = unit.shortNotes;
   const subheadings = unit.subheadings.length > 0 ? unit.subheadings : [unit.topicFocus];
   const overviewParas = sn.detailedStudyNote?.overviewParagraphs ?? [];
@@ -273,6 +429,95 @@ export function buildDeepUpscNotes(unit: RotationSubjectUnit): DeepUpscNotesPack
           },
         ].slice(0, 4);
 
+  // Build 3-Tier Top-Academy Package (merging lazy flagship enrichment when available)
+  const fallbackSubtopics: DeepConceptualSubtopic[] = part03ConceptualBreakdown;
+  const enrichedSubtopics: DeepConceptualSubtopic[] =
+    enrichment?.structuredSubtopics && enrichment.structuredSubtopics.length > 0
+      ? enrichment.structuredSubtopics.map((st) => ({
+          heading: st.title,
+          overview: st.explanation,
+          keyPoints: st.keyPoints,
+          references: st.references,
+        }))
+      : fallbackSubtopics;
+
+  const fullTextbookTier: AcademyFullTextbookTier = {
+    coreConceptAndContext: {
+      definition: enrichment?.coreContext?.definition ?? summary,
+      background:
+        enrichment?.coreContext?.background ??
+        (overviewParas[0]?.trim() ||
+          `Rooted in ${unit.freeBookChapter} (${unit.pageRange}), ${unit.topicFocus} forms a core building block of ${unit.subject}.`),
+      whyItMatters: enrichment?.coreContext?.whyItMatters ?? whyItExists,
+      analogy: part02Analogy,
+    },
+    structuredSubTopics: enrichedSubtopics,
+    comparisonTable:
+      enrichment?.comparisonTable ??
+      buildFallbackComparisonTable(unit, subheadings, enrichedGlossary),
+    realWorldExamples:
+      enrichment?.realWorldExamples && enrichment.realWorldExamples.length > 0
+        ? enrichment.realWorldExamples
+        : buildFallbackRealWorldExamples(unit, part04ConstitutionalHistoricalAnchors.anchors),
+    prelimsTrapAlerts: {
+      primaryTrap: sn.prelimsTrapNote,
+      confusionPairs:
+        enrichment?.prelimsTrapAlerts && enrichment.prelimsTrapAlerts.length > 0
+          ? enrichment.prelimsTrapAlerts
+          : [
+              {
+                confusionPair: `${subheadings[0]} vs ${subheadings[1] ?? 'Common Misconception'}`,
+                realityCheck: sn.prelimsTrapNote,
+              },
+            ],
+    },
+    mainsAngle: enrichment?.mainsAngle ?? {
+      paperTag: unit.gsPaper,
+      marksLabel: practiceQuestion.marksLabel,
+      questionPrompt: practiceQuestion.prompt,
+      introHook: practiceQuestion.structureHint.intro,
+      bodyDimensions: dedupeStrings([
+        ...argsForList.slice(0, 2),
+        ...challengesList.slice(0, 1),
+      ]),
+      wayForward: wayForwardList[0] ?? practiceQuestion.structureHint.conclusion,
+    },
+    sourceCitation: citation,
+  };
+
+  const detailedNotesTier: AcademyDetailedNotesTier = enrichment?.detailedHierarchy
+    ? {
+        definitions: enrichment.detailedHierarchy.definitions,
+        causesOrDrivers: enrichment.detailedHierarchy.causesOrDrivers,
+        coreFeatures: enrichment.detailedHierarchy.coreFeatures,
+        significance: enrichment.detailedHierarchy.significance,
+        challenges: enrichment.detailedHierarchy.challenges,
+        reformsAndWayForward: enrichment.detailedHierarchy.reformsAndWayForward,
+        keyFactsArticlesDates: enrichment.detailedHierarchy.keyFactsArticlesDates,
+      }
+    : {
+        definitions: [
+          summary,
+          ...enrichedGlossary.slice(0, 2).map((g) => `${g.term}: ${g.meaning}`),
+        ],
+        causesOrDrivers: overviewParas.length > 0 ? overviewParas.slice(0, 2) : [whyItExists],
+        coreFeatures: rawBullets.slice(0, 4),
+        significance: argsForList,
+        challenges: challengesList,
+        reformsAndWayForward: wayForwardList,
+        keyFactsArticlesDates: part04ConstitutionalHistoricalAnchors.anchors,
+      };
+
+  const shortNotesTier: AcademyShortNotesTier = enrichment?.shortNotesCard ?? {
+    keyTakeaways: dedupeStrings([
+      ...rawBullets,
+      ...enrichedGlossary.map((g) => `${g.term} — ${g.meaning}`),
+    ]).slice(0, 7),
+    mustRememberFacts: part04ConstitutionalHistoricalAnchors.anchors.slice(0, 4),
+    memoryHook: `${enrichedGlossary.map((g) => g.term).slice(0, 3).join(' → ')} | Boundary Check: ${sn.prelimsTrapNote.split('.')[0]}.`,
+    quickSelfCheck: buildFallbackSelfCheck(unit, enrichedGlossary),
+  };
+
   const pack: DeepUpscNotesPack = {
     part01BigPicture: {
       summary,
@@ -295,6 +540,12 @@ export function buildDeepUpscNotes(unit: RotationSubjectUnit): DeepUpscNotesPack
     part08RapidRevision: {
       recallBullets,
       glossary: enrichedGlossary,
+    },
+    academyThreeTiers: {
+      fullTextbook: fullTextbookTier,
+      detailedNotes: detailedNotesTier,
+      shortNotes: shortNotesTier,
+      isFlagshipEnriched: Boolean(enrichment),
     },
     coveragePercent: 100,
   };

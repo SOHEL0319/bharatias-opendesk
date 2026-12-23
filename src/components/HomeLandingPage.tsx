@@ -133,6 +133,15 @@ export function HomeLandingPage({
   const mainRef = useRef<HTMLElement | null>(null);
   const metricsRef = useRef<HTMLElement | null>(null);
   const [metricsVisible, setMetricsVisible] = useState<boolean>(() => prefersReducedMotion());
+  const [headerScrolled, setHeaderScrolled] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.scrollY > 12 : false,
+  );
+
+  useEffect(() => {
+    const onScroll = () => setHeaderScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const homeEstimate = estimateLevel730Completion({
     unlockedUpToDay: 1,
@@ -201,8 +210,14 @@ export function HomeLandingPage({
 
       {/* Executive Navigation Header */}
       <header
-        className={`border-b ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+        className={`sticky top-0 z-30 border-b transition-all duration-300 ${
+          headerScrolled
+            ? darkMode
+              ? 'border-[#C9A962]/40 bg-slate-900/90 shadow-md backdrop-blur-md'
+              : 'border-slate-300/80 bg-white/90 shadow-sm backdrop-blur-md'
+            : darkMode
+              ? 'border-slate-800 bg-slate-900'
+              : 'border-slate-200 bg-white'
         }`}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
@@ -210,7 +225,7 @@ export function HomeLandingPage({
             <img
               src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
               alt="BharatIAS OpenDesk"
-              className="h-10 w-10 rounded-lg object-contain"
+              className="h-10 w-10 rounded-lg object-contain transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_0_16px_rgba(201,169,98,0.38)]"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}
@@ -231,7 +246,7 @@ export function HomeLandingPage({
                 type="button"
                 onClick={onToggleDarkMode}
                 aria-label="Toggle dark mode"
-                className={`inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border transition ${
+                className={`btn-luxury inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border ${
                   darkMode
                     ? 'border-slate-700 bg-slate-800 text-amber-400 hover:bg-slate-700'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -243,7 +258,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('header')}
-                className="btn-luxury btn-gold-sweep inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E293B] disabled:opacity-50 dark:bg-[#B45309] dark:hover:bg-amber-700"
+                className="btn-luxury btn-gold-sweep nav-cta-pulse inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E293B] disabled:opacity-50 dark:bg-[#B45309] dark:hover:bg-amber-700"
               >
                 {isSigningIn ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />}
                 <span>{isSigningIn ? 'Signing in...' : 'Sign in with Google'}</span>
@@ -265,7 +280,11 @@ export function HomeLandingPage({
               : 'border-slate-200 bg-white shadow-xs'
           }`}
         >
-          {/* Ambient Champagne-Gold Hairline & Atmospheric Glow */}
+          {/* Ambient Champagne-Gold Hairline, Aurora Drift & Atmospheric Glow */}
+          <span
+            aria-hidden="true"
+            className="hero-aurora-mesh pointer-events-none absolute inset-0"
+          />
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#C9A962] to-transparent opacity-70"
@@ -280,9 +299,18 @@ export function HomeLandingPage({
           />
 
           <div className="relative z-10 border-l-4 border-[#B45309] pl-5 lg:col-span-8">
-            <p className="hero-choreo-0 font-mono-code text-[11px] font-bold uppercase tracking-widest text-[#B45309] dark:text-[#C9A962]">
-              MISSION LBSNAA • 730-LEVEL OPEN-ACCESS FELLOWSHIP
-            </p>
+            <div className="hero-choreo-0 flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#C9A962]/45 bg-[#090A0E] px-3 py-1 font-mono-code text-[10px] font-bold uppercase tracking-widest text-[#F3E3B3]">
+                <span
+                  aria-hidden="true"
+                  className="live-beacon inline-block h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#C9A962]/30"
+                />
+                <span>LIVE · 730-LEVEL FREE UPSC ECOSYSTEM</span>
+              </span>
+              <span className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-[#B45309] dark:text-[#C9A962]">
+                MISSION LBSNAA FELLOWSHIP
+              </span>
+            </div>
 
             <h2 className="hero-choreo-90 font-editorial mt-2.5 text-2xl font-bold leading-snug tracking-tight sm:text-4xl">
               Authoritative 730-Level Civil Services Preparation Command Center
@@ -370,7 +398,7 @@ export function HomeLandingPage({
 
           {/* Formal Aspirant Roll ID Specimen Card */}
           <div className="hero-choreo-260 relative z-10 lg:col-span-4">
-            <div className="anim-sheen overflow-hidden rounded-xl border border-[#C9A962]/40 bg-[#090A0E] text-slate-100 shadow-lg transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/75">
+            <div className="hero-float anim-sheen overflow-hidden rounded-xl border border-[#C9A962]/45 bg-[#090A0E] text-slate-100 shadow-[0_14px_38px_-14px_rgba(201,169,98,0.28)] transition-all duration-200 hover:border-[#C9A962]/85">
               <div className="flex items-center justify-between border-b border-[#C9A962]/30 bg-[#10131A] px-4 py-2.5 text-white">
                 <span className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-[#C9A962]">
                   CADRE DOSSIER SPECIMEN
@@ -406,6 +434,12 @@ export function HomeLandingPage({
             </div>
           </div>
         </section>
+
+        {/* Animated Champagne-Gold Shimmer Divider */}
+        <div
+          aria-hidden="true"
+          className="hairline-shimmer mx-auto mt-6 h-[1.5px] w-full rounded-full"
+        />
 
         {/* Sovereign Key Metric Counters Ribbon */}
         <section
@@ -494,8 +528,12 @@ export function HomeLandingPage({
                   {row.subjects.map((sub) => (
                     <div
                       key={sub.title}
-                      className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-2.5 dark:border-slate-800 dark:bg-slate-950"
+                      className="group relative overflow-hidden rounded-lg border border-slate-200 bg-[#F8FAFC] p-2.5 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/80 hover:shadow-[0_0_18px_-8px_rgba(201,169,98,0.45)] dark:border-slate-800 dark:bg-slate-950 dark:hover:border-[#C9A962]/70"
                     >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] scale-x-0 bg-gradient-to-r from-transparent via-[#C9A962] to-transparent transition-transform duration-300 group-hover:scale-x-100"
+                      />
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono-code text-[10px] font-bold text-[#B45309] dark:text-amber-400">
                           {sub.gs}
@@ -548,12 +586,19 @@ export function HomeLandingPage({
               <div
                 key={card.title}
                 data-reveal
-                className={`reveal-on-scroll ${staggerClass} rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/70 ${
+                className={`reveal-on-scroll ${staggerClass} group relative overflow-hidden rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/85 hover:shadow-[0_10px_28px_-14px_rgba(201,169,98,0.45)] ${
                   darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
                 }`}
               >
-                <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-[#F8FAFC] text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400">
-                  <Icon className="h-4 w-4" />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] scale-x-0 bg-gradient-to-r from-transparent via-[#C9A962] to-transparent transition-transform duration-300 group-hover:scale-x-100"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-[#F8FAFC] text-[#0F172A] transition-colors group-hover:border-[#C9A962]/60 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#B45309]/70 transition-transform duration-200 group-hover:translate-x-0.5 dark:text-[#C9A962]/80" />
                 </div>
                 <h3 className="font-editorial mt-3 text-sm font-bold">{card.title}</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">

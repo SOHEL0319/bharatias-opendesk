@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   CalendarClock,
@@ -37,9 +37,12 @@ import {
 
 interface Roadmap730Props {
   userState: AppUserState;
+  uid?: string;
+  dailyTargetHours?: DailyStudyHoursOption;
   isAdmin?: boolean;
   onSelectDay: (day: number) => void;
   onSelectMasterLevel?: (masterLevel: number) => void;
+  onUpdateDailyStudyHours?: (hours: DailyStudyHoursOption) => void;
   onExportBackup: () => string;
   onImportBackup: (raw: string) => boolean;
   onResetProgress: () => void;
@@ -50,9 +53,12 @@ interface Roadmap730Props {
 
 export function Roadmap730({
   userState,
+  uid,
+  dailyTargetHours,
   isAdmin = false,
   onSelectDay,
   onSelectMasterLevel,
+  onUpdateDailyStudyHours,
   onExportBackup,
   onImportBackup,
   onResetProgress,
@@ -63,10 +69,22 @@ export function Roadmap730({
   const [phaseFilter, setPhaseFilter] = useState<number>(1);
   const [search, setSearch] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
-  const [dailyHours, setDailyHours] = useState<DailyStudyHoursOption>(() => getSavedDailyStudyHours());
-  const [paceMode, setPaceMode] = useState<PaceMode>(() => getSavedPaceMode());
-  const [startedAt] = useState<number>(() => getOrInitStartedAt());
+  const [dailyHours, setDailyHours] = useState<DailyStudyHoursOption>(() =>
+    dailyTargetHours ?? getSavedDailyStudyHours(uid),
+  );
+  const [paceMode, setPaceMode] = useState<PaceMode>(() => getSavedPaceMode(uid));
+  const [startedAt] = useState<number>(() => getOrInitStartedAt(uid));
   const darkMode = userState.darkMode;
+
+  useEffect(() => {
+    if (dailyTargetHours && dailyTargetHours !== dailyHours) {
+      setDailyHours(dailyTargetHours);
+    }
+  }, [dailyTargetHours]);
+
+  useEffect(() => {
+    setPaceMode(getSavedPaceMode(uid));
+  }, [uid]);
 
   const filteredDays = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -92,18 +110,20 @@ export function Roadmap730({
         dailyStudyHours: dailyHours,
         paceMode,
         startedAt,
+        uid,
       }),
-    [userState.unlockedUpToDay, completedCount, dailyHours, paceMode, startedAt]
+    [userState.unlockedUpToDay, completedCount, dailyHours, paceMode, startedAt, uid]
   );
 
   const handleHoursChange = (hrs: DailyStudyHoursOption) => {
     setDailyHours(hrs);
-    saveDailyStudyHours(hrs);
+    saveDailyStudyHours(hrs, uid);
+    onUpdateDailyStudyHours?.(hrs);
   };
 
   const handlePaceModeChange = (mode: PaceMode) => {
     setPaceMode(mode);
-    savePaceMode(mode);
+    savePaceMode(mode, uid);
   };
 
   const handleDownloadBackup = () => {

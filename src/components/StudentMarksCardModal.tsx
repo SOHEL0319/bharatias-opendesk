@@ -15,7 +15,6 @@ import {
 } from '../utils/cadreProfile';
 import {
   buildScallopedSealPoints,
-  FOUNDER_SIGNATURE_PATH,
   PRIMARY_LOGO_PATH,
 } from '../utils/certificateGenerator';
 import {
@@ -132,7 +131,6 @@ export function StudentMarksCardModal({
   onClose,
 }: StudentMarksCardModalProps) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
-  const [sigImgError, setSigImgError] = useState(false);
   const [downloadingPng, setDownloadingPng] = useState(false);
   const [downloadingHtml, setDownloadingHtml] = useState(false);
 
@@ -538,42 +536,14 @@ export function StudentMarksCardModal({
                   <EmbossedIvorySealSvg />
                 </div>
 
-                {/* Right: Founder Signature & Title (zero duplicate name on fallback) */}
+                {/* Right: Digital Signature Only (Zero physical image lookup, Zero Duplicate Name) */}
                 <div className="flex flex-col items-center sm:items-end">
-                  <svg
-                    width="0"
-                    height="0"
-                    style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <filter id="marks-sig-tint">
-                        <feFlood floodColor="#0F1F3A" result="flood" />
-                        <feComposite in="flood" in2="SourceAlpha" operator="in" />
-                      </filter>
-                    </defs>
-                  </svg>
-                  {!sigImgError && sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ? (
-                    <>
-                      <div className="inline-flex min-w-[160px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
-                        <img
-                          src={sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? undefined}
-                          alt="NS Sohel Mahiniyaz signature"
-                          onError={() => setSigImgError(true)}
-                          style={{ filter: 'url(#marks-sig-tint)' }}
-                          className="h-11 w-auto max-w-[190px] object-contain"
-                        />
-                      </div>
-                      <p className="mt-1 text-xs font-bold text-[#0F172A]">NS Sohel Mahiniyaz</p>
-                    </>
-                  ) : (
-                    <div className="inline-flex min-w-[160px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
-                      <span className="font-editorial text-lg font-bold italic text-[#0F172A]">
-                        NS Sohel Mahiniyaz
-                      </span>
-                    </div>
-                  )}
-                  <p className="mt-0.5 text-[10px] font-medium text-slate-600">
+                  <div className="inline-flex min-w-[180px] items-end justify-center border-b border-[#9A7633] pb-1 sm:justify-end">
+                    <span className="font-editorial text-xl font-bold italic text-[#0F172A]">
+                      NS Sohel Mahiniyaz
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[10px] font-medium text-slate-600">
                     Founder &amp; Academic Director, M.R.S.
                   </p>
                 </div>

@@ -3,7 +3,7 @@ import { Award, CheckCircle2, Play, ShieldCheck, Trophy } from 'lucide-react';
 import { buildAssessmentQuestions } from '../data/quizzes/questionSelector';
 import { getLevelExamSpec } from '../data/rankSystem';
 import { MalpracticeLogEntry, QuizQuestion, RotationSubjectUnit } from '../types/curriculum';
-import { evaluateDayQuiz, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
+import { evaluateDayQuiz, normalizeScoreOutOf30, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
 import {
   CbtScorecardData,
   enterBrowserFullscreen,
@@ -32,6 +32,9 @@ interface QuizGateSectionProps {
     weakConcepts: string[],
     details: {
       scoreOutOf30: number;
+      correctCount?: number;
+      totalQuestions?: number;
+      exactPercent?: number;
       subjectScores: Array<{ subject: string; correct: number; total: number }>;
       timeTakenSec: number;
       warningCount?: number;
@@ -43,7 +46,8 @@ interface QuizGateSectionProps {
     masterLevel: number,
     scorePercent: number,
     passed: boolean,
-    terminatedByMalpractice?: boolean
+    terminatedByMalpractice?: boolean,
+    exactPercent?: number
   ) => void;
   onAdvanceToDay: (day: number) => void;
   onProceedToNextLevel?: (nextLevel: number) => void;
@@ -224,7 +228,8 @@ export function QuizGateSection({
           examSpec.masterLevel,
           roundedPercent,
           masterPassed,
-          terminatedByMalpractice
+          terminatedByMalpractice,
+          exactPercent
         );
         return;
       }
@@ -267,7 +272,13 @@ export function QuizGateSection({
         effectiveNextUnlockedDay,
         evaluation.weakConcepts,
         {
-          scoreOutOf30: correctCount,
+          scoreOutOf30: normalizeScoreOutOf30(
+            examSpec.negativeMarking ? netScore : correctCount,
+            totalQ,
+          ),
+          correctCount,
+          totalQuestions: totalQ,
+          exactPercent: evaluation.exactPercent,
           subjectScores: subjectScores.map(({ subject, correct, total }) => ({
             subject,
             correct,

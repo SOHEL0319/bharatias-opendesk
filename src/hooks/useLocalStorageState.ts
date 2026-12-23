@@ -17,7 +17,12 @@ import {
 } from '../lib/firebase';
 import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
 import { AppUserState, DayProgressRecord, MalpracticeLogEntry, StudentCadreProfile, WeeklyMockRecord } from '../types/curriculum';
-import { getDefaultDayProgress } from '../utils/unlockGate';
+import {
+  buildNextDayProgressAfterQuiz,
+  buildNextMasterProgressAfterQuiz,
+  getDefaultDayProgress,
+  normalizeScoreOutOf30,
+} from '../utils/unlockGate';
 import { parseSafeJson } from '../utils/security';
 import { sanitizeCadreProfile } from '../utils/cadreProfile';
 import { DailyStudyHoursOption, saveDailyStudyHours } from '../utils/paceEstimator';
@@ -371,7 +376,7 @@ export function useAppUserState() {
       profileUpdatedAt: new Date().toISOString(),
     });
     await saveCadreProfile(uid, clean);
-    saveDailyStudyHours(clean.dailyTargetHours as DailyStudyHoursOption);
+    saveDailyStudyHours(clean.dailyTargetHours as DailyStudyHoursOption, uid);
     setStudentProfile((prev) =>
       prev
         ? {
@@ -382,6 +387,28 @@ export function useAppUserState() {
           }
         : prev
     );
+  };
+
+  const updateDailyStudyHours = (hours: DailyStudyHoursOption): void => {
+    const uid = activeUidRef.current;
+    saveDailyStudyHours(hours, uid);
+    setStudentProfile((prev) => {
+      if (!prev) return prev;
+      const nextCadre = sanitizeCadreProfile({
+        ...prev.cadre,
+        dailyTargetHours: hours,
+        profileUpdatedAt: new Date().toISOString(),
+      });
+      if (uid && isFirebaseConfigured) {
+        saveCadreProfile(uid, nextCadre).catch(() => {
+          // Local cache already updated; cloud sync retries on next profile edit
+        });
+      }
+      return {
+        ...prev,
+        cadre: nextCadre,
+      };
+    });
   };
 
   // Resolve any returning OAuth redirect BEFORE settling logged-out state, and listen to Google Auth state
@@ -435,6 +462,10 @@ export function useAppUserState() {
 
         const cloud = await loadStudentHydration(user);
         if (!mounted) return;
+        saveDailyStudyHours(
+          cloud.profile.cadre.dailyTargetHours as DailyStudyHoursOption,
+          user.uid,
+        );
         setStudentProfile(cloud.profile);
 
         setState((prev) => {
@@ -637,36 +668,30 @@ export function useAppUserState() {
     masterLevel: number,
     scorePercent: number,
     passed: boolean,
-    terminatedByMalpractice = false
+    terminatedByMalpractice = false,
+    exactPercent?: number,
   ) => {
     setState((prev) => {
       const existing = prev.masterProgress[masterLevel] ?? getDefaultDayProgress();
-      const effectivePassed = !terminatedByMalpractice && (passed || scorePercent >= 65);
-      const nowCompleted = existing.completed || effectivePassed;
-      const nextUnlockedMaster =
-        effectivePassed && masterLevel < 5
-          ? Math.max(prev.unlockedMasterLevel, masterLevel + 1)
-          : prev.unlockedMasterLevel;
+      const transition = buildNextMasterProgressAfterQuiz({
+        masterLevel,
+        existing,
+        scorePercent,
+        exactPercent,
+        passed,
+        unlockedMasterLevel: prev.unlockedMasterLevel,
+        terminatedByMalpractice,
+      });
       const next: AppUserState = {
         ...prev,
-        unlockedMasterLevel: nextUnlockedMaster,
+        unlockedMasterLevel: transition.nextUnlockedMasterLevel,
         masterProgress: {
           ...prev.masterProgress,
-          [masterLevel]: {
-            ...existing,
-            completed: nowCompleted,
-            bestScorePercent: Math.max(existing.bestScorePercent, scorePercent),
-            lastScorePercent: scorePercent,
-            attempts: existing.attempts + 1,
-            completedAt: nowCompleted ? existing.completedAt ?? new Date().toISOString() : undefined,
-            slotChecks: {
-              ...existing.slotChecks,
-              slot4: effectivePassed ? true : existing.slotChecks.slot4,
-            },
-          },
+          [masterLevel]: transition.updatedRecord,
         },
       };
       persistLocalState(activeUidRef.current, next);
+      pushProgressToCloud(next);
       return next;
     });
   };
@@ -785,6 +810,9 @@ export function useAppUserState() {
     weakTags: string[] = [],
     details?: {
       scoreOutOf30: number;
+      correctCount?: number;
+      totalQuestions?: number;
+      exactPercent?: number;
       subjectScores: Array<{ subject: string; correct: number; total: number }>;
       timeTakenSec: number;
       warningCount?: number;
@@ -794,58 +822,50 @@ export function useAppUserState() {
   ) => {
     setState((prev) => {
       const existing = prev.dayProgress[day] ?? getDefaultDayProgress();
-      const wasCompleted = existing.completed;
-      const effectivePassed =
-        !details?.terminatedByMalpractice && (passed || scorePercent >= 65);
-      const nowCompleted = wasCompleted || effectivePassed;
-      const resolvedNextUnlocked =
-        effectivePassed && day < 730
-          ? Math.max(prev.unlockedUpToDay, nextUnlockedDay, day + 1)
-          : Math.max(prev.unlockedUpToDay, nextUnlockedDay);
-      const resolvedUnlockedMaster =
-        effectivePassed && day === 730
-          ? Math.max(prev.unlockedMasterLevel, 1)
-          : prev.unlockedMasterLevel;
-
-      const updatedRecord: DayProgressRecord = {
-        ...existing,
-        completed: nowCompleted,
-        bestScorePercent: Math.max(existing.bestScorePercent, scorePercent),
-        lastScorePercent: scorePercent,
-        attempts: existing.attempts + 1,
-        completedAt: nowCompleted ? existing.completedAt ?? new Date().toISOString() : undefined,
-        slotChecks: {
-          ...existing.slotChecks,
-          slot4: effectivePassed ? true : existing.slotChecks.slot4,
-        },
-      };
+      const transition = buildNextDayProgressAfterQuiz({
+        day,
+        existing,
+        scorePercent,
+        exactPercent: details?.exactPercent,
+        passed,
+        nextUnlockedDay,
+        unlockedUpToDay: prev.unlockedUpToDay,
+        unlockedMasterLevel: prev.unlockedMasterLevel,
+        terminatedByMalpractice: details?.terminatedByMalpractice,
+      });
 
       const next: AppUserState = {
         ...prev,
-        unlockedUpToDay: resolvedNextUnlocked,
-        unlockedMasterLevel: resolvedUnlockedMaster,
+        unlockedUpToDay: transition.nextUnlockedUpToDay,
+        unlockedMasterLevel: transition.nextUnlockedMasterLevel,
         studyStreakDays:
-          !wasCompleted && nowCompleted
+          !transition.wasPreviouslyCompleted && transition.updatedRecord.completed
             ? Object.values(prev.dayProgress).filter((p) => p.completed).length + 1
             : prev.studyStreakDays,
         dayProgress: {
           ...prev.dayProgress,
-          [day]: updatedRecord,
+          [day]: transition.updatedRecord,
         },
       };
+
+      const totalQ = details?.totalQuestions ?? 30;
+      const rawCorrect = details?.correctCount ?? details?.scoreOutOf30 ?? Math.round((scorePercent / 100) * totalQ);
+      const normalizedScoreOutOf30 = normalizeScoreOutOf30(rawCorrect, totalQ);
 
       persistLocalState(activeUidRef.current, next);
       const uid = activeUidRef.current;
       if (uid && isFirebaseConfigured) {
         syncQuizAttemptToCloud(uid, {
           day,
-          scoreOutOf30: details?.scoreOutOf30 ?? Math.round((scorePercent / 100) * 30),
+          scoreOutOf30: normalizedScoreOutOf30,
+          ...(typeof details?.correctCount === 'number' ? { correctCount: details.correctCount } : {}),
+          ...(typeof details?.totalQuestions === 'number' ? { totalQuestions: details.totalQuestions } : {}),
           subjectScores: details?.subjectScores ?? [],
           percentage: scorePercent,
-          passed: effectivePassed,
+          passed: transition.effectivePassed,
           weakTags,
           timeTakenSec: details?.timeTakenSec ?? 0,
-          attempts: updatedRecord.attempts,
+          attempts: transition.updatedRecord.attempts,
           warningCount: details?.warningCount ?? 0,
           malpracticeLogs: details?.malpracticeLogs ?? [],
           terminatedByMalpractice: Boolean(details?.terminatedByMalpractice),
@@ -1019,6 +1039,7 @@ export function useAppUserState() {
     dismissAuthError,
     handleSignOut,
     updateCadreProfile,
+    updateDailyStudyHours,
     setCurrentDay,
     selectMasterLevel,
     proceedToNextLevel,

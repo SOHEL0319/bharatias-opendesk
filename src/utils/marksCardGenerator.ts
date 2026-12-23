@@ -8,10 +8,8 @@ import { AppUserState } from '../types/curriculum';
 import {
   buildScallopedSealPoints,
   drawCanvasArcText,
-  FOUNDER_SIGNATURE_PATH,
   loadPrimaryLogoDataUrl,
   loadPrimaryLogoImage,
-  loadTintedSignatureCanvas,
   PRIMARY_LOGO_PATH,
 } from './certificateGenerator';
 import { triggerHtmlDownload } from './downloadNotes';
@@ -365,9 +363,7 @@ function buildEmbossedIvorySealSvg(): string {
 
 export function buildMarksCardHtml(
   data: MarksCardTranscriptData,
-  embeddedSigDataUrl?: string,
   embeddedLogoDataUrl?: string,
-  signatureMissing = false,
 ): { filename: string; html: string } {
   const safeRoll = data.rollId.replace(/[^a-zA-Z0-9_-]/g, '') || 'LOCAL';
   const filename = `BharatIAS-Official-Marks-Card-${safeRoll}.html`;
@@ -381,17 +377,8 @@ export function buildMarksCardHtml(
   const safePrimaryLogo = sanitizeAssetUrl(PRIMARY_LOGO_PATH) ?? PRIMARY_LOGO_PATH;
   const logoSrc = embeddedLogoDataUrl || escapeHtml(safePrimaryLogo);
 
-  const safeAssetSig = sanitizeAssetUrl(FOUNDER_SIGNATURE_PATH) ?? FOUNDER_SIGNATURE_PATH;
-  const sigSectionMarkup = embeddedSigDataUrl
-    ? `<div class="sig-rule"><img src="${embeddedSigDataUrl}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" /></div>
-       <div class="p-val" style="font-size:11px;">NS Sohel Mahiniyaz</div>
-       <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`
-    : signatureMissing
-      ? `<div class="sig-rule"><span style="font-style:italic;font-weight:700;font-size:20px;color:#0F1F3A;">NS Sohel Mahiniyaz</span></div>
-         <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`
-      : `<div class="sig-rule"><img src="${escapeHtml(safeAssetSig)}" alt="NS Sohel Mahiniyaz signature" style="height:44px;width:auto;max-width:190px;object-fit:contain;display:block;margin-left:auto;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';var n=this.parentElement.parentElement.querySelector('.sig-person-dup');if(n)n.style.display='none';" /><span style="display:none;font-style:italic;font-weight:700;font-size:20px;color:#0F1F3A;">NS Sohel Mahiniyaz</span></div>
-         <div class="p-val sig-person-dup" style="font-size:11px;">NS Sohel Mahiniyaz</div>
-         <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`;
+  const sigSectionMarkup = `<div class="sig-rule"><span style="font-style:italic;font-weight:700;font-size:21px;color:#0F172A;">NS Sohel Mahiniyaz</span></div>
+       <div style="font-family:system-ui,sans-serif;font-size:10px;color:#475569;">Founder &amp; Academic Director, M.R.S.</div>`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -548,17 +535,8 @@ export function buildMarksCardHtml(
 export async function triggerMarksCardHtmlDownload(
   data: MarksCardTranscriptData,
 ): Promise<void> {
-  const [sigCanvas, embeddedLogoDataUrl] = await Promise.all([
-    loadTintedSignatureCanvas('#0F1F3A'),
-    loadPrimaryLogoDataUrl(),
-  ]);
-  const embeddedSigDataUrl = sigCanvas ? sigCanvas.toDataURL('image/png') : undefined;
-  const { filename, html } = buildMarksCardHtml(
-    data,
-    embeddedSigDataUrl,
-    embeddedLogoDataUrl,
-    !embeddedSigDataUrl,
-  );
+  const embeddedLogoDataUrl = await loadPrimaryLogoDataUrl();
+  const { filename, html } = buildMarksCardHtml(data, embeddedLogoDataUrl);
   triggerHtmlDownload(filename, html);
 }
 
@@ -603,10 +581,7 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   drawBracket(1518, 2118, -1, -1);
 
   // Top Single Website Logo & Issuer Crest
-  const [iasLogo, sigCanvas] = await Promise.all([
-    loadPrimaryLogoImage(),
-    loadTintedSignatureCanvas('#0F1F3A'),
-  ]);
+  const iasLogo = await loadPrimaryLogoImage();
 
   if (iasLogo) {
     ctx.save();
@@ -853,20 +828,11 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   ctx.fillText('VERIFIED', sx, sy + 18);
   ctx.restore();
 
-  // Right: Real Signature (zero duplicate name on fallback)
-  if (sigCanvas) {
-    const maxW = 280;
-    const maxH = 82;
-    const scale = Math.min(maxW / sigCanvas.width, maxH / sigCanvas.height);
-    const dw = Math.round(sigCanvas.width * scale);
-    const dh = Math.round(sigCanvas.height * scale);
-    ctx.drawImage(sigCanvas, 1475 - dw, endorseTop + 106 - dh - 8, dw, dh);
-  } else {
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#0F1F3A';
-    ctx.font = 'italic bold 32px Georgia, "Times New Roman", serif';
-    ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 90);
-  }
+  // Right: Digital Signature Only (Zero physical image lookup, Zero Duplicate Name)
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#0F1F3A';
+  ctx.font = 'italic bold 32px Georgia, "Times New Roman", serif';
+  ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 92);
 
   ctx.strokeStyle = '#9A7633';
   ctx.lineWidth = 1.6;
@@ -875,19 +841,9 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   ctx.lineTo(1475, endorseTop + 106);
   ctx.stroke();
 
-  ctx.textAlign = 'right';
-  if (sigCanvas) {
-    ctx.fillStyle = '#0F1F3A';
-    ctx.font = 'bold 19px system-ui, -apple-system, sans-serif';
-    ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 136);
-    ctx.fillStyle = '#475569';
-    ctx.font = '15px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 162);
-  } else {
-    ctx.fillStyle = '#475569';
-    ctx.font = '15px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 136);
-  }
+  ctx.fillStyle = '#475569';
+  ctx.font = '15px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 136);
 
   // Bottom Tagline & Philosophy Bar
   ctx.strokeStyle = '#D9C395';

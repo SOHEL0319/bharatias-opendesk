@@ -99,12 +99,14 @@ service cloud.firestore {
           'weakTags', 'timeTakenSec', 'attempts', 'attemptedAt'
         ])
         && data.keys().hasOnly([
-          'day', 'scoreOutOf30', 'subjectScores', 'percentage', 'passed',
-          'weakTags', 'timeTakenSec', 'attempts', 'warningCount',
-          'malpracticeLogs', 'terminatedByMalpractice', 'attemptedAt'
+          'day', 'scoreOutOf30', 'correctCount', 'totalQuestions', 'subjectScores',
+          'percentage', 'passed', 'weakTags', 'timeTakenSec', 'attempts',
+          'warningCount', 'malpracticeLogs', 'terminatedByMalpractice', 'attemptedAt'
         ])
         && data.day is int && data.day >= 1 && data.day <= 735
         && isNumber(data.scoreOutOf30) && data.scoreOutOf30 >= 0 && data.scoreOutOf30 <= 30
+        && (!('correctCount' in data) || (isNumber(data.correctCount) && data.correctCount >= 0 && data.correctCount <= 250))
+        && (!('totalQuestions' in data) || (data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 250))
         && data.subjectScores is list && data.subjectScores.size() <= 10
         && isNumber(data.percentage) && data.percentage >= 0 && data.percentage <= 100
         && data.passed is bool

@@ -49,7 +49,7 @@ const SYLLABUS_ROTATION_MATRIX = [
       { gs: 'GS-I', title: 'History, Heritage & Culture', pages: '5–6 pp/level' },
       { gs: 'GS-I', title: 'Physical & Indian Geography', pages: '6–7 pp/level' },
     ],
-    evaluation: 'Level 30Q Recall Gate (15 Mins • ≥65%)',
+    evaluation: 'Level 30Q Recall Gate (30 Mins • ≥65%)',
   },
   {
     schedule: 'EVEN LEVELS (2, 4, 6…)',
@@ -59,17 +59,17 @@ const SYLLABUS_ROTATION_MATRIX = [
       { gs: 'GS-III', title: 'Environment, Ecology & Climate', pages: '5–6 pp/level' },
       { gs: 'GS-IV', title: 'Science, IR & Administrative Ethics', pages: '6–7 pp/level' },
     ],
-    evaluation: 'Level 30Q Recall Gate (15 Mins • ≥65%)',
+    evaluation: 'Level 30Q Recall Gate (30 Mins • ≥65%)',
   },
   {
-    schedule: 'EVERY 7TH LEVEL (7, 14, 21…)',
-    group: 'All-India Prelims Simulation',
+    schedule: 'LEVELS 10, 50 & GRADUATION (180, 420, 570, 730)',
+    group: 'Cumulative Milestones & Tier Mocks',
     subjects: [
-      { gs: 'GS ALL', title: 'Cumulative 6-Subject Revision Buffer', pages: 'Zero New Backlog' },
-      { gs: 'CSAT', title: 'Reading Comprehension & Quantitative', pages: 'Level 7 Gate Drill' },
-      { gs: 'MOCK', title: 'Proctored CBT Evaluation Dossier', pages: '250 Marks (+1 / −0.33)' },
+      { gs: '10th LVL', title: '10-Level Cumulative Recap (50 MCQs)', pages: '45 Mins • Past 10 Levels' },
+      { gs: '50th LVL', title: '50-Level Grand Recap Exam (100 MCQs)', pages: '90 Mins • Past 50 Levels' },
+      { gs: 'GRAD', title: 'Tier Prelims Mock (250 MCQs · 120 Mins)', pages: '+1 / −0.33 Marking' },
     ],
-    evaluation: '250-Question Prelims Mega Exam (120 Mins • ≥65%)',
+    evaluation: 'Topic-Locked Cumulative Milestone Gates (≥65%)',
   },
 ];
 

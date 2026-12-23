@@ -437,6 +437,8 @@ export async function syncQuizAttemptToCloud(
   attempt: {
     day: number;
     scoreOutOf30: number;
+    correctCount?: number;
+    totalQuestions?: number;
     subjectScores: Array<{ subject: string; correct: number; total: number }>;
     percentage: number;
     passed: boolean;
@@ -450,10 +452,12 @@ export async function syncQuizAttemptToCloud(
 ): Promise<void> {
   if (!db) return;
   const ref = doc(db, 'users', uid, 'quiz_attempts', `day_${String(attempt.day).padStart(3, '0')}`);
+  const safeNormalizedOutOf30 = Math.min(30, Math.max(0, attempt.scoreOutOf30));
   await setDoc(
     ref,
     {
       ...attempt,
+      scoreOutOf30: safeNormalizedOutOf30,
       attemptedAt: new Date().toISOString(),
     },
     { merge: true }

@@ -40,6 +40,7 @@ export function App() {
     isSigningIn,
     handleSignOut,
     updateCadreProfile,
+    updateDailyStudyHours,
     setCurrentDay,
     selectMasterLevel,
     proceedToNextLevel,
@@ -72,13 +73,18 @@ export function App() {
     topicTitle: string;
   } | null>(null);
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
-  const [isSchoolFoundationMode, setIsSchoolFoundationMode] = useState(() => {
+  const [isSchoolFoundationMode, setIsSchoolFoundationMode] = useState<boolean>(false);
+
+  useEffect(() => {
+    const key = studentProfile?.uid
+      ? `bharatias_school_foundation_mode_v1_${studentProfile.uid}`
+      : 'bharatias_school_foundation_mode_v1';
     try {
-      return localStorage.getItem('bharatias_school_foundation_mode_v1') === 'true';
+      setIsSchoolFoundationMode(localStorage.getItem(key) === 'true');
     } catch {
-      return false;
+      setIsSchoolFoundationMode(false);
     }
-  });
+  }, [studentProfile?.uid]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !studentProfile) {
@@ -90,12 +96,14 @@ export function App() {
     );
   }, [isFirebaseConfigured, studentProfile?.uid]);
   useEffect(() => {
+    if (!studentProfile?.uid) return;
+    const key = `bharatias_school_foundation_mode_v1_${studentProfile.uid}`;
     try {
-      localStorage.setItem('bharatias_school_foundation_mode_v1', String(isSchoolFoundationMode));
+      localStorage.setItem(key, String(isSchoolFoundationMode));
     } catch {
       // The preference remains usable for this session if storage is unavailable.
     }
-  }, [isSchoolFoundationMode]);
+  }, [isSchoolFoundationMode, studentProfile?.uid]);
   const [mapLaunchTarget, setMapLaunchTarget] = useState<{
     layer?: MapLayerId;
     prompt?: string;
@@ -314,6 +322,8 @@ export function App() {
         {activeView === 'roadmap' && (
           <Roadmap730
             userState={state}
+            uid={studentProfile.uid}
+            dailyTargetHours={studentProfile.cadre.dailyTargetHours}
             isAdmin={isFounderAdmin}
             onSelectDay={(day) => {
               selectMasterLevel(null, isFounderAdmin);
@@ -326,6 +336,7 @@ export function App() {
               setActiveView('daily');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onUpdateDailyStudyHours={updateDailyStudyHours}
             onExportBackup={exportBackupJson}
             onImportBackup={importBackupJson}
             onResetProgress={resetProgress}

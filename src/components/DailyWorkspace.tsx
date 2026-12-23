@@ -80,7 +80,8 @@ interface DailyWorkspaceProps {
     masterLevel: number,
     scorePercent: number,
     passed: boolean,
-    terminatedByMalpractice?: boolean
+    terminatedByMalpractice?: boolean,
+    exactPercent?: number
   ) => void;
   onToggleSlot: (day: number, slot: 'slot1' | 'slot2' | 'slot3' | 'slot4') => void;
   onSubjectRevisionSynced?: (
@@ -98,6 +99,9 @@ interface DailyWorkspaceProps {
     weakConcepts: string[],
     details: {
       scoreOutOf30: number;
+      correctCount?: number;
+      totalQuestions?: number;
+      exactPercent?: number;
       subjectScores: Array<{ subject: string; correct: number; total: number }>;
       timeTakenSec: number;
       warningCount?: number;
@@ -804,11 +808,15 @@ export function DailyWorkspace({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full border border-slate-200 bg-slate-100/80 px-3 py-0.5 font-mono-code text-[11px] font-medium tracking-wide text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   CYCLE {String(dayData.weekNumber).padStart(2, '0')} ·{' '}
-                  {dayData.day % 7 === 0
-                    ? 'EVERY 7TH LEVEL (Simulation)'
-                    : dayData.day % 2 === 1
-                      ? 'ODD LEVEL (Group A)'
-                      : 'EVEN LEVEL (Group B)'}
+                  {dayData.day === 180 || dayData.day === 420 || dayData.day === 570 || dayData.day === 730
+                    ? 'TIER GRADUATION (250Q Mock)'
+                    : dayData.day % 50 === 0
+                      ? '50-LEVEL RECAP (100Q)'
+                      : dayData.day % 10 === 0
+                        ? '10-LEVEL RECAP (50Q)'
+                        : dayData.day % 2 === 1
+                          ? 'ODD LEVEL (Group A)'
+                          : 'EVEN LEVEL (Group B)'}
                 </span>
                 <span className="rounded-full border border-slate-200 bg-slate-100/80 px-3 py-0.5 font-mono-code text-[11px] font-medium tracking-wide text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   LEVEL {dayData.day} BRIEFING CAP: {dayData.totalDailyPages} PAGES

@@ -183,7 +183,7 @@ export function Navbar({
     <header className="sticky top-0 z-30 w-full max-w-full overflow-x-hidden border-b border-[#C9A962]/20 bg-[#0F172A]/95 text-white shadow-[0_8px_30px_rgba(15,23,42,0.28)] backdrop-blur-md transition-all duration-300">
       <div className="mx-auto max-w-7xl px-2.5 sm:px-6">
         {/* Top Row: Brand & Account Bar */}
-        <div className="flex h-14 min-w-0 items-center justify-between gap-1.5 sm:h-16 sm:gap-2.5">
+        <div className="flex h-14 min-w-0 items-center justify-between gap-1.5 sm:gap-2.5">
           {/* Left Wordmark with subtle hover shine */}
           <div className="group flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
             <img
@@ -465,7 +465,7 @@ export function Navbar({
         {/* Second Row: Strict Single-Line Desktop/Tablet Nav Strip (zero wrapping onto a 3rd row) */}
         <nav
           aria-label="Primary Navigation"
-          className="no-scrollbar hidden items-center justify-between gap-1.5 overflow-x-auto border-t border-slate-800/80 py-1.5 lg:flex lg:flex-nowrap"
+          className="no-scrollbar hidden items-center justify-center gap-1.5 overflow-x-auto border-t border-slate-800/80 py-1.5 lg:flex lg:flex-nowrap"
         >
           <div className="flex flex-nowrap items-center gap-0.5 xl:gap-1">
             {PRIMARY_NAV_ITEMS.map((item) => {
@@ -516,8 +516,8 @@ export function Navbar({
             )}
           </div>
 
-          {/* Right-aligned Secondary Utilities Slot */}
-          <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1 border-l border-slate-800/80 pl-1.5 xl:pl-2">
+          {/* Secondary Utilities Slot */}
+          <div className="ml-1 flex shrink-0 flex-nowrap items-center gap-1 border-l border-slate-700/60 pl-2">
             <button
               type="button"
               onClick={() => handleNavigate('research')}

@@ -4,7 +4,34 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  build: { sourcemap: false },
+  build: {
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('firebase') || id.includes('@firebase') || id.includes('@grpc')) {
+            return 'vendor-firebase';
+          }
+          if (id.includes('leaflet')) {
+            return 'vendor-leaflet';
+          }
+          if (id.includes('lucide-react')) {
+            return 'vendor-icons';
+          }
+          if (
+            id.includes('react-dom') ||
+            id.includes('/react/') ||
+            id.includes('\\react\\') ||
+            id.includes('scheduler')
+          ) {
+            return 'vendor-react';
+          }
+          return 'vendor-misc';
+        },
+      },
+    },
+  },
   server: { host: 'localhost', port: 5173, open: true },
   preview: { host: 'localhost', port: 4173 },
 })

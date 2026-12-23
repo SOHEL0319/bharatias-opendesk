@@ -429,7 +429,39 @@ async function runTests() {
       assert.equal(/NS Sohel Mahiniyaz/.test(certGenSrc) && /NS Sohel Mahiniyaz/.test(certModalSrc), true);
     });
 
-    console.log(`\nALL ${passedTests} STAGE 1, STAGE 2, STAGE 3 & STAGE 4 TESTS PASSED.`);
+    // 8. Stage 5 Bundle splitting, React.lazy heavy views/modals & map tile fallback resilience
+    const viteConfigSrc = await fs.readFile(path.join(ROOT, 'vite.config.ts'), 'utf8');
+    const appSrc = await fs.readFile(path.join(ROOT, 'src', 'App.tsx'), 'utf8');
+    const mapsStudioSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'VisualMapsStudio.tsx'), 'utf8');
+    const leafletCanvasSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'LeafletGisCanvas.tsx'), 'utf8');
+
+    test('vite.config.ts splits heavy vendor manualChunks and App.tsx lazy-loads heavy views/modals', () => {
+      assert.equal(/manualChunks/.test(viteConfigSrc), true);
+      for (const chunkName of ['vendor-firebase', 'vendor-leaflet', 'vendor-icons', 'vendor-react']) {
+        assert.equal(viteConfigSrc.includes(chunkName), true);
+      }
+      for (const lazyComp of [
+        'VisualMapsStudio',
+        'LibraryVault',
+        'ResearchPapersHub',
+        'InterviewBoardSimulator',
+        'StudentMarksCardModal',
+        'CertificateModal',
+        'AdminControlModal',
+      ]) {
+        assert.equal(new RegExp(`const\\s+${lazyComp}\\s*=\\s*lazy\\(`).test(appSrc), true);
+      }
+      assert.equal(/<Suspense\b/.test(appSrc), true);
+    });
+
+    test('VisualMapsStudio and LeafletGisCanvas degrade gracefully when external map tiles fail', () => {
+      assert.equal(/onTileFallbackChange/.test(mapsStudioSrc), true);
+      assert.equal(/tileFallbackLayer/.test(mapsStudioSrc), true);
+      assert.equal(/tile\.on\('tileerror'/.test(leafletCanvasSrc), true);
+      assert.equal(/tileFallbackNotice/.test(leafletCanvasSrc), true);
+    });
+
+    console.log(`\nALL ${passedTests} STAGE 1–5 TESTS PASSED.`);
   } finally {
     await fs.unlink(TEMP_OUT).catch(() => {});
   }

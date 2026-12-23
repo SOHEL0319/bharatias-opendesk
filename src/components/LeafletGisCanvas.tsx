@@ -93,6 +93,7 @@ export interface LeafletGisCanvasProps {
   pinQuizTargetLatLon: [number, number] | null;
   pinQuizGuessLatLon: [number, number] | null;
   onPinQuizMapClick: (lat: number, lon: number) => void;
+  onTileFallbackChange?: (active: boolean, layerLabel?: string | null) => void;
 }
 
 type GeoJsonCollection = GeoJSON.FeatureCollection<GeoJSON.Geometry, Record<string, unknown>>;
@@ -519,6 +520,7 @@ export function LeafletGisCanvas({
   pinQuizTargetLatLon,
   pinQuizGuessLatLon,
   onPinQuizMapClick,
+  onTileFallbackChange,
 }: LeafletGisCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -542,6 +544,8 @@ export function LeafletGisCanvas({
   const [isFocusedSelection, setIsFocusedSelection] = useState<boolean>(false);
   const [showWorldLabels, setShowWorldLabels] = useState<boolean>(true);
   const [zoomPulse, setZoomPulse] = useState<'in' | 'out' | 'reset' | null>(null);
+  const [tileFallbackNotice, setTileFallbackNotice] = useState<boolean>(false);
+  const tileErrorCountRef = useRef<number>(0);
 
   // Latest callbacks kept in refs so Leaflet event bindings never go stale
   const callbacksRef = useRef({
@@ -687,10 +691,19 @@ export function LeafletGisCanvas({
     };
   }, []);
 
+  const onTileFallbackChangeRef = useRef(onTileFallbackChange);
+  useEffect(() => {
+    onTileFallbackChangeRef.current = onTileFallbackChange;
+  }, [onTileFallbackChange]);
+
   // Update base tile layer dynamically when baseLayer changes (100% plain vector for 'political')
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+
+    tileErrorCountRef.current = 0;
+    setTileFallbackNotice(false);
+    onTileFallbackChangeRef.current?.(false, null);
 
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
@@ -701,15 +714,42 @@ export function LeafletGisCanvas({
       return;
     }
 
+    let detached = false;
     const cfg = TILE_CONFIGS[baseLayer];
     const tile = L.tileLayer(cfg.url, {
       attribution: cfg.attribution,
       maxZoom: cfg.maxZoom,
       crossOrigin: true,
       noWrap: true,
-    }).addTo(map);
+    });
+
+    tile.on('tileload', () => {
+      if (detached) return;
+      tileErrorCountRef.current = 0;
+      setTileFallbackNotice(false);
+      onTileFallbackChangeRef.current?.(false, null);
+    });
+
+    tile.on('tileerror', () => {
+      if (detached) return;
+      tileErrorCountRef.current += 1;
+      if (tileErrorCountRef.current >= 3) {
+        setTileFallbackNotice(true);
+        onTileFallbackChangeRef.current?.(true, cfg.label);
+        if (tileLayerRef.current === tile) {
+          map.removeLayer(tile);
+          tileLayerRef.current = null;
+        }
+      }
+    });
+
+    tile.addTo(map);
     tile.bringToBack();
     tileLayerRef.current = tile;
+
+    return () => {
+      detached = true;
+    };
   }, [baseLayer]);
 
   // Adjust map viewport cleanly when switching main studio tabs or physical sub-modes
@@ -2154,6 +2194,19 @@ export function LeafletGisCanvas({
       {geoError && (
         <div className="absolute bottom-3 left-3 z-[500] bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-xs font-medium shadow">
           Boundary load error: {geoError}
+        </div>
+      )}
+
+      {tileFallbackNotice && (
+        <div className="absolute bottom-3 right-3 z-[450] flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50/95 px-3 py-2 text-[11px] font-medium text-amber-950 shadow-md dark:border-amber-700 dark:bg-slate-900/95 dark:text-amber-200">
+          <span>Tiles unavailable offline — vector atlas active.</span>
+          <button
+            type="button"
+            onClick={() => onBaseLayerChange('political')}
+            className="rounded bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-amber-300 hover:bg-slate-800 dark:bg-[#B45309] dark:text-white"
+          >
+            Political Clean
+          </button>
         </div>
       )}
     </div>

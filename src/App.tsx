@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   BRAND_PHILOSOPHY,
@@ -11,21 +11,75 @@ import { auth } from './lib/firebase';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from './utils/security';
 import { MapLayerId } from './types/curriculum';
 import { DailyWorkspace } from './components/DailyWorkspace';
-import { VisualMapsStudio } from './components/VisualMapsStudio';
-import { LibraryVault } from './components/LibraryVault';
-import { ResearchPapersHub } from './components/ResearchPapersHub';
 import { Roadmap730 } from './components/Roadmap730';
 import { HomeLandingPage } from './components/HomeLandingPage';
-import { StudentMarksCardModal } from './components/StudentMarksCardModal';
-import { CertificateModal } from './components/CertificateModal';
 import { StudentProfileModal } from './components/StudentProfileModal';
-import { InterviewBoardSimulator } from './components/InterviewBoardSimulator';
-import { AdminControlModal } from './components/AdminControlModal';
 import { StudentMailboxModal } from './components/StudentMailboxModal';
 import { startStudentPresenceHeartbeat } from './services/podcastAndPresenceService';
 import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
+
+const VisualMapsStudio = lazy(() =>
+  import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
+);
+const LibraryVault = lazy(() =>
+  import('./components/LibraryVault').then((m) => ({ default: m.LibraryVault })),
+);
+const ResearchPapersHub = lazy(() =>
+  import('./components/ResearchPapersHub').then((m) => ({ default: m.ResearchPapersHub })),
+);
+const InterviewBoardSimulator = lazy(() =>
+  import('./components/InterviewBoardSimulator').then((m) => ({ default: m.InterviewBoardSimulator })),
+);
+const StudentMarksCardModal = lazy(() =>
+  import('./components/StudentMarksCardModal').then((m) => ({ default: m.StudentMarksCardModal })),
+);
+const CertificateModal = lazy(() =>
+  import('./components/CertificateModal').then((m) => ({ default: m.CertificateModal })),
+);
+const AdminControlModal = lazy(() =>
+  import('./components/AdminControlModal').then((m) => ({ default: m.AdminControlModal })),
+);
+
+function ModuleLoadingFallback({
+  label,
+  darkMode,
+  modal = false,
+}: {
+  label: string;
+  darkMode: boolean;
+  modal?: boolean;
+}) {
+  if (modal) {
+    return (
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-4">
+        <div
+          className={`flex items-center gap-3 rounded-xl border px-5 py-4 shadow-xl ${
+            darkMode
+              ? 'border-slate-700 bg-slate-900 text-slate-100'
+              : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+          }`}
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-[#B45309]" />
+          <span className="font-mono-code text-xs font-bold uppercase tracking-wider">{label}</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={`flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border p-8 ${
+        darkMode
+          ? 'border-slate-800 bg-slate-900 text-slate-200'
+          : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+      }`}
+    >
+      <Loader2 className="h-6 w-6 animate-spin text-[#B45309]" />
+      <p className="font-mono-code text-xs font-bold uppercase tracking-wider">{label}</p>
+    </div>
+  );
+}
 
 export function App() {
   const {
@@ -310,25 +364,31 @@ export function App() {
         )}
 
         {activeView === 'maps' && (
-          <VisualMapsStudio
-            key={`${mapLaunchTarget.layer ?? 'default'}-${mapLaunchTarget.nonce}`}
-            initialLayer={mapLaunchTarget.layer}
-            activeTaskPrompt={mapLaunchTarget.prompt}
-            darkMode={darkMode}
-          />
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Visual Maps Studio…" darkMode={darkMode} />}>
+            <VisualMapsStudio
+              key={`${mapLaunchTarget.layer ?? 'default'}-${mapLaunchTarget.nonce}`}
+              initialLayer={mapLaunchTarget.layer}
+              activeTaskPrompt={mapLaunchTarget.prompt}
+              darkMode={darkMode}
+            />
+          </Suspense>
         )}
 
         {activeView === 'library' && (
-          <LibraryVault
-            bookChecklist={state.bookChecklist}
-            onToggleChapter={toggleBookChapter}
-            darkMode={darkMode}
-            topicOverrides={topicOverrides}
-          />
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Open Library Vault…" darkMode={darkMode} />}>
+            <LibraryVault
+              bookChecklist={state.bookChecklist}
+              onToggleChapter={toggleBookChapter}
+              darkMode={darkMode}
+              topicOverrides={topicOverrides}
+            />
+          </Suspense>
         )}
 
         {activeView === 'research' && (
-          <ResearchPapersHub highlightedPaperId={highlightedPaperId} darkMode={darkMode} />
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Policy & Research Hub…" darkMode={darkMode} />}>
+            <ResearchPapersHub highlightedPaperId={highlightedPaperId} darkMode={darkMode} />
+          </Suspense>
         )}
 
         {activeView === 'roadmap' && (
@@ -359,15 +419,17 @@ export function App() {
         )}
 
         {activeView === 'interview' && (
-          <InterviewBoardSimulator
-            unlocked={graduationUnlocked}
-            completedLevelsCount={completedLevelsCount}
-            completedMasterLevelsCount={completedMasterLevelsCount}
-            unlockedUpToDay={state.unlockedUpToDay}
-            isAdmin={isFounderAdmin}
-            studentProfile={studentProfile}
-            onOpenProfile={() => setShowProfile(true)}
-          />
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Interview Board Simulator…" darkMode={darkMode} />}>
+            <InterviewBoardSimulator
+              unlocked={graduationUnlocked}
+              completedLevelsCount={completedLevelsCount}
+              completedMasterLevelsCount={completedMasterLevelsCount}
+              unlockedUpToDay={state.unlockedUpToDay}
+              isAdmin={isFounderAdmin}
+              studentProfile={studentProfile}
+              onOpenProfile={() => setShowProfile(true)}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -419,15 +481,17 @@ export function App() {
       )}
 
       {showMarksCard && (
-        <StudentMarksCardModal
-          userState={state}
-          aspirantName={studentProfile.displayName}
-          email={studentProfile.email}
-          photoURL={sanitizeHttpsUrl(studentProfile.photoURL) ?? undefined}
-          rollId={studentProfile.aspirantRollId}
-          cadre={studentProfile.cadre}
-          onClose={() => setShowMarksCard(false)}
-        />
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Official Marks Card…" darkMode={darkMode} modal />}>
+          <StudentMarksCardModal
+            userState={state}
+            aspirantName={studentProfile.displayName}
+            email={studentProfile.email}
+            photoURL={sanitizeHttpsUrl(studentProfile.photoURL) ?? undefined}
+            rollId={studentProfile.aspirantRollId}
+            cadre={studentProfile.cadre}
+            onClose={() => setShowMarksCard(false)}
+          />
+        </Suspense>
       )}
 
       {showProfile && (
@@ -456,33 +520,37 @@ export function App() {
       )}
 
       {showCertificates && (
-        <CertificateModal
-          open={showCertificates}
-          userState={state}
-          studentName={studentProfile.displayName}
-          rollId={studentProfile.aspirantRollId}
-          isAdmin={isFounderAdmin}
-          darkMode={state.darkMode}
-          onClose={() => setShowCertificates(false)}
-        />
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Rank Credentials…" darkMode={darkMode} modal />}>
+          <CertificateModal
+            open={showCertificates}
+            userState={state}
+            studentName={studentProfile.displayName}
+            rollId={studentProfile.aspirantRollId}
+            isAdmin={isFounderAdmin}
+            darkMode={state.darkMode}
+            onClose={() => setShowCertificates(false)}
+          />
+        </Suspense>
       )}
 
       {isFounderAdmin && showAdminDesk && (
-        <AdminControlModal
-          initialTopic={adminTopicSelection}
-          updatedBy={studentProfile.email}
-          darkMode={state.darkMode}
-          onOpenDay={(dayNumber) => {
-            selectMasterLevel(null);
-            setCurrentDay(dayNumber);
-            setActiveView('daily');
-            setShowAdminDesk(false);
-          }}
-          onClose={() => {
-            setShowAdminDesk(false);
-            setAdminTopicSelection(null);
-          }}
-        />
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Founder Command Suite…" darkMode={darkMode} modal />}>
+          <AdminControlModal
+            initialTopic={adminTopicSelection}
+            updatedBy={studentProfile.email}
+            darkMode={state.darkMode}
+            onOpenDay={(dayNumber) => {
+              selectMasterLevel(null);
+              setCurrentDay(dayNumber);
+              setActiveView('daily');
+              setShowAdminDesk(false);
+            }}
+            onClose={() => {
+              setShowAdminDesk(false);
+              setAdminTopicSelection(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {showStudentMailbox && (

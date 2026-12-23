@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Anchor,
   Compass,
@@ -87,6 +87,14 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   const initialMapped = mapLayerIdToTab(initialLayer);
   const [activeTab, setActiveTab] = useState<StudioTab>(initialMapped.tab);
   const [baseLayer, setBaseLayer] = useState<MapBaseLayerId>('political');
+  const [tileFallbackLayer, setTileFallbackLayer] = useState<string | null>(null);
+
+  const handleTileFallbackChange = useCallback(
+    (active: boolean, layerLabel?: string | null) => {
+      setTileFallbackLayer(active ? layerLabel || 'External Map Tiles' : null);
+    },
+    [],
+  );
 
   // India Political state
   const [selectedState, setSelectedState] = useState<IndiaStateInfo>(INDIA_STATES_AND_UTS[0]);
@@ -594,7 +602,25 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
             pinQuizTargetLatLon={quizTarget?.latLon ?? null}
             pinQuizGuessLatLon={quizGuess}
             onPinQuizMapClick={handlePinQuizMapClick}
+            onTileFallbackChange={handleTileFallbackChange}
           />
+          {tileFallbackLayer && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <span>
+                <strong>{tileFallbackLayer}</strong> tiles could not be loaded (offline or blocked). Showing clean offline vector boundaries instead.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setBaseLayer('political');
+                  setTileFallbackLayer(null);
+                }}
+                className="rounded-md bg-[#0F172A] px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-slate-800 dark:bg-[#B45309] dark:text-white"
+              >
+                Switch to Political Clean
+              </button>
+            </div>
+          )}
           <div className={`flex flex-wrap items-center justify-between gap-2 text-[11px] px-1 ${mutedText}`}>
             <span>
               Interactive GIS: Drag to pan • Scroll or +/- to zoom • Click polygons or GPS markers to inspect &amp; fly.

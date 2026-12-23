@@ -60,11 +60,6 @@ const SavedRevisionModal = lazy(() =>
     default: m.SavedRevisionModal,
   })),
 );
-const MainsWritingPadModal = lazy(() =>
-  import('./components/MainsWritingPadModal').then((m) => ({
-    default: m.MainsWritingPadModal,
-  })),
-);
 const FullMockExamModal = lazy(() =>
   import('./components/FullMockExamModal').then((m) => ({
     default: m.FullMockExamModal,
@@ -152,7 +147,6 @@ export function App() {
   const [liveNewsFocusId, setLiveNewsFocusId] = useState<string | null>(null);
   const [showSyllabusTracker, setShowSyllabusTracker] = useState(false);
   const [showSavedModal, setShowSavedModal] = useState(false);
-  const [showMainsPad, setShowMainsPad] = useState(false);
   const [showFullMock, setShowFullMock] = useState(false);
   const [savedBookmarksCount, setSavedBookmarksCount] = useState(0);
   const [showProfile, setShowProfile] = useState(false);
@@ -357,7 +351,6 @@ export function App() {
             onOpenSyllabusTracker={() => setShowSyllabusTracker(true)}
             onOpenSaved={() => setShowSavedModal(true)}
             savedBookmarksCount={savedBookmarksCount}
-            onOpenMainsPad={() => setShowMainsPad(true)}
             onOpenFullMock={() => setShowFullMock(true)}
             onOpenProfile={() => setShowProfile(true)}
             onReportIssue={() => setShowStudentMailbox(true)}
@@ -668,16 +661,6 @@ export function App() {
               setShowLiveNews(true);
             }}
             onClose={() => setShowSavedModal(false)}
-          />
-        </Suspense>
-      )}
-
-      {showMainsPad && (
-        <Suspense fallback={<ModuleLoadingFallback label="Opening Mains Answer Pad…" darkMode={darkMode} modal />}>
-          <MainsWritingPadModal
-            open={showMainsPad}
-            scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
-            onClose={() => setShowMainsPad(false)}
           />
         </Suspense>
       )}

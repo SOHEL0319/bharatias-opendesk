@@ -85,27 +85,24 @@ export function SubjectSyllabusPieTracker({
   const heroRatio = Math.max(0, Math.min(1, progress.exactRatio));
   const heroTargetOffset = heroCircumference * (1 - heroRatio);
 
-  // Multi-Slice Curriculum Distribution Donut Geometry (2,190 units across 7 subjects)
+  // Multi-Slice Curriculum Distribution Donut Geometry (seamless continuous 2,190-unit ring)
   const distRadius = 64;
   const distCircumference = 2 * Math.PI * distRadius;
   const distSegments = useMemo(() => {
-    // Balanced round-cap spacing so rounded capsule ends glide cleanly into one another
-    const roundCapAllowance = 20;
     const safeTotal = Math.max(1, progress.totalUnits);
     let accumulatedRatio = 0;
 
     return progress.subjects.map((subj) => {
       const share = subj.totalUnits / safeTotal;
-      const rawLength = share * distCircumference;
-      const segmentLength = Math.max(8, rawLength - roundCapAllowance);
-      const startAngleDeg = accumulatedRatio * 360 - 90 + (roundCapAllowance / distCircumference) * 180;
+      // +0.8px hairline mathematical overlap ensures zero gray track bleeds through joints
+      const segmentLength = share * distCircumference + 0.8;
+      const startAngleDeg = accumulatedRatio * 360 - 90;
       accumulatedRatio += share;
 
       return {
         subject: subj,
         sharePercent: Number((share * 100).toFixed(1)),
         segmentLength,
-        targetOffset: distCircumference - segmentLength,
         startAngleDeg,
       };
     });
@@ -288,6 +285,28 @@ export function SubjectSyllabusPieTracker({
                     <filter id="nagarGlow" x="-30%" y="-30%" width="160%" height="160%">
                       <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#0F172A" floodOpacity="0.18" />
                     </filter>
+                    {/* Seamless 360° clockwise circular sweep mask */}
+                    <mask id="nagarRingSweepMask">
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={distRadius}
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="30"
+                        strokeLinecap="round"
+                        strokeDasharray={distCircumference}
+                        transform="rotate(-90 90 90)"
+                        className="nagar-ring-sweep"
+                        style={
+                          {
+                            '--donut-circumference': `${distCircumference}`,
+                            '--donut-target': '0',
+                            strokeDashoffset: 0,
+                          } as CSSProperties
+                        }
+                      />
+                    </mask>
                   </defs>
 
                   <circle
@@ -296,50 +315,58 @@ export function SubjectSyllabusPieTracker({
                     r={distRadius}
                     fill="none"
                     stroke={emptyTrackStroke}
-                    strokeWidth="18"
+                    strokeWidth="19"
                   />
 
-                  {distSegments.map((seg, idx) => {
-                    const isFocused = activeSliceSubject
-                      ? activeSliceSubject.key === seg.subject.key
-                      : false;
-                    const dimmed = Boolean(hoveredSliceKey && !isFocused);
+                  <g mask="url(#nagarRingSweepMask)">
+                    {/* Render base continuous arcs first, then focused slice on top so hover +4px never clips neighbors */}
+                    {[...distSegments]
+                      .sort((a, b) => {
+                        const aFocused = activeSliceSubject?.key === a.subject.key ? 1 : 0;
+                        const bFocused = activeSliceSubject?.key === b.subject.key ? 1 : 0;
+                        return aFocused - bFocused;
+                      })
+                      .map((seg) => {
+                        const isFocused = activeSliceSubject
+                          ? activeSliceSubject.key === seg.subject.key
+                          : false;
+                        const dimmed = Boolean(
+                          (hoveredSliceKey || hasExplicitSliceFocus) && !isFocused,
+                        );
 
-                    return (
-                      <circle
-                        key={seg.subject.key}
-                        cx="90"
-                        cy="90"
-                        r={distRadius}
-                        fill="none"
-                        stroke={seg.subject.accentHex}
-                        strokeWidth={isFocused ? 22 : 18}
-                        strokeLinecap="round"
-                        strokeDasharray={`${seg.segmentLength} ${distCircumference}`}
-                        transform={`rotate(${seg.startAngleDeg} 90 90)`}
-                        filter={isFocused ? 'url(#nagarGlow)' : undefined}
-                        onMouseEnter={() => setHoveredSliceKey(seg.subject.key)}
-                        onMouseLeave={() => setHoveredSliceKey(null)}
-                        onClick={() => selectAndFocusSubject(seg.subject.key)}
-                        className="syllabus-donut-arc cursor-pointer"
-                        style={
-                          {
-                            '--donut-circumference': `${distCircumference}`,
-                            '--donut-target': `${seg.targetOffset}`,
-                            strokeDashoffset: seg.targetOffset,
-                            animationDelay: `${idx * 75}ms`,
-                            opacity: dimmed ? 0.38 : 1,
-                          } as CSSProperties
-                        }
-                      >
-                        <title>{`${seg.subject.label}: ${seg.subject.totalUnits} units (${seg.sharePercent}% share) · ${seg.subject.displayPercentage} cleared`}</title>
-                      </circle>
-                    );
-                  })}
+                        return (
+                          <circle
+                            key={seg.subject.key}
+                            cx="90"
+                            cy="90"
+                            r={distRadius}
+                            fill="none"
+                            stroke={seg.subject.accentHex}
+                            strokeWidth={isFocused ? 23 : 19}
+                            strokeLinecap="butt"
+                            strokeDasharray={`${seg.segmentLength} ${distCircumference}`}
+                            transform={`rotate(${seg.startAngleDeg} 90 90)`}
+                            filter={isFocused ? 'url(#nagarGlow)' : undefined}
+                            onMouseEnter={() => setHoveredSliceKey(seg.subject.key)}
+                            onMouseLeave={() => setHoveredSliceKey(null)}
+                            onClick={() => selectAndFocusSubject(seg.subject.key)}
+                            className="cursor-pointer transition-all duration-200"
+                            style={{
+                              opacity: dimmed ? 0.55 : 1,
+                            }}
+                          >
+                            <title>{`${seg.subject.label}: ${seg.subject.totalUnits} units (${seg.sharePercent}% share) · ${seg.subject.displayPercentage} cleared`}</title>
+                          </circle>
+                        );
+                      })}
+                  </g>
                 </svg>
 
                 {/* Raised Inner Circular Disc */}
-                <div className="pointer-events-none absolute flex h-[106px] w-[106px] flex-col items-center justify-center rounded-full border border-[#E5E0D5] bg-white px-2 text-center shadow-[inset_0_1px_4px_rgba(15,23,42,0.06),0_6px_18px_rgba(15,23,42,0.08)] transition-all duration-200 dark:border-slate-700 dark:bg-slate-900">
+                <div
+                  key={activeSliceSubject?.key ?? 'total'}
+                  className="syllabus-center-fade pointer-events-none absolute flex h-[106px] w-[106px] flex-col items-center justify-center rounded-full border border-[#E5E0D5] bg-white px-2 text-center shadow-[inset_0_1px_4px_rgba(15,23,42,0.06),0_6px_18px_rgba(15,23,42,0.08)] transition-all duration-200 dark:border-slate-700 dark:bg-slate-900"
+                >
                   <span className="font-mono-code text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#64748B] dark:text-slate-400">
                     {activeSliceSubject ? activeSliceSubject.shortTag : 'TOTAL UNITS'}
                   </span>

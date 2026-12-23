@@ -22,16 +22,55 @@ export interface OfficerCaseOption {
   feedback: string;
 }
 
+export type CaseDifficulty = 'Easy' | 'Moderate' | 'Challenging' | 'Hard';
+
+export type CaseDifficultyTierLabel =
+  | 'Gold · Foundational'
+  | 'Platinum · Moderate'
+  | 'Diamond · Challenging'
+  | 'Heroic · Crisis-Grade';
+
+export interface OfficerGroundFacts {
+  timePressure: string;
+  resourceBudget: string;
+  affectedPopulation: string;
+  legalTrigger: string;
+}
+
+export interface OfficerCoreDilemma {
+  tensionLabel: string;
+  explanation: string;
+}
+
+export interface OfficerStakeholderPressure {
+  stakeholder: string;
+  demand: string;
+  riskIfIgnored: string;
+}
+
+export interface OfficerSolveStep {
+  stepNumber: 1 | 2 | 3 | 4 | 5;
+  stageTitle: string;
+  officerReasoning: string;
+}
+
 export interface OfficerCaseStudy {
   caseId: string;
   caseCode: string;
   title: string;
   officerRole: OfficerRoleLabel;
   cadreBadge: string;
+  difficulty: CaseDifficulty;
+  difficultyTier: CaseDifficultyTierLabel;
+  tierComplexityBrief: string;
   districtSetting: string;
   topicAlignmentNote: string;
   scenario: string;
+  groundFacts: OfficerGroundFacts;
+  coreDilemma: OfficerCoreDilemma;
+  stakeholderPressures: OfficerStakeholderPressure[];
   stakeholdersAndConstraints: string[];
+  howToSolve: OfficerSolveStep[];
   options: OfficerCaseOption[];
   modelDebrief: {
     bestActionSummary: string;
@@ -1284,6 +1323,454 @@ function selectDomainPool(primarySubject?: WeeklySubjectCategory, levelNumber = 
   return filtered.length > 0 ? filtered : OFFICER_CASE_BANK;
 }
 
+interface CaseDeepIntel {
+  coreDilemma: OfficerCoreDilemma;
+  groundFacts: OfficerGroundFacts;
+  stakeholderPressures: [
+    OfficerStakeholderPressure,
+    OfficerStakeholderPressure,
+    OfficerStakeholderPressure,
+    OfficerStakeholderPressure,
+  ];
+}
+
+const CASE_DEEP_INTEL: Record<string, CaseDeepIntel> = {
+  'illegal-transfer-pressure-mining': {
+    coreDilemma: {
+      tensionLabel: 'Rule of Law vs. Local Political Pressure',
+      explanation: 'Uphold statutory seizure under MMDR Act despite informal transfer threat without letting bridge piers erode.',
+    },
+    groundFacts: {
+      timePressure: '72-hour structural window before upstream dam release erodes undermined bridge piers.',
+      resourceBudget: 'Zero extra emergency fund; compounding fines & regular police reserve only.',
+      affectedPopulation: '~18,000 downstream villagers relying on intake wells & rural bridge access.',
+      legalTrigger: 'Sec. 21 MMDR Act 1957 illegal extraction + Art. 21 safe drinking water mandate.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Local Political Patron', demand: 'Release 14 seized tippers before sunset without fine.', riskIfIgnored: 'Threatens immediate retaliatory transfer request.' },
+      { stakeholder: 'Downstream Villagers', demand: 'Halt riverbed dredging permanently to protect wells.', riskIfIgnored: 'Bridge damage & water blockade trigger rural agitation.' },
+      { stakeholder: 'Mining Syndicate', demand: 'Escape vehicle confiscation and NGT compensation.', riskIfIgnored: 'May attempt overnight vehicle retrieval without pickets.' },
+      { stakeholder: 'Revenue & Police Field Team', demand: 'Clear written executive backing to hold line.', riskIfIgnored: 'Staff demoralization if Collector caves verbally.' },
+    ],
+  },
+  'mcc-enforcement-public-inauguration': {
+    coreDilemma: {
+      tensionLabel: 'Electoral Neutrality vs. Uninterrupted Healthcare',
+      explanation: 'Enforce Model Code restrictions on political credit-taking without halting patient ambulances or OPD services.',
+    },
+    groundFacts: {
+      timePressure: 'Event begins at 9:00 AM tomorrow (<16 hours to stop banners & vehicle misuse).',
+      resourceBudget: 'District Health emergency ambulances cannot be diverted for ceremonial convoys.',
+      affectedPopulation: '~4,500 daily OPD/emergency block patients & entire parliamentary constituency.',
+      legalTrigger: 'Article 324 ECI superintendence & Representation of People Act Sec. 123.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Incumbent Minister’s Office', demand: 'Protocol convoy, official banners, and ribbon-cutting stage.', riskIfIgnored: 'Complains of non-cooperation against DEO.' },
+      { stakeholder: 'Opposition Candidates', demand: 'Immediate freezing of all new clinic activities.', riskIfIgnored: 'Files ECI petition alleging District Officer bias.' },
+      { stakeholder: 'Hospital Patients & Doctors', demand: 'Keep ambulances & emergency care active on time.', riskIfIgnored: 'Disrupting care threatens Art. 21 medical safety.' },
+      { stakeholder: 'ECI General Observer', demand: 'Neutral documented compliance report by 8:00 AM.', riskIfIgnored: 'DEO faces disciplinary ECI stricture.' },
+    ],
+  },
+  'gram-sabha-land-protest-art21': {
+    coreDilemma: {
+      tensionLabel: 'Public Order vs. Peaceful Right to Protest',
+      explanation: 'Keep emergency highway access clear while honoring unarmed Art. 19(1)(b) protest and RFCTLARR transparency.',
+    },
+    groundFacts: {
+      timePressure: 'Nightfall within 5 hours; contractor earthmovers demanding Sec. 163 BNSS clearance tonight.',
+      resourceBudget: 'Award compensation already locked in District Land Acquisition treasury escrow.',
+      affectedPopulation: '400 marginal land-owning farmers & ~12,000 commuters using state highway.',
+      legalTrigger: 'Art. 19(1)(b) assembly + RFCTLARR Act 2013 Sec. 21–31 award disclosure.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Protesting Farmers', demand: 'Public display of verified solatium & R&R calculations.', riskIfIgnored: 'Sit-in escalates into overnight highway blockade.' },
+      { stakeholder: 'Highway Contractor', demand: 'Immediate police removal of protesters to avoid delay penalty.', riskIfIgnored: 'Pushes pressure through state infrastructure desk.' },
+      { stakeholder: 'Emergency Commuters', demand: 'Unobstructed ambulance and bus lane.', riskIfIgnored: 'Medical transit delays cause public outrage.' },
+      { stakeholder: 'Tehsil Revenue Staff', demand: 'Orderly mediation without violence complaints.', riskIfIgnored: 'Lathi-charge invites judicial & NHRC inquiry.' },
+    ],
+  },
+  'rti-transparency-medical-stock': {
+    coreDilemma: {
+      tensionLabel: 'Transparency Mandate vs. Departmental Reputational Fear',
+      explanation: 'Uphold citizen RTI right & patient safety over hiding an internal vendor expiry lapse.',
+    },
+    groundFacts: {
+      timePressure: '30-day statutory RTI reply deadline expires in 48 hours; near-expiry stock still in CHCs.',
+      resourceBudget: '₹1.8 crore annual district drug procurement outlay under audit scrutiny.',
+      affectedPopulation: '~90,000 public-clinic outpatients consuming essential antibiotics monthly.',
+      legalTrigger: 'RTI Act 2005 Sec. 4 proactive disclosure, Sec. 8(2) public-interest override & Sec. 20 penalty.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'RTI Activist & Media', demand: 'Batch-wise tender invoices and expiry registers.', riskIfIgnored: 'Appeals to State Information Commission & triggers scandal.' },
+      { stakeholder: 'Pharmaceutical Vendor', demand: 'Invoke commercial confidence to avoid blacklisting.', riskIfIgnored: 'May challenge penalty unless lab testing follows due process.' },
+      { stakeholder: 'Hospital Patients', demand: 'Zero ineffective or near-expiry medicine dispensing.', riskIfIgnored: 'AMR/treatment failure directly harms patient health.' },
+      { stakeholder: 'Health Clerk Staff', demand: 'Shield minor ledger clerical delays from blanket suspension.', riskIfIgnored: 'Fact-finding audit separates honest errors from collusion.' },
+    ],
+  },
+  'viral-social-media-communal-rumor': {
+    coreDilemma: {
+      tensionLabel: 'Law & Order Prevention vs. Civil Liberties Proportionality',
+      explanation: 'Stop imminent communal clash & viral rumors without imposing illegal indefinite blanket blackout.',
+    },
+    groundFacts: {
+      timePressure: 'Under 4 hours until 6:00 PM procession reaches Clock Tower flashpoint.',
+      resourceBudget: '2 PAC companies 90 minutes out; local Cyber Cell & Peace Committee active.',
+      affectedPopulation: '600 agitated youths on street + ~1.5 lakh town residents & businesses.',
+      legalTrigger: 'BNS public mischief rules + Anuradha Bhasin (2020) telecom suspension proportionality.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Agitated Youth Crowd', demand: 'Immediate retribution based on unverified 18s video.', riskIfIgnored: 'Stone-pelting triggers communal violence within minutes.' },
+      { stakeholder: 'Procession Organizers', demand: 'Safe completion along traditional route.', riskIfIgnored: 'Sudden unconsulted ban triggers widespread protest.' },
+      { stakeholder: 'Local Business & Hospitals', demand: 'Do not cut district banking/telemedicine internet blindly.', riskIfIgnored: '7-day blanket shutdown collapses clinics & exams.' },
+      { stakeholder: 'Peace Committee Elders', demand: 'Fact-verified joint reassurance to calm rumours fast.', riskIfIgnored: 'Credible local voices get drowned out by rumor-mongers.' },
+    ],
+  },
+  'si-custodial-rights-fir-pressure': {
+    coreDilemma: {
+      tensionLabel: 'Crime Control Pressure vs. Constitutional Custodial Safeguards',
+      explanation: 'Investigate street snatching swiftly via CCTV/evidence without illegal lockup torture or refusing Zero FIR.',
+    },
+    groundFacts: {
+      timePressure: '11:30 PM night shift; bus-stand CCTV overwrites every 48h & assault victim awaits MLR.',
+      resourceBudget: 'Single night-duty patrol & CCTNS terminal inside busy Urban Thana.',
+      affectedPopulation: '19-year-old suspect, out-of-jurisdiction woman complainant & market commuters.',
+      legalTrigger: 'Art. 20(3)/22(2), BNSS Sec. 173 (Zero FIR), Lalita Kumari & D.K. Basu custody rules.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Angry Market Trader', demand: '"Off-register" third-degree lockup interrogation tonight.', riskIfIgnored: 'Complains police are "soft on crime", yet yielding is unlawful.' },
+      { stakeholder: 'Out-of-Station Complainant', demand: 'Immediate FIR & medical aid despite jurisdiction border.', riskIfIgnored: 'Turning her away violates Zero FIR law & compromises safety.' },
+      { stakeholder: 'Young Suspect’s Family', demand: 'Legal arrest memo, medical check & magistrate access.', riskIfIgnored: 'Unrecorded custody triggers NHRC & custodial violence liability.' },
+      { stakeholder: 'Constable & Patrol Team', demand: 'Clear lawful GD direction backed by Station Officer.', riskIfIgnored: 'Subordinates act recklessly without SHO protocol clarity.' },
+    ],
+  },
+  'si-vip-drunk-driving-checkpoint': {
+    coreDilemma: {
+      tensionLabel: 'Equality Before Law vs. Political Intimidation & Bribery',
+      explanation: 'Book intoxicated influential driver and rush emergency care to the 3 km hit-and-run scene under live filming.',
+    },
+    groundFacts: {
+      timePressure: '12:40 AM highway check; blood alcohol dissipates & injured crash victim 3 km away.',
+      resourceBudget: '4-constable night naka team with 1 bodycam, 1 breathalyzer & patrol SUV.',
+      affectedPopulation: 'Impaired SUV occupants, hit-and-run victim 3 km back, highway night travelers.',
+      legalTrigger: 'Art. 14 Equality, Motor Vehicles Act Sec. 185, Prevention of Corruption Act & BSA forensic chain.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Councillor’s Son', demand: 'Accept ₹25,000 bribe/VIP pass and release SUV now.', riskIfIgnored: 'Threatens political retaliation & records aggressive video.' },
+      { stakeholder: 'Hit-and-Run Victim (3 km back)', demand: 'Immediate ambulance & criminal hit-and-run proof.', riskIfIgnored: 'Delayed medical trace or car repair destroys survival & case.' },
+      { stakeholder: 'Night Highway Commuters', demand: 'Remove dangerous drunk driver off express lane.', riskIfIgnored: 'Letting them drive risks fatal collision within minutes.' },
+      { stakeholder: 'Departmental Integrity', demand: 'Untampered bodycam & transparent breathalyzer log.', riskIfIgnored: 'Seizing citizen phones creates viral police-coverup backlash.' },
+    ],
+  },
+  'sp-cyber-digital-arrest-racket': {
+    coreDilemma: {
+      tensionLabel: 'Individual Financial Autonomy vs. Active Psychological Cyber Coercion',
+      explanation: 'Interrupt live extortion call kindly without freezing the innocent elder’s legitimate banking permanently.',
+    },
+    groundFacts: {
+      timePressure: 'Seconds to minutes before ₹42 lakh RTGS settles into layered interstate mule accounts.',
+      resourceBudget: 'District Cyber Unit + MHA I4C 1930 portal + beat patrol 800m from bank branch.',
+      affectedPopulation: '72-year-old retired teacher & growing district senior-citizen retiree demographic.',
+      legalTrigger: 'IT Act Sec. 66D personation cheating, BNSS Sec. 318/319 & I4C 1930 freeze SOP.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Panicked Elderly Victim', demand: 'Transfer ₹42L FD immediately to escape fake "arrest".', riskIfIgnored: 'Suffers irreversible loss of entire retirement corpus.' },
+      { stakeholder: 'Public-Sector Bank Manager', demand: 'Written police protection before halting signed RTGS slip.', riskIfIgnored: 'Bank liability fears delay crucial hold.' },
+      { stakeholder: 'Cyber Fraud Syndicate', demand: 'Keep victim isolated on video until RTGS clears.', riskIfIgnored: 'If alert fails, mule funds disappear across ATM/crypto within 20m.' },
+      { stakeholder: 'Senior Citizen Families', demand: 'District-wide clarity that digital video arrest does not exist.', riskIfIgnored: 'Repeat scams hit dozens of pensioners same month.' },
+    ],
+  },
+  'flash-flood-dam-spillway-evacuation': {
+    coreDilemma: {
+      tensionLabel: 'Structural Dam Safety vs. Reluctant Midnight Rural Evacuation',
+      explanation: 'Prevent catastrophic dam collapse via calibrated release while clearing sleeping hamlets & livestock in 90 minutes.',
+    },
+    groundFacts: {
+      timePressure: '90 minutes until spillway gates MUST open at 97% Full Reservoir Level.',
+      resourceBudget: 'SDRF motorboats, school high-ground shelters & district DDMA emergency requisition.',
+      affectedPopulation: '~9,500 residents + ~3,000 livestock across 14 riverside villages.',
+      legalTrigger: 'Disaster Management Act 2005 Sec. 25–34 DDMA mandatory evacuation mandate.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Dam Safety Engineers', demand: 'Open spillway within 90m or risk complete dam breach.', riskIfIgnored: 'Overtopping kills 10× more downstream residents.' },
+      { stakeholder: 'Sleeping Riverside Villagers', demand: 'Refuse departure if cattle remain tied inside sheds.', riskIfIgnored: 'Families sneak back mid-flood to untie livestock.' },
+      { stakeholder: 'SDRF Rescue Teams', demand: 'Prioritized elderly/infant boat list before surge crest.', riskIfIgnored: 'Chaotic scattered boats strand immobile elders.' },
+      { stakeholder: 'Tail-End Weak-Signal Hamlets', demand: 'Physical vehicle sirens & runner alerts (SMS fails at 3 AM).', riskIfIgnored: 'Blackout hamlets receive zero warning before water hits.' },
+    ],
+  },
+  'landslide-cut-highway-tourist-rescue': {
+    coreDilemma: {
+      tensionLabel: 'Urgent Medical Rescue vs. Unstable Night Mountain Slope Risk',
+      explanation: 'Evacuate hypothermia/oxygen patients on foot safely while prohibiting suicidal midnight dozer blasting.',
+    },
+    groundFacts: {
+      timePressure: 'Sub-zero freezing sleet falling now; 14h minimum safe daylight road clearance.',
+      resourceBudget: 'ITBP transit post & forest rest house 1.5 km footpath away; limited spare cylinders.',
+      affectedPopulation: '180 stranded travelers including 1 oxygen-dependent infant & 12 diabetic elders.',
+      legalTrigger: 'NDMA Landslide Safety & Incident Response System (IRS) command protocol.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'BRO Road Engineers', demand: 'Halt heavy night rock-blasting under falling boulders.', riskIfIgnored: 'Midnight cutting triggers secondary slide burying dozers & buses.' },
+      { stakeholder: 'Stranded Families & Infant', demand: 'Immediate warm shelter, oxygen & insulin/food.', riskIfIgnored: 'Overnight hypothermia & CO exhaust inside buses turn fatal.' },
+      { stakeholder: 'Tourist Bus Drivers', demand: 'Keep engines idling sealed until road opens.', riskIfIgnored: 'Fuel exhaustion & carbon monoxide threaten passengers.' },
+      { stakeholder: 'Out-of-State Relatives', demand: 'Verified passenger safety list & dawn chopper readiness.', riskIfIgnored: 'Panic rumors flood emergency state helplines.' },
+    ],
+  },
+  'heatwave-red-alert-worker-protection': {
+    coreDilemma: {
+      tensionLabel: 'Occupational Health Protection vs. Rigid Infrastructure Deadlines',
+      explanation: 'Ban lethal 12–4 PM outdoor tar paving without cutting daily wages or breaching contracts unfairly.',
+    },
+    groundFacts: {
+      timePressure: '5th consecutive 46.5°C Red Alert day; 3 workers already suffered heatstroke.',
+      resourceBudget: 'Existing municipal PHC ORS stocks & shaded parks; contractual force majeure clause.',
+      affectedPopulation: '~15,000 outdoor road workers, rickshaw pullers & slum households.',
+      legalTrigger: 'Art. 21 Safe Livelihood, Art. 42 Humane Work & NDMA Heatwave Action Plan.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Road Contractors', demand: 'Finish daytime paving before summit or waive delay fine.', riskIfIgnored: 'Pressure supervisors to push exhausted midday labour.' },
+      { stakeholder: 'Daily-Wage Construction Workers', demand: 'Protect daily earnings while shifting off 60°C afternoon tar.', riskIfIgnored: 'Workers skip safety advisories out of hunger fear.' },
+      { stakeholder: 'District PHCs', demand: 'Rapid ice-pack cooling protocols & peak-hour load cut.', riskIfIgnored: 'Preventable fatal heatstroke deaths climb sharply.' },
+      { stakeholder: 'Urban Commuters & Vendors', demand: 'Drinking water & shaded rest zones at transit chowks.', riskIfIgnored: 'City public spaces become lethal urban heat islands.' },
+    ],
+  },
+  'pds-biometric-exclusion-elders': {
+    coreDilemma: {
+      tensionLabel: 'Digital Leak-Proofing vs. Zero Hunger Exclusion',
+      explanation: 'Guarantee instant grain via Exception Register/OTP without dismantling fair-price audit accountability.',
+    },
+    groundFacts: {
+      timePressure: 'Monthly ration cycle closing this week with 28% elder biometric failure.',
+      resourceBudget: 'Existing NFSA district grain quota & Panchayat Social Audit teams.',
+      affectedPopulation: '~3,200 tribal elders, leprosy-cured & manual-labour cardholders.',
+      legalTrigger: 'National Food Security Act 2013 Exception clause & Puttaswamy non-denial directive.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Elderly Beneficiaries', demand: 'Receive monthly grain today despite worn fingerprints.', riskIfIgnored: 'Acute household hunger & Art. 21 Right to Food breach.' },
+      { stakeholder: 'Civil Supplies Audit Desk', demand: 'Prevent ghost-ration diversion during offline overrides.', riskIfIgnored: 'Unchecked manual issues risk dealer black-marketing.' },
+      { stakeholder: 'Fair Price Shop Dealers', demand: 'Written district directive shielding authorized exception overrides.', riskIfIgnored: 'Dealers fear software audit penalties and turn elders away.' },
+      { stakeholder: 'Investigative Journalists', demand: 'Fix systemic exclusion before filing state nutrition report.', riskIfIgnored: 'National embarrassment over starvation in surplus district.' },
+    ],
+  },
+  'street-vendor-eviction-vs-smart-market': {
+    coreDilemma: {
+      tensionLabel: 'Emergency Road Clearance vs. Informal Livelihood Rights',
+      explanation: 'Clear fire-engine & ambulance lanes cleanly while relocating vendors to viable footfall zones via TVC.',
+    },
+    groundFacts: {
+      timePressure: '18-minute fire-engine delay yesterday demands immediate junction clearance.',
+      resourceBudget: 'Idle municipal plot 180m off junction + PM SVANidhi micro-credit tie-ups.',
+      affectedPopulation: '240 vendor families (~1,000 dependents) & thousands of rail commuters.',
+      legalTrigger: 'Street Vendors Act 2014 (TVC & notice rules) + Olga Tellis Art. 21 livelihood protection.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Formal Shopkeepers Association', demand: 'Instant 5 AM bulldozer sweep removing every cart.', riskIfIgnored: 'Threatens municipal tax boycott & traffic complaints.' },
+      { stakeholder: 'Street Vendor Unions', demand: 'Statutory TVC consultation & viable nearby vending bay.', riskIfIgnored: 'Destroying carts causes destitution & court stays.' },
+      { stakeholder: 'Fire & Ambulance Services', demand: 'Unblocked Red Emergency Lane at Station Gate.', riskIfIgnored: 'Delay in station fire/trauma costs lives.' },
+      { stakeholder: 'Daily Rail Commuters', demand: 'Safe walkable pavement + affordable fresh produce.', riskIfIgnored: 'Remote 8 km relocation fails as vendors return to streets.' },
+    ],
+  },
+  'msme-delayed-payment-tender-bias': {
+    coreDilemma: {
+      tensionLabel: 'Procurement Speed vs. GFR Fair Competition & Anti-Cartel Probity',
+      explanation: 'Scrap rigged specs without delaying desks past the 35-day school reopening deadline.',
+    },
+    groundFacts: {
+      timePressure: '35 days until school reopening for ₹3.2 crore 6,000-desk requirement.',
+      resourceBudget: '₹70 lakh potential exchequer savings by scrapping 22% cartel mark-up.',
+      affectedPopulation: '6,000 government school students & 5 genuine local MSE workshops.',
+      legalTrigger: 'GFR 2017 Rules 144/153, CVC anti-spec-tailoring mandate & MSE Procurement Policy.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Local MSE Manufacturers', demand: 'Generic BIS standards so 5 genuine workshops can bid.', riskIfIgnored: 'Local jobs lost & inflated middleman cartel wins.' },
+      { stakeholder: 'Rigged Middleman Lobby', demand: 'Keep obscure plywood clause citing "urgent deadline".', riskIfIgnored: 'Applies informal Secretariat/patron pressure.' },
+      { stakeholder: 'District Education Officer', demand: 'Classrooms furnished before day one of term.', riskIfIgnored: 'Split-lot GeM MSE award solves delivery speed cleanly!' },
+      { stakeholder: 'CAG / State Vigilance', demand: 'Full GFR Rule 144/173 fairness audit trail.', riskIfIgnored: 'Approving skewed tender invites formal vigilance charges.' },
+    ],
+  },
+  'industrial-effluent-river-fish-kill': {
+    coreDilemma: {
+      tensionLabel: 'Environmental Protection vs. Industrial Worker Livelihoods',
+      explanation: 'Seal toxic bypass & supply emergency village water instantly while conditioning factory restart on verified CETP/ZLD.',
+    },
+    groundFacts: {
+      timePressure: 'Dawn fish kill along 5 km stretch; village morning handpumps already turning blue.',
+      resourceBudget: 'PCB mobile water lab + municipal drinking tankers + statutory remediation deposit.',
+      affectedPopulation: '8 river-bank villages, Ramsar wetland avifauna & 1,400 textile workers.',
+      legalTrigger: 'Water Act 1974 Sec. 33A, Environment Protection Act 1986 & Vellore Polluter Pays.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Affected Farming Villagers', demand: 'Immediate safe drinking water & crop/cattle check.', riskIfIgnored: 'Acute poisoning outbreak & angry estate gherao.' },
+      { stakeholder: 'Dyeing Unit Owners', demand: 'Avoid sudden blanket demolition/closure citing jobs.', riskIfIgnored: 'Bypass continues polluting unless conditional ZLD enforced.' },
+      { stakeholder: '1,400 Mill Workers', demand: 'Do not raze compliant factories over owner shortcuts.', riskIfIgnored: 'Extra-legal demolition permanently destroys jobs.' },
+      { stakeholder: 'NGT / Wetland Monitors', demand: 'Legally sealed water samples + Polluter Pays penalty.', riskIfIgnored: 'Improper sampling collapses prosecution in NGT/High Court.' },
+    ],
+  },
+  'human-elephant-corridor-compensation': {
+    coreDilemma: {
+      tensionLabel: 'Schedule I Wildlife Protection vs. Agrarian Distress & Crowd Fury',
+      explanation: 'Deliver immediate crop relief and protect migrating herd from mob retaliation within WPA 1972.',
+    },
+    groundFacts: {
+      timePressure: '250 angry villagers blocking forest highway now while herd rests 800m away.',
+      resourceBudget: 'State ex-gratia disaster/wildlife DBT fund + existing RRT & Hathi-Mitra units.',
+      affectedPopulation: 'Marginal paddy farmers across 14 damaged acres & Schedule I elephant herd.',
+      legalTrigger: 'Wildlife (Protection) Act 1972 Schedule I safeguard & Project Elephant Guidelines.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Distressed Farmers', demand: 'Immediate fair crop-loss payout ending 9-month waits.', riskIfIgnored: 'Retaliatory live-wire electrocution or poisonings.' },
+      { stakeholder: 'Angry Highway Blockade', demand: 'Fire crackers or shoot/capture the elephants now.', riskIfIgnored: ' mob noise panics herd into fatal trample charge.' },
+      { stakeholder: 'CWLW / Wildlife Monitors', demand: 'Zero illegal capture of healthy Schedule I animals.', riskIfIgnored: 'Unlawful tranquilization breaches WPA 1972.' },
+      { stakeholder: 'Forest Beat Staff', demand: 'SDM co-presence so revenue DBT unlocks smoothly.', riskIfIgnored: 'DFO alone lacks revenue/police highway crowd authority.' },
+    ],
+  },
+  'recruitment-exam-paper-leak-6am': {
+    coreDilemma: {
+      tensionLabel: 'Exam Merit Integrity vs. Short-Notice Logistics & Student Distress',
+      explanation: 'Verify physical trunk leak objectively in 45 min and defer peacefully before opening compromised papers.',
+    },
+    groundFacts: {
+      timePressure: '6:30 AM alert — 3 hours remaining before 9:30 AM exam bell across 28 centres.',
+      resourceBudget: 'District Police Cyber Cell + State Roadways standby buses for stranded youth.',
+      affectedPopulation: '18,000 rural aspirants & entire credibility of State recruitment.',
+      legalTrigger: 'Public Examinations (Prevention of Unfair Means) norms & Art. 14/16 Merit Equity.',
+    },
+    stakeholderPressures: [
+      { stakeholder: '18,000 Honest Aspirants', demand: 'Zero compromised test; safe, humane travel support.', riskIfIgnored: 'Proceeding invalidates years of honest student labour.' },
+      { stakeholder: 'State Exam Commission', demand: 'Verified physical trunk comparison before cancelling.', riskIfIgnored: 'Unverified panic rumor causes chaotic false cancellations.' },
+      { stakeholder: 'Treasury & Centre Custodians', demand: 'Clear forensic audit separating culprit from honest staff.', riskIfIgnored: 'Suspect phones/CCTVs wiped within hours.' },
+      { stakeholder: 'Law & Order Police', demand: 'Prevent railway/bus-stand vandalism via calm humane briefing.', riskIfIgnored: 'Cold abrupt gate lockouts spark student rioting.' },
+    ],
+  },
+  'hospital-oxygen-surge-crisis': {
+    coreDilemma: {
+      tensionLabel: 'Life-Saving Triage Equity vs. VIP Commercial Pressure',
+      explanation: 'Bridge a 3.5-hour midnight ICU LMO shortage cleanly via police green corridor without illegal diversion.',
+    },
+    groundFacts: {
+      timePressure: '3.5 hours LMO remaining for 64 ICU patients; backup route 75 min by green corridor.',
+      resourceBudget: 'Unused CHC spare JUMBO cylinders + police escort corridor + manifold engineers.',
+      affectedPopulation: '64 critical District Hospital ICU patients & general respiratory wards.',
+      legalTrigger: 'Art. 21 Right to Emergency Health, Essential Commodities & DM Act triage.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Politician Nursing-Home Owner', demand: 'Divert 20 JUMBO reserve cylinders privately now.', riskIfIgnored: 'Threatens political backlash; compliance kills ICU patients.' },
+      { stakeholder: '64 ICU Patient Families', demand: 'Uninterrupted pipeline oxygen until dawn.', riskIfIgnored: 'Any drop below threshold causes immediate mass fatalities.' },
+      { stakeholder: 'ICU Physicians', demand: 'Strict clinical-severity allocation rather than panicked cutoff.', riskIfIgnored: 'Arbitrary valve shutdown harms recoverable ward patients.' },
+      { stakeholder: 'Highway Tanker & CHCs', demand: 'Signal-free police Green Corridor escort.', riskIfIgnored: 'Highway traffic delay exhausts LMO buffer past dawn.' },
+    ],
+  },
+  'flood-relief-contractor-kickback-envelope': {
+    coreDilemma: {
+      tensionLabel: 'Zero-Tolerance Probity vs. Urgent Relief Supply Continuity',
+      explanation: 'Prosecute contractor bribery strictly while still paying genuine delivered bills and securing backup rations.',
+    },
+    groundFacts: {
+      timePressure: 'Monsoon relief camps need unbroken tarpaulin & grain delivery next week.',
+      resourceBudget: '₹85 lakh disaster relief bills under SDM verification; ₹2L bribe cash in box.',
+      affectedPopulation: 'Flood-displaced camp families + honest empanelled backup vendors.',
+      legalTrigger: 'Prevention of Corruption Act 1988 (2018 Amend Sec. 7/8/12) & AIS Conduct Rules.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Empanelled Supplier', demand: 'Clear unverified transport claims in exchange for ₹2L cash.', riskIfIgnored: 'Threatens delaying next week’s relief shipment.' },
+      { stakeholder: 'Flood-Camp Residents', demand: 'Uninterrupted grain & tarpaulin deliveries.', riskIfIgnored: 'Blacklisting without standby vendor starves flood camps.' },
+      { stakeholder: 'Office Clerks & Witnesses', demand: 'Transparent panchnama shielding honest staff.', riskIfIgnored: 'Quiet cash handling exposes staff to blackmail traps.' },
+      { stakeholder: 'Vigilance & Audit System', demand: 'Pay ONLY physically verified deliveries; book bribe attempt.', riskIfIgnored: 'Emotions/charity or quiet silence both breach Conduct Rules.' },
+    ],
+  },
+  'bridge-safety-pre-inauguration-dilemma': {
+    coreDilemma: {
+      tensionLabel: 'Engineering Life Safety vs. High-Profile Political Optics',
+      explanation: 'Halt unsafe bridge launch on confidential ultrasonic test flaw while protecting the junior whistleblower.',
+    },
+    groundFacts: {
+      timePressure: '48 hours before televised VIP ribbon-cutting on ₹45 crore river bridge.',
+      resourceBudget: '5-day independent IIT/CRRI audit cost recoverable via contractor defect clause.',
+      affectedPopulation: 'Thousands of inaugural convoy attendees & daily district commuters.',
+      legalTrigger: 'Art. 21 Right to Life, PWD defect liability & Whistle Blowers ethics.',
+    },
+    stakeholderPressures: [
+      { stakeholder: 'Junior Quality Engineer', demand: 'Protection against transfer/harassment for flagging defect.', riskIfIgnored: 'Silences future safety warnings across all public works.' },
+      { stakeholder: 'Senior Contractors & VIP Hosts', demand: 'Proceed with gala launch; patch concrete quietly later.', riskIfIgnored: 'Crowded inaugural convoy risks catastrophic pier failure.' },
+      { stakeholder: 'PWD Senior Chief', demand: 'Formal counter-verified independent audit before freeze.', riskIfIgnored: 'Bureaucratic file-pushing delays decisive pre-launch halt.' },
+      { stakeholder: 'Daily Bridge Commuters', demand: 'Structurally certified safe span over political haste.', riskIfIgnored: 'Long-term collapse risk erodes public faith fatally.' },
+    ],
+  },
+};
+
+function getTierScalingMeta(levelNumber: number): {
+  difficulty: CaseDifficulty;
+  difficultyTier: CaseDifficultyTierLabel;
+  tierComplexityBrief: string;
+} {
+  if (levelNumber <= 180) {
+    return {
+      difficulty: 'Easy',
+      difficultyTier: 'Gold · Foundational',
+      tierComplexityBrief:
+        'Foundational Officer Drill: Clear primary legal/SOP rule with direct single-jurisdiction trade-offs.',
+    };
+  }
+  if (levelNumber <= 420) {
+    return {
+      difficulty: 'Moderate',
+      difficultyTier: 'Platinum · Moderate',
+      tierComplexityBrief:
+        'Multi-Stakeholder Triage: Balance statutory limits, tight budget/logistics, local media optics & public trust.',
+    };
+  }
+  if (levelNumber <= 570) {
+    return {
+      difficulty: 'Challenging',
+      difficultyTier: 'Diamond · Challenging',
+      tierComplexityBrief:
+        'Constitutional & Inter-Agency Friction: Resolve competing rights, senior political pressure & tight deadlines.',
+    };
+  }
+  return {
+    difficulty: 'Hard',
+    difficultyTier: 'Heroic · Crisis-Grade',
+    tierComplexityBrief:
+      'Crisis-Grade Gray Zone: Handle scarce life-critical resources, viral misinformation & long-term policy fallout.',
+  };
+}
+
+function buildStepByStepHowToSolve(
+  seed: CaseTemplateSeed,
+  intel: CaseDeepIntel,
+  tierMeta: ReturnType<typeof getTierScalingMeta>,
+): OfficerSolveStep[] {
+  const bestOpt = seed.options.find((o) => o.isBest) ?? seed.options[1];
+  const shortLegal = seed.modelDebrief.constitutionalLegalBasis.split(',')[0]?.trim() || 'Statutory mandate';
+
+  return [
+    {
+      stepNumber: 1,
+      stageTitle: 'Assess Facts & Legal Mandate',
+      officerReasoning: `Verify ground facts objectively before reacting (${intel.groundFacts.timePressure}). Anchor every move strictly in ${shortLegal} rather than verbal pressure.`,
+    },
+    {
+      stepNumber: 2,
+      stageTitle: 'Identify Immediate Priorities',
+      officerReasoning: `Protect human life, essential services, and evidentiary integrity first for ${intel.groundFacts.affectedPopulation}. Separate core dilemma (${intel.coreDilemma.tensionLabel}) from secondary noise.`,
+    },
+    {
+      stepNumber: 3,
+      stageTitle: 'Evaluate Options & Risks',
+      officerReasoning: `Reject passive delay, extra-legal shortcuts, and partisan compromises (${seed.modelDebrief.whyOtherOptionsFail[0] ?? 'avoid unlawful coercion'}). Check proportionality under ${tierMeta.difficultyTier}.`,
+    },
+    {
+      stepNumber: 4,
+      stageTitle: 'Execute Action Plan',
+      officerReasoning: `${bestOpt.label} Pair enforcement with transparent stakeholder communication and inter-departmental coordination.`,
+    },
+    {
+      stepNumber: 5,
+      stageTitle: 'Follow-Up & Accountability',
+      officerReasoning: `Record written orders/panchnama on file, initiate systemic audit/social-audit checks, and uphold ${seed.modelDebrief.examEthicsPrinciple}.`,
+    },
+  ];
+}
+
 export function getCaseStudyForLevel(
   levelNumber: number,
   options?: {
@@ -1297,6 +1784,24 @@ export function getCaseStudyForLevel(
   // Step cleanly across pool & full bank so adjacent levels never repeat identical dilemmas
   const index = (Math.floor((clamped - 1) / 2) + (clamped % 3)) % pool.length;
   const seed = pool[index];
+  const tierMeta = getTierScalingMeta(clamped);
+  const intel = CASE_DEEP_INTEL[seed.slug] ?? {
+    coreDilemma: {
+      tensionLabel: 'Public Trust vs. Procedural Pressure',
+      explanation: seed.modelDebrief.bestActionSummary,
+    },
+    groundFacts: {
+      timePressure: seed.stakeholdersAndConstraints[0] ?? 'Immediate field action window.',
+      resourceBudget: seed.stakeholdersAndConstraints[2] ?? 'Existing district/departmental resources.',
+      affectedPopulation: seed.stakeholdersAndConstraints[3] ?? 'Local district citizens.',
+      legalTrigger: seed.modelDebrief.constitutionalLegalBasis,
+    },
+    stakeholderPressures: seed.stakeholdersAndConstraints.map((c, idx) => ({
+      stakeholder: `Stakeholder Group 0${idx + 1}`,
+      demand: c,
+      riskIfIgnored: 'Erodes citizen trust or breaches statutory mandate.',
+    })),
+  };
 
   const topicSnippet = options?.topicFocus
     ? `${options.primarySubject ?? 'UPSC Governance'} (${options.gsPaper ?? 'GS'}) — ${options.topicFocus}`
@@ -1308,10 +1813,17 @@ export function getCaseStudyForLevel(
     title: seed.title,
     officerRole: seed.officerRole,
     cadreBadge: seed.cadreBadge,
+    difficulty: tierMeta.difficulty,
+    difficultyTier: tierMeta.difficultyTier,
+    tierComplexityBrief: tierMeta.tierComplexityBrief,
     districtSetting: seed.districtSetting,
     topicAlignmentNote: topicSnippet,
     scenario: seed.scenario,
+    groundFacts: intel.groundFacts,
+    coreDilemma: intel.coreDilemma,
+    stakeholderPressures: intel.stakeholderPressures,
     stakeholdersAndConstraints: [...seed.stakeholdersAndConstraints],
+    howToSolve: buildStepByStepHowToSolve(seed, intel, tierMeta),
     options: seed.options,
     modelDebrief: seed.modelDebrief,
   };

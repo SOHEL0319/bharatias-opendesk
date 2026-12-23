@@ -300,10 +300,10 @@ export function Roadmap730({
                   setSearch('');
                   setPhaseFilter(phaseNum);
                 }}
-                className={`rounded-xl border p-3 text-left transition ${
+                className={`rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-[2px] active:scale-[0.98] ${
                   active
                     ? 'border-[#B45309] bg-[#FAF9F6] ring-2 ring-[#B45309]/30 dark:bg-slate-800'
-                    : 'border-slate-200 bg-white hover:bg-[#FAF9F6] dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'
+                    : 'border-slate-200 bg-white hover:border-[#B45309]/50 hover:bg-[#FAF9F6] dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'
                 }`}
               >
                 <span
@@ -510,15 +510,15 @@ export function Roadmap730({
               type="button"
               disabled={!isUnlocked}
               onClick={() => onSelectDay(d.day)}
-              className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+              className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
                 isCurrent
-                  ? 'border-[#0F172A] bg-[#FAF9F6] ring-2 ring-[#B45309]/40'
+                  ? 'border-[#0F172A] bg-[#FAF9F6] ring-2 ring-[#B45309]/40 hover:-translate-y-[2px]'
                   : isCompleted
-                    ? 'border-emerald-300 bg-emerald-50/30 dark:border-emerald-800 dark:bg-emerald-950/20'
+                    ? 'border-emerald-300 bg-emerald-50/30 hover:-translate-y-[2px] dark:border-emerald-800 dark:bg-emerald-950/20'
                     : isUnlocked
                       ? darkMode
-                        ? 'border-slate-700 bg-slate-900 hover:border-amber-500'
-                        : 'border-slate-200 bg-white hover:border-[#B45309]'
+                        ? 'border-slate-700 bg-slate-900 hover:-translate-y-[2px] hover:border-amber-500'
+                        : 'border-slate-200 bg-white hover:-translate-y-[2px] hover:border-[#B45309]'
                       : darkMode
                         ? 'cursor-not-allowed border-slate-800 bg-slate-950/60 opacity-60'
                         : 'cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-65'

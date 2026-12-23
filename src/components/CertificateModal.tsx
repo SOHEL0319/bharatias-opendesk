@@ -318,12 +318,12 @@ export function CertificateModal({
       role="dialog"
       aria-modal="true"
       aria-label="Rank Credentials and Grand Scholar Certificate"
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-2 backdrop-blur-md sm:p-5"
+      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-2 backdrop-blur-md sm:p-5"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#23262E] bg-[#090A0E] text-[#F5F2EB] shadow-2xl">
+      <div className="anim-modal-in flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#23262E] bg-[#090A0E] text-[#F5F2EB] shadow-2xl">
         {/* Matte-Black Header */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F222A] bg-[#090A0E] px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
@@ -372,7 +372,7 @@ export function CertificateModal({
               background:
                 'radial-gradient(circle at 12% 15%, rgba(201,169,98,0.08), transparent 55%), #0D0F14',
             }}
-            className="overflow-hidden rounded-2xl border border-[#C9A962]/35 p-5 shadow-lg sm:p-7"
+            className="anim-fade-up anim-sheen rounded-2xl border border-[#C9A962]/35 p-5 shadow-lg transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/60 sm:p-7"
           >
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1 space-y-2.5">
@@ -403,7 +403,7 @@ export function CertificateModal({
                 <div className="h-[2px] w-full max-w-md overflow-hidden rounded-full bg-[#1F222A]">
                   <div
                     style={{ width: `${grandCert.progressPercent}%` }}
-                    className="h-full rounded-full bg-[#D4AF37] transition-all"
+                    className="h-full rounded-full bg-[#D4AF37] transition-all duration-700 ease-out"
                   />
                 </div>
               </div>
@@ -412,7 +412,7 @@ export function CertificateModal({
                 <button
                   type="button"
                   onClick={() => setSelectedCertId(grandCert.id)}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#090A0E] transition hover:brightness-110 sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#090A0E] transition-transform hover:brightness-110 active:scale-[0.98] sm:flex-none"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>Preview</span>
@@ -423,7 +423,7 @@ export function CertificateModal({
                   onClick={() => {
                     void handlePngDownload(grandCert);
                   }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
                   <Download className="h-3.5 w-3.5 text-[#C9A962]" />
                   <span>{downloadingId === 'grand-png' ? 'Rendering PNG…' : 'PNG (1800×1260)'}</span>
@@ -434,7 +434,7 @@ export function CertificateModal({
                   onClick={() => {
                     void triggerCertificateHtmlDownload(grandCert);
                   }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
                   <FileText className="h-3.5 w-3.5 text-[#C9A962]" />
                   <span>Printable HTML</span>
@@ -461,10 +461,10 @@ export function CertificateModal({
                 return (
                   <article
                     key={cert.id}
-                    className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border bg-[#0E1016] p-4 transition ${
+                    className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border bg-[#0E1016] p-4 transition-all duration-200 hover:-translate-y-[2px] ${
                       isSelected
                         ? 'border-[#C9A962] shadow-[inset_0_0_24px_rgba(201,169,98,0.08)]'
-                        : 'border-[#23262E] hover:border-[#343946]'
+                        : 'border-[#23262E] hover:border-[#C9A962]/45'
                     }`}
                   >
                     {/* Razor-Thin 1px Top Accent Rule */}
@@ -508,7 +508,7 @@ export function CertificateModal({
                             width: `${cert.progressPercent}%`,
                             backgroundColor: accent,
                           }}
-                          className="h-full rounded-full transition-all"
+                          className="h-full rounded-full transition-all duration-700 ease-out"
                         />
                       </div>
                     </div>
@@ -517,7 +517,7 @@ export function CertificateModal({
                       <button
                         type="button"
                         onClick={() => setSelectedCertId(cert.id)}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#2E3340] bg-[#181B24] px-2.5 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/50"
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#2E3340] bg-[#181B24] px-2.5 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/50 active:scale-[0.98]"
                       >
                         <Eye className="h-3.5 w-3.5 text-[#C9A962]" />
                         <span>Preview</span>
@@ -528,7 +528,7 @@ export function CertificateModal({
                         onClick={() => {
                           void handlePngDownload(cert);
                         }}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#262A34] bg-[#11131A] px-2.5 text-xs font-bold text-[#A8AEB8] transition hover:border-[#C9A962]/50 hover:text-[#F5F2EB] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#262A34] bg-[#11131A] px-2.5 text-xs font-bold text-[#A8AEB8] transition hover:border-[#C9A962]/50 hover:text-[#F5F2EB] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Download className="h-3.5 w-3.5" />
                         <span>PNG</span>
@@ -539,7 +539,7 @@ export function CertificateModal({
                         onClick={() => {
                           void triggerCertificateHtmlDownload(cert);
                         }}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-[#262A34] bg-[#11131A] px-2.5 text-xs font-bold text-[#A8AEB8] transition hover:border-[#C9A962]/50 hover:text-[#F5F2EB] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-[#262A34] bg-[#11131A] px-2.5 text-xs font-bold text-[#A8AEB8] transition hover:border-[#C9A962]/50 hover:text-[#F5F2EB] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <FileText className="h-3.5 w-3.5" />
                         <span>HTML</span>
@@ -573,7 +573,7 @@ export function CertificateModal({
                 onClick={() => {
                   void handlePngDownload(activePreviewCert);
                 }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#090A0E] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#090A0E] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
               >
                 <Download className="h-4 w-4 shrink-0" />
                 <span>
@@ -589,7 +589,7 @@ export function CertificateModal({
                 onClick={() => {
                   void triggerCertificateHtmlDownload(activePreviewCert);
                 }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#14171F] px-4 text-xs font-bold text-[#F5F2EB] transition hover:border-[#C9A962]/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
               >
                 <FileText className="h-4 w-4 shrink-0 text-[#C9A962]" />
                 <span>Printable HTML</span>
@@ -630,11 +630,12 @@ export function CertificateModal({
 
             {/* Luxury Obsidian & Metallic-Foil Certificate Document */}
             <div
+              key={activePreviewCert.id}
               style={{
                 background: `radial-gradient(circle at 50% 24%, ${pTheme.glowRgba}, transparent 66%), linear-gradient(145deg, ${pTheme.bgBase} 0%, ${pTheme.bgEdge} 100%)`,
                 borderColor: `${pTheme.primaryHex}CC`,
               }}
-              className="relative overflow-hidden rounded-2xl border p-4 text-center text-white shadow-2xl sm:p-6"
+              className="anim-fade-up anim-sheen relative rounded-2xl border p-4 text-center text-white shadow-2xl sm:p-6"
             >
               {/* Diamond-Lattice Geometric Border Frame */}
               <svg

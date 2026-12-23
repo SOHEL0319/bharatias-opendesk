@@ -266,7 +266,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
 
       {/* 1. Official Primary Government & Statutory Portals */}
       {filteredPortals.length > 0 && (
-        <div className="space-y-3">
+        <div className="anim-fade-up space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <Globe2 className="h-4 w-4 text-[#B45309]" />
             Verified Official Primary Portals ({filteredPortals.length})
@@ -278,7 +278,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
               return (
                 <article
                   key={portal.id}
-                  className={`flex flex-col justify-between rounded-xl border p-4 ${
+                  className={`flex flex-col justify-between rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#B45309]/50 ${
                     darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
                   }`}
                 >
@@ -335,7 +335,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
 
       {/* 2. High-Yield UPSC Statutory & Flagship Policy Dossiers */}
       {filteredBriefs.length > 0 && (
-        <div className="space-y-3">
+        <div className="anim-fade-up anim-stagger-1 space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <FileText className="h-4 w-4 text-[#B45309]" />
             High-Yield Statutory &amp; Flagship Policy Dossiers ({filteredBriefs.length})
@@ -423,7 +423,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
 
       {/* 3. Core Official Commission & Policy Digests */}
       {filteredGovtReports.length > 0 && (
-        <div className="space-y-3">
+        <div className="anim-fade-up anim-stagger-2 space-y-3">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <BookOpenCheck className="h-4 w-4 text-[#B45309]" />
             Core Official Policy &amp; Commission Digests ({filteredGovtReports.length})

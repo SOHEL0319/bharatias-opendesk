@@ -215,7 +215,7 @@ export function StudentMailboxModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5"
+      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5"
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
@@ -223,7 +223,7 @@ export function StudentMailboxModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="student-mailbox-title"
-        className="my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col overflow-y-auto rounded-xl border border-amber-500/30 bg-zinc-950 text-slate-100 shadow-2xl"
+        className="anim-modal-in my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col overflow-y-auto rounded-xl border border-amber-500/30 bg-zinc-950 text-slate-100 shadow-2xl"
       >
         <header className="border-b border-amber-500/25 px-4 py-4 sm:px-6">
           <div className="flex items-center justify-between gap-3">
@@ -303,7 +303,7 @@ export function StudentMailboxModal({
         )}
 
         {activeTab === 'my_tickets' ? (
-          <div className="space-y-4 p-4 sm:p-6">
+          <div className="anim-fade-up space-y-4 p-4 sm:p-6">
             {!isAuthenticated && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-100">
                 <p className="font-bold">Sign in with Google to track your submitted tickets</p>
@@ -463,7 +463,7 @@ export function StudentMailboxModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
+          <form onSubmit={handleSubmit} className="anim-fade-up space-y-4 p-4 sm:p-6">
             {!isAuthenticated && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-100">
                 <div>
@@ -574,7 +574,7 @@ export function StudentMailboxModal({
               <button
                 type="submit"
                 disabled={busy || subject.trim().length === 0 || description.trim().length < 10}
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-md border border-amber-400/60 bg-amber-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-md border border-amber-400/60 bg-amber-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
               >
                 {busy ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />

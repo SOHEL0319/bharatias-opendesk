@@ -391,3 +391,120 @@
 .leaflet-tooltip.ias-map-tooltip::before {
   display: none;
 }
+
+/* Institutional Motion System — Sovereign Weighted Physics */
+@keyframes iasFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iasModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.975) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes iasBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.anim-fade-up {
+  animation: iasFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-modal-in {
+  animation: iasModalIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-backdrop-in {
+  animation: iasBackdropIn 220ms ease-out both;
+}
+
+.anim-stagger-1 {
+  animation-delay: 45ms;
+}
+
+.anim-stagger-2 {
+  animation-delay: 90ms;
+}
+
+.anim-stagger-3 {
+  animation-delay: 135ms;
+}
+
+.anim-stagger-4 {
+  animation-delay: 180ms;
+}
+
+.anim-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.anim-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(212, 175, 55, 0.13) 48%,
+    rgba(247, 231, 180, 0.18) 52%,
+    transparent 76%
+  );
+  transform: translateX(-115%);
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-sheen:hover::after {
+  transform: translateX(115%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up,
+  .anim-modal-in,
+  .anim-backdrop-in,
+  .anim-stagger-1,
+  .anim-stagger-2,
+  .anim-stagger-3,
+  .anim-stagger-4,
+  .animate-river-flow,
+  .ias-river-flow,
+  .ias-corridor-flow,
+  .ias-zone-pulse,
+  .animate-map-pin,
+  .ias-zoom-ripple {
+    animation: none !important;
+    animation-delay: 0ms !important;
+  }
+
+  .anim-sheen::after {
+    display: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

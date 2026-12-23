@@ -332,7 +332,7 @@ export function StudentProfileModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs sm:p-5"
+      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -341,7 +341,7 @@ export function StudentProfileModal({
       aria-labelledby="student-dossier-title"
     >
       <div
-        className={`flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${surfaceCard}`}
+        className={`anim-modal-in flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${surfaceCard}`}
       >
         {/* Section A — Institutional Dossier Header */}
         <header className="border-b border-amber-500/30 bg-[#0F172A] px-5 py-4 text-white sm:px-6">
@@ -860,7 +860,7 @@ export function StudentProfileModal({
             <button
               type="button"
               onClick={handleExportBackup}
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition active:scale-[0.98] sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-emerald-700'
@@ -875,7 +875,7 @@ export function StudentProfileModal({
               disabled={clearingCache}
               onClick={() => void handleClearAppCache()}
               title="Clears cached shell/assets without erasing your study progress"
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition disabled:opacity-60 sm:w-auto ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition active:scale-[0.98] disabled:opacity-60 sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-sky-700'
@@ -908,7 +908,7 @@ export function StudentProfileModal({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="min-h-[44px] w-full rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-slate-800 disabled:opacity-60 sm:w-auto dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+              className="min-h-[44px] w-full rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60 sm:w-auto dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
             >
               {saving ? 'Saving Dossier...' : 'Save Cadre Profile'}
             </button>

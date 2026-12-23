@@ -657,7 +657,7 @@ export function AdminControlModal({
       aria-labelledby="admin-desk-title"
       className={`${
         darkMode ? 'dark ' : ''
-      }fixed inset-0 z-[9999] overflow-y-auto overflow-x-hidden bg-[#F7F5EF] text-[#111827] dark:bg-[#0B0F17] dark:text-[#F3F4F6]`}
+      }anim-backdrop-in fixed inset-0 z-[9999] overflow-y-auto overflow-x-hidden bg-[#F7F5EF] text-[#111827] dark:bg-[#0B0F17] dark:text-[#F3F4F6]`}
     >
       {/* Prominent Company Logo & Executive Brand Header */}
       <header className="sticky top-0 z-20 border-b border-stone-300 bg-[#F7F5EF] dark:border-slate-800 dark:bg-[#0B0F17]">
@@ -882,7 +882,7 @@ export function AdminControlModal({
         )}
 
         {activeSection === 'students' ? (
-          <section className={`${cardSurface} space-y-4 p-4 sm:p-6`}>
+          <section className={`${cardSurface} anim-fade-up space-y-4 p-4 sm:p-6`}>
             {/* Top Directory Header & Refresh */}
             <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
               <div className="min-w-0">
@@ -1150,7 +1150,7 @@ export function AdminControlModal({
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
                           <div
-                            className="h-full rounded-full bg-[#B45309]"
+                            className="h-full rounded-full bg-[#B45309] transition-all duration-700 ease-out"
                             style={{ width: `${st.progressPercent}%` }}
                           />
                         </div>
@@ -1222,7 +1222,7 @@ export function AdminControlModal({
                           </p>
                           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-slate-800">
                             <div
-                              className="h-full rounded-full bg-[#B45309]"
+                              className="h-full rounded-full bg-[#B45309] transition-all duration-700 ease-out"
                               style={{ width: `${st.progressPercent}%` }}
                             />
                           </div>
@@ -1299,7 +1299,7 @@ export function AdminControlModal({
             )}
           </section>
         ) : activeSection === 'inbox' ? (
-          <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <section className="anim-fade-up grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             {/* Left (8 cols): Filter Strip & Ticket Dossier Cards */}
             <div className="space-y-4 lg:col-span-8">
               {/* Inbox Telemetry & Filter Bar */}
@@ -1745,7 +1745,7 @@ export function AdminControlModal({
             </aside>
           </section>
         ) : activeSection === 'topics' ? (
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
+          <div className="anim-fade-up grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
             <section className={`${cardSurface} p-4 sm:p-6`}>
               <div className="flex items-center gap-2.5 border-b border-stone-200 pb-3.5 dark:border-slate-800">
                 <BookOpen className="h-4 w-4 text-[#B45309] dark:text-amber-400" />
@@ -1965,7 +1965,7 @@ export function AdminControlModal({
           </div>
         ) : (
           /* Tab 03 · Dedicated Full-Width IAS Officer Podcast Studio */
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="anim-fade-up grid gap-5 lg:grid-cols-2">
             <section className={`${cardSurface} p-4 sm:p-6`}>
               <div className="flex items-center gap-2 border-b border-stone-200 pb-3.5 dark:border-slate-800">
                 <Radio className="h-4 w-4 text-[#B45309] dark:text-amber-400" />
@@ -2142,11 +2142,11 @@ export function AdminControlModal({
             role="dialog"
             aria-modal="true"
             aria-label={`Level Breakdown for ${selectedStudentForBreakdown.displayName}`}
-            className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-xs"
+            className="anim-backdrop-in fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-xs"
             onClick={() => setSelectedStudentForBreakdown(null)}
           >
             <div
-              className="relative max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto rounded-2xl border border-stone-300 bg-[#F7F5EF] text-[#111827] shadow-2xl dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-100"
+              className="anim-modal-in relative max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto rounded-2xl border border-stone-300 bg-[#F7F5EF] text-[#111827] shadow-2xl dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-100"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-stone-300 bg-white/95 px-4 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-[#111726]/95">

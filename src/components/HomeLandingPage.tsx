@@ -168,7 +168,7 @@ export function HomeLandingPage({
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         {/* Executive Portal Hero + Formal Aspirant Roll ID Specimen */}
         <section
-          className={`grid gap-6 rounded-xl border p-6 lg:grid-cols-12 lg:p-8 ${
+          className={`anim-fade-up grid gap-6 rounded-xl border p-6 lg:grid-cols-12 lg:p-8 ${
             darkMode
               ? 'border-slate-800 bg-slate-900'
               : 'border-slate-200 bg-white shadow-xs'
@@ -196,7 +196,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('hero')}
-                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-[#0F172A] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#1E293B] disabled:opacity-60 dark:bg-[#B45309] dark:hover:bg-amber-700"
+                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-[#0F172A] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#1E293B] active:scale-[0.98] disabled:opacity-60 dark:bg-[#B45309] dark:hover:bg-amber-700"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-4 w-4 animate-spin text-amber-400 dark:text-white" />
@@ -386,13 +386,14 @@ export function HomeLandingPage({
               title: 'Proctored CBT Evaluation',
               desc: 'Mandatory fullscreen exam mode with 3-strike anti-cheating safeguards and formal Attempt Evaluation Dossiers.',
             },
-          ].map((card) => {
+          ].map((card, idx) => {
             const Icon = card.icon;
+            const staggerClass = `anim-stagger-${Math.min(4, idx + 1)}`;
             return (
               <div
                 key={card.title}
-                className={`rounded-xl border p-4 ${
-                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+                className={`anim-fade-up ${staggerClass} rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#B45309]/50 ${
+                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
                 }`}
               >
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-[#F8FAFC] text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400">

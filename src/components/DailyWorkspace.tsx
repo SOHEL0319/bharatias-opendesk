@@ -513,7 +513,7 @@ export function DailyWorkspace({
 
       {/* Compact Sticky-Friendly Level Navigator & 5-Rank Progression Header */}
       <section
-        className={`rounded-xl border border-l-4 ${activeRank.panelBorderClass} p-4 sm:p-5 ${
+        className={`anim-fade-up rounded-xl border border-l-4 ${activeRank.panelBorderClass} p-4 sm:p-5 ${
           examActive ? 'hidden' : ''
         } ${darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'}`}
       >
@@ -610,15 +610,15 @@ export function DailyWorkspace({
                     );
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-code text-[10px] font-extrabold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-code text-[10px] font-extrabold transition-all duration-200 active:scale-[0.98] ${
                   isActiveTier
                     ? darkMode
                       ? `${tier.darkBadgeClass} ring-2 ring-amber-400/50`
                       : `${tier.badgeClass} ring-2 ring-[#0F172A]/25`
                     : isTierUnlocked
                       ? darkMode
-                        ? 'border-slate-700 bg-slate-800/70 text-slate-300 hover:border-amber-500'
-                        : 'border-slate-200 bg-[#FAF9F6] text-slate-700 hover:border-slate-400'
+                        ? 'border-slate-700 bg-slate-800/70 text-slate-300 hover:-translate-y-[1px] hover:border-amber-500'
+                        : 'border-slate-200 bg-[#FAF9F6] text-slate-700 hover:-translate-y-[1px] hover:border-slate-400'
                       : 'cursor-not-allowed border-slate-200/70 bg-slate-100/70 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-600'
                 }`}
               >

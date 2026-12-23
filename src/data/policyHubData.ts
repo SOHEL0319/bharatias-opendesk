@@ -29,6 +29,14 @@ export interface PolicyBriefDossier {
   officialUrl: string;
 }
 
+export const POLICY_HUB_PROVENANCE = {
+  feedMode: 'STATIC_CURATED' as const,
+  lastVerifiedDate: '2026-04-01',
+  editionLabel: 'Curated Institutional Edition (Verified 2026-04-01)',
+  sourceAttribution:
+    'Compiled from PRS Legislative Research, PIB, Union Budget & Economic Survey, India Code, NITI Aayog, and Supreme Court digests.',
+};
+
 export const POLICY_DOMAINS: ('ALL' | PolicyDomain)[] = [
   'ALL',
   'Bills & Acts',

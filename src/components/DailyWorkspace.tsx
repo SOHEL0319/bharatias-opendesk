@@ -1819,7 +1819,7 @@ export function DailyWorkspace({
         </section>
       )}
 
-      <WeaknessRepairQueue darkMode={darkMode} />
+      <WeaknessRepairQueue darkMode={darkMode} uid={uid} />
 
       {focusReader && effectiveRotationSubjects.length > 0 && (
         <SubjectFocusReaderModal

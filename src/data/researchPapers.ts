@@ -15,6 +15,14 @@ export interface ResearchPaperDigest {
   mainsQuoteOrKeyword: string;
 }
 
+export const RESEARCH_DIGEST_PROVENANCE = {
+  feedMode: 'STATIC_CURATED' as const,
+  lastVerifiedDate: '2026-04-01',
+  editionLabel: 'Curated Commission Digest (Verified 2026-04-01)',
+  sourceAttribution:
+    'Compiled from official DARPG (2nd ARC), Law Commission, Finance Commission, NITI Aayog, Sarkaria/Punchhi Commissions, MoEFCC & IPCC reports.',
+};
+
 export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'arc-4',

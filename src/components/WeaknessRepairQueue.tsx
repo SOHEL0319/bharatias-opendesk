@@ -11,14 +11,23 @@ import {
 
 const DRILL_LENGTH = 15;
 
-export function WeaknessRepairQueue({ darkMode }: { darkMode: boolean }) {
-  const [vault, setVault] = useState<MistakeVaultEntry[]>(() => getMistakeVaultEntries());
+export function WeaknessRepairQueue({
+  darkMode,
+  uid = null,
+}: {
+  darkMode: boolean;
+  uid?: string | null;
+}) {
+  const [vault, setVault] = useState<MistakeVaultEntry[]>(() => getMistakeVaultEntries(uid));
   const [drill, setDrill] = useState<MistakeVaultEntry[]>([]);
   const [position, setPosition] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
 
-  useEffect(() => subscribeToMistakeVault(() => setVault(getMistakeVaultEntries())), []);
+  useEffect(() => {
+    setVault(getMistakeVaultEntries(uid));
+    return subscribeToMistakeVault(() => setVault(getMistakeVaultEntries(uid)));
+  }, [uid]);
 
   const unresolved = vault.filter((entry) => !entry.mastered);
   const dueEntries = vault.filter(
@@ -35,7 +44,7 @@ export function WeaknessRepairQueue({ darkMode }: { darkMode: boolean }) {
   const active = drill[position];
 
   const startDrill = () => {
-    setDrill(createRedemptionDrill(DRILL_LENGTH));
+    setDrill(createRedemptionDrill(DRILL_LENGTH, uid));
     setPosition(0);
     setSelected(null);
     setChecked(false);
@@ -44,15 +53,15 @@ export function WeaknessRepairQueue({ darkMode }: { darkMode: boolean }) {
   const submitAnswer = () => {
     if (!active || selected === null) return;
     setChecked(true);
-    if (selected === active.correctIndex) markMistakeMastered(active.id);
-    else recordRedemptionFailure(active.id);
+    if (selected === active.correctIndex) markMistakeMastered(active.id, uid);
+    else recordRedemptionFailure(active.id, uid);
   };
 
   const nextQuestion = () => {
     setPosition((previous) => previous + 1);
     setSelected(null);
     setChecked(false);
-    setVault(getMistakeVaultEntries());
+    setVault(getMistakeVaultEntries(uid));
   };
 
   return (
@@ -128,7 +137,7 @@ export function WeaknessRepairQueue({ darkMode }: { darkMode: boolean }) {
       {drill.length > 0 && position >= drill.length && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
           <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Redemption Drill complete. Correctly answered items are marked mastered.</p>
-          <button type="button" onClick={() => { setDrill([]); setPosition(0); setVault(getMistakeVaultEntries()); }} className="min-h-9 rounded-md border border-slate-300 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">Close drill</button>
+          <button type="button" onClick={() => { setDrill([]); setPosition(0); setVault(getMistakeVaultEntries(uid)); }} className="min-h-9 rounded-md border border-slate-300 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">Close drill</button>
         </div>
       )}
     </section>

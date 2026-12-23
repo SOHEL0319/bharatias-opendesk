@@ -3,6 +3,7 @@ import {
   auth,
   consumeGoogleRedirectResult,
   isFirebaseConfigured,
+  loadMistakeVaultFromCloud,
   loadStudentHydration,
   loginWithGoogle,
   logoutStudent,
@@ -10,11 +11,20 @@ import {
   saveCadreProfile,
   StudentProfile,
   syncMicroNoteToCloud,
+  syncMistakeVaultEntryToCloud,
   syncProfileProgressMetadata,
   syncQuizAttemptToCloud,
   syncStudentProgressState,
   syncWeeklyMockToCloud,
 } from '../lib/firebase';
+import {
+  getMistakeVaultEntries,
+  mergeMistakeVaultEntries,
+  MistakeVaultEntry,
+  replaceMistakeVaultEntries,
+  setActiveMistakeVaultUid,
+  setMistakeVaultCloudSyncHandler,
+} from '../services/mistakeVaultService';
 import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
 import { AppUserState, DayProgressRecord, MalpracticeLogEntry, StudentCadreProfile, WeeklyMockRecord } from '../types/curriculum';
 import {
@@ -256,7 +266,7 @@ function isMainsSubmission(value: unknown): boolean {
     'marksAwarded', 'maxMarks', 'rubricScores', 'ocrTranscriptionSummary',
     'whatWentWell', 'missingPointsArticlesData', 'modelTopperFramework',
     'examinerVerdict', 'evaluatedByModel', 'keySlotUsed', 'evaluatedAt',
-  ])) return false;
+  ], ['evaluationMode', 'fallbackReason'])) return false;
   const rubric = evaluation.rubricScores;
   const framework = evaluation.modelTopperFramework;
   if (!isRecord(rubric) || !hasExactKeys(rubric, [
@@ -289,10 +299,34 @@ function isMainsSubmission(value: unknown): boolean {
     && isBoundedString(evaluation.evaluatedAt, 40);
 }
 
+function isMistakeVaultEntry(value: unknown): value is MistakeVaultEntry {
+  if (!isRecord(value) || !hasExactKeys(value, [
+    'id', 'source', 'levelNumber', 'gsPaper', 'topic', 'questionStem',
+    'options', 'correctIndex', 'selectedIndex', 'explanation',
+    'missedCount', 'mastered', 'lastMissedAt', 'reviewIntervalDays', 'nextReviewAt',
+  ])) return false;
+  return isBoundedString(value.id, 120)
+    && (value.source === 'prelims' || value.source === 'mains')
+    && Number.isInteger(value.levelNumber) && isBoundedNumber(value.levelNumber, 1, 735)
+    && isBoundedString(value.gsPaper, 120)
+    && isBoundedString(value.topic, 300)
+    && isBoundedString(value.questionStem, 3000)
+    && isStringArray(value.options, 8, 1000)
+    && (value.correctIndex === null || (Number.isInteger(value.correctIndex) && isBoundedNumber(value.correctIndex, 0, 7)))
+    && (value.selectedIndex === null || (Number.isInteger(value.selectedIndex) && isBoundedNumber(value.selectedIndex, 0, 7)))
+    && isBoundedString(value.explanation, 5000)
+    && Number.isInteger(value.missedCount) && isBoundedNumber(value.missedCount, 1, 10000)
+    && typeof value.mastered === 'boolean'
+    && isBoundedString(value.lastMissedAt, 40)
+    && isBoundedNumber(value.reviewIntervalDays, 0, 365)
+    && isBoundedString(value.nextReviewAt, 40);
+}
+
 interface ImportedBackup {
   progressState: AppUserState;
   readUnits: Record<string, boolean>;
   mainsSubmissions: unknown[];
+  mistakeVault?: MistakeVaultEntry[];
 }
 
 function validateBackup(value: unknown): value is {
@@ -304,11 +338,12 @@ function validateBackup(value: unknown): value is {
   progressState: AppUserState;
   readUnits: Record<string, boolean>;
   mainsSubmissions: unknown[];
+  mistakeVault?: MistakeVaultEntry[];
 } {
   if (!isRecord(value) || !hasExactKeys(value, [
     'fileType', 'version', 'exportedAt', 'student', 'includedData',
     'progressState', 'readUnits', 'mainsSubmissions',
-  ])) return false;
+  ], ['mistakeVault'])) return false;
   const student = value.student;
   const progress = value.progressState;
   if (!isRecord(student) || !hasExactKeys(student, ['name', 'rollId'])) return false;
@@ -320,9 +355,10 @@ function validateBackup(value: unknown): value is {
     && isBoundedString(student.name, 120)
     && isBoundedString(student.rollId, 64)
     && Array.isArray(value.includedData)
-    && value.includedData.length === 3
-    && new Set(value.includedData).size === 3
-    && value.includedData.every((item) => ['progressState', 'readUnits', 'mainsSubmissions'].includes(String(item)))
+    && value.includedData.length >= 3
+    && value.includedData.length <= 4
+    && new Set(value.includedData).size === value.includedData.length
+    && value.includedData.every((item) => ['progressState', 'readUnits', 'mainsSubmissions', 'mistakeVault'].includes(String(item)))
     && Number.isInteger(progress.currentDay) && isBoundedNumber(progress.currentDay, 1, 730)
     && Number.isInteger(progress.unlockedUpToDay) && isBoundedNumber(progress.unlockedUpToDay, 1, 730)
     && progress.currentDay <= progress.unlockedUpToDay
@@ -343,7 +379,15 @@ function validateBackup(value: unknown): value is {
     && isBooleanRecord(value.readUnits, 5000)
     && Array.isArray(value.mainsSubmissions)
     && value.mainsSubmissions.length <= 1000
-    && value.mainsSubmissions.every(isMainsSubmission);
+    && value.mainsSubmissions.every(isMainsSubmission)
+    && (
+      value.mistakeVault === undefined
+      || (
+        Array.isArray(value.mistakeVault)
+        && value.mistakeVault.length <= 2000
+        && value.mistakeVault.every(isMistakeVaultEntry)
+      )
+    );
 }
 
 export function useAppUserState() {
@@ -443,6 +487,8 @@ export function useAppUserState() {
       if (!mounted) return;
       if (!user) {
         activeUidRef.current = null;
+        setActiveMistakeVaultUid(null);
+        setMistakeVaultCloudSyncHandler(null);
         setStudentProfile(null);
         setState(readLocalState(null));
         if (redirectCheckDone) {
@@ -454,14 +500,33 @@ export function useAppUserState() {
       setAuthLoading(true);
       setAuthError(null);
       activeUidRef.current = user.uid;
+      setActiveMistakeVaultUid(user.uid);
+      setMistakeVaultCloudSyncHandler((entry, targetUid) => {
+        if (!isFirebaseConfigured) return;
+        syncMistakeVaultEntryToCloud(targetUid, entry).catch(() => {
+          // Offline-first fallback: entry remains safely stored locally
+        });
+      });
 
       try {
         // Hydrate per-student local cache immediately while fetching Firestore
         const cached = readLocalState(user.uid);
         setState(cached);
 
-        const cloud = await loadStudentHydration(user);
+        const [cloud, cloudMistakeEntries] = await Promise.all([
+          loadStudentHydration(user),
+          loadMistakeVaultFromCloud(user.uid).catch(() => []),
+        ]);
         if (!mounted) return;
+        const localBeforeMerge = getMistakeVaultEntries(user.uid);
+        const mergedVault = mergeMistakeVaultEntries(cloudMistakeEntries, user.uid);
+        const cloudIds = new Set(cloudMistakeEntries.map((item) => item.id));
+        for (const localEntry of localBeforeMerge) {
+          if (!cloudIds.has(localEntry.id)) {
+            syncMistakeVaultEntryToCloud(user.uid, localEntry).catch(() => {});
+          }
+        }
+        void mergedVault;
         saveDailyStudyHours(
           cloud.profile.cadre.dailyTargetHours as DailyStudyHoursOption,
           user.uid,
@@ -586,6 +651,8 @@ export function useAppUserState() {
   const handleSignOut = async () => {
     await logoutStudent();
     activeUidRef.current = null;
+    setActiveMistakeVaultUid(null);
+    setMistakeVaultCloudSyncHandler(null);
     setStudentProfile(null);
     setState(readLocalState(null));
   };
@@ -975,7 +1042,7 @@ export function useAppUserState() {
           name: studentProfile?.displayName ?? 'Aspirant',
           rollId,
         },
-        includedData: ['progressState', 'readUnits', 'mainsSubmissions'],
+        includedData: ['progressState', 'readUnits', 'mainsSubmissions', 'mistakeVault'],
         progressState: state,
         readUnits: readStoredValue<Record<string, boolean>>(
           `bharatias_read_units_v1_${rollId}`,
@@ -985,6 +1052,7 @@ export function useAppUserState() {
           `bharatias_mains_submissions_v1_${rollId}`,
           [],
         ),
+        mistakeVault: getMistakeVaultEntries(activeUidRef.current),
       },
       null,
       2,
@@ -1012,6 +1080,14 @@ export function useAppUserState() {
         `bharatias_mains_submissions_v1_${rollId}`,
         JSON.stringify(backup.mainsSubmissions),
       );
+      if (Array.isArray(backup.mistakeVault)) {
+        const restoredVault = replaceMistakeVaultEntries(backup.mistakeVault, activeUidRef.current);
+        if (activeUidRef.current && isFirebaseConfigured) {
+          for (const entry of restoredVault) {
+            syncMistakeVaultEntryToCloud(activeUidRef.current, entry).catch(() => {});
+          }
+        }
+      }
       setState(nextState);
       pushProgressToCloud(nextState);
       return true;

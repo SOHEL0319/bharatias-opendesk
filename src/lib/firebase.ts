@@ -623,4 +623,92 @@ export async function loadMainsSubmissionsFromCloud(
   });
 }
 
+export interface MistakeVaultCloudEntry {
+  id: string;
+  source: 'prelims' | 'mains';
+  levelNumber: number;
+  gsPaper: string;
+  topic: string;
+  questionStem: string;
+  options: string[];
+  correctIndex: number | null;
+  selectedIndex: number | null;
+  explanation: string;
+  missedCount: number;
+  mastered: boolean;
+  lastMissedAt: string;
+  reviewIntervalDays: number;
+  nextReviewAt: string;
+  updatedAt?: string;
+}
+
+export async function syncMistakeVaultEntryToCloud(
+  uid: string,
+  entry: MistakeVaultCloudEntry,
+): Promise<void> {
+  if (!db) return;
+  const safeId = entry.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `mv_${Date.now()}`;
+  const ref = doc(db, 'users', uid, 'mistake_vault', safeId);
+  await setDoc(
+    ref,
+    {
+      id: safeId,
+      source: entry.source,
+      levelNumber: Math.max(1, Math.min(735, Math.round(entry.levelNumber))),
+      gsPaper: entry.gsPaper.slice(0, 120),
+      topic: entry.topic.slice(0, 300),
+      questionStem: entry.questionStem.slice(0, 3000),
+      options: Array.isArray(entry.options) ? entry.options.slice(0, 8) : [],
+      correctIndex: entry.correctIndex,
+      selectedIndex: entry.selectedIndex,
+      explanation: (entry.explanation || '').slice(0, 5000),
+      missedCount: Math.max(1, Math.min(10000, Math.round(entry.missedCount || 1))),
+      mastered: Boolean(entry.mastered),
+      lastMissedAt: (entry.lastMissedAt || new Date().toISOString()).slice(0, 40),
+      reviewIntervalDays: Math.max(0, Math.min(365, entry.reviewIntervalDays || 0)),
+      nextReviewAt: (entry.nextReviewAt || '').slice(0, 40),
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true },
+  );
+}
+
+export async function loadMistakeVaultFromCloud(
+  uid: string,
+): Promise<MistakeVaultCloudEntry[]> {
+  if (!db) return [];
+  const colRef = collection(db, 'users', uid, 'mistake_vault');
+  const snaps = await getDocs(colRef);
+  const items: MistakeVaultCloudEntry[] = [];
+  snaps.forEach((snap) => {
+    const d = snap.data() as Partial<MistakeVaultCloudEntry>;
+    if (
+      typeof d.id === 'string' &&
+      (d.source === 'prelims' || d.source === 'mains') &&
+      typeof d.levelNumber === 'number' &&
+      typeof d.questionStem === 'string'
+    ) {
+      items.push({
+        id: d.id,
+        source: d.source,
+        levelNumber: d.levelNumber,
+        gsPaper: typeof d.gsPaper === 'string' ? d.gsPaper : 'General Studies',
+        topic: typeof d.topic === 'string' ? d.topic : '',
+        questionStem: d.questionStem,
+        options: Array.isArray(d.options) ? d.options : [],
+        correctIndex: typeof d.correctIndex === 'number' ? d.correctIndex : null,
+        selectedIndex: typeof d.selectedIndex === 'number' ? d.selectedIndex : null,
+        explanation: typeof d.explanation === 'string' ? d.explanation : '',
+        missedCount: typeof d.missedCount === 'number' ? d.missedCount : 1,
+        mastered: Boolean(d.mastered),
+        lastMissedAt: typeof d.lastMissedAt === 'string' ? d.lastMissedAt : '',
+        reviewIntervalDays: typeof d.reviewIntervalDays === 'number' ? d.reviewIntervalDays : 0,
+        nextReviewAt: typeof d.nextReviewAt === 'string' ? d.nextReviewAt : '',
+        updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined,
+      });
+    }
+  });
+  return items;
+}
+
 

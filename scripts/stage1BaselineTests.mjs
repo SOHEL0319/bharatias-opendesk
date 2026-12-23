@@ -29,6 +29,16 @@ async function loadTestBundle() {
     export { GEMINI_UNIFIED_MODELS } from './src/config/aiConfig.ts';
     export { GEMINI_TEXT_MODELS } from './src/services/geminiFreeTier.ts';
     export { GEMINI_FREE_VISION_MODELS } from './src/services/mainsExaminerAgent.ts';
+    export {
+      MISTAKE_VAULT_STORAGE_KEY,
+      getScopedMistakeVaultKey,
+      setActiveMistakeVaultUid,
+      getMistakeVaultEntries,
+      recordIncorrectMcq,
+      dedupeAndMergeMistakeEntries,
+      migrateLegacyMistakeVaultIfNeeded,
+      markMistakeMastered,
+    } from './src/services/mistakeVaultService.ts';
   `;
 
   await esbuild.build({
@@ -301,7 +311,94 @@ async function runTests() {
       assert.equal(/loadMainsSubmissionsFromCloud/.test(dailyMainsSrc), true);
     });
 
-    console.log(`\nALL ${passedTests} STAGE 1 & STAGE 2 TESTS PASSED.`);
+    // 6. Stage 3 Mistake Vault UID-scoping, cloud sync, backup inclusion, interview report scoping & Research Hub hygiene
+    test('Mistake Vault isolates storage by UID and migrates legacy unscoped entries cleanly', () => {
+      const store = new Map();
+      const prevStorage = globalThis.localStorage;
+      globalThis.localStorage = {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+      };
+      try {
+        assert.equal(mod.getScopedMistakeVaultKey('uid-alpha'), 'bharatias_mistake_vault_v1_uid-alpha');
+        assert.equal(mod.getScopedMistakeVaultKey(null), 'bharatias_mistake_vault_v1_local');
+
+        // Simulate pre-Stage-3 unscoped entries
+        store.set(
+          mod.MISTAKE_VAULT_STORAGE_KEY,
+          JSON.stringify([
+            {
+              id: 'legacy-1',
+              source: 'prelims',
+              levelNumber: 2,
+              gsPaper: 'GS-II Polity',
+              topic: 'Preamble',
+              questionStem: 'Legacy missed question stem',
+              options: ['A', 'B'],
+              correctIndex: 0,
+              selectedIndex: 1,
+              explanation: 'Legacy explanation',
+              missedCount: 1,
+              mastered: false,
+              lastMissedAt: '2026-04-01T00:00:00.000Z',
+              reviewIntervalDays: 0,
+              nextReviewAt: '2026-04-01T00:00:00.000Z',
+            },
+          ]),
+        );
+
+        mod.setActiveMistakeVaultUid('uid-alpha');
+        assert.equal(store.has(mod.MISTAKE_VAULT_STORAGE_KEY), false);
+        assert.equal(mod.getMistakeVaultEntries('uid-alpha').length, 1);
+        assert.equal(mod.getMistakeVaultEntries('uid-beta').length, 0);
+
+        mod.recordIncorrectMcq(
+          {
+            levelNumber: 5,
+            gsPaper: 'GS-III Economy',
+            topic: 'RBI MPC',
+            questionStem: 'Beta-only question stem',
+            options: ['Opt 1', 'Opt 2'],
+            correctIndex: 1,
+            selectedIndex: 0,
+            explanation: 'Beta explanation',
+          },
+          'uid-beta',
+        );
+        assert.equal(mod.getMistakeVaultEntries('uid-alpha').length, 1);
+        assert.equal(mod.getMistakeVaultEntries('uid-beta').length, 1);
+        assert.equal(mod.getMistakeVaultEntries('uid-beta')[0].questionStem, 'Beta-only question stem');
+      } finally {
+        globalThis.localStorage = prevStorage;
+      }
+    });
+
+    const firebaseSrc = await fs.readFile(path.join(ROOT, 'src', 'lib', 'firebase.ts'), 'utf8');
+    const localHookSrc = await fs.readFile(path.join(ROOT, 'src', 'hooks', 'useLocalStorageState.ts'), 'utf8');
+    const interviewSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'InterviewBoardSimulator.tsx'), 'utf8');
+    const researchHubSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'ResearchPapersHub.tsx'), 'utf8');
+
+    test('firestore.rules, firebase.ts & .bharatias backup support mistake_vault cloud sync and restore', () => {
+      assert.equal(/validMistakeVaultEntry/.test(rulesSrc), true);
+      assert.equal(/'mistake_vault'/.test(rulesSrc), true);
+      assert.equal(/syncMistakeVaultEntryToCloud/.test(firebaseSrc), true);
+      assert.equal(/loadMistakeVaultFromCloud/.test(firebaseSrc), true);
+      assert.equal(/mistakeVault:\s*getMistakeVaultEntries\(/.test(localHookSrc), true);
+      assert.equal(/isMistakeVaultEntry/.test(localHookSrc), true);
+      assert.equal(/replaceMistakeVaultEntries/.test(localHookSrc), true);
+    });
+
+    test('Interview reports are UID-scoped and ResearchPapersHub labels curated vs live feeds cleanly', () => {
+      assert.equal(/getScopedInterviewReportsKey/.test(interviewSrc), true);
+      assert.equal(/localStorage\.setItem\('bharatias_interview_reports_v1'/.test(interviewSrc), false);
+      assert.equal(/Static Curated Reference/.test(researchHubSrc), true);
+      assert.equal(/POLICY_HUB_PROVENANCE/.test(researchHubSrc), true);
+      assert.equal(/generatedResearchPapers\.json/.test(researchHubSrc), true);
+      assert.equal(/Live-Fetched Cache: 0 Papers/.test(researchHubSrc), true);
+    });
+
+    console.log(`\nALL ${passedTests} STAGE 1, STAGE 2 & STAGE 3 TESTS PASSED.`);
   } finally {
     await fs.unlink(TEMP_OUT).catch(() => {});
   }

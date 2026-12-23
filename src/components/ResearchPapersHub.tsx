@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
   BookOpenCheck,
+  CalendarCheck2,
   ExternalLink,
   FileText,
   Globe2,
+  Info,
   Landmark,
   Quote,
   Search,
@@ -12,11 +14,27 @@ import {
 import {
   OFFICIAL_POLICY_PORTALS,
   POLICY_DOMAINS,
+  POLICY_HUB_PROVENANCE,
   PolicyDomain,
   UPSC_POLICY_BRIEFS,
 } from '../data/policyHubData';
-import { RESEARCH_PAPERS } from '../data/researchPapers';
+import { RESEARCH_DIGEST_PROVENANCE, RESEARCH_PAPERS } from '../data/researchPapers';
+import rawGeneratedResearchPapers from '../data/generatedResearchPapers.json';
 import { sanitizeHttpsUrl } from '../utils/security';
+
+interface GeneratedOpenAccessPaper {
+  id: string;
+  gsPaper: string;
+  topicTag: string;
+  title: string;
+  authors: string[];
+  publicationYear: number;
+  journalOrSource: string;
+  abstractSummary: string;
+  openAccessPdfUrl: string | null;
+  doiUrl: string | null;
+  citationCount: number;
+}
 
 const PAPER_ID_ALIAS_MAP: Record<string, string> = {
   'sarkaria-commission': 'sarkaria-punchhi',
@@ -87,7 +105,40 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
     });
   }, [domainFilter, gsFilter, search]);
 
-  const totalMatches = filteredPortals.length + filteredBriefs.length + filteredGovtReports.length;
+  const liveOpenAccessPapers = useMemo<GeneratedOpenAccessPaper[]>(() => {
+    const rawList: unknown[] = Array.isArray(rawGeneratedResearchPapers)
+      ? (rawGeneratedResearchPapers as unknown[])
+      : [];
+    return rawList.filter(
+      (item: unknown): item is GeneratedOpenAccessPaper =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as GeneratedOpenAccessPaper).id === 'string' &&
+        typeof (item as GeneratedOpenAccessPaper).title === 'string' &&
+        typeof (item as GeneratedOpenAccessPaper).journalOrSource === 'string' &&
+        typeof (item as GeneratedOpenAccessPaper).publicationYear === 'number',
+    );
+  }, []);
+
+  const filteredLivePapers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return liveOpenAccessPapers.filter((paper) => {
+      if (gsFilter !== 'ALL' && paper.gsPaper !== gsFilter) return false;
+      if (!q) return true;
+      return (
+        paper.title.toLowerCase().includes(q) ||
+        paper.topicTag.toLowerCase().includes(q) ||
+        paper.journalOrSource.toLowerCase().includes(q) ||
+        paper.abstractSummary.toLowerCase().includes(q)
+      );
+    });
+  }, [gsFilter, liveOpenAccessPapers, search]);
+
+  const totalMatches =
+    filteredPortals.length +
+    filteredBriefs.length +
+    filteredGovtReports.length +
+    filteredLivePapers.length;
 
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
@@ -101,16 +152,49 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
             <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold break-words text-[#B45309] sm:rounded-full dark:bg-amber-950/60 dark:text-amber-300">
               <Landmark className="h-3.5 w-3.5 shrink-0" />
               <span>
-                Official Primary Portals ({OFFICIAL_POLICY_PORTALS.length}) • Flagship Briefs ({UPSC_POLICY_BRIEFS.length}) • Commission Digests ({RESEARCH_PAPERS.length})
+                External Portals ({OFFICIAL_POLICY_PORTALS.length}) • Static Curated Briefs ({UPSC_POLICY_BRIEFS.length}) • Commission Digests ({RESEARCH_PAPERS.length})
               </span>
             </span>
             <h2 className="font-editorial mt-2 break-words text-xl font-bold sm:text-2xl">
               Government of India Policy &amp; Governance Repository
             </h2>
             <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Authoritative Bills &amp; Acts, Constitutional Amendments, Economic &amp; Fiscal Benchmarks, Flagship Schemes, Supreme Court landmarks &amp; Government Commission Digests—100% curated for Prelims &amp; Mains.
+              Static curated statutory briefs, constitutional landmarks, economic benchmarks, and commission digests paired with direct links to live official government portals.
             </p>
           </div>
+        </div>
+
+        {/* Source Attribution, Feed Mode & Verification Strip */}
+        <div
+          className={`mt-3 rounded-xl border p-3 text-xs ${
+            darkMode
+              ? 'border-slate-700 bg-slate-950/80 text-slate-300'
+              : 'border-slate-200 bg-[#FAF9F6] text-slate-700'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <CalendarCheck2 className="h-3 w-3" />
+              <span>Static Curated Reference · Verified {POLICY_HUB_PROVENANCE.lastVerifiedDate}</span>
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                liveOpenAccessPapers.length > 0
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              <Info className="h-3 w-3" />
+              <span>
+                {liveOpenAccessPapers.length > 0
+                  ? `Live-Fetched Cache: ${liveOpenAccessPapers.length} OpenAlex Papers`
+                  : 'Live-Fetched Cache: 0 Papers (Curated Briefs + Official Portal Links Active)'}
+              </span>
+            </span>
+          </div>
+          <p className="mt-1.5 leading-relaxed text-[11px] text-slate-600 dark:text-slate-400">
+            <strong>Source Attribution:</strong> {POLICY_HUB_PROVENANCE.sourceAttribution} For daily breaking PIB releases or new Parliamentary bills, open the verified external portals below.
+          </p>
         </div>
 
         {/* Domain Filter Tabs & Search */}
@@ -199,9 +283,14 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                   }`}
                 >
                   <div>
-                    <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                      {portal.domain}
-                    </span>
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {portal.domain}
+                      </span>
+                      <span className="font-mono-code text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                        Live External Portal
+                      </span>
+                    </div>
                     <h4 className="font-editorial mt-2 text-sm font-bold leading-snug">
                       {portal.name}
                     </h4>
@@ -265,6 +354,9 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded bg-amber-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300">
                         {brief.domain}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono-code text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        Curated · Verified {POLICY_HUB_PROVENANCE.lastVerifiedDate}
                       </span>
                       {brief.gsTags.map((tag) => (
                         <span
@@ -360,6 +452,9 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                       <span className="rounded bg-amber-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300">
                         {paper.domain}
                       </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono-code text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        Curated Digest · Verified {RESEARCH_DIGEST_PROVENANCE.lastVerifiedDate}
+                      </span>
                       {paper.gsTags.map((tag) => (
                         <span
                           key={tag}
@@ -423,6 +518,53 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                     <Quote className="mb-1 h-3.5 w-3.5 text-amber-600" />
                     {paper.mainsQuoteOrKeyword}
                   </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 4. Optional Live-Fetched OpenAlex Papers (rendered ONLY when non-empty verified items exist) */}
+      {filteredLivePapers.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Sparkles className="h-4 w-4 text-emerald-600" />
+            Live-Fetched Open-Access Policy Research ({filteredLivePapers.length})
+          </h3>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {filteredLivePapers.map((item) => {
+              const safeUrl = sanitizeHttpsUrl(item.openAccessPdfUrl || item.doiUrl);
+              return (
+                <article
+                  key={item.id}
+                  className={`rounded-2xl border p-4 ${
+                    darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      OpenAlex Cached · {item.gsPaper} · {item.publicationYear}
+                    </span>
+                    {safeUrl && (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline dark:text-amber-400"
+                      >
+                        <span>Open Paper</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                  <h4 className="font-editorial mt-2 text-base font-bold leading-snug">{item.title}</h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {item.journalOrSource} {item.authors.length > 0 ? `• ${item.authors.join(', ')}` : ''}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                    {item.abstractSummary}
+                  </p>
                 </article>
               );
             })}

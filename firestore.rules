@@ -214,6 +214,37 @@ service cloud.firestore {
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
     }
 
+    function validMistakeVaultEntry() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'id', 'source', 'levelNumber', 'gsPaper', 'topic', 'questionStem',
+          'options', 'missedCount', 'mastered', 'lastMissedAt',
+          'reviewIntervalDays', 'nextReviewAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'source', 'levelNumber', 'gsPaper', 'topic', 'questionStem',
+          'options', 'correctIndex', 'selectedIndex', 'explanation',
+          'missedCount', 'mastered', 'lastMissedAt', 'reviewIntervalDays',
+          'nextReviewAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 120
+        && data.source in ['prelims', 'mains']
+        && data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 735
+        && data.gsPaper is string && data.gsPaper.size() <= 120
+        && data.topic is string && data.topic.size() <= 300
+        && data.questionStem is string && data.questionStem.size() <= 3000
+        && data.options is list && data.options.size() <= 8
+        && (!('correctIndex' in data) || data.correctIndex == null || (data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 7))
+        && (!('selectedIndex' in data) || data.selectedIndex == null || (data.selectedIndex is int && data.selectedIndex >= 0 && data.selectedIndex <= 7))
+        && (!('explanation' in data) || (data.explanation is string && data.explanation.size() <= 5000))
+        && data.missedCount is int && data.missedCount >= 1 && data.missedCount <= 10000
+        && data.mastered is bool
+        && data.lastMissedAt is string && data.lastMissedAt.size() <= 40
+        && isNumber(data.reviewIntervalDays) && data.reviewIntervalDays >= 0 && data.reviewIntervalDays <= 365
+        && data.nextReviewAt is string && data.nextReviewAt.size() <= 40
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
     function validUserDocument(collectionName, documentId) {
       return (collectionName == 'profile' && documentId == 'main' && validProfile(request.auth.uid))
         || (collectionName == 'progress' && documentId == 'state' && validProgress())
@@ -221,7 +252,8 @@ service cloud.firestore {
         || (collectionName == 'weekly_mocks' && validWeeklyMock())
         || (collectionName == 'micro_notes' && validMicroNote())
         || (collectionName == 'interview_reports' && validInterviewReport())
-        || (collectionName == 'mains_submissions' && validMainsSubmission());
+        || (collectionName == 'mains_submissions' && validMainsSubmission())
+        || (collectionName == 'mistake_vault' && validMistakeVaultEntry());
     }
 
     function validPodcast() {
@@ -329,12 +361,12 @@ service cloud.firestore {
       allow read: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports', 'mains_submissions']);
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports', 'mains_submissions', 'mistake_vault']);
       allow create, update: if isOwner(uid) && validUserDocument(collectionName, documentId);
       allow delete: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports', 'mains_submissions']);
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports', 'mains_submissions', 'mistake_vault']);
     }
 
     match /{path=**}/profile/{documentId} {

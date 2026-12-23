@@ -36,6 +36,45 @@ import { generateGeminiText } from '../services/geminiFreeTier';
 import { isLiveGeminiAvailable } from '../services/mainsExaminerAgent';
 import { buildInterviewCoachingReportHtml, triggerHtmlDownload } from '../utils/downloadNotes';
 
+const INTERVIEW_REPORTS_STORAGE_PREFIX = 'bharatias_interview_reports_v1';
+
+export function getScopedInterviewReportsKey(uid?: string | null): string {
+  const clean = typeof uid === 'string' ? uid.trim() : '';
+  return clean ? `${INTERVIEW_REPORTS_STORAGE_PREFIX}_${clean}` : `${INTERVIEW_REPORTS_STORAGE_PREFIX}_local`;
+}
+
+function migrateLegacyInterviewReportsForUid(uid?: string | null): void {
+  if (typeof window === 'undefined') return;
+  const cleanUid = typeof uid === 'string' ? uid.trim() : '';
+  if (!cleanUid) return;
+  try {
+    const legacyRaw = window.localStorage.getItem(INTERVIEW_REPORTS_STORAGE_PREFIX);
+    if (!legacyRaw) return;
+    const legacyList: unknown = JSON.parse(legacyRaw);
+    if (Array.isArray(legacyList) && legacyList.length > 0) {
+      const scopedKey = getScopedInterviewReportsKey(cleanUid);
+      const scopedRaw = window.localStorage.getItem(scopedKey);
+      const scopedList: unknown[] = scopedRaw ? (JSON.parse(scopedRaw) as unknown[]) : [];
+      const seenIds = new Set(
+        scopedList
+          .map((item) => (item as { reportId?: string })?.reportId)
+          .filter((id): id is string => typeof id === 'string'),
+      );
+      const merged = [
+        ...scopedList,
+        ...legacyList.filter((item) => {
+          const id = (item as { reportId?: string })?.reportId;
+          return !id || !seenIds.has(id);
+        }),
+      ].slice(0, 20);
+      window.localStorage.setItem(scopedKey, JSON.stringify(merged));
+    }
+    window.localStorage.removeItem(INTERVIEW_REPORTS_STORAGE_PREFIX);
+  } catch {
+    // Ignore storage migration errors cleanly
+  }
+}
+
 interface DafProfile {
   aspirantName: string;
   rollId: string;
@@ -1651,10 +1690,16 @@ Return ONLY valid JSON with shape:
       };
 
       try {
-        const existingRaw = window.localStorage.getItem('bharatias_interview_reports_v1');
+        const activeUid = studentProfile?.uid || auth?.currentUser?.uid || null;
+        migrateLegacyInterviewReportsForUid(activeUid);
+        const scopedStorageKey = getScopedInterviewReportsKey(activeUid);
+        const existingRaw = window.localStorage.getItem(scopedStorageKey);
         const existingList = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
-        const updatedList = [{ ...payload, createdAt: new Date().toISOString() }, ...existingList.filter((item) => (item as { reportId?: string })?.reportId !== currentReportId)].slice(0, 20);
-        window.localStorage.setItem('bharatias_interview_reports_v1', JSON.stringify(updatedList));
+        const updatedList = [
+          { ...payload, createdAt: new Date().toISOString() },
+          ...existingList.filter((item) => (item as { reportId?: string })?.reportId !== currentReportId),
+        ].slice(0, 20);
+        window.localStorage.setItem(scopedStorageKey, JSON.stringify(updatedList));
       } catch {
         // Ignore storage quota errors
       }

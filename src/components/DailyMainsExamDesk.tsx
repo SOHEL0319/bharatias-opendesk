@@ -34,11 +34,18 @@ import {
   GEMINI_FREE_VISION_MODELS,
   getConfiguredApiKeyPool,
   getSavedUserGeminiKey,
+  isLiveGeminiAvailable,
   MainsExaminerEvaluation,
   PreparedAnswerSheet,
   prepareHandwrittenSheetFile,
   saveUserGeminiKey,
 } from '../services/mainsExaminerAgent';
+import {
+  isFirebaseConfigured,
+  loadMainsSubmissionsFromCloud,
+  MainsSubmissionCloudPayload,
+  syncMainsSubmissionToCloud,
+} from '../lib/firebase';
 import { CanonicalLevelRecord } from '../types/curriculum';
 import { triggerHtmlDownload } from '../utils/downloadNotes';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
@@ -59,6 +66,7 @@ export interface SavedMainsSubmission {
 interface DailyMainsExamDeskProps {
   dayData: CanonicalLevelRecord;
   aspirantRollId: string;
+  uid?: string | null;
   typedAnswer: string;
   onUpdateTypedAnswer: (day: number, text: string, subject?: string) => void;
   onSubmissionCompleted?: () => void;
@@ -102,6 +110,7 @@ function playGentleBellChime(): void {
 export function DailyMainsExamDesk({
   dayData,
   aspirantRollId,
+  uid = null,
   typedAnswer,
   onUpdateTypedAnswer,
   onSubmissionCompleted,
@@ -136,6 +145,13 @@ export function DailyMainsExamDesk({
     void keyPoolVersion;
     return getConfiguredApiKeyPool();
   }, [keyPoolVersion]);
+  const liveAiReady = useMemo(() => {
+    void keyPoolVersion;
+    return isLiveGeminiAvailable() || Boolean(uid);
+  }, [keyPoolVersion, uid]);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<
+    'idle' | 'syncing' | 'synced' | 'offline_local'
+  >('idle');
 
   const [evaluating, setEvaluating] = useState(false);
   const [evalStatus, setEvalStatus] = useState<string>('');
@@ -169,6 +185,55 @@ export function DailyMainsExamDesk({
       // ignore quota errors
     }
   }, [submissionsStorageKey, savedSubmissions]);
+
+  // Hydrate Mains evaluation history from Firestore cloud when signed in
+  useEffect(() => {
+    if (!uid || !isFirebaseConfigured) return;
+    let cancelled = false;
+    setCloudSyncStatus('syncing');
+    loadMainsSubmissionsFromCloud(uid)
+      .then((cloudItems) => {
+        if (cancelled) return;
+        if (cloudItems.length > 0) {
+          setSavedSubmissions((prev) => {
+            const byId = new Map<string, SavedMainsSubmission>();
+            for (const item of prev) {
+              byId.set(item.submissionId, item);
+            }
+            for (const c of cloudItems) {
+              if (!byId.has(c.submissionId)) {
+                byId.set(c.submissionId, {
+                  submissionId: c.submissionId,
+                  dayNumber: c.dayNumber,
+                  questionId: c.questionId,
+                  format: (c.format === '15M' ? '15M' : '10M') as MainsQuestionFormat,
+                  questionPrompt: c.questionPrompt,
+                  sheetCount: c.sheetCount,
+                  sheetNames: Array.isArray(c.sheetNames) ? c.sheetNames : [],
+                  timeTakenSec: c.timeTakenSec,
+                  submittedWithinGrace: Boolean(c.submittedWithinGrace),
+                  evaluation: c.evaluation as unknown as MainsExaminerEvaluation,
+                });
+              }
+            }
+            return Array.from(byId.values())
+              .sort((a, b) => {
+                const tA = Date.parse(String(a.evaluation?.evaluatedAt || ''));
+                const tB = Date.parse(String(b.evaluation?.evaluatedAt || ''));
+                return (Number.isFinite(tB) ? tB : 0) - (Number.isFinite(tA) ? tA : 0);
+              })
+              .slice(0, 60);
+          });
+        }
+        setCloudSyncStatus('synced');
+      })
+      .catch(() => {
+        if (!cancelled) setCloudSyncStatus('offline_local');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uid]);
 
   // Reset transient exam session when Level or format switches, and load latest report for that Level
   useEffect(() => {
@@ -328,6 +393,18 @@ export function DailyMainsExamDesk({
       setSavedSubmissions((prev) => [submission, ...prev].slice(0, 60));
       setActiveReport(submission);
       onSubmissionCompleted?.();
+
+      if (uid && isFirebaseConfigured) {
+        setCloudSyncStatus('syncing');
+        const cloudPayload: MainsSubmissionCloudPayload = {
+          ...submission,
+          evaluation: submission.evaluation as unknown as Record<string, unknown>,
+          createdAt: submission.evaluation.evaluatedAt || new Date().toISOString(),
+        };
+        syncMainsSubmissionToCloud(uid, cloudPayload)
+          .then(() => setCloudSyncStatus('synced'))
+          .catch(() => setCloudSyncStatus('offline_local'));
+      }
     } catch (err) {
       setEvalError(
         err instanceof Error ? err.message : 'Evaluation failed. Please verify your Gemini API key.',
@@ -412,7 +489,7 @@ export function DailyMainsExamDesk({
             type="button"
             onClick={() => setShowKeyConfig((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${
-              keyPool.length > 0
+              liveAiReady
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'border-amber-400 bg-amber-50 text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
             }`}
@@ -421,7 +498,9 @@ export function DailyMainsExamDesk({
             <span>
               {keyPool.length > 0
                 ? `Live AI Mentor Ready (${keyPool.length} Key${keyPool.length === 1 ? '' : 's'})`
-                : 'Offline Rubric Mode (Setup AI Key)'}
+                : liveAiReady
+                  ? 'Live AI Mentor Ready (Proxy)'
+                  : 'Offline Rubric Mode (Setup AI Key)'}
             </span>
           </button>
         </div>
@@ -874,6 +953,23 @@ export function DailyMainsExamDesk({
             <History className="h-3.5 w-3.5 text-[#B45309]" />
             <span>Saved Evaluations ({levelHistory.length}):</span>
           </span>
+          {uid && cloudSyncStatus !== 'idle' && (
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                cloudSyncStatus === 'synced'
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : cloudSyncStatus === 'syncing'
+                    ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
+            >
+              {cloudSyncStatus === 'synced'
+                ? 'Cloud Synced'
+                : cloudSyncStatus === 'syncing'
+                  ? 'Syncing...'
+                  : 'Local Cache'}
+            </span>
+          )}
           {levelHistory.slice(0, 5).map((sub) => {
             const active = activeReport?.submissionId === sub.submissionId;
             return (

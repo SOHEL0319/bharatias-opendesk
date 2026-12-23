@@ -564,4 +564,63 @@ export async function saveInterviewReportToCloud(
   );
 }
 
+export interface MainsSubmissionCloudPayload {
+  submissionId: string;
+  dayNumber: number;
+  questionId: string;
+  format: '10M' | '15M';
+  questionPrompt: string;
+  sheetCount: number;
+  sheetNames: string[];
+  timeTakenSec: number;
+  submittedWithinGrace: boolean;
+  evaluation: Record<string, unknown>;
+  createdAt?: string;
+}
+
+export async function syncMainsSubmissionToCloud(
+  uid: string,
+  submission: MainsSubmissionCloudPayload,
+): Promise<void> {
+  if (!db) return;
+  const ref = doc(db, 'users', uid, 'mains_submissions', submission.submissionId);
+  const nowIso = new Date().toISOString();
+  await setDoc(
+    ref,
+    {
+      ...submission,
+      questionPrompt: submission.questionPrompt.slice(0, 5000),
+      sheetNames: submission.sheetNames.slice(0, 4),
+      createdAt: submission.createdAt || nowIso,
+      updatedAt: nowIso,
+    },
+    { merge: true },
+  );
+}
+
+export async function loadMainsSubmissionsFromCloud(
+  uid: string,
+): Promise<MainsSubmissionCloudPayload[]> {
+  if (!db) return [];
+  const colRef = collection(db, 'users', uid, 'mains_submissions');
+  const snaps = await getDocs(colRef);
+  const items: MainsSubmissionCloudPayload[] = [];
+  snaps.forEach((snap) => {
+    const data = snap.data() as Partial<MainsSubmissionCloudPayload>;
+    if (
+      typeof data.submissionId === 'string' &&
+      typeof data.dayNumber === 'number' &&
+      data.evaluation &&
+      typeof data.evaluation === 'object'
+    ) {
+      items.push(data as MainsSubmissionCloudPayload);
+    }
+  });
+  return items.sort((a, b) => {
+    const tA = Date.parse(a.createdAt || String((a.evaluation as Record<string, unknown>)?.evaluatedAt || ''));
+    const tB = Date.parse(b.createdAt || String((b.evaluation as Record<string, unknown>)?.evaluatedAt || ''));
+    return (Number.isFinite(tB) ? tB : 0) - (Number.isFinite(tA) ? tA : 0);
+  });
+}
+
 

@@ -46,6 +46,7 @@ export interface SubjectFocusReaderModalProps {
   isAdmin?: boolean;
   levelId?: string;
   onEditTopicOverride?: (selection: { levelId: string; topicId: string; topicTitle: string }) => void;
+  uid?: string | null;
 }
 
 type FontStep = 0 | 1 | 2 | 3;
@@ -85,6 +86,7 @@ export function SubjectFocusReaderModal({
   isAdmin = false,
   levelId = `day-${dayNumber}`,
   onEditTopicOverride,
+  uid = null,
 }: SubjectFocusReaderModalProps) {
   const isFoundationCadre = isSchoolFoundationMode || academicStage === 'class-10-12';
   const [unitIndex, setUnitIndex] = useState(initialUnitIndex);
@@ -1193,6 +1195,7 @@ export function SubjectFocusReaderModal({
           isSchoolFoundationMode={isFoundationCadre}
           academicStage={academicStage}
           darkMode={darkMode}
+          uid={uid}
           onClose={() => setShowTutor(false)}
         />
       )}

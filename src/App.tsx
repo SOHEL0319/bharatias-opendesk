@@ -254,6 +254,7 @@ export function App() {
             aspirantRollId={studentProfile.aspirantRollId}
             studentName={studentProfile.displayName}
             studentPhotoUrl={studentProfile.photoURL}
+            uid={studentProfile.uid}
             onSelectDay={(day) => setCurrentDay(day, isFounderAdmin)}
             onSelectMasterLevel={(m) => {
               selectMasterLevel(m, isFounderAdmin);

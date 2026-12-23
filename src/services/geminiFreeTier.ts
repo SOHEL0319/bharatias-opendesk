@@ -1,9 +1,11 @@
-﻿import { getConfiguredApiKeyPool } from './mainsExaminerAgent';
+import {
+  callGeminiProxy,
+  GEMINI_UNIFIED_MODELS,
+  GeminiProxyError,
+} from '../config/aiConfig';
+import { getConfiguredApiKeyPool } from './mainsExaminerAgent';
 
-export const GEMINI_TEXT_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3.5-flash-lite',
-] as const;
+export const GEMINI_TEXT_MODELS = GEMINI_UNIFIED_MODELS;
 
 const REQUEST_TIMEOUT_MS = 12_000;
 const MAX_ATTEMPTS = 6;
@@ -18,12 +20,34 @@ export async function generateGeminiText(
   prompt: string,
   options: { jsonResponse?: boolean } = {},
 ): Promise<GeminiTextResult> {
-  const keys = getConfiguredApiKeyPool();
-  if (keys.length === 0) {
-    throw new Error('No Gemini API key configured. Add keys to VITE_GEMINI_API_KEYS or save a student key.');
+  const notes: string[] = [];
+
+  // 1. Primary path: authenticated server-side /api/gemini proxy
+  try {
+    const proxied = await callGeminiProxy({
+      parts: [{ text: prompt }],
+      temperature: 0.35,
+      jsonResponse: Boolean(options.jsonResponse),
+      models: GEMINI_TEXT_MODELS,
+    });
+    return proxied;
+  } catch (proxyErr) {
+    if (proxyErr instanceof GeminiProxyError && proxyErr.status === 429) {
+      notes.push(`Proxy rate-limited (${proxyErr.message})`);
+    } else {
+      const msg = proxyErr instanceof Error ? proxyErr.message : 'Proxy unavailable';
+      notes.push(`Proxy: ${msg}`);
+    }
   }
 
-  // Build unique (key, model) pairs so a single key still tries both 2.5-flash and 2.0-flash on 404/429
+  // 2. Fallback path: student-saved BYOK key (or local dev key pool)
+  const keys = getConfiguredApiKeyPool();
+  if (keys.length === 0) {
+    throw new Error(
+      `No server AI proxy or browser Gemini key active (${notes.join(' | ')}).`,
+    );
+  }
+
   const attemptsPlan: Array<{ keyEntry: (typeof keys)[number]; model: string }> = [];
   for (const model of GEMINI_TEXT_MODELS) {
     for (const keyEntry of keys) {
@@ -32,7 +56,6 @@ export async function generateGeminiText(
   }
 
   const boundedPlan = attemptsPlan.slice(0, MAX_ATTEMPTS);
-  const notes: string[] = [];
 
   for (const { keyEntry, model } of boundedPlan) {
     const controller = new AbortController();
@@ -67,7 +90,6 @@ export async function generateGeminiText(
         continue;
       }
 
-      // On 429/403/401/404/5xx, log status cleanly and rotate to the next key/model slot
       notes.push(`${model}/${keyEntry.slotLabel}: HTTP ${response.status}`);
     } catch (error) {
       const message =
@@ -83,7 +105,6 @@ export async function generateGeminiText(
   }
 
   throw new Error(
-    `Gemini request failed after ${boundedPlan.length} attempt(s). ${notes.join(' | ')}`,
+    `Gemini request failed after ${boundedPlan.length} fallback attempt(s). ${notes.join(' | ')}`,
   );
 }
-

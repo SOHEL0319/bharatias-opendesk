@@ -188,13 +188,40 @@ service cloud.firestore {
         && (!('sourceMode' in data) || (data.sourceMode is string && data.sourceMode.size() <= 40));
     }
 
+    function validMainsSubmission() {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'submissionId', 'dayNumber', 'questionId', 'format', 'questionPrompt',
+          'sheetCount', 'sheetNames', 'timeTakenSec', 'submittedWithinGrace',
+          'evaluation', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'submissionId', 'dayNumber', 'questionId', 'format', 'questionPrompt',
+          'sheetCount', 'sheetNames', 'timeTakenSec', 'submittedWithinGrace',
+          'evaluation', 'createdAt', 'updatedAt'
+        ])
+        && data.submissionId is string && data.submissionId.size() > 0 && data.submissionId.size() <= 120
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 735
+        && data.questionId is string && data.questionId.size() > 0 && data.questionId.size() <= 160
+        && data.format in ['10M', '15M']
+        && data.questionPrompt is string && data.questionPrompt.size() <= 5000
+        && data.sheetCount is int && data.sheetCount >= 0 && data.sheetCount <= 4
+        && data.sheetNames is list && data.sheetNames.size() <= 4
+        && data.timeTakenSec is int && data.timeTakenSec >= 0 && data.timeTakenSec <= 86400
+        && data.submittedWithinGrace is bool
+        && data.evaluation is map
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
     function validUserDocument(collectionName, documentId) {
       return (collectionName == 'profile' && documentId == 'main' && validProfile(request.auth.uid))
         || (collectionName == 'progress' && documentId == 'state' && validProgress())
         || (collectionName == 'quiz_attempts' && validQuizAttempt())
         || (collectionName == 'weekly_mocks' && validWeeklyMock())
         || (collectionName == 'micro_notes' && validMicroNote())
-        || (collectionName == 'interview_reports' && validInterviewReport());
+        || (collectionName == 'interview_reports' && validInterviewReport())
+        || (collectionName == 'mains_submissions' && validMainsSubmission());
     }
 
     function validPodcast() {
@@ -302,12 +329,12 @@ service cloud.firestore {
       allow read: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports']);
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports', 'mains_submissions']);
       allow create, update: if isOwner(uid) && validUserDocument(collectionName, documentId);
       allow delete: if isOwner(uid)
         && ((collectionName == 'profile' && documentId == 'main')
           || (collectionName == 'progress' && documentId == 'state')
-          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports']);
+          || collectionName in ['quiz_attempts', 'weekly_mocks', 'micro_notes', 'interview_reports', 'mains_submissions']);
     }
 
     match /{path=**}/profile/{documentId} {

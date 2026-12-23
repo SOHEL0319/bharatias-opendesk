@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { auth, db, saveInterviewReportToCloud, StudentProfile } from '../lib/firebase';
 import { generateGeminiText } from '../services/geminiFreeTier';
-import { getConfiguredApiKeyPool } from '../services/mainsExaminerAgent';
+import { isLiveGeminiAvailable } from '../services/mainsExaminerAgent';
 import { buildInterviewCoachingReportHtml, triggerHtmlDownload } from '../utils/downloadNotes';
 
 interface DafProfile {
@@ -598,7 +598,7 @@ export function InterviewBoardSimulator({
   const [busy, setBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [boardMode, setBoardMode] = useState<'live_ai' | 'offline_rubric'>(() =>
-    getConfiguredApiKeyPool().length > 0 ? 'live_ai' : 'offline_rubric',
+    isLiveGeminiAvailable() ? 'live_ai' : 'offline_rubric',
   );
 
   // Audio / Video / Speech states
@@ -1675,7 +1675,7 @@ Return ONLY valid JSON with shape:
 
     void persistReport(finalReport, boardMode);
 
-    if (getConfiguredApiKeyPool().length > 0 && boardMode === 'live_ai') {
+    if (isLiveGeminiAvailable() && boardMode === 'live_ai') {
       const compactTurns = finalReport.turnBreakdowns.map((tb) => ({
         turn: tb.turnNumber,
         q: tb.question,

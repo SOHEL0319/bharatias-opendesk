@@ -1,10 +1,12 @@
-import { FormEvent, useState } from 'react';
-import { BookOpenCheck, LoaderCircle, Send, Sparkles, WifiOff, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { BookOpenCheck, LoaderCircle, Send, Sparkles, Trash2, WifiOff, X } from 'lucide-react';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import { generateGeminiText } from '../services/geminiFreeTier';
-import { getConfiguredApiKeyPool } from '../services/mainsExaminerAgent';
+import { isLiveGeminiAvailable } from '../services/mainsExaminerAgent';
+import { parseSafeJson } from '../utils/security';
 
 interface SocraticDoubtTutorProps {
+  uid?: string | null;
   dayNumber: number;
   unit: RotationSubjectUnit;
   isSchoolFoundationMode: boolean;
@@ -17,6 +19,38 @@ interface TutorMessage {
   role: 'student' | 'mentor';
   text: string;
   mode?: 'live_ai' | 'offline_rubric';
+}
+
+const MAX_PERSISTED_MESSAGES = 40;
+
+function getSocraticThreadStorageKey(
+  uid: string | null | undefined,
+  dayNumber: number,
+  unitId: string,
+): string {
+  const safeUid = (uid || 'local').replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeUnit = (unitId || 'unit').replace(/[^a-zA-Z0-9_-]/g, '');
+  return `bharatias_socratic_thread_v1_${safeUid}_L${dayNumber}_${safeUnit}`;
+}
+
+function loadStoredThread(storageKey: string): TutorMessage[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = parseSafeJson(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (m): m is TutorMessage =>
+          typeof m === 'object' &&
+          m !== null &&
+          (m.role === 'student' || m.role === 'mentor') &&
+          typeof m.text === 'string',
+      )
+      .slice(-MAX_PERSISTED_MESSAGES);
+  } catch {
+    return [];
+  }
 }
 
 function buildUnitExcerpt(unit: RotationSubjectUnit): string {
@@ -95,6 +129,7 @@ function buildOfflineSocraticReply(
 }
 
 export function SocraticDoubtTutor({
+  uid = null,
   dayNumber,
   unit,
   isSchoolFoundationMode,
@@ -102,13 +137,42 @@ export function SocraticDoubtTutor({
   onClose,
   darkMode,
 }: SocraticDoubtTutorProps) {
-  const [messages, setMessages] = useState<TutorMessage[]>([]);
+  const storageKey = getSocraticThreadStorageKey(uid, dayNumber, unit.unitId);
+  const [messages, setMessages] = useState<TutorMessage[]>(() => loadStoredThread(storageKey));
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [mentorMode, setMentorMode] = useState<'live_ai' | 'offline_rubric'>(() =>
-    getConfiguredApiKeyPool().length > 0 ? 'live_ai' : 'offline_rubric',
+    isLiveGeminiAvailable() ? 'live_ai' : 'offline_rubric',
   );
+
+  useEffect(() => {
+    setMessages(loadStoredThread(storageKey));
+    setStatusNotice(null);
+  }, [storageKey]);
+
+  useEffect(() => {
+    try {
+      if (messages.length === 0) {
+        localStorage.removeItem(storageKey);
+      } else {
+        localStorage.setItem(storageKey, JSON.stringify(messages.slice(-MAX_PERSISTED_MESSAGES)));
+      }
+    } catch {
+      // Ignore storage failures in restricted mode
+    }
+  }, [storageKey, messages]);
+
+  const handleClearThread = () => {
+    if (busy) return;
+    setMessages([]);
+    setStatusNotice(null);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // Ignore
+    }
+  };
 
   const isFoundation = isSchoolFoundationMode || academicStage === 'class-10-12';
 
@@ -208,14 +272,29 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close tutor"
-            className="rounded-md p-2 text-slate-300 hover:bg-slate-700 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearThread}
+                disabled={busy}
+                title="Clear conversation thread"
+                aria-label="Clear tutor conversation"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-[11px] font-bold text-slate-300 transition hover:bg-slate-700 hover:text-white disabled:opacity-40"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close tutor"
+              className="rounded-md p-2 text-slate-300 hover:bg-slate-700 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </header>
 
         <div

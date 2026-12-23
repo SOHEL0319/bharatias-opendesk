@@ -72,6 +72,7 @@ interface DailyWorkspaceProps {
   aspirantRollId: string;
   studentName: string;
   studentPhotoUrl?: string | null;
+  uid?: string | null;
   onSelectDay: (day: number) => void;
   onSelectMasterLevel?: (masterLevel: number | null) => void;
   onProceedToNextLevel?: (nextLevel: number) => void;
@@ -166,6 +167,7 @@ export function DailyWorkspace({
   aspirantRollId,
   studentName,
   studentPhotoUrl,
+  uid = null,
   onSelectDay,
   onSelectMasterLevel,
   onProceedToNextLevel,
@@ -1746,6 +1748,7 @@ export function DailyWorkspace({
       <DailyMainsExamDesk
         dayData={dayData}
         aspirantRollId={aspirantRollId}
+        uid={uid}
         typedAnswer={mainsAnswer}
         onUpdateTypedAnswer={onUpdateMainsAnswer}
         onSubmissionCompleted={() => {
@@ -1827,6 +1830,7 @@ export function DailyWorkspace({
           initialUnitIndex={focusReader.unitIndex}
           initialMode={focusReader.mode}
           darkMode={darkMode}
+          uid={uid}
           readUnits={readUnits}
           onToggleReadUnit={(uKey) => {
             const nextValue = !readUnits[uKey];

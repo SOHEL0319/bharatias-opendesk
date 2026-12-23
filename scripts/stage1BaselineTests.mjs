@@ -26,6 +26,9 @@ async function loadTestBundle() {
     export { getLevelExamSpec, MASTER_LEVEL_SPECS, RANK_TIERS } from './src/data/rankSystem.ts';
     export { DAY_CURRICULUM, getDayCurriculum } from './src/data/curriculum730.ts';
     export { buildAssessmentQuestions } from './src/data/quizzes/questionSelector.ts';
+    export { GEMINI_UNIFIED_MODELS } from './src/config/aiConfig.ts';
+    export { GEMINI_TEXT_MODELS } from './src/services/geminiFreeTier.ts';
+    export { GEMINI_FREE_VISION_MODELS } from './src/services/mainsExaminerAgent.ts';
   `;
 
   await esbuild.build({
@@ -39,6 +42,21 @@ async function loadTestBundle() {
     format: 'esm',
     outfile: TEMP_OUT,
     logLevel: 'silent',
+    plugins: [
+      {
+        name: 'stub-firebase-for-node-unit-tests',
+        setup(build) {
+          build.onResolve({ filter: /^\.\.\/lib\/firebase$/ }, () => ({
+            path: 'firebase-stub',
+            namespace: 'firebase-stub',
+          }));
+          build.onLoad({ filter: /.*/, namespace: 'firebase-stub' }, () => ({
+            contents: 'export const auth = { currentUser: null };',
+            loader: 'js',
+          }));
+        },
+      },
+    ],
   });
 
   return import(`${pathToFileURL(TEMP_OUT).href}?t=${Date.now()}`);
@@ -248,7 +266,42 @@ async function runTests() {
       assert.equal(/FOUNDER_SIGNATURE_PATH|founder-signature/.test(marksGenSrc), false);
     });
 
-    console.log(`\nALL ${passedTests} STAGE 1 BASELINE TESTS PASSED.`);
+    // 5. Stage 2 AI proxy, unified model list, Firebase Hosting A/V & persistence verification
+    test('Unified Gemini model list is identical across aiConfig, geminiFreeTier & mainsExaminerAgent', () => {
+      assert.deepEqual(mod.GEMINI_TEXT_MODELS, mod.GEMINI_UNIFIED_MODELS);
+      assert.deepEqual(mod.GEMINI_FREE_VISION_MODELS, mod.GEMINI_UNIFIED_MODELS);
+      assert.equal(mod.GEMINI_UNIFIED_MODELS.length >= 2, true);
+    });
+
+    const apiGeminiSrc = await fs.readFile(path.join(ROOT, 'api', 'gemini.ts'), 'utf8');
+    await esbuild.transform(apiGeminiSrc, { loader: 'ts', target: 'node20' });
+    test('Serverless api/gemini.ts uses server env vars, verifies Firebase ID token & enforces rate limits', () => {
+      assert.equal(/VITE_GEMINI/.test(apiGeminiSrc), false);
+      assert.equal(/process\.env\.GEMINI_API_KEYS/.test(apiGeminiSrc), true);
+      assert.equal(/securetoken@system\.gserviceaccount\.com/.test(apiGeminiSrc), true);
+      assert.equal(/NO_SERVER_KEY/.test(apiGeminiSrc), true);
+      assert.equal(/Retry-After/.test(apiGeminiSrc), true);
+    });
+
+    const firebaseJsonSrc = await fs.readFile(path.join(ROOT, 'firebase.json'), 'utf8');
+    const vercelJsonSrc = await fs.readFile(path.join(ROOT, 'vercel.json'), 'utf8');
+    test('firebase.json enables camera=(self) & microphone=(self) and vercel.json preserves /api/', () => {
+      assert.equal(/camera=\(self\)/.test(firebaseJsonSrc), true);
+      assert.equal(/microphone=\(self\)/.test(firebaseJsonSrc), true);
+      assert.equal(/\/\(\(\?!api\/\|__\/\)\.\*\)/.test(vercelJsonSrc), true);
+    });
+
+    const socraticSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'SocraticDoubtTutor.tsx'), 'utf8');
+    const dailyMainsSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'DailyMainsExamDesk.tsx'), 'utf8');
+    test('Socratic Doubt Tutor persistence, Mains cloud sync & firestore.rules mains_submissions are wired', () => {
+      assert.equal(/bharatias_socratic_thread_v1_/.test(socraticSrc), true);
+      assert.equal(/validMainsSubmission/.test(rulesSrc), true);
+      assert.equal(/'mains_submissions'/.test(rulesSrc), true);
+      assert.equal(/syncMainsSubmissionToCloud/.test(dailyMainsSrc), true);
+      assert.equal(/loadMainsSubmissionsFromCloud/.test(dailyMainsSrc), true);
+    });
+
+    console.log(`\nALL ${passedTests} STAGE 1 & STAGE 2 TESTS PASSED.`);
   } finally {
     await fs.unlink(TEMP_OUT).catch(() => {});
   }

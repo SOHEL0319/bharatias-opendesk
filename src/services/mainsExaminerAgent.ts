@@ -1,13 +1,12 @@
+import { callGeminiProxy, GEMINI_UNIFIED_MODELS } from '../config/aiConfig';
 import { DailyMainsQuestionSpec } from '../data/mainsQuestionsGenerator';
+import { auth } from '../lib/firebase';
 import { recordMainsFeedbackMistakes } from './mistakeVaultService';
 import { sanitizeAssetUrl } from '../utils/security';
 
 export const USER_GEMINI_KEY_STORAGE = 'bharatias_user_gemini_key';
 
-export const GEMINI_FREE_VISION_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-] as const;
+export const GEMINI_FREE_VISION_MODELS = GEMINI_UNIFIED_MODELS;
 
 const MAX_FALLBACK_ATTEMPTS = 12;
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -15,9 +14,9 @@ const REQUEST_TIMEOUT_MS = 15_000;
 export const AI_STUDIO_SETUP_URL = 'https://aistudio.google.com/apikey';
 
 export const AI_STUDIO_SETUP_STEPS: string[] = [
-  'Visit aistudio.google.com/apikey and sign in with any free Google account.',
-  'Click "Create API key" (you can create keys across multiple free Google Cloud projects for higher daily quota).',
-  'Paste your key below (saved strictly in your own browser localStorage under bharatias_user_gemini_key), OR add comma-separated keys to VITE_GEMINI_API_KEYS in .env.',
+  'Signed-in students automatically use the platform /api/gemini serverless AI proxy when configured.',
+  'For personal backup quota, visit aistudio.google.com/apikey and sign in with any free Google account.',
+  'Click "Create API key" and paste it below (saved strictly in your browser localStorage under bharatias_user_gemini_key).',
 ];
 
 export interface ConfiguredApiKeyEntry {
@@ -176,6 +175,10 @@ export function getConfiguredApiKeyPool(): ConfiguredApiKeyEntry[] {
   }
 
   return entries;
+}
+
+export function isLiveGeminiAvailable(): boolean {
+  return Boolean(auth?.currentUser) || getConfiguredApiKeyPool().length > 0;
 }
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
@@ -634,18 +637,6 @@ export async function evaluateMainsAnswerWithAgent({
     );
   }
 
-  const keyPool = getConfiguredApiKeyPool();
-  if (keyPool.length === 0) {
-    onStatusUpdate?.('No Gemini API key active — generating deterministic Offline Rubric scorecard...');
-    return buildDeterministicOfflineMainsEvaluation(
-      questionSpec,
-      sheets,
-      typedAnswerText,
-      submittedWithinGrace,
-      `No free Gemini API key configured. Generate a free key at ${AI_STUDIO_SETUP_URL} for live Vision OCR.`,
-    );
-  }
-
   const promptText = buildExaminerSystemPrompt(
     questionSpec,
     sheets.length > 0,
@@ -653,14 +644,70 @@ export async function evaluateMainsAnswerWithAgent({
     submittedWithinGrace,
   );
 
+  const proxyParts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [
+    { text: promptText },
+  ];
   const parts: Array<Record<string, unknown>> = [{ text: promptText }];
   for (const sheet of sheets) {
+    const cleanData = stripBase64DataUrlPrefix(sheet.base64Data);
+    proxyParts.push({
+      inlineData: {
+        mimeType: sheet.mimeType,
+        data: cleanData,
+      },
+    });
     parts.push({
       inlineData: {
         mimeType: sheet.mimeType,
-        data: stripBase64DataUrlPrefix(sheet.base64Data),
+        data: cleanData,
       },
     });
+  }
+
+  const failureCategories: string[] = [];
+
+  // 1. Primary path: authenticated server-side /api/gemini proxy
+  if (auth?.currentUser) {
+    onStatusUpdate?.('Evaluating via BharatIAS Serverless AI Mentor (/api/gemini)...');
+    try {
+      const proxied = await callGeminiProxy({
+        parts: proxyParts,
+        temperature: 0.25,
+        jsonResponse: true,
+        models: GEMINI_FREE_VISION_MODELS,
+      });
+      const evaluation = normalizeExaminerResponse(
+        proxied.text,
+        questionSpec,
+        proxied.model,
+        proxied.keySlot,
+      );
+      recordMainsFeedbackMistakes({
+        levelNumber: questionSpec.dayNumber,
+        gsPaper: questionSpec.gsPaper,
+        topic: questionSpec.anchorTopicFocus,
+        missingPoints: evaluation.missingPointsArticlesData,
+      });
+      return evaluation;
+    } catch (proxyErr) {
+      const rawMsg =
+        proxyErr instanceof Error ? sanitizeDiagnosticText(proxyErr.message) : 'Proxy unavailable';
+      failureCategories.push(rawMsg || 'Proxy unavailable');
+    }
+  }
+
+  const keyPool = getConfiguredApiKeyPool();
+  if (keyPool.length === 0) {
+    onStatusUpdate?.('Live AI proxy unavailable — generating deterministic Offline Rubric scorecard...');
+    return buildDeterministicOfflineMainsEvaluation(
+      questionSpec,
+      sheets,
+      typedAnswerText,
+      submittedWithinGrace,
+      failureCategories.length > 0
+        ? `${failureCategories[0]} · Configure server GEMINI_API_KEYS or add a free personal key at ${AI_STUDIO_SETUP_URL}.`
+        : `No free Gemini API key configured. Generate a free key at ${AI_STUDIO_SETUP_URL} for live Vision OCR.`,
+    );
   }
 
   const attemptPlan: Array<{ keyEntry: ConfiguredApiKeyEntry; modelName: string }> = [];
@@ -673,7 +720,6 @@ export async function evaluateMainsAnswerWithAgent({
     0,
     Math.max(MAX_FALLBACK_ATTEMPTS, keyPool.length * GEMINI_FREE_VISION_MODELS.length),
   );
-  const failureCategories: string[] = [];
 
   for (const { keyEntry, modelName } of boundedPlan) {
     onStatusUpdate?.(`Evaluating via ${modelName} (${keyEntry.slotLabel})...`);

@@ -206,7 +206,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                   key={domain}
                   type="button"
                   onClick={() => setDomainFilter(domain)}
-                  className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  className={`btn-luxury min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-bold ${
                     domainFilter === domain
                       ? 'bg-[#0F172A] text-white dark:bg-[#B45309] dark:text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -242,7 +242,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                 key={gs}
                 type="button"
                 onClick={() => setGsFilter(gs)}
-                className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                className={`btn-luxury min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-bold ${
                   gsFilter === gs
                     ? 'bg-[#B45309] text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'

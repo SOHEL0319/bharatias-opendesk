@@ -209,7 +209,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="hidden min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#B45309] bg-[#1E293B] px-3 text-xs font-extrabold text-amber-300 transition hover:bg-slate-700 lg:inline-flex"
+                className="btn-luxury btn-gold-sweep hidden min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#B45309] bg-[#1E293B] px-3 text-xs font-extrabold text-amber-300 hover:bg-slate-700 lg:inline-flex"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 <span>Admin Control</span>
@@ -223,7 +223,7 @@ export function Navbar({
               onClick={onOpenMarksCard}
               title="View & Print Marks Card"
               aria-label="View & Print Marks Card"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[#B45309] bg-[#1E293B] text-amber-300 transition hover:bg-slate-700 sm:h-9 sm:w-9"
+              className="btn-luxury inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[#B45309] bg-[#1E293B] text-amber-300 hover:bg-slate-700 sm:h-9 sm:w-9"
             >
               <Award className="h-4 w-4" />
             </button>
@@ -233,7 +233,7 @@ export function Navbar({
                 onClick={onOpenCertificates}
                 title="Rank & Grand Completion Certificates"
                 aria-label="Rank and Grand Completion Certificates"
-                className="hidden h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-amber-500/60 bg-[#1E293B] text-amber-200 transition hover:bg-slate-700 sm:inline-flex sm:h-9 sm:w-9"
+                className="btn-luxury hidden h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-amber-500/60 bg-[#1E293B] text-amber-200 hover:bg-slate-700 sm:inline-flex sm:h-9 sm:w-9"
               >
                 <GraduationCap className="h-4 w-4" />
               </button>
@@ -286,7 +286,7 @@ export function Navbar({
                     onOpenAdmin();
                     setDrawerOpen(false);
                   }}
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#B45309] bg-amber-500/15 px-3 text-xs font-extrabold text-amber-300 transition hover:bg-amber-500/25"
+                  className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#B45309] bg-amber-500/15 px-3 text-xs font-extrabold text-amber-300 hover:bg-amber-500/25"
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   <span>Admin Control</span>
@@ -373,7 +373,7 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={() => handleNavigate(item.id)}
-                  className={`inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-semibold transition sm:min-h-[44px] lg:min-h-9 ${active ? 'border-amber-500/70 bg-amber-500/15 text-amber-300' : 'border-transparent text-slate-300 hover:border-slate-700 hover:bg-[#1E293B] hover:text-white'}`}
+                  className={`btn-luxury inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-semibold sm:min-h-[44px] lg:min-h-9 ${active ? 'border-amber-500/70 bg-amber-500/15 text-amber-300' : 'border-transparent text-slate-300 hover:border-slate-700 hover:bg-[#1E293B] hover:text-white'}`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{item.label}</span>
@@ -382,7 +382,7 @@ export function Navbar({
                   <button
                     type="button"
                     onClick={onReportIssue}
-                    className="inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20 sm:min-h-[44px] lg:min-h-9"
+                    className="btn-luxury inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 sm:min-h-[44px] lg:min-h-9"
                   >
                     <MailPlus className="h-3.5 w-3.5 shrink-0" />
                     <span>Report Issue</span>

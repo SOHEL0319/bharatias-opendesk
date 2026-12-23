@@ -247,7 +247,7 @@ export function StudentMarksCardModal({
               onClick={() => {
                 void handleDownloadPng();
               }}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 text-xs font-extrabold text-[#F5E6B3] transition hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60 sm:flex-none"
+              className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 text-xs font-extrabold text-[#F5E6B3] hover:bg-slate-800 disabled:opacity-60 sm:flex-none"
             >
               <Download className="h-4 w-4 shrink-0" />
               <span>{downloadingPng ? 'Rendering PNG…' : 'Download Marks Card (PNG)'}</span>
@@ -259,7 +259,7 @@ export function StudentMarksCardModal({
               onClick={() => {
                 void handleDownloadHtml();
               }}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C5A059] bg-[#FDFBF5] px-3.5 text-xs font-bold text-[#0F172A] transition hover:bg-[#F7F3E9] active:scale-[0.98] disabled:opacity-60 sm:flex-none"
+              className="btn-luxury inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C5A059] bg-[#FDFBF5] px-3.5 text-xs font-bold text-[#0F172A] hover:bg-[#F7F3E9] disabled:opacity-60 sm:flex-none"
             >
               <FileText className="h-4 w-4 shrink-0 text-[#9A7633]" />
               <span>{downloadingHtml ? 'Preparing…' : 'Download Transcript (HTML)'}</span>

@@ -257,7 +257,7 @@ export function StudentMailboxModal({
                 setActiveTab('submit');
                 setSubmitted(false);
               }}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition ${
+              className={`btn-luxury inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-bold ${
                 activeTab === 'submit'
                   ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
                   : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
@@ -269,7 +269,7 @@ export function StudentMailboxModal({
             <button
               type="button"
               onClick={() => setActiveTab('my_tickets')}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition ${
+              className={`btn-luxury inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-bold ${
                 activeTab === 'my_tickets'
                   ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
                   : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
@@ -335,7 +335,7 @@ export function StudentMailboxModal({
                       type="button"
                       disabled={flushingQueue}
                       onClick={() => void runQueueFlush()}
-                      className="inline-flex min-h-8 items-center gap-1 rounded border border-amber-500/50 bg-amber-500/15 px-2.5 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                      className="btn-luxury inline-flex min-h-8 items-center gap-1 rounded border border-amber-500/50 bg-amber-500/15 px-2.5 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
                     >
                       <RefreshCw className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`} />
                       <span>{flushingQueue ? 'Syncing…' : 'Sync Queued Now'}</span>
@@ -574,7 +574,7 @@ export function StudentMailboxModal({
               <button
                 type="submit"
                 disabled={busy || subject.trim().length === 0 || description.trim().length < 10}
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-md border border-amber-400/60 bg-amber-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-md border border-amber-400/60 bg-amber-500 px-4 text-xs font-extrabold text-zinc-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
               >
                 {busy ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />

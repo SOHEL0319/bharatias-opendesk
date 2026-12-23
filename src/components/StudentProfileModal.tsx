@@ -832,7 +832,7 @@ export function StudentProfileModal({
             <button
               type="button"
               onClick={onOpenMarksCard}
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
+              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-[#0F172A]'
@@ -846,7 +846,7 @@ export function StudentProfileModal({
               <button
                 type="button"
                 onClick={onOpenCertificates}
-                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
+                className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
                   darkMode
                     ? 'border-amber-700/70 bg-amber-950/30 text-amber-300 hover:border-amber-500'
                     : 'border-amber-300 bg-amber-50 text-[#B45309] hover:border-[#B45309]'
@@ -860,7 +860,7 @@ export function StudentProfileModal({
             <button
               type="button"
               onClick={handleExportBackup}
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition active:scale-[0.98] sm:w-auto ${
+              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-emerald-700'
@@ -875,7 +875,7 @@ export function StudentProfileModal({
               disabled={clearingCache}
               onClick={() => void handleClearAppCache()}
               title="Clears cached shell/assets without erasing your study progress"
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition active:scale-[0.98] disabled:opacity-60 sm:w-auto ${
+              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-60 sm:w-auto ${
                 darkMode
                   ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400'
                   : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-sky-700'
@@ -908,7 +908,7 @@ export function StudentProfileModal({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="min-h-[44px] w-full rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60 sm:w-auto dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+              className="btn-luxury btn-gold-sweep min-h-[44px] w-full rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-sm hover:bg-slate-800 disabled:opacity-60 sm:w-auto dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
             >
               {saving ? 'Saving Dossier...' : 'Save Cadre Profile'}
             </button>

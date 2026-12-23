@@ -610,15 +610,15 @@ export function DailyWorkspace({
                     );
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-code text-[10px] font-extrabold transition-all duration-200 active:scale-[0.98] ${
+                className={`btn-luxury inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-code text-[10px] font-extrabold ${
                   isActiveTier
                     ? darkMode
                       ? `${tier.darkBadgeClass} ring-2 ring-amber-400/50`
                       : `${tier.badgeClass} ring-2 ring-[#0F172A]/25`
                     : isTierUnlocked
                       ? darkMode
-                        ? 'border-slate-700 bg-slate-800/70 text-slate-300 hover:-translate-y-[1px] hover:border-amber-500'
-                        : 'border-slate-200 bg-[#FAF9F6] text-slate-700 hover:-translate-y-[1px] hover:border-slate-400'
+                        ? 'border-slate-700 bg-slate-800/70 text-slate-300 hover:border-amber-500'
+                        : 'border-slate-200 bg-[#FAF9F6] text-slate-700 hover:border-slate-400'
                       : 'cursor-not-allowed border-slate-200/70 bg-slate-100/70 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-600'
                 }`}
               >
@@ -633,7 +633,7 @@ export function DailyWorkspace({
             <button
               type="button"
               onClick={onOpenCertificates}
-              className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] transition hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+              className="btn-luxury ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
             >
               <Award className="h-3.5 w-3.5 shrink-0" />
               <span>Rank &amp; Grand Certificates</span>
@@ -1291,7 +1291,7 @@ export function DailyWorkspace({
                             <button
                               type="button"
                               onClick={() => downloadUnitNotes(dayData.day, unit)}
-                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-2 text-xs font-bold text-white transition hover:bg-amber-800 sm:w-auto"
+                              className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-2 text-xs font-bold text-white hover:bg-amber-800 sm:w-auto"
                             >
                               <Download className="h-3.5 w-3.5 shrink-0" />
                               <span>Download Notes</span>
@@ -1300,16 +1300,19 @@ export function DailyWorkspace({
                             <button
                               type="button"
                               onClick={() => setFocusReader({ unitIndex: idx, mode: 'summary' })}
-                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
+                              className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#B45309] dark:hover:bg-slate-800"
                             >
                               <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
-                              <span>Open Summary &amp; Short Notes →</span>
+                              <span>
+                                Open Summary &amp; Short Notes{' '}
+                                <span className="btn-arrow inline-block">→</span>
+                              </span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => setFocusReader({ unitIndex: idx, mode: 'textbook' })}
-                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#B45309] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             >
                               <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
                               <span>Read Full Textbook</span>
@@ -1407,7 +1410,7 @@ export function DailyWorkspace({
                             <button
                               type="button"
                               onClick={() => markUnitComplete(!isUnitRead)}
-                              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
+                              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
                                 isUnitComplete
                                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                                   : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
@@ -1424,7 +1427,7 @@ export function DailyWorkspace({
                                   markUnitComplete(true);
                                   setExpandedUnitKey(`${dayData.day}-${nextUnit.subject}`);
                                 }}
-                                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-800 sm:w-auto"
+                                className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 sm:w-auto"
                               >
                                 <span>Mark Complete &amp; Next: {nextUnit.subject}</span>
                                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -1436,7 +1439,7 @@ export function DailyWorkspace({
                                   markUnitComplete(true);
                                   setExpandedUnitKey(null);
                                 }}
-                                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-800 sm:w-auto"
+                                className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 sm:w-auto"
                               >
                                 <Check className="h-3.5 w-3.5 shrink-0" />
                                 <span>Mark Complete &amp; Done</span>

@@ -152,7 +152,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('header')}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E293B] disabled:opacity-50 dark:bg-[#B45309] dark:hover:bg-amber-700"
+                className="btn-luxury btn-gold-sweep inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E293B] disabled:opacity-50 dark:bg-[#B45309] dark:hover:bg-amber-700"
               >
                 {isSigningIn ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />}
                 <span>{isSigningIn ? 'Signing in...' : 'Sign in with Google'}</span>
@@ -196,7 +196,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('hero')}
-                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-[#0F172A] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#1E293B] active:scale-[0.98] disabled:opacity-60 dark:bg-[#B45309] dark:hover:bg-amber-700"
+                className="btn-luxury btn-gold-sweep inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-[#0F172A] px-6 py-3 text-sm font-bold text-white hover:bg-[#1E293B] disabled:opacity-60 dark:bg-[#B45309] dark:hover:bg-amber-700"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-4 w-4 animate-spin text-amber-400 dark:text-white" />
@@ -240,7 +240,7 @@ export function HomeLandingPage({
                       key={hrs}
                       type="button"
                       onClick={() => handleSelectHours(hrs)}
-                      className={`rounded-md px-2 py-1 font-mono-code text-[10px] font-bold transition ${
+                      className={`btn-luxury rounded-md px-2 py-1 font-mono-code text-[10px] font-bold ${
                         dailyHours === hrs
                           ? 'bg-[#0F172A] text-white dark:bg-[#B45309]'
                           : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'

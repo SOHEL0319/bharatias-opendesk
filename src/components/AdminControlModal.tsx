@@ -826,7 +826,7 @@ export function AdminControlModal({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveSection(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-bold transition ${
+                className={`btn-luxury inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-bold ${
                   active
                     ? 'border-[#B45309] text-[#111827] dark:border-amber-400 dark:text-white'
                     : 'border-transparent text-stone-600 hover:text-[#111827] dark:text-slate-400 dark:hover:text-slate-200'
@@ -901,7 +901,7 @@ export function AdminControlModal({
                   <button
                     type="button"
                     onClick={() => void directoryRefreshFn()}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-stone-300 bg-[#F7F5EF] px-3.5 py-2 text-xs font-bold text-[#111827] hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200"
+                    className="btn-luxury inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-stone-300 bg-[#F7F5EF] px-3.5 py-2 text-xs font-bold text-[#111827] hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-200"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Refresh Firestore</span>
@@ -1018,7 +1018,7 @@ export function AdminControlModal({
                       key={st.id}
                       type="button"
                       onClick={() => setDirectoryStatusFilter(st.id)}
-                      className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                      className={`btn-luxury min-h-[40px] rounded-lg border px-3 py-1.5 text-xs font-bold ${
                         directoryStatusFilter === st.id
                           ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-amber-500 dark:bg-[#B45309] dark:text-white'
                           : 'border-stone-300 bg-[#F7F5EF] text-stone-700 hover:bg-stone-200 dark:border-slate-700 dark:bg-[#0B0F17] dark:text-slate-300'
@@ -1158,8 +1158,8 @@ export function AdminControlModal({
 
                       <div className="flex items-center justify-between font-mono-code text-[10px] text-stone-500 dark:text-slate-400">
                         <span>{formatRelativeLastActive(st.lastActiveMs, st.isOnline)}</span>
-                        <span className="font-bold text-[#B45309] dark:text-amber-300">
-                          Tap for Level Breakdown →
+                        <span className="btn-icon-nudge font-bold text-[#B45309] dark:text-amber-300">
+                          Tap for Level Breakdown <span className="btn-arrow inline-block">→</span>
                         </span>
                       </div>
                     </button>
@@ -1284,7 +1284,7 @@ export function AdminControlModal({
                     setDirectoryLoadingMore(true);
                     void directoryLoadMoreFn().finally(() => setDirectoryLoadingMore(false));
                   }}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#0F172A] bg-[#0F172A] px-4 text-xs font-bold text-amber-300 transition hover:bg-slate-800 disabled:opacity-50 dark:border-amber-500 dark:bg-[#B45309] dark:text-white"
+                  className="btn-luxury btn-gold-sweep inline-flex min-h-10 items-center gap-2 rounded-md border border-[#0F172A] bg-[#0F172A] px-4 text-xs font-bold text-amber-300 hover:bg-slate-800 disabled:opacity-50 dark:border-amber-500 dark:bg-[#B45309] dark:text-white"
                 >
                   {directoryLoadingMore ? (
                     <>
@@ -1396,7 +1396,7 @@ export function AdminControlModal({
                         key={pill.id}
                         type="button"
                         onClick={() => setTicketStatusFilter(pill.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 font-mono-code text-[11px] font-extrabold tabular-nums transition ${
+                        className={`btn-luxury inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 font-mono-code text-[11px] font-extrabold tabular-nums ${
                           selected ? pill.activeCls : pill.idleCls
                         }`}
                       >

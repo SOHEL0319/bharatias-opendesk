@@ -1,4 +1,4 @@
-import { CSSProperties, useMemo, useState } from 'react';
+import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, Layers, PieChart, Target } from 'lucide-react';
 import { AppUserState } from '../types/curriculum';
 import {
@@ -13,6 +13,45 @@ interface SubjectSyllabusPieTrackerProps {
   compact?: boolean;
 }
 
+function useAnimatedNumber(target: number, durationMs = 700): number {
+  const [value, setValue] = useState<number>(target);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      setValue(target);
+      return;
+    }
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setValue(target);
+      return;
+    }
+
+    let rafId = 0;
+    const startVal = 0;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(startVal + (target - startVal) * eased);
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        setValue(target);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return value;
+}
+
 export function SubjectSyllabusPieTracker({
   userState,
   onJumpToLevel,
@@ -25,69 +64,91 @@ export function SubjectSyllabusPieTracker({
     () => progress.subjects[0]?.key ?? 'polity',
   );
   const [hoveredSliceKey, setHoveredSliceKey] = useState<CoreSyllabusSubjectKey | null>(null);
+  const [hasExplicitSliceFocus, setHasExplicitSliceFocus] = useState(false);
 
   const selectedSubject: SubjectSyllabusMetric =
     progress.subjects.find((s) => s.key === selectedSubjectKey) ?? progress.subjects[0];
-  const activeSliceSubject: SubjectSyllabusMetric =
-    progress.subjects.find((s) => s.key === (hoveredSliceKey ?? selectedSubjectKey)) ??
-    selectedSubject;
+  const activeSliceSubject: SubjectSyllabusMetric | null = hoveredSliceKey
+    ? progress.subjects.find((s) => s.key === hoveredSliceKey) ?? null
+    : hasExplicitSliceFocus
+      ? selectedSubject
+      : null;
 
   // Theme-adaptive crisp SVG track strokes
-  const emptyTrackStroke = darkMode ? '#1E293B' : '#E2E8F0';
-  const innerRingStroke = darkMode ? '#334155' : '#CBD5E1';
+  const emptyTrackStroke = darkMode ? '#1E293B' : '#E5E0D5';
+  const innerRingStroke = darkMode ? '#334155' : '#D6D0C4';
   const tickStroke = darkMode ? '#475569' : '#CBD5E1';
 
-  // Hero Completion Donut Geometry
-  const heroRadius = 60;
+  // Hero Completion Donut Geometry (Nagar OS sleek rounded-arc style)
+  const heroRadius = 64;
   const heroCircumference = 2 * Math.PI * heroRadius;
   const heroRatio = Math.max(0, Math.min(1, progress.exactRatio));
   const heroTargetOffset = heroCircumference * (1 - heroRatio);
 
   // Multi-Slice Curriculum Distribution Donut Geometry (2,190 units across 7 subjects)
-  const distRadius = 56;
+  const distRadius = 64;
   const distCircumference = 2 * Math.PI * distRadius;
   const distSegments = useMemo(() => {
-    const gap = 3.2; // crisp visual gap between slices
+    // Balanced round-cap spacing so rounded capsule ends glide cleanly into one another
+    const roundCapAllowance = 20;
     const safeTotal = Math.max(1, progress.totalUnits);
     let accumulatedRatio = 0;
 
     return progress.subjects.map((subj) => {
       const share = subj.totalUnits / safeTotal;
       const rawLength = share * distCircumference;
-      const segmentLength = Math.max(4, rawLength - gap);
-      const startAngleDeg = accumulatedRatio * 360 - 90;
+      const segmentLength = Math.max(8, rawLength - roundCapAllowance);
+      const startAngleDeg = accumulatedRatio * 360 - 90 + (roundCapAllowance / distCircumference) * 180;
       accumulatedRatio += share;
 
       return {
         subject: subj,
         sharePercent: Number((share * 100).toFixed(1)),
         segmentLength,
+        targetOffset: distCircumference - segmentLength,
         startAngleDeg,
       };
     });
   }, [progress.subjects, progress.totalUnits, distCircumference]);
 
+  const activeSharePercent = activeSliceSubject
+    ? Number(((activeSliceSubject.totalUnits / Math.max(1, progress.totalUnits)) * 100).toFixed(1))
+    : 100;
+
+  const targetCenterUnits = activeSliceSubject
+    ? activeSliceSubject.totalUnits
+    : progress.totalUnits;
+  const animatedCenterUnits = Math.round(useAnimatedNumber(targetCenterUnits, 700));
+  const animatedHeroPct = useAnimatedNumber(progress.exactPercentage, 750);
+
+  const glowAccentHex = activeSliceSubject?.accentHex ?? '#C9A962';
+
+  const selectAndFocusSubject = (key: CoreSyllabusSubjectKey) => {
+    setSelectedSubjectKey(key);
+    setHasExplicitSliceFocus(true);
+  };
+
   return (
     <section
       aria-label="Interactive Subject Syllabus Completion Tracker"
-      className={`rounded-2xl border border-slate-200/90 bg-white text-[#0F172A] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
+      className={`rounded-2xl border border-[#E5E0D5] bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${
         compact ? 'p-4' : 'p-4 sm:p-6'
       }`}
     >
-      {/* Header + Hero Analytics Donuts */}
+      {/* Top Header Strip */}
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#B48A3E] dark:border-[#C9A962]/50 dark:bg-amber-950/40 dark:text-[#C9A962]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#B48A3E]/50 bg-amber-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#B48A3E] dark:border-[#C9A962]/50 dark:bg-amber-950/40 dark:text-[#C9A962]">
               <PieChart className="h-3 w-3" />
               <span>730-LEVEL SYLLABUS ANALYTICS</span>
             </div>
             <h3 className="font-editorial mt-2 text-lg font-bold text-[#0F172A] dark:text-white sm:text-xl">
               Subject Syllabus Completion Tracker
             </h3>
-            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#475569] dark:text-slate-300">
               Live progress across all <strong>730 levels ({progress.totalUnits.toLocaleString()} units)</strong>.
-              Tap any chart slice or subject ring to inspect tier progress and jump straight to its next level.
+              Hover or tap any capsule arc or legend pill below to inspect tier breakdown and jump straight to your next level.
             </p>
           </div>
 
@@ -95,74 +156,69 @@ export function SubjectSyllabusPieTracker({
             <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
               Cleared: {progress.completedLevels}/{progress.totalLevels} Levels
             </span>
-            <span className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-[#B48A3E] dark:border-[#C9A962]/50 dark:bg-amber-950/40 dark:text-[#C9A962]">
+            <span className="rounded-lg border border-[#B48A3E]/50 bg-amber-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-[#B48A3E] dark:border-[#C9A962]/50 dark:bg-amber-950/40 dark:text-[#C9A962]">
               {progress.currentRankLabel}
             </span>
           </div>
         </div>
 
-        {/* Dual Hero Analytics Row: Overall Completion Donut + 7-Subject Distribution Donut */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Card 1: Overall Progress Ring */}
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-slate-200/90 bg-[#F8F9FB] p-4 dark:border-slate-800 dark:bg-slate-950/70 sm:flex-row">
-            <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+        {/* Hero Pair: Overall Mastery Donut + Nagar-OS Styled 7-Subject Rounded-Arc Donut */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          {/* Card 1: Overall Syllabus Mastery Donut */}
+          <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#E5E0D5] bg-[#F8F6F1] p-5 dark:border-slate-800 dark:bg-slate-950/70 sm:flex-row xl:col-span-5">
+            <div className="relative flex h-44 w-44 shrink-0 items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-4 rounded-full opacity-25 blur-xl transition-colors duration-300"
+                style={{ backgroundColor: '#C9A962' }}
+              />
               <svg
-                viewBox="0 0 160 160"
-                className="h-full w-full drop-shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+                viewBox="0 0 180 180"
+                className="relative h-full w-full"
                 role="img"
                 aria-label={`Overall syllabus completion ${progress.displayPercentage} (${progress.completedUnits} of ${progress.totalUnits} units)`}
               >
                 <defs>
                   <linearGradient id="iasGoldHeroGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#D4AF37" />
+                    <stop offset="0%" stopColor="#E6C675" />
                     <stop offset="55%" stopColor="#C9A962" />
                     <stop offset="100%" stopColor="#9A7B3C" />
                   </linearGradient>
+                  <filter id="nagarHeroGlow" x="-25%" y="-25%" width="150%" height="150%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3.5" floodColor="#C9A962" floodOpacity="0.35" />
+                  </filter>
                 </defs>
 
-                {/* Outer subtle institutional dial ring */}
                 <circle
-                  cx="80"
-                  cy="80"
-                  r="72"
+                  cx="90"
+                  cy="90"
+                  r="80"
                   fill="none"
                   stroke={tickStroke}
-                  strokeWidth="1.5"
-                  strokeDasharray="2 5"
+                  strokeWidth="1.25"
+                  strokeDasharray="2 6"
                 />
 
-                {/* Visible Empty Track Ring (sharp even at 0.0%) */}
                 <circle
-                  cx="80"
-                  cy="80"
+                  cx="90"
+                  cy="90"
                   r={heroRadius}
                   fill="none"
                   stroke={emptyTrackStroke}
-                  strokeWidth="12"
+                  strokeWidth="16"
                 />
 
-                {/* Crisp Inner Hairline Border */}
                 <circle
-                  cx="80"
-                  cy="80"
-                  r={heroRadius - 8}
-                  fill="none"
-                  stroke={innerRingStroke}
-                  strokeWidth="1"
-                  opacity="0.7"
-                />
-
-                {/* Animated Gold Progress Arc */}
-                <circle
-                  cx="80"
-                  cy="80"
+                  cx="90"
+                  cy="90"
                   r={heroRadius}
                   fill="none"
                   stroke="url(#iasGoldHeroGradient)"
-                  strokeWidth="12"
+                  strokeWidth="16"
                   strokeLinecap="round"
                   strokeDasharray={heroCircumference}
-                  transform="rotate(-90 80 80)"
+                  transform="rotate(-90 90 90)"
+                  filter="url(#nagarHeroGlow)"
                   className="syllabus-donut-arc"
                   style={
                     {
@@ -174,14 +230,15 @@ export function SubjectSyllabusPieTracker({
                 />
               </svg>
 
-              <div className="syllabus-center-fade pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+              {/* Raised Inner Circular Disc */}
+              <div className="syllabus-center-fade pointer-events-none absolute flex h-[104px] w-[104px] flex-col items-center justify-center rounded-full border border-[#E5E0D5] bg-white text-center shadow-[inset_0_1px_4px_rgba(15,23,42,0.06),0_4px_14px_rgba(15,23,42,0.07)] dark:border-slate-700 dark:bg-slate-900">
                 <span className="font-mono-code text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#B48A3E] dark:text-[#C9A962]">
                   OVERALL
                 </span>
-                <span className="font-editorial text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                  {progress.displayPercentage}
+                <span className="font-editorial mt-0.5 text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+                  {animatedHeroPct.toFixed(1)}%
                 </span>
-                <span className="font-mono-code text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                <span className="font-mono-code text-[10px] font-bold text-[#64748B] dark:text-slate-300">
                   {progress.completedUnits}/{progress.totalUnits}
                 </span>
               </div>
@@ -196,127 +253,199 @@ export function SubjectSyllabusPieTracker({
                   ? 'Ready for Level 1 Kickoff'
                   : `${progress.completedLevels} Levels Cleared`}
               </h4>
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                Every cleared level adds <strong>3 completed units</strong> across your active rotation subjects toward all {progress.totalUnits.toLocaleString()} curriculum units.
+              <p className="text-xs leading-relaxed text-[#475569] dark:text-slate-300">
+                Every cleared level completes <strong>3 units</strong> across your active rotation subjects toward all {progress.totalUnits.toLocaleString()} curriculum units.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
-                <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                <span className="rounded-full border border-[#E5E0D5] bg-white px-2.5 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                   Done: {progress.completedUnits} units
                 </span>
-                <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono-code text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                <span className="rounded-full border border-[#E5E0D5] bg-white px-2.5 py-1 font-mono-code text-[10px] font-bold text-[#475569] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                   Left: {progress.remainingUnits.toLocaleString()} units
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Card 2: Multi-Slice Overall Syllabus Breakdown Donut */}
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-slate-200/90 bg-[#F8F9FB] p-4 dark:border-slate-800 dark:bg-slate-950/70 sm:flex-row">
-            <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
-              <svg
-                viewBox="0 0 160 160"
-                className="h-full w-full drop-shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
-                role="img"
-                aria-label="Overall 2,190-unit distribution across 7 UPSC subjects"
-              >
-                <circle
-                  cx="80"
-                  cy="80"
-                  r={distRadius}
-                  fill="none"
-                  stroke={emptyTrackStroke}
-                  strokeWidth="16"
+          {/* Card 2: Nagar OS-Style 7-Subject Rounded-Arc Breakdown Donut + Non-Truncated Legend */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E5E0D5] bg-[#F8F6F1] p-5 dark:border-slate-800 dark:bg-slate-950/70 xl:col-span-7">
+            <div className="flex flex-col items-center gap-5 sm:flex-row">
+              {/* Sleek Rounded-Arc Donut with Radial Glow & Raised Inner Disc */}
+              <div className="relative flex h-48 w-48 shrink-0 items-center justify-center">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-4 rounded-full opacity-25 blur-xl transition-all duration-300"
+                  style={{ backgroundColor: glowAccentHex }}
                 />
-                {distSegments.map((seg) => {
-                  const isFocused = activeSliceSubject.key === seg.subject.key;
-                  return (
-                    <circle
-                      key={seg.subject.key}
-                      cx="80"
-                      cy="80"
-                      r={distRadius}
-                      fill="none"
-                      stroke={seg.subject.accentHex}
-                      strokeWidth={isFocused ? 19 : 15}
-                      strokeLinecap="butt"
-                      strokeDasharray={`${seg.segmentLength} ${distCircumference}`}
-                      transform={`rotate(${seg.startAngleDeg} 80 80)`}
-                      onMouseEnter={() => setHoveredSliceKey(seg.subject.key)}
-                      onMouseLeave={() => setHoveredSliceKey(null)}
-                      onClick={() => setSelectedSubjectKey(seg.subject.key)}
-                      className="cursor-pointer transition-all duration-200"
-                      style={{
-                        opacity: hoveredSliceKey && !isFocused ? 0.55 : 1,
-                      }}
-                    >
-                      <title>{`${seg.subject.label}: ${seg.subject.totalUnits} units (${seg.sharePercent}% of syllabus) · ${seg.subject.completedUnits} completed`}</title>
-                    </circle>
-                  );
-                })}
-              </svg>
 
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {activeSliceSubject.shortTag}
-                </span>
-                <span className="font-editorial text-lg font-extrabold text-[#0F172A] dark:text-white">
-                  {activeSliceSubject.totalUnits}
-                </span>
-                <span className="font-mono-code text-[9px] font-bold text-slate-600 dark:text-slate-300">
-                  of {progress.totalUnits} units
-                </span>
+                <svg
+                  viewBox="0 0 180 180"
+                  className="relative h-full w-full"
+                  role="img"
+                  aria-label="Overall 2,190-unit distribution across 7 UPSC subjects"
+                >
+                  <defs>
+                    <filter id="nagarGlow" x="-30%" y="-30%" width="160%" height="160%">
+                      <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#0F172A" floodOpacity="0.18" />
+                    </filter>
+                  </defs>
+
+                  <circle
+                    cx="90"
+                    cy="90"
+                    r={distRadius}
+                    fill="none"
+                    stroke={emptyTrackStroke}
+                    strokeWidth="18"
+                  />
+
+                  {distSegments.map((seg, idx) => {
+                    const isFocused = activeSliceSubject
+                      ? activeSliceSubject.key === seg.subject.key
+                      : false;
+                    const dimmed = Boolean(hoveredSliceKey && !isFocused);
+
+                    return (
+                      <circle
+                        key={seg.subject.key}
+                        cx="90"
+                        cy="90"
+                        r={distRadius}
+                        fill="none"
+                        stroke={seg.subject.accentHex}
+                        strokeWidth={isFocused ? 22 : 18}
+                        strokeLinecap="round"
+                        strokeDasharray={`${seg.segmentLength} ${distCircumference}`}
+                        transform={`rotate(${seg.startAngleDeg} 90 90)`}
+                        filter={isFocused ? 'url(#nagarGlow)' : undefined}
+                        onMouseEnter={() => setHoveredSliceKey(seg.subject.key)}
+                        onMouseLeave={() => setHoveredSliceKey(null)}
+                        onClick={() => selectAndFocusSubject(seg.subject.key)}
+                        className="syllabus-donut-arc cursor-pointer"
+                        style={
+                          {
+                            '--donut-circumference': `${distCircumference}`,
+                            '--donut-target': `${seg.targetOffset}`,
+                            strokeDashoffset: seg.targetOffset,
+                            animationDelay: `${idx * 75}ms`,
+                            opacity: dimmed ? 0.38 : 1,
+                          } as CSSProperties
+                        }
+                      >
+                        <title>{`${seg.subject.label}: ${seg.subject.totalUnits} units (${seg.sharePercent}% share) · ${seg.subject.displayPercentage} cleared`}</title>
+                      </circle>
+                    );
+                  })}
+                </svg>
+
+                {/* Raised Inner Circular Disc */}
+                <div className="pointer-events-none absolute flex h-[106px] w-[106px] flex-col items-center justify-center rounded-full border border-[#E5E0D5] bg-white px-2 text-center shadow-[inset_0_1px_4px_rgba(15,23,42,0.06),0_6px_18px_rgba(15,23,42,0.08)] transition-all duration-200 dark:border-slate-700 dark:bg-slate-900">
+                  <span className="font-mono-code text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#64748B] dark:text-slate-400">
+                    {activeSliceSubject ? activeSliceSubject.shortTag : 'TOTAL UNITS'}
+                  </span>
+                  <span className="font-editorial mt-0.5 text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+                    {animatedCenterUnits.toLocaleString()}
+                  </span>
+                  <span
+                    className="font-mono-code mt-0.5 text-[9px] font-extrabold uppercase tracking-wider"
+                    style={{
+                      color: activeSliceSubject
+                        ? activeSliceSubject.accentHex
+                        : darkMode
+                          ? '#C9A962'
+                          : '#B48A3E',
+                    }}
+                  >
+                    {activeSliceSubject
+                      ? `${activeSharePercent}% SHARE`
+                      : `${progress.displayPercentage} CLEARED`}
+                  </span>
+                </div>
+              </div>
+
+              {/* Clean Narrative Summary Beside Distribution Ring */}
+              <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                  <span className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B48A3E] dark:text-[#C9A962]">
+                    2,190-UNIT CURRICULUM MIX
+                  </span>
+                  {activeSliceSubject && (
+                    <span
+                      className="rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-white"
+                      style={{ backgroundColor: activeSliceSubject.accentHex }}
+                    >
+                      {activeSliceSubject.label} · {activeSliceSubject.displayPercentage} Cleared
+                    </span>
+                  )}
+                </div>
+
+                <h4 className="font-editorial text-base font-bold text-[#0F172A] dark:text-white">
+                  {activeSliceSubject
+                    ? `${activeSliceSubject.label} (${activeSliceSubject.totalUnits} Scheduled Units)`
+                    : 'All 7 Core Civil Services Pillars Balanced Across 730 Levels'}
+                </h4>
+
+                <p className="text-xs leading-relaxed text-[#475569] dark:text-slate-300">
+                  {activeSliceSubject
+                    ? activeSliceSubject.gsFocus
+                    : 'Polity, History, Geography, Economy, and Environment hold balanced 365-unit schedules alongside dedicated Science, IR & Ethics mastery tracks.'}
+                </p>
+
+                {hasExplicitSliceFocus && (
+                  <button
+                    type="button"
+                    onClick={() => setHasExplicitSliceFocus(false)}
+                    className="inline-flex items-center rounded-full border border-[#E5E0D5] bg-white px-2.5 py-0.5 font-mono-code text-[10px] font-semibold text-[#64748B] hover:border-[#C9A962] hover:text-[#0F172A]"
+                  >
+                    Reset to Overall (2,190)
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B48A3E] dark:text-[#C9A962]">
-                  2,190-Unit Syllabus Mix
-                </p>
-                <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#F5E6B3] dark:bg-[#C9A962] dark:text-[#0F172A]">
-                  {activeSliceSubject.label} · {activeSliceSubject.displayPercentage} done
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                {distSegments.map((seg) => {
-                  const isActive = activeSliceSubject.key === seg.subject.key;
-                  return (
-                    <button
-                      key={seg.subject.key}
-                      type="button"
-                      onMouseEnter={() => setHoveredSliceKey(seg.subject.key)}
-                      onMouseLeave={() => setHoveredSliceKey(null)}
-                      onClick={() => setSelectedSubjectKey(seg.subject.key)}
-                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-[11px] font-semibold transition ${
-                        isActive
-                          ? 'border-[#B48A3E] bg-amber-50 text-[#0F172A] dark:border-[#C9A962] dark:bg-slate-900 dark:text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: seg.subject.accentHex }}
-                      />
-                      <span className="truncate">{seg.subject.label}</span>
-                      <span className="ml-auto font-mono-code text-[10px] text-slate-500 dark:text-slate-400">
-                        {seg.sharePercent}%
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Clean Non-Truncated Bottom Pill Legend Bar */}
+            <div
+              role="group"
+              aria-label="Subject syllabus distribution legend"
+              className="flex flex-wrap items-center justify-center gap-2 border-t border-[#E5E0D5] pt-3 dark:border-slate-800 sm:justify-start"
+            >
+              {distSegments.map((seg) => {
+                const isActive = activeSliceSubject?.key === seg.subject.key;
+                return (
+                  <button
+                    key={seg.subject.key}
+                    type="button"
+                    onMouseEnter={() => setHoveredSliceKey(seg.subject.key)}
+                    onMouseLeave={() => setHoveredSliceKey(null)}
+                    onClick={() => selectAndFocusSubject(seg.subject.key)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                      isActive
+                        ? 'border-[#B48A3E] bg-amber-50 text-[#0F172A] shadow-xs dark:border-[#C9A962] dark:bg-slate-900 dark:text-white'
+                        : 'border-[#E5E0D5] bg-white text-[#475569] hover:border-[#C9A962] hover:text-[#0F172A] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: seg.subject.accentHex }}
+                    />
+                    <span className="whitespace-nowrap">{seg.subject.label}</span>
+                    <span className="font-mono-code text-[10px] font-bold text-[#64748B] dark:text-slate-400">
+                      {seg.subject.totalUnits} ({seg.sharePercent}%)
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Subject-Wise Mini Donut Charts Grid (2 cols mobile, 3 tablet, 4 desktop) */}
+      {/* Subject-Wise Mini Progress Rings Grid (2 cols mobile, 3 tablet, 4 desktop) */}
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {progress.subjects.map((subj, idx) => {
           const isSelected = subj.key === selectedSubject.key;
-          const miniRadius = 31;
+          const miniRadius = 33;
           const miniCircumference = 2 * Math.PI * miniRadius;
           const miniOffset = miniCircumference * (1 - Math.max(0, Math.min(1, subj.exactRatio)));
 
@@ -324,67 +453,59 @@ export function SubjectSyllabusPieTracker({
             <button
               key={subj.key}
               type="button"
-              onClick={() => setSelectedSubjectKey(subj.key)}
+              onClick={() => selectAndFocusSubject(subj.key)}
               aria-pressed={isSelected}
-              className={`group btn-luxury flex flex-col items-center rounded-xl border p-3 text-center transition ${
+              className={`group flex flex-col items-center rounded-2xl border p-3.5 text-center transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
                 isSelected
                   ? 'border-[#B48A3E] bg-amber-50/70 shadow-sm dark:border-[#C9A962] dark:bg-slate-800/90'
-                  : 'border-slate-200/90 bg-[#F8F9FB] hover:border-[#C9A962] hover:bg-white dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-[#C9A962]/60'
+                  : 'border-[#E5E0D5] bg-[#F8F6F1] hover:border-[#C9A962] hover:bg-white hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-[#C9A962]/60'
               }`}
             >
-              <div className="relative flex h-20 w-20 items-center justify-center">
+              <div className="relative flex h-[88px] w-[88px] items-center justify-center">
                 <svg
-                  viewBox="0 0 84 84"
-                  className={`h-full w-full drop-shadow-[0_1px_4px_rgba(15,23,42,0.08)] transition-all duration-300 ${
-                    isSelected
-                      ? 'scale-[1.03]'
-                      : 'group-hover:scale-[1.03]'
-                  }`}
+                  viewBox="0 0 88 88"
+                  className="h-full w-full transition-transform duration-200 group-hover:scale-[1.04]"
                   aria-hidden="true"
                 >
-                  {/* Subtle Outer Tick Ring */}
                   <circle
-                    cx="42"
-                    cy="42"
-                    r="38"
+                    cx="44"
+                    cy="44"
+                    r="40"
                     fill="none"
                     stroke={tickStroke}
                     strokeWidth="1"
                     strokeDasharray="1.5 4"
                   />
 
-                  {/* Crisp Remaining Track (clearly visible even at 0.0%) */}
                   <circle
-                    cx="42"
-                    cy="42"
+                    cx="44"
+                    cy="44"
                     r={miniRadius}
                     fill="none"
                     stroke={emptyTrackStroke}
-                    strokeWidth="7.5"
+                    strokeWidth="8.5"
                   />
 
-                  {/* Inner Hairline Ring Border */}
                   <circle
-                    cx="42"
-                    cy="42"
-                    r={miniRadius - 5}
+                    cx="44"
+                    cy="44"
+                    r={miniRadius - 6}
                     fill="none"
                     stroke={innerRingStroke}
-                    strokeWidth="0.9"
+                    strokeWidth="1"
                     opacity="0.7"
                   />
 
-                  {/* Progress Arc */}
                   <circle
-                    cx="42"
-                    cy="42"
+                    cx="44"
+                    cy="44"
                     r={miniRadius}
                     fill="none"
                     stroke={subj.accentHex}
-                    strokeWidth="7.5"
+                    strokeWidth={isSelected ? 9.5 : 8.5}
                     strokeLinecap="round"
                     strokeDasharray={miniCircumference}
-                    transform="rotate(-90 42 42)"
+                    transform="rotate(-90 44 44)"
                     className="syllabus-donut-arc"
                     style={
                       {
@@ -413,10 +534,10 @@ export function SubjectSyllabusPieTracker({
                 />
                 {subj.shortTag}
               </span>
-              <span className="mt-0.5 line-clamp-1 text-xs font-bold text-[#0F172A] dark:text-white">
+              <span className="mt-0.5 text-xs font-bold text-[#0F172A] dark:text-white">
                 {subj.label}
               </span>
-              <span className="mt-0.5 font-mono-code text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="mt-0.5 font-mono-code text-[10px] font-semibold text-[#64748B] dark:text-slate-300">
                 {subj.completedUnits}/{subj.totalUnits} units
               </span>
             </button>
@@ -425,7 +546,7 @@ export function SubjectSyllabusPieTracker({
       </div>
 
       {/* Interactive Selected Subject Inspection Card */}
-      <div className="mt-4 rounded-xl border border-slate-200/90 bg-[#F8F9FB] p-4 dark:border-slate-700 dark:bg-slate-950/70">
+      <div className="mt-4 rounded-2xl border border-[#E5E0D5] bg-[#F8F6F1] p-4 dark:border-slate-700 dark:bg-slate-950/70">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -442,7 +563,7 @@ export function SubjectSyllabusPieTracker({
             <h4 className="font-editorial mt-1.5 text-base font-bold text-[#0F172A] dark:text-white">
               {selectedSubject.label} — {selectedSubject.displayPercentage} Completed
             </h4>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+            <p className="mt-0.5 text-xs text-[#475569] dark:text-slate-300">
               {selectedSubject.gsFocus}
             </p>
           </div>
@@ -451,7 +572,7 @@ export function SubjectSyllabusPieTracker({
             <button
               type="button"
               onClick={() => onJumpToLevel(selectedSubject.nextRecommendedLevel)}
-              className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#1E293B] dark:bg-[#C9A962] dark:text-[#0F172A] dark:hover:bg-[#DFC17B]"
+              className="btn-gold-sweep btn-icon-nudge inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition-all duration-150 hover:bg-[#1E293B] active:scale-[0.98] dark:bg-[#C9A962] dark:text-[#0F172A] dark:hover:bg-[#DFC17B]"
             >
               <Target className="h-3.5 w-3.5 text-[#C9A962] dark:text-[#0F172A]" />
               <span>
@@ -464,10 +585,10 @@ export function SubjectSyllabusPieTracker({
 
         {/* Metrics Summary Strip */}
         <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/90 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+              <p className="font-mono-code text-[10px] font-semibold uppercase text-[#64748B] dark:text-slate-400">
                 Completed Units
               </p>
               <p className="font-mono-code text-sm font-extrabold text-[#0F172A] dark:text-white">
@@ -476,10 +597,10 @@ export function SubjectSyllabusPieTracker({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/90 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
             <Layers className="h-4 w-4 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
             <div>
-              <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+              <p className="font-mono-code text-[10px] font-semibold uppercase text-[#64748B] dark:text-slate-400">
                 Remaining Units
               </p>
               <p className="font-mono-code text-sm font-extrabold text-[#0F172A] dark:text-white">
@@ -488,10 +609,10 @@ export function SubjectSyllabusPieTracker({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/90 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
             <PieChart className="h-4 w-4 shrink-0 text-[#0F172A] dark:text-[#C9A962]" />
             <div>
-              <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+              <p className="font-mono-code text-[10px] font-semibold uppercase text-[#64748B] dark:text-slate-400">
                 Exact Mastery Ratio
               </p>
               <p className="font-mono-code text-sm font-extrabold text-[#B48A3E] dark:text-[#C9A962]">
@@ -506,7 +627,7 @@ export function SubjectSyllabusPieTracker({
           {selectedSubject.tierBreakdown.map((tier) => (
             <div
               key={tier.tierId}
-              className="rounded-lg border border-slate-200/90 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-lg border border-[#E5E0D5] bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="flex items-center justify-between gap-2 font-mono-code text-[10px]">
                 <span className="font-bold text-[#0F172A] dark:text-slate-200">
@@ -516,7 +637,7 @@ export function SubjectSyllabusPieTracker({
                   {tier.percentage.toFixed(1)}%
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E0D5] dark:bg-slate-800">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
@@ -525,7 +646,7 @@ export function SubjectSyllabusPieTracker({
                   }}
                 />
               </div>
-              <p className="mt-1 font-mono-code text-[10px] font-medium text-slate-600 dark:text-slate-400">
+              <p className="mt-1 font-mono-code text-[10px] font-medium text-[#64748B] dark:text-slate-400">
                 {tier.completedUnits}/{tier.totalUnits} units
               </p>
             </div>

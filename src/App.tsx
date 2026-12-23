@@ -50,11 +50,6 @@ const CurrentAffairsDigestModal = lazy(() =>
     default: m.CurrentAffairsDigestModal,
   })),
 );
-const SubjectSyllabusTrackerModal = lazy(() =>
-  import('./components/SubjectSyllabusTrackerModal').then((m) => ({
-    default: m.SubjectSyllabusTrackerModal,
-  })),
-);
 const SavedRevisionModal = lazy(() =>
   import('./components/SavedRevisionModal').then((m) => ({
     default: m.SavedRevisionModal,
@@ -145,7 +140,6 @@ export function App() {
   const [showCertificates, setShowCertificates] = useState(false);
   const [showLiveNews, setShowLiveNews] = useState(false);
   const [liveNewsFocusId, setLiveNewsFocusId] = useState<string | null>(null);
-  const [showSyllabusTracker, setShowSyllabusTracker] = useState(false);
   const [showSavedModal, setShowSavedModal] = useState(false);
   const [showFullMock, setShowFullMock] = useState(false);
   const [savedBookmarksCount, setSavedBookmarksCount] = useState(0);
@@ -348,7 +342,6 @@ export function App() {
               setLiveNewsFocusId(null);
               setShowLiveNews(true);
             }}
-            onOpenSyllabusTracker={() => setShowSyllabusTracker(true)}
             onOpenSaved={() => setShowSavedModal(true)}
             savedBookmarksCount={savedBookmarksCount}
             onOpenFullMock={() => setShowFullMock(true)}
@@ -622,23 +615,6 @@ export function App() {
               setShowLiveNews(false);
               setLiveNewsFocusId(null);
             }}
-          />
-        </Suspense>
-      )}
-
-      {showSyllabusTracker && (
-        <Suspense fallback={<ModuleLoadingFallback label="Loading Syllabus Tracker…" darkMode={darkMode} modal />}>
-          <SubjectSyllabusTrackerModal
-            open={showSyllabusTracker}
-            userState={state}
-            onJumpToLevel={(day) => {
-              setShowSyllabusTracker(false);
-              selectMasterLevel(null, isFounderAdmin);
-              setCurrentDay(day, isFounderAdmin);
-              setActiveView('daily');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onClose={() => setShowSyllabusTracker(false)}
           />
         </Suspense>
       )}

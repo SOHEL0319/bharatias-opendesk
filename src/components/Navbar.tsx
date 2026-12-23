@@ -17,7 +17,6 @@ import {
   Menu,
   Moon,
   Newspaper,
-  PieChart,
   ShieldCheck,
   Sun,
   WifiOff,
@@ -46,7 +45,6 @@ interface NavbarProps {
   onOpenMarksCard: () => void;
   onOpenCertificates?: () => void;
   onOpenLiveNews?: () => void;
-  onOpenSyllabusTracker?: () => void;
   onOpenSaved?: () => void;
   savedBookmarksCount?: number;
   onOpenFullMock?: () => void;
@@ -81,7 +79,6 @@ export function Navbar({
   onOpenMarksCard,
   onOpenCertificates,
   onOpenLiveNews,
-  onOpenSyllabusTracker,
   onOpenSaved,
   savedBookmarksCount = 0,
   onOpenFullMock,
@@ -423,20 +420,6 @@ export function Navbar({
                 </button>
               )}
 
-              {onOpenSyllabusTracker && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenSyllabusTracker();
-                    setDrawerOpen(false);
-                  }}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/45 bg-[#1E293B] px-3 text-left text-xs font-bold text-slate-100"
-                >
-                  <PieChart className="h-4 w-4 shrink-0 text-[#C9A962]" />
-                  <span>Syllabus Tracker</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={() => handleNavigate('research')}
@@ -482,9 +465,9 @@ export function Navbar({
         {/* Second Row: Strict Single-Line Desktop/Tablet Nav Strip (zero wrapping onto a 3rd row) */}
         <nav
           aria-label="Primary Navigation"
-          className="no-scrollbar hidden items-center justify-between gap-2 overflow-x-auto border-t border-slate-800/80 py-1.5 lg:flex lg:flex-nowrap"
+          className="no-scrollbar hidden items-center justify-between gap-1.5 overflow-x-auto border-t border-slate-800/80 py-1.5 lg:flex lg:flex-nowrap"
         >
-          <div className="flex flex-nowrap items-center gap-1">
+          <div className="flex flex-nowrap items-center gap-0.5 xl:gap-1">
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeView === item.id;
@@ -494,7 +477,7 @@ export function Navbar({
                   type="button"
                   onClick={() => handleNavigate(item.id)}
                   data-active={active ? 'true' : undefined}
-                  className={`nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 ${
+                  className={`nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-[11px] font-medium transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 xl:px-2.5 xl:text-xs ${
                     active
                       ? 'border-[#C9A962]/50 bg-[#C9A962]/15 font-semibold text-[#F5E6B3]'
                       : 'border-transparent text-slate-300 hover:bg-[#1E293B] hover:text-white'
@@ -510,7 +493,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onOpenFullMock}
-                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B] hover:text-[#F5E6B3]"
+                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 py-1.5 text-[11px] font-medium text-slate-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B] hover:text-[#F5E6B3] xl:px-2.5 xl:text-xs"
               >
                 <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
                 <span>Full Mock (100Q)</span>
@@ -521,7 +504,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onOpenLiveNews}
-                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/40 bg-[#1E293B]/90 px-2.5 py-1.5 text-xs font-medium text-[#F5E6B3] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B]"
+                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/40 bg-[#1E293B]/90 px-2 py-1.5 text-[11px] font-medium text-[#F5E6B3] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B] xl:px-2.5 xl:text-xs"
               >
                 <span
                   aria-hidden="true"
@@ -531,26 +514,15 @@ export function Navbar({
                 <span>Live News</span>
               </button>
             )}
-
-            {onOpenSyllabusTracker && (
-              <button
-                type="button"
-                onClick={onOpenSyllabusTracker}
-                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B] hover:text-[#F5E6B3]"
-              >
-                <PieChart className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-                <span>Syllabus Tracker</span>
-              </button>
-            )}
           </div>
 
           {/* Right-aligned Secondary Utilities Slot */}
-          <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1 border-l border-slate-800/80 pl-2">
+          <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1 border-l border-slate-800/80 pl-1.5 xl:pl-2">
             <button
               type="button"
               onClick={() => handleNavigate('research')}
               data-active={activeView === 'research' ? 'true' : undefined}
-              className={`nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 ${
+              className={`nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-[11px] font-medium transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 xl:px-2.5 xl:text-xs ${
                 activeView === 'research'
                   ? 'border-[#C9A962]/50 bg-[#C9A962]/15 font-semibold text-[#F5E6B3]'
                   : 'border-transparent text-slate-300 hover:bg-[#1E293B] hover:text-white'
@@ -563,7 +535,7 @@ export function Navbar({
             <button
               type="button"
               onClick={onReportIssue}
-              className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-amber-500/20"
+              className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-1.5 text-[11px] font-medium text-amber-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-amber-500/20 xl:px-2.5 xl:text-xs"
             >
               <MailPlus className="h-3.5 w-3.5 shrink-0" />
               <span>Report Issue</span>

@@ -455,7 +455,7 @@ export function DailyMainsExamDesk({
   return (
     <section
       id="daily-mains-exam-desk"
-      className={`min-w-0 overflow-x-hidden rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-6 ${
+      className={`anim-page-enter min-w-0 overflow-x-hidden rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-6 ${
         darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
       }`}
     >

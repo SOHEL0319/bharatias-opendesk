@@ -53,9 +53,9 @@ function ModuleLoadingFallback({
 }) {
   if (modal) {
     return (
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-4">
+      <div className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-4">
         <div
-          className={`flex items-center gap-3 rounded-xl border px-5 py-4 shadow-xl ${
+          className={`anim-modal-in flex items-center gap-3 rounded-xl border px-5 py-4 shadow-xl ${
             darkMode
               ? 'border-slate-700 bg-slate-900 text-slate-100'
               : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
@@ -69,7 +69,7 @@ function ModuleLoadingFallback({
   }
   return (
     <div
-      className={`flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border p-8 ${
+      className={`anim-page-enter flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border p-8 ${
         darkMode
           ? 'border-slate-800 bg-slate-900 text-slate-200'
           : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
@@ -235,17 +235,19 @@ export function App() {
   // 2. Mandatory Public Home Page -> Google Login Gate
   if (!studentProfile) {
     return (
-      <HomeLandingPage
-        onGoogleLogin={handleGoogleSignIn}
-        authLoading={authLoading}
-        authError={authError}
-        authErrorSource={authErrorSource}
-        isSigningIn={isSigningIn}
-        onDismissAuthError={dismissAuthError}
-        isFirebaseConfigured={isFirebaseConfigured}
-        darkMode={darkMode}
-        onToggleDarkMode={toggleDarkMode}
-      />
+      <div key="home-landing" className="anim-page-enter">
+        <HomeLandingPage
+          onGoogleLogin={handleGoogleSignIn}
+          authLoading={authLoading}
+          authError={authError}
+          authErrorSource={authErrorSource}
+          isSigningIn={isSigningIn}
+          onDismissAuthError={dismissAuthError}
+          isFirebaseConfigured={isFirebaseConfigured}
+          darkMode={darkMode}
+          onToggleDarkMode={toggleDarkMode}
+        />
+      </div>
     );
   }
 
@@ -311,6 +313,7 @@ export function App() {
           </div>
         )}
 
+        <div key={activeView} className="anim-page-enter">
         {activeView === 'daily' && (
           <DailyWorkspace
             dayData={dayData}
@@ -431,6 +434,7 @@ export function App() {
             />
           </Suspense>
         )}
+        </div>
       </main>
 
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}

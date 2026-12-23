@@ -708,7 +708,7 @@ export function FullScreenCbtExam({
       role="dialog"
       aria-modal="true"
       aria-label={examTitle}
-      className={`fixed inset-0 z-50 overflow-y-auto overflow-x-hidden select-none ${
+      className={`anim-exam-curtain fixed inset-0 z-50 overflow-y-auto overflow-x-hidden select-none ${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
       }`}
     >
@@ -765,7 +765,7 @@ export function FullScreenCbtExam({
               </p>
               <div className="mt-1 h-[2px] w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div
-                  className="h-full bg-blue-600 transition-all duration-300"
+                  className="anim-progress-sweep h-full bg-blue-600"
                   style={{ width: `${attemptedPercent}%` }}
                 />
               </div>
@@ -920,7 +920,7 @@ export function FullScreenCbtExam({
 
               {/* Active Question Body */}
               {activeQuestion && (
-                <div className="p-5 sm:p-7">
+                <div key={activeQuestion.id || currentIdx} className="anim-question-step p-5 sm:p-7">
                   {/* Question Metadata + Marking Badge */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1001,7 +1001,7 @@ export function FullScreenCbtExam({
                           aria-checked={isChosen}
                           disabled={isSolutionReviewMode}
                           onClick={() => onSelectAnswer(currentIdx, optIdx)}
-                          className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-lg border px-4 py-3 text-left text-sm transition sm:text-base ${rowStyle}`}
+                          className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-lg border px-4 py-3 text-left text-sm transition-all duration-150 active:scale-[0.99] sm:text-base ${rowStyle}`}
                         >
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${radioCircleStyle}`}
@@ -1279,12 +1279,12 @@ export function FullScreenCbtExam({
       {/* UPSC Evaluation Dossier Result Modal (Displayed immediately on Submit / Auto-Submit) */}
       {scorecard && showScorecardModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/85 p-4 backdrop-blur-sm"
+          className="anim-backdrop-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/85 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="UPSC Evaluation Dossier Result"
         >
-          <div className="my-auto max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white text-[#0F172A] shadow-2xl">
+          <div className="anim-fade-up my-auto max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white text-[#0F172A] shadow-2xl">
             <div className="border-b-2 border-[#B45309] bg-[#0F172A] px-5 py-3.5 text-white">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono-code text-[11px] font-bold uppercase tracking-widest text-amber-300">
@@ -1350,7 +1350,7 @@ export function FullScreenCbtExam({
 
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 ${
+                    className={`anim-progress-sweep h-full rounded-full ${
                       scorecard.passed ? 'bg-emerald-600' : 'bg-rose-600'
                     }`}
                     style={{ width: `${scorecardProgressPercent}%` }}

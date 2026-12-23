@@ -189,7 +189,7 @@ export function SubjectFocusReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${unit.subject} Distraction-Free Study Reader`}
-      className={`fixed inset-0 z-[9999] flex flex-col overflow-hidden ${
+      className={`anim-page-enter fixed inset-0 z-[9999] flex flex-col overflow-hidden ${
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
       }`}
     >

@@ -90,6 +90,8 @@ export function QuizGateSection({
   );
 
   const [launched, setLaunched] = useState(false);
+  const [launchingCurtain, setLaunchingCurtain] = useState(false);
+  const launchTimerRef = useRef<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(examSpec.durationSeconds);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [markedForReview, setMarkedForReview] = useState<Record<number, boolean>>({});
@@ -111,6 +113,9 @@ export function QuizGateSection({
 
   useEffect(() => {
     return () => {
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+      }
       onExamOpenChange?.(false);
     };
   }, [onExamOpenChange]);
@@ -329,7 +334,27 @@ export function QuizGateSection({
     setMarkedForReview({});
     setScorecard(null);
     setSecondsLeft(examSpec.durationSeconds);
-    setLaunched(true);
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduced) {
+      setLaunchingCurtain(false);
+      setLaunched(true);
+      return;
+    }
+
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+    }
+    setLaunchingCurtain(true);
+    launchTimerRef.current = window.setTimeout(() => {
+      launchTimerRef.current = null;
+      setLaunchingCurtain(false);
+      setLaunched(true);
+    }, 500);
   }, [examSpec.durationSeconds]);
 
   const lastLaunchSignalRef = useRef(launchSignal ?? 0);
@@ -339,6 +364,37 @@ export function QuizGateSection({
       handleLaunch();
     }
   }, [launchSignal, handleLaunch]);
+
+  if (launchingCurtain) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-[#090A0E]/95 p-4 text-[#F5F2EB] backdrop-blur-md"
+      >
+        <div className="anim-modal-in relative flex w-full max-w-md flex-col items-center rounded-2xl border border-[#C9A962]/45 bg-[#0D1017] px-6 py-8 text-center shadow-2xl">
+          <div className="relative flex h-16 w-16 items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="anim-launch-ring absolute inset-0 rounded-full border border-[#C9A962]/70"
+            />
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C9A962]/60 bg-[#090A0E] text-[#C9A962]">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+          </div>
+          <p className="mt-4 font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A962]">
+            {examSpec.rankTier.shortLabel} · {examQuestions.length}Q · ≥{PASS_THRESHOLD_PERCENT}% GATE
+          </p>
+          <h3 className="font-editorial mt-2 text-lg font-bold text-white sm:text-xl">
+            Preparing {masterLevel ? `Master ${masterLevel}` : `Level ${dayNumber}`} Proctored CBT Session…
+          </h3>
+          <p className="mt-1.5 font-mono-code text-[11px] text-slate-400">
+            {durationMins} Mins · Locking Question Bank &amp; 3-Strike Proctoring
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!launched) {
     const rank = examSpec.rankTier;

@@ -1240,6 +1240,16 @@ export function DailyWorkspace({
         );
       })()}
 
+      {/* Real-World Case Challenge — Solve Like an Officer */}
+      <OfficerCaseChallengeCard
+        levelNumber={dayData.day}
+        primarySubject={effectiveRotationSubjects[0]?.subject}
+        gsPaper={effectiveRotationSubjects[0]?.gsPaper}
+        topicFocus={effectiveRotationSubjects[0]?.topicFocus}
+        uid={uid}
+        aspirantRollId={aspirantRollId}
+      />
+
       {/* World Bank Live India Economy Macro Card on Economy Study Days or Group B Rotation */}
       {(dayData.subject.toLowerCase().includes('econom') ||
         dayData.topicTitle.toLowerCase().includes('budget') ||
@@ -1528,16 +1538,6 @@ export function DailyWorkspace({
           </div>
         </article>
       </div>
-
-      {/* Real-World Case Challenge — Solve Like an Officer */}
-      <OfficerCaseChallengeCard
-        levelNumber={dayData.day}
-        primarySubject={effectiveRotationSubjects[0]?.subject}
-        gsPaper={effectiveRotationSubjects[0]?.gsPaper}
-        topicFocus={effectiveRotationSubjects[0]?.topicFocus}
-        uid={uid}
-        aspirantRollId={aspirantRollId}
-      />
 
       {/* Dedicated Daily UPSC Mains Exam & Handwritten Paper Evaluator */}
       <DailyMainsExamDesk

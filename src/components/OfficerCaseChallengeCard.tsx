@@ -128,8 +128,10 @@ export function OfficerCaseChallengeCard({
   aspirantRollId,
 }: OfficerCaseChallengeCardProps) {
   const storageKey = getStorageKey(uid, aspirantRollId);
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
   const [caseStudy, setCaseStudy] = useState<OfficerCaseStudy | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [recordsMap, setRecordsMap] = useState<Record<number, PersistedOfficerCaseRecord>>(() =>
     loadSavedRecords(storageKey),
   );
@@ -149,21 +151,29 @@ export function OfficerCaseChallengeCard({
 
   useEffect(() => {
     let cancelled = false;
-    import('../data/levelCaseStudies').then((mod) => {
-      if (!cancelled) {
-        setCaseStudy(
-          mod.getCaseStudyForLevel(levelNumber, {
-            primarySubject,
-            gsPaper,
-            topicFocus,
-          }),
-        );
-      }
-    });
+    setLoadError(null);
+    import('../data/levelCaseStudies')
+      .then((mod) => {
+        if (!cancelled) {
+          setCaseStudy(
+            mod.getCaseStudyForLevel(levelNumber, {
+              primarySubject,
+              gsPaper,
+              topicFocus,
+            }),
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCaseStudy(null);
+          setLoadError('Could not load this level’s administrative case scenario. Please retry.');
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [levelNumber, primarySubject, gsPaper, topicFocus]);
+  }, [levelNumber, primarySubject, gsPaper, topicFocus, reloadNonce]);
 
   const currentRecord = recordsMap[levelNumber];
   const isSolved = Boolean(currentRecord?.solved);
@@ -296,7 +306,26 @@ export function OfficerCaseChallengeCard({
         aria-hidden={!isOpen}
       >
         <div className="anim-accordion-inner">
-          {caseStudy && (
+          {loadError ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C9A962]/25 px-4 py-5 sm:px-6">
+              <p className="flex items-center gap-2 text-sm text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                <span>{loadError}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="btn-luxury rounded-xl border border-[#C9A962] bg-[#141720] px-3.5 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#C9A962] hover:text-[#090A0E]"
+              >
+                Retry Loading Case
+              </button>
+            </div>
+          ) : !caseStudy ? (
+            <div className="flex items-center gap-2.5 border-t border-[#C9A962]/25 px-4 py-6 text-sm text-slate-300 sm:px-6">
+              <Loader2 className="h-4 w-4 animate-spin text-[#C9A962]" />
+              <span>Preparing Level {levelNumber} real-world officer scenario…</span>
+            </div>
+          ) : (
             <div className="space-y-5 border-t border-[#C9A962]/25 px-4 py-5 sm:px-6">
               {/* Scenario Box */}
               <div className="rounded-xl border border-[#23262E] bg-[#101219] p-4 sm:p-5">

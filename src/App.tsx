@@ -42,6 +42,16 @@ const CertificateModal = lazy(() =>
 const AdminControlModal = lazy(() =>
   import('./components/AdminControlModal').then((m) => ({ default: m.AdminControlModal })),
 );
+const CurrentAffairsDigestModal = lazy(() =>
+  import('./components/CurrentAffairsDigestModal').then((m) => ({
+    default: m.CurrentAffairsDigestModal,
+  })),
+);
+const SubjectSyllabusTrackerModal = lazy(() =>
+  import('./components/SubjectSyllabusTrackerModal').then((m) => ({
+    default: m.SubjectSyllabusTrackerModal,
+  })),
+);
 
 function ModuleLoadingFallback({
   label,
@@ -120,6 +130,8 @@ export function App() {
   const [isExamOpen, setIsExamOpen] = useState(false);
   const [showMarksCard, setShowMarksCard] = useState(false);
   const [showCertificates, setShowCertificates] = useState(false);
+  const [showLiveNews, setShowLiveNews] = useState(false);
+  const [showSyllabusTracker, setShowSyllabusTracker] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
   const [showAdminDesk, setShowAdminDesk] = useState(false);
@@ -307,6 +319,8 @@ export function App() {
           onOpenAdmin={() => setShowAdminDesk(true)}
           onOpenMarksCard={() => setShowMarksCard(true)}
           onOpenCertificates={() => setShowCertificates(true)}
+          onOpenLiveNews={() => setShowLiveNews(true)}
+          onOpenSyllabusTracker={() => setShowSyllabusTracker(true)}
           onOpenProfile={() => setShowProfile(true)}
           onReportIssue={() => setShowStudentMailbox(true)}
           onSignOut={handleSignOut}
@@ -550,6 +564,35 @@ export function App() {
             isAdmin={isFounderAdmin}
             darkMode={state.darkMode}
             onClose={() => setShowCertificates(false)}
+          />
+        </Suspense>
+      )}
+
+      {showLiveNews && (
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Live Current Affairs…" darkMode={darkMode} modal />}>
+          <CurrentAffairsDigestModal
+            open={showLiveNews}
+            levelNumber={state.currentDay}
+            uid={studentProfile.uid}
+            aspirantRollId={studentProfile.aspirantRollId}
+            onClose={() => setShowLiveNews(false)}
+          />
+        </Suspense>
+      )}
+
+      {showSyllabusTracker && (
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Syllabus Tracker…" darkMode={darkMode} modal />}>
+          <SubjectSyllabusTrackerModal
+            open={showSyllabusTracker}
+            userState={state}
+            onJumpToLevel={(day) => {
+              setShowSyllabusTracker(false);
+              selectMasterLevel(null, isFounderAdmin);
+              setCurrentDay(day, isFounderAdmin);
+              setActiveView('daily');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onClose={() => setShowSyllabusTracker(false)}
           />
         </Suspense>
       )}

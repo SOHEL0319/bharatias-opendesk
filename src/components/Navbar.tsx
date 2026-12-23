@@ -14,6 +14,8 @@ import {
   MailPlus,
   Menu,
   Moon,
+  Newspaper,
+  PieChart,
   ShieldCheck,
   Sun,
   WifiOff,
@@ -41,6 +43,8 @@ interface NavbarProps {
   onOpenAdmin: () => void;
   onOpenMarksCard: () => void;
   onOpenCertificates?: () => void;
+  onOpenLiveNews?: () => void;
+  onOpenSyllabusTracker?: () => void;
   onOpenProfile: () => void;
   onReportIssue: () => void;
   onSignOut: () => void;
@@ -72,6 +76,8 @@ export function Navbar({
   onOpenAdmin,
   onOpenMarksCard,
   onOpenCertificates,
+  onOpenLiveNews,
+  onOpenSyllabusTracker,
   onOpenProfile,
   onReportIssue,
   onSignOut,
@@ -339,6 +345,38 @@ export function Navbar({
                       <Icon className="h-4 w-4 shrink-0" />
                       <span>{item.label}</span>
                     </button>
+                {item.id === 'library' && (
+                  <>
+                    {onOpenLiveNews && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenLiveNews();
+                          setDrawerOpen(false);
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/60 bg-[#090A0E] px-3 text-left text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="live-beacon h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                        />
+                        <Newspaper className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                        <span>Live News</span>
+                      </button>
+                    )}
+                    {onOpenSyllabusTracker && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenSyllabusTracker();
+                          setDrawerOpen(false);
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#C9A962]/50 bg-[#12141B] px-3 text-left text-xs font-bold text-slate-100 hover:border-[#C9A962] hover:text-[#C9A962]"
+                      >
+                        <PieChart className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                        <span>Syllabus Tracker</span>
+                      </button>
+                    )}
                     {item.id === 'library' && (
                       <button
                         type="button"
@@ -348,6 +386,8 @@ export function Navbar({
                         <MailPlus className="h-4 w-4 shrink-0" /> Report Issue
                       </button>
                     )}
+                  </>
+                )}
                   </div>
                 );
               })}
@@ -383,7 +423,7 @@ export function Navbar({
 
         <nav
           aria-label="Primary Navigation"
-          className="no-scrollbar flex snap-x snap-mandatory items-center gap-1.5 overflow-x-auto border-t border-slate-800/80 py-2 sm:flex-wrap sm:gap-2 sm:overflow-visible lg:flex-nowrap"
+          className="no-scrollbar flex snap-x snap-mandatory items-center gap-1.5 overflow-x-auto border-t border-slate-800/80 py-2 sm:flex-wrap sm:gap-1.5 sm:overflow-visible"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -394,7 +434,7 @@ export function Navbar({
                   type="button"
                   onClick={() => handleNavigate(item.id)}
                   data-active={active ? 'true' : undefined}
-                  className={`btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-semibold sm:min-h-[44px] lg:min-h-9 ${active ? 'border-amber-500/70 bg-amber-500/15 text-amber-300' : 'border-transparent text-slate-300 hover:border-slate-700 hover:bg-[#1E293B] hover:text-white'}`}
+                  className={`btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-semibold sm:min-h-[44px] lg:min-h-9 ${active ? 'border-amber-500/70 bg-amber-500/15 text-amber-300' : 'border-transparent text-slate-300 hover:border-slate-700 hover:bg-[#1E293B] hover:text-white'}`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{item.label}</span>
@@ -403,7 +443,7 @@ export function Navbar({
                   <button
                     type="button"
                     onClick={onReportIssue}
-                    className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 sm:min-h-[44px] lg:min-h-9"
+                    className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 sm:min-h-[44px] lg:min-h-9"
                   >
                     <MailPlus className="h-3.5 w-3.5 shrink-0" />
                     <span>Report Issue</span>
@@ -412,6 +452,30 @@ export function Navbar({
               </div>
             );
           })}
+          {onOpenLiveNews && (
+            <button
+              type="button"
+              onClick={onOpenLiveNews}
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/55 bg-[#090A0E] px-2.5 text-xs font-bold text-[#F5E6B3] hover:border-[#C9A962] hover:bg-[#141720] sm:min-h-[44px] lg:min-h-9"
+            >
+              <span
+                aria-hidden="true"
+                className="live-beacon h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+              />
+              <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>Live News</span>
+            </button>
+          )}
+          {onOpenSyllabusTracker && (
+            <button
+              type="button"
+              onClick={onOpenSyllabusTracker}
+              className="btn-luxury nav-link-underline inline-flex min-h-[40px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/45 bg-[#12141B] px-2.5 text-xs font-bold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962] sm:min-h-[44px] lg:min-h-9"
+            >
+              <PieChart className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>Syllabus Tracker</span>
+            </button>
+          )}
         </nav>
       </div>
     </header>

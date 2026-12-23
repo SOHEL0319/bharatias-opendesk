@@ -262,7 +262,7 @@ export function Navbar({
               type="button"
               onClick={onToggleTheme}
               aria-label="Toggle dark mode"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 transition hover:bg-slate-700 sm:h-9 sm:w-9"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 transition hover:bg-slate-700 sm:h-9 sm:w-9"
             >
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -271,7 +271,7 @@ export function Navbar({
               onClick={() => setDrawerOpen((open) => !open)}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
-              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 transition sm:h-9 sm:w-9 lg:hidden`}
+              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-10 w-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 transition sm:h-9 sm:w-9 lg:hidden`}
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -312,7 +312,7 @@ export function Navbar({
                   <span>Admin Control</span>
                 </button>
               )}
-              <button type="button" onClick={onSignOut} aria-label="Sign out" className="inline-flex h-9 w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-slate-700 text-slate-300">
+              <button type="button" onClick={onSignOut} aria-label="Sign out" className="inline-flex h-10 w-10 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-slate-700 text-slate-300">
                 <LogOut className="h-4 w-4" />
               </button>
             </div>

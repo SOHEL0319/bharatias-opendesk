@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   Award,
+  Bell,
+  BellOff,
   BookOpen,
   Calendar,
   Check,
@@ -50,8 +52,20 @@ import {
 import { estimateLevel730Completion } from '../utils/paceEstimator';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 import { OFFICIAL_ATTRIBUTION } from '../config/brandConfig';
+import { StudyHeatmapCard } from './StudyHeatmapCard';
+import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
+import {
+  loadReminderPrefs,
+  REMINDER_TIME_SLOTS,
+  ReminderTimeSlot,
+  requestReminderPermission,
+  saveReminderPrefs,
+  sendStudyReminderNotification,
+  StudyReminderPrefs,
+} from '../utils/studyReminders';
 
 interface StudentProfileModalProps {
+  uid?: string | null;
   displayName: string;
   email?: string;
   rollId: string;
@@ -64,6 +78,7 @@ interface StudentProfileModalProps {
   onSave: (cadre: StudentCadreProfile) => Promise<void> | void;
   onOpenMarksCard: () => void;
   onOpenCertificates?: () => void;
+  onJumpToLevel?: (levelNumber: number) => void;
   onExportBackup: () => string;
   onClose: () => void;
 }
@@ -95,6 +110,7 @@ const STAGE_CARDS: Array<{
 ];
 
 export function StudentProfileModal({
+  uid = null,
   displayName,
   email,
   rollId,
@@ -107,6 +123,7 @@ export function StudentProfileModal({
   onSave,
   onOpenMarksCard,
   onOpenCertificates,
+  onJumpToLevel,
   onExportBackup,
   onClose,
 }: StudentProfileModalProps) {
@@ -122,8 +139,72 @@ export function StudentProfileModal({
   const [copiedRollId, setCopiedRollId] = useState(false);
   const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const activityScope = uid?.trim() || rollId || 'local';
+  const [reminderPrefs, setReminderPrefs] = useState<StudyReminderPrefs>(() =>
+    loadReminderPrefs(activityScope),
+  );
+  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [testingReminder, setTestingReminder] = useState(false);
   const { isClosing, requestClose } = useAnimatedPresence(true, 190);
   const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
+
+  useEffect(() => {
+    setReminderPrefs(loadReminderPrefs(activityScope));
+  }, [activityScope]);
+
+  const handleToggleReminder = async () => {
+    if (reminderPrefs.enabled) {
+      const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: false });
+      setReminderPrefs(updated);
+      setReminderStatus('Daily study reminder turned off.');
+      return;
+    }
+
+    const perm = await requestReminderPermission();
+    if (perm === 'granted') {
+      const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: true });
+      setReminderPrefs(updated);
+      setReminderStatus(`Daily reminder enabled for ${updated.timeSlot} local time.`);
+    } else if (perm === 'unsupported') {
+      setReminderStatus('This browser does not support system notifications.');
+    } else if (perm === 'denied') {
+      setReminderStatus('Notifications are blocked in browser site settings. Allow notifications to enable reminders.');
+    } else {
+      setReminderStatus('Permission dismissed. Grant notification access when ready to opt in.');
+    }
+  };
+
+  const handleReminderSlotChange = (slot: ReminderTimeSlot) => {
+    const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, timeSlot: slot });
+    setReminderPrefs(updated);
+    setReminderStatus(
+      updated.enabled
+        ? `Daily study reminder updated to ${slot} local time.`
+        : `Preferred time saved (${slot}). Toggle reminder ON to activate.`,
+    );
+  };
+
+  const handleSendTestReminder = async () => {
+    setTestingReminder(true);
+    try {
+      const perm = await requestReminderPermission();
+      if (perm !== 'granted') {
+        setReminderStatus(
+          perm === 'unsupported'
+            ? 'Browser notifications are unavailable here.'
+            : 'Notification permission is required to preview a reminder.',
+        );
+        return;
+      }
+      const res = await sendStudyReminderNotification(
+        `BharatIAS OpenDesk · Level ${levelNumber} Study Reminder`,
+        `Your scheduled UPSC revision slot (${reminderPrefs.timeSlot}) is active. Open Level ${levelNumber} Desk to keep your streak going.`,
+      );
+      setReminderStatus(res.statusText);
+    } finally {
+      setTestingReminder(false);
+    }
+  };
 
   useEffect(() => {
     setForm(
@@ -416,7 +497,7 @@ export function StudentProfileModal({
               type="button"
               onClick={handleClose}
               aria-label="Close student dossier"
-              className="btn-close-spin rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition hover:bg-slate-700 hover:text-white"
+              className="btn-close-spin inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition hover:bg-slate-700 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -822,6 +903,89 @@ export function StudentProfileModal({
                 />
               </div>
             </div>
+          </section>
+
+          {/* Section E — Subject Syllabus Completion Tracker (Animated SVG Donut Charts) */}
+          <SubjectSyllabusPieTracker
+            userState={userState}
+            onJumpToLevel={onJumpToLevel}
+            compact
+          />
+
+          {/* Section F — Daily Streak & Consistency Heatmap */}
+          <StudyHeatmapCard scope={activityScope} />
+
+          {/* Section F — Step 6: Opt-In Daily Study Reminder (PWA Local Notifications) */}
+          <section
+            aria-label="Opt-In Daily Study Reminder Settings"
+            className="rounded-xl border border-[#23262E] bg-[#090A0E] p-4 text-[#F5F2EB]"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#C9A962]">
+                  OPTIONAL PWA NUDGE · OFF BY DEFAULT
+                </p>
+                <h3 className="font-editorial mt-1 text-base font-bold text-white">
+                  Daily Study Reminder
+                </h3>
+                <p className="mt-1 text-xs text-slate-300">
+                  Receive a quiet local device reminder during your chosen study window whenever you open or install the app.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reminderPrefs.enabled}
+                onClick={handleToggleReminder}
+                className={`btn-luxury inline-flex min-h-[42px] items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold ${
+                  reminderPrefs.enabled
+                    ? 'border-[#C9A962] bg-[#C9A962] text-[#090A0E]'
+                    : 'border-[#2E323D] bg-[#141720] text-slate-200 hover:border-[#C9A962]/60'
+                }`}
+              >
+                {reminderPrefs.enabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                <span>{reminderPrefs.enabled ? 'Reminder ON' : 'Reminder OFF'}</span>
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1D2028] pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {REMINDER_TIME_SLOTS.map((slot) => {
+                  const active = reminderPrefs.timeSlot === slot.value;
+                  return (
+                    <button
+                      key={slot.value}
+                      type="button"
+                      onClick={() => handleReminderSlotChange(slot.value)}
+                      className={`btn-luxury min-h-[38px] rounded-lg border px-2.5 py-1 font-mono-code text-[11px] font-bold ${
+                        active
+                          ? 'border-[#C9A962] bg-[#1F1A10] text-[#F5E6B3]'
+                          : 'border-[#23262E] bg-[#141720] text-slate-300 hover:border-[#C9A962]/45'
+                      }`}
+                    >
+                      {slot.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSendTestReminder}
+                disabled={testingReminder}
+                className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962]/60 bg-[#141720] px-3 py-1.5 text-xs font-bold text-[#C9A962] hover:bg-[#1E222E] disabled:opacity-50"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                <span>{testingReminder ? 'Sending…' : 'Send Test Reminder'}</span>
+              </button>
+            </div>
+
+            {reminderStatus && (
+              <p className="mt-2 font-mono-code text-[11px] text-[#E6CFA0]" role="status">
+                {reminderStatus}
+              </p>
+            )}
           </section>
         </div>
 

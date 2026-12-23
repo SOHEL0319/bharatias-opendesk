@@ -19,6 +19,7 @@ import { startStudentPresenceHeartbeat } from './services/podcastAndPresenceServ
 import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
+import { checkAndFireDueReminder } from './utils/studyReminders';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -215,6 +216,14 @@ export function App() {
     state.currentDay,
     state.unlockedUpToDay,
   ]);
+
+  useEffect(() => {
+    if (!studentProfile?.uid) return;
+    void checkAndFireDueReminder(
+      studentProfile.uid || studentProfile.aspirantRollId,
+      state.unlockedUpToDay,
+    );
+  }, [studentProfile?.uid, studentProfile?.aspirantRollId, state.unlockedUpToDay]);
 
   const darkMode = state.darkMode;
 
@@ -500,6 +509,7 @@ export function App() {
 
       {showProfile && (
         <StudentProfileModal
+          uid={studentProfile.uid}
           displayName={studentProfile.displayName}
           email={studentProfile.email}
           rollId={studentProfile.aspirantRollId}
@@ -517,6 +527,13 @@ export function App() {
           onOpenCertificates={() => {
             setShowProfile(false);
             setShowCertificates(true);
+          }}
+          onJumpToLevel={(day) => {
+            setShowProfile(false);
+            selectMasterLevel(null, isFounderAdmin);
+            setCurrentDay(day, isFounderAdmin);
+            setActiveView('daily');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onExportBackup={exportBackupJson}
           onClose={() => setShowProfile(false)}

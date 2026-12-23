@@ -22,6 +22,7 @@ import {
 import type { CaseDifficulty, OfficerCaseStudy } from '../data/levelCaseStudies';
 import { generateGeminiText } from '../services/geminiFreeTier';
 import { WeeklySubjectCategory } from '../types/curriculum';
+import { recordStudyActivity } from '../utils/studyStreak';
 
 export interface OfficerCaseEvaluation {
   strengths: string[];
@@ -244,6 +245,7 @@ export function OfficerCaseChallengeCard({
       selectedOptionId: optionId,
       solvedAt: new Date().toISOString(),
     });
+    recordStudyActivity(uid || aspirantRollId, 'case');
     setShowSolution(true);
   };
 
@@ -273,6 +275,7 @@ export function OfficerCaseChallengeCard({
         aiEvaluation: evaluation,
         solvedAt: new Date().toISOString(),
       });
+      recordStudyActivity(uid || aspirantRollId, 'case');
     } catch {
       const offlineEval = buildOfflineOfficerEvaluation(writtenDraft, caseStudy);
       setAiError('Live AI proxy unavailable right now — generated deterministic officer rubric review.');
@@ -282,6 +285,7 @@ export function OfficerCaseChallengeCard({
         aiEvaluation: offlineEval,
         solvedAt: new Date().toISOString(),
       });
+      recordStudyActivity(uid || aspirantRollId, 'case');
     } finally {
       setEvaluatingAi(false);
     }

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { getLevelExamSpec, getRankForLevel, RANK_TIERS, MASTER_RANK_META } from '../data/rankSystem';
 import {
+  AcademyUnitEnrichment,
   AppUserState,
   DayCurriculum,
   MalpracticeLogEntry,
@@ -35,8 +36,15 @@ import {
   readJustClearedCelebration,
 } from '../utils/levelGreetings';
 import { getDefaultDayProgress, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
-import { buildLevelUnitNotesHtml, NotesExportTab, triggerHtmlDownload } from '../utils/downloadNotes';
+import {
+  buildCompleteLevelPackHtml,
+  buildLevelUnitNotesHtml,
+  NotesExportTab,
+  triggerHtmlDownload,
+} from '../utils/downloadNotes';
 import { loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
+import { countDueFlashcards } from '../utils/flashcardsStore';
+import { recordStudyActivity } from '../utils/studyStreak';
 import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
@@ -53,6 +61,18 @@ const OfficerCaseChallengeCard = lazy(() =>
 const SubjectFocusReaderModal = lazy(() =>
   import('./SubjectFocusReaderModal').then((m) => ({
     default: m.SubjectFocusReaderModal,
+  })),
+);
+
+const CurrentAffairsDigestModal = lazy(() =>
+  import('./CurrentAffairsDigestModal').then((m) => ({
+    default: m.CurrentAffairsDigestModal,
+  })),
+);
+
+const FlashcardsReviewModal = lazy(() =>
+  import('./FlashcardsReviewModal').then((m) => ({
+    default: m.FlashcardsReviewModal,
   })),
 );
 import { WeaknessRepairQueue } from './WeaknessRepairQueue';
@@ -291,6 +311,9 @@ export function DailyWorkspace({
   );
 
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const [showCurrentAffairs, setShowCurrentAffairs] = useState(false);
+  const [showFlashcards, setShowFlashcards] = useState(false);
+  const [downloadingPack, setDownloadingPack] = useState(false);
 
   const downloadUnitNotes = async (
     levelNum: number,
@@ -304,6 +327,44 @@ export function DailyWorkspace({
     window.setTimeout(() => {
       setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
     }, 3500);
+  };
+
+  const handleDownloadLevelPack = async () => {
+    if (downloadingPack) return;
+    setDownloadingPack(true);
+    try {
+      const enrichmentMap: Record<string, AcademyUnitEnrichment> = {};
+      await Promise.all(
+        effectiveRotationSubjects.map(async (u) => {
+          const loaded = await loadAcademyEnrichmentForUnit(u.unitId);
+          if (loaded) {
+            enrichmentMap[u.unitId] = loaded;
+          }
+        }),
+      );
+      let officerCase = null;
+      if (dayData.day >= 181 && effectiveRotationSubjects[0]) {
+        const mod = await import('../data/levelCaseStudies');
+        officerCase = mod.getCaseStudyForLevel(dayData.day, {
+          primarySubject: effectiveRotationSubjects[0].subject,
+          gsPaper: effectiveRotationSubjects[0].gsPaper,
+          topicFocus: effectiveRotationSubjects[0].topicFocus,
+        });
+      }
+      const { filename, html } = buildCompleteLevelPackHtml(
+        dayData.day,
+        effectiveRotationSubjects,
+        enrichmentMap,
+        officerCase,
+      );
+      triggerHtmlDownload(filename, html);
+      setDownloadToast(`Saved ${filename}`);
+      window.setTimeout(() => {
+        setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
+      }, 3800);
+    } finally {
+      setDownloadingPack(false);
+    }
   };
 
   const handleExamOpenChange = useCallback(
@@ -378,6 +439,16 @@ export function DailyWorkspace({
     : dayData.day < effectiveUnlockedDay;
   const completedDaysCount = Object.values(userState.dayProgress).filter((d) => d.completed).length;
   const totalCompletionPercent = ((completedDaysCount / 730) * 100).toFixed(1);
+  const dueFlashcardsCount = useMemo(
+    () =>
+      countDueFlashcards(
+        dayData.day,
+        effectiveRotationSubjects,
+        uid,
+        aspirantRollId,
+      ),
+    [dayData.day, effectiveRotationSubjects, uid, aspirantRollId, showFlashcards],
+  );
 
   const slot3YoutubeHref = resolveDirectYouTubeWatchUrl(
     dayData.slots.visualVideoAndMap30m.youtubeUrl,
@@ -641,16 +712,49 @@ export function DailyWorkspace({
             );
           })}
 
-          {onOpenCertificates && (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onOpenCertificates}
-              className="btn-luxury ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+              onClick={() => setShowCurrentAffairs(true)}
+              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#23262E] bg-[#090A0E] px-3 py-1 font-mono-code text-[10px] font-bold text-[#F5F2EB] hover:border-[#C9A962] hover:text-[#C9A962]"
             >
-              <Award className="h-3.5 w-3.5 shrink-0" />
-              <span>Rank &amp; Grand Certificates</span>
+              <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>Current Affairs Digest</span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => setShowFlashcards(true)}
+              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962]/60 bg-[#090A0E] px-3 py-1 font-mono-code text-[10px] font-bold text-[#C9A962] hover:border-[#C9A962] hover:bg-[#141720]"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>Flashcards</span>
+              <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 text-[9px] font-extrabold text-[#090A0E]">
+                {dueFlashcardsCount} Due
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleDownloadLevelPack()}
+              disabled={downloadingPack}
+              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962]/60 bg-[#141720] px-3 py-1 font-mono-code text-[10px] font-bold text-[#F5E6B3] hover:border-[#C9A962] disabled:opacity-55"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
+              <span>{downloadingPack ? 'Bundling Pack…' : 'Download Level Pack'}</span>
+            </button>
+
+            {onOpenCertificates && (
+              <button
+                type="button"
+                onClick={onOpenCertificates}
+                className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+              >
+                <Award className="h-3.5 w-3.5 shrink-0" />
+                <span>Rank &amp; Grand Certificates</span>
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -724,6 +828,7 @@ export function DailyWorkspace({
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `quiz-day-${dayData.day}`}
         dayNumber={dayData.day}
         masterLevel={activeMasterLevel}
+        uid={uid}
         aspirantRollId={aspirantRollId}
         studentName={studentName}
         studentPhotoUrl={studentPhotoUrl}
@@ -885,6 +990,7 @@ export function DailyWorkspace({
                   setSpacedRevisions((prev) =>
                     recordSubjectRevisionCompletion(prev, dayData.day, unit),
                   );
+                  recordStudyActivity(uid || aspirantRollId, 'reading');
                 } else {
                   setSpacedRevisions((prev) =>
                     removeSubjectRevisionRecord(prev, dayData.day, unit.subject),
@@ -1664,7 +1770,36 @@ export function DailyWorkspace({
         </section>
       )}
 
-      <WeaknessRepairQueue darkMode={darkMode} uid={uid} />
+      <WeaknessRepairQueue
+        darkMode={darkMode}
+        uid={uid}
+        onOpenFlashcards={() => setShowFlashcards(true)}
+      />
+
+      {showCurrentAffairs && (
+        <Suspense fallback={null}>
+          <CurrentAffairsDigestModal
+            open={showCurrentAffairs}
+            levelNumber={dayData.day}
+            uid={uid}
+            aspirantRollId={aspirantRollId}
+            onClose={() => setShowCurrentAffairs(false)}
+          />
+        </Suspense>
+      )}
+
+      {showFlashcards && (
+        <Suspense fallback={null}>
+          <FlashcardsReviewModal
+            open={showFlashcards}
+            levelNumber={dayData.day}
+            units={effectiveRotationSubjects}
+            uid={uid}
+            aspirantRollId={aspirantRollId}
+            onClose={() => setShowFlashcards(false)}
+          />
+        </Suspense>
+      )}
 
       {focusReader && effectiveRotationSubjects.length > 0 && (
         <Suspense fallback={null}>
@@ -1692,6 +1827,7 @@ export function DailyWorkspace({
                 setSpacedRevisions((prev) =>
                   recordSubjectRevisionCompletion(prev, dayData.day, matchedUnit),
                 );
+                recordStudyActivity(uid || aspirantRollId, 'reading');
               } else {
                 setSpacedRevisions((prev) =>
                   removeSubjectRevisionRecord(prev, dayData.day, matchedUnit.subject),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, RotateCcw, Target } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Sparkles, Target } from 'lucide-react';
 import {
   createRedemptionDrill,
   getMistakeVaultEntries,
@@ -14,9 +14,11 @@ const DRILL_LENGTH = 15;
 export function WeaknessRepairQueue({
   darkMode,
   uid = null,
+  onOpenFlashcards,
 }: {
   darkMode: boolean;
   uid?: string | null;
+  onOpenFlashcards?: () => void;
 }) {
   const [vault, setVault] = useState<MistakeVaultEntry[]>(() => getMistakeVaultEntries(uid));
   const [drill, setDrill] = useState<MistakeVaultEntry[]>([]);
@@ -75,9 +77,20 @@ export function WeaknessRepairQueue({
           </div>
         </div>
         {!active && drill.length === 0 && (
-          <button type="button" onClick={startDrill} disabled={dueEntries.length === 0} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#B45309] px-3.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45">
-            <RotateCcw className="h-3.5 w-3.5" /> Start Redemption Drill
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenFlashcards && (
+              <button
+                type="button"
+                onClick={onOpenFlashcards}
+                className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#C9A962]/60 bg-[#090A0E] px-3.5 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#141720]"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Flashcard Review
+              </button>
+            )}
+            <button type="button" onClick={startDrill} disabled={dueEntries.length === 0} className="btn-luxury inline-flex min-h-[40px] items-center gap-2 rounded-md bg-[#B45309] px-3.5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45">
+              <RotateCcw className="h-3.5 w-3.5" /> Start Redemption Drill
+            </button>
+          </div>
         )}
       </div>
 

@@ -1,4 +1,6 @@
 import { LibraryBookEntry } from '../data/libraryBooks';
+import type { LibraryBookThreeTierPackage } from '../data/libraryCorePillars';
+import type { OfficerCaseStudy } from '../data/levelCaseStudies';
 import { AcademyUnitEnrichment, RotationSubjectUnit } from '../types/curriculum';
 import { buildDeepUpscNotes } from './deepUpscNotes';
 import { getCachedAcademyEnrichment } from './academyEnrichmentLoader';
@@ -222,6 +224,7 @@ export function buildLevelUnitNotesHtml(
 export function buildLibraryBookNotesHtml(
   book: LibraryBookEntry,
   activeTab: NotesExportTab = 'full-textbook',
+  pillarPack?: LibraryBookThreeTierPackage,
 ): {
   filename: string;
   html: string;
@@ -233,16 +236,61 @@ export function buildLibraryBookNotesHtml(
         ? 'Detailed-Notes'
         : 'Full-Textbook';
   const filename = `BharatIAS-${slugify(book.gsPaper)}-${slugify(book.id)}-${tabSlug}.html`;
-  const chapterMarkup =
-    activeTab === 'short-notes'
-      ? `<h2>1-Minute High-Yield Takeaways (${book.chapters.length} Units)</h2>
-         <ul>${book.chapters.map((ch) => `<li><strong>${escapeHtml(ch.title)}:</strong> ${escapeHtml(ch.summary.split('.')[0] ?? ch.summary)}</li>`).join('')}</ul>`
-      : activeTab === 'detailed-notes'
-        ? `<h2>Detailed Unit-Wise Exam Notes</h2>
-           <ul>${book.chapters.map((ch, idx) => `<li><strong>Unit 0${idx + 1} — ${escapeHtml(ch.title)}:</strong> ${escapeHtml(ch.summary)}</li>`).join('')}</ul>`
-        : `<h2>Full Chapter Context &amp; Syllabus Notes</h2>
-           <div class="box"><strong>Exam Relevance:</strong> ${escapeHtml(book.upscRelevance)}</div>
-           <ul>${book.chapters.map((ch, idx) => `<li><strong>Unit 0${idx + 1} — ${escapeHtml(ch.title)}:</strong> ${escapeHtml(ch.summary)}</li>`).join('')}</ul>`;
+  let chapterMarkup = '';
+
+  if (pillarPack) {
+    if (activeTab === 'short-notes') {
+      chapterMarkup = `
+        <h2>1-Minute High-Yield Takeaways</h2>
+        <ul>${pillarPack.shortNotes.keyTakeaways.map((k) => `<li>${escapeHtml(k)}</li>`).join('')}</ul>
+        <h2>Must-Remember Articles / Facts</h2>
+        <ul>${pillarPack.shortNotes.mustRememberArticlesOrFacts.map((f) => `<li><strong>${escapeHtml(f)}</strong></li>`).join('')}</ul>
+        <div class="box" style="background:#090A0E; color:#F5F2EB; border-left-color:#C9A962;">
+          <strong style="color:#C9A962;">1-Line Memory Hook:</strong> ${escapeHtml(pillarPack.shortNotes.memoryHook)}
+        </div>
+        <div class="box">
+          <strong>Quick Self-Check:</strong> ${escapeHtml(pillarPack.shortNotes.quickSelfCheck.question)}
+          <ol type="A">${pillarPack.shortNotes.quickSelfCheck.options.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ol>
+          <p><strong>Answer:</strong> ${String.fromCharCode(65 + pillarPack.shortNotes.quickSelfCheck.correctIndex)} — ${escapeHtml(pillarPack.shortNotes.quickSelfCheck.explanation)}</p>
+        </div>`;
+    } else if (activeTab === 'detailed-notes') {
+      chapterMarkup = `
+        <h2>01 · Definitions &amp; Scope</h2>
+        <ul>${pillarPack.detailedNotes.definitionsAndScope.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>
+        <h2>02 · Key Provisions &amp; Mechanisms</h2>
+        <ul>${pillarPack.detailedNotes.keyProvisionsAndMechanisms.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>
+        <h2>03 · Significance &amp; Governance Impact</h2>
+        <ul>${pillarPack.detailedNotes.significanceAndImpact.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>
+        <h2>04 · Challenges &amp; Way Forward</h2>
+        <ul>${pillarPack.detailedNotes.challengesAndWayForward.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`;
+    } else {
+      chapterMarkup = `
+        <h2>Core Conceptual Foundation</h2>
+        <p>${escapeHtml(pillarPack.fullTextbook.coreConcept)}</p>
+        <h2>Constitutional &amp; Legal Anchors</h2>
+        <ul>${pillarPack.fullTextbook.constitutionalOrLegalAnchors.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
+        <div class="box" style="border-left-color:#0d9488; background:#f0fdfa;">
+          <strong>Real-World Indian Case Study:</strong> ${escapeHtml(pillarPack.fullTextbook.realWorldIndianCase)}
+        </div>
+        <h2>Structured Core Modules</h2>
+        ${pillarPack.fullTextbook.structuredModules
+          .map(
+            (m, i) => `<div class="box"><strong>${i + 1}. ${escapeHtml(m.heading)}</strong><p>${escapeHtml(m.explanation)}</p><ul>${m.keyPoints.map((kp) => `<li>${escapeHtml(kp)}</li>`).join('')}</ul></div>`,
+          )
+          .join('')}`;
+    }
+  } else {
+    chapterMarkup =
+      activeTab === 'short-notes'
+        ? `<h2>1-Minute High-Yield Takeaways (${book.chapters.length} Units)</h2>
+           <ul>${book.chapters.map((ch) => `<li><strong>${escapeHtml(ch.title)}:</strong> ${escapeHtml(ch.summary.split('.')[0] ?? ch.summary)}</li>`).join('')}</ul>`
+        : activeTab === 'detailed-notes'
+          ? `<h2>Detailed Unit-Wise Exam Notes</h2>
+             <ul>${book.chapters.map((ch, idx) => `<li><strong>Unit 0${idx + 1} — ${escapeHtml(ch.title)}:</strong> ${escapeHtml(ch.summary)}</li>`).join('')}</ul>`
+          : `<h2>Full Chapter Context &amp; Syllabus Notes</h2>
+             <div class="box"><strong>Exam Relevance:</strong> ${escapeHtml(book.upscRelevance)}</div>
+             <ul>${book.chapters.map((ch, idx) => `<li><strong>Unit 0${idx + 1} — ${escapeHtml(ch.title)}:</strong> ${escapeHtml(ch.summary)}</li>`).join('')}</ul>`;
+  }
 
   const html = `<!doctype html>
 <html lang="en">
@@ -460,4 +508,180 @@ export function buildInterviewCoachingReportHtml(
 
   return { filename, html };
 }
+
+export function buildCompleteLevelPackHtml(
+  levelNum: number,
+  units: RotationSubjectUnit[],
+  enrichmentsByUnitId?: Record<string, AcademyUnitEnrichment>,
+  officerCase?: OfficerCaseStudy | null,
+): { filename: string; html: string } {
+  const paddedLevel = String(levelNum).padStart(3, '0');
+  const filename = `BharatIAS-Level-${paddedLevel}-Complete-Study-Pack.html`;
+  const includeOfficerCase = levelNum >= 181 && Boolean(officerCase);
+
+  const tocItems = units
+    .map(
+      (u, idx) =>
+        `<li><a href="#unit-${idx + 1}" style="color:#b45309; font-weight:700; text-decoration:none;">Unit 0${idx + 1}: ${escapeHtml(u.subject)} — ${escapeHtml(u.topicFocus)}</a></li>`,
+    )
+    .join('');
+
+  const tocCaseItem = includeOfficerCase && officerCase
+    ? `<li><a href="#officer-case" style="color:#0f172a; font-weight:700; text-decoration:none;">Officer Case Challenge (Level ${levelNum}): ${escapeHtml(officerCase.title)}</a></li>`
+    : '';
+
+  const unitsMarkup = units
+    .map((unit, idx) => {
+      const enrichment =
+        enrichmentsByUnitId?.[unit.unitId] ?? getCachedAcademyEnrichment(unit.unitId);
+      const deep = buildDeepUpscNotes(unit, enrichment);
+      const { fullTextbook, detailedNotes, shortNotes } = deep.academyThreeTiers;
+
+      const detailedGroups: Array<[string, string[]]> = [
+        ['Definitions & Scope', detailedNotes.definitions],
+        ['Drivers & Background', detailedNotes.causesOrDrivers],
+        ['Core Mechanics & Features', detailedNotes.coreFeatures],
+        ['Significance for Governance', detailedNotes.significance],
+        ['Challenges & Bottlenecks', detailedNotes.challenges],
+        ['Reforms & Way Forward', detailedNotes.reformsAndWayForward],
+        ['Key Articles, Acts & Dates', detailedNotes.keyFactsArticlesDates],
+      ];
+
+      return `
+      <section id="unit-${idx + 1}" class="unit-pack" style="margin-top:26px; padding-top:20px; border-top:2px solid #090A0E; page-break-inside:auto;">
+        <div class="meta">UNIT 0${idx + 1} · ${escapeHtml(unit.subject.toUpperCase())} · ${escapeHtml(unit.gsPaper)} · ${escapeHtml(unit.pageRange)}</div>
+        <h2 style="font-size:20px; font-family:Georgia, serif; text-transform:none; letter-spacing:0; margin:6px 0 4px;">${escapeHtml(unit.topicFocus)}</h2>
+        <p style="font-size:13px; color:#475569; margin-top:0;"><strong>Primary Textbook:</strong> ${escapeHtml(unit.freeBookChapter)} (${unit.minutesAllocated} Min Study Target)</p>
+
+        ${
+          unit.subheadings.length > 0
+            ? `<h3>Subheading Checklist</h3><ul>${unit.subheadings.map((s) => `<li>[ ] ${escapeHtml(s)}</li>`).join('')}</ul>`
+            : ''
+        }
+
+        <div class="box" style="border-left-color:#090A0E; background:#f8fafc;">
+          <strong style="color:#090A0E;">Core Concept &amp; Big Picture:</strong>
+          <p>${escapeHtml(fullTextbook.coreConceptAndContext.definition)}</p>
+          <p><strong>Background:</strong> ${escapeHtml(fullTextbook.coreConceptAndContext.background)}</p>
+          <p><strong>Why UPSC Asks This:</strong> ${escapeHtml(fullTextbook.coreConceptAndContext.whyItMatters)}</p>
+          <p><strong>Mental Model Analogy:</strong> ${escapeHtml(fullTextbook.coreConceptAndContext.analogy)}</p>
+        </div>
+
+        <h3>Structured Textbook Breakdown</h3>
+        ${fullTextbook.structuredSubTopics
+          .map(
+            (sub, sIdx) => `
+          <div class="box" style="border-left-color:#C9A962; background:#ffffff;">
+            <p style="margin-top:0;"><strong>${sIdx + 1}. ${escapeHtml(sub.heading)}</strong></p>
+            <p>${escapeHtml(sub.overview)}</p>
+            <ul>${sub.keyPoints.map((kp) => `<li><strong>${escapeHtml(kp.lead)}:</strong> ${escapeHtml(kp.detail)}</li>`).join('')}</ul>
+          </div>`,
+          )
+          .join('')}
+
+        <h3>Detailed Revision Matrix</h3>
+        ${detailedGroups
+          .map(
+            ([label, items]) =>
+              `<p style="margin:8px 0 4px;"><strong>${escapeHtml(label)}:</strong></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`,
+          )
+          .join('')}
+
+        <h3>1-Min Short Notes &amp; Memory Hook</h3>
+        <ul>${shortNotes.keyTakeaways.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+        <p><strong>Must-Remember Facts:</strong> ${escapeHtml(shortNotes.mustRememberFacts.join(' | '))}</p>
+        <div class="box" style="background:#090A0E; color:#F5F2EB; border-left-color:#C9A962;">
+          <strong style="color:#C9A962;">Memory Hook:</strong> ${escapeHtml(shortNotes.memoryHook)}
+        </div>
+
+        <div class="box" style="border-left-color:#be123c; background:#fff1f2;">
+          <strong>Prelims Trap Alert:</strong> ${escapeHtml(fullTextbook.prelimsTrapAlerts.primaryTrap)}
+        </div>
+
+        <div class="box" style="border-left-color:#0f766e; background:#f0fdfa;">
+          <strong>Mains Angle (${escapeHtml(fullTextbook.mainsAngle.paperTag)} · ${escapeHtml(fullTextbook.mainsAngle.marksLabel)}):</strong> ${escapeHtml(fullTextbook.mainsAngle.questionPrompt)}<br/>
+          <strong>Intro Hook:</strong> ${escapeHtml(fullTextbook.mainsAngle.introHook)}<br/>
+          <strong>Dimensions:</strong> ${escapeHtml(fullTextbook.mainsAngle.bodyDimensions.join(' · '))}<br/>
+          <strong>Way Forward:</strong> ${escapeHtml(fullTextbook.mainsAngle.wayForward)}
+        </div>
+      </section>`;
+    })
+    .join('');
+
+  const officerCaseMarkup =
+    includeOfficerCase && officerCase
+      ? `
+      <section id="officer-case" style="margin-top:28px; padding-top:20px; border-top:2px solid #C9A962;">
+        <div class="meta">ADMINISTRATIVE FIELD SIMULATION · ${escapeHtml(officerCase.difficulty.toUpperCase())} (${escapeHtml(officerCase.cadreBadge)})</div>
+        <h2 style="font-size:20px; font-family:Georgia, serif; text-transform:none; letter-spacing:0; margin:6px 0 6px;">${escapeHtml(officerCase.title)}</h2>
+        <p><strong>Role:</strong> ${escapeHtml(officerCase.officerRole)} · <strong>Time Pressure:</strong> ${escapeHtml(officerCase.groundFacts.timePressure)}</p>
+        <div class="box" style="background:#090A0E; color:#F5F2EB; border-left-color:#C9A962;">
+          <p>${escapeHtml(officerCase.scenario)}</p>
+          <p><strong style="color:#C9A962;">Core Dilemma (${escapeHtml(officerCase.coreDilemma.tensionLabel)}):</strong> ${escapeHtml(officerCase.coreDilemma.explanation)}</p>
+        </div>
+        <h3>Ground Briefing Facts</h3>
+        <ul>
+          <li><strong>Time Pressure:</strong> ${escapeHtml(officerCase.groundFacts.timePressure)}</li>
+          <li><strong>Resource / Capacity:</strong> ${escapeHtml(officerCase.groundFacts.resourceBudget)}</li>
+          <li><strong>Affected Population:</strong> ${escapeHtml(officerCase.groundFacts.affectedPopulation)}</li>
+          <li><strong>Legal Trigger:</strong> ${escapeHtml(officerCase.groundFacts.legalTrigger)}</li>
+        </ul>
+        <h3>Course Options &amp; Officer Evaluation</h3>
+        <ol type="A">${officerCase.options.map((opt) => `<li><strong>${escapeHtml(opt.label)}</strong> [${escapeHtml(opt.outcomeTag)}${opt.isBest ? ' ★ Optimal' : ''}] — ${escapeHtml(opt.feedback)}</li>`).join('')}</ol>
+        <div class="box" style="border-left-color:#059669; background:#ecfdf5;">
+          <strong>Best Administrative Course:</strong> ${escapeHtml(officerCase.modelDebrief.bestActionSummary)}<br/>
+          <strong>Statutory / Constitutional Basis:</strong> ${escapeHtml(officerCase.modelDebrief.constitutionalLegalBasis)}<br/>
+          <strong>How to Solve Stepwise:</strong> ${escapeHtml(officerCase.howToSolve.map((s) => `${s.stepNumber}. ${s.stageTitle}: ${s.officerReasoning}`).join(' | '))}
+        </div>
+      </section>`
+      : '';
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BharatIAS OpenDesk — Level ${levelNum} Complete Offline Study Pack</title>
+  <style>
+    ${SHARED_NOTE_STYLES}
+    @media print {
+      body { background: #ffffff; margin: 0; padding: 10px; }
+      .sheet { border: none; padding: 0; }
+      .toc a { color: #0f172a !important; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <div class="mrs-header" style="background:#090A0E; border-bottom:3px solid #C9A962;">
+      <div>
+        <div class="mrs-brand" style="color:#C9A962;">BHARATIAS OPENDESK • COMPLETE LEVEL PACK</div>
+        <div class="mrs-sub">M.R.S. — MINDS REIMAGINING SOCIETY • OFFLINE STUDY BUNDLE</div>
+      </div>
+      <div class="mrs-sub">LEVEL ${paddedLevel}</div>
+    </div>
+
+    <div class="meta">COMPREHENSIVE SELF-CONTAINED REVISION BUNDLE</div>
+    <h1>Level ${levelNum} Complete Study Pack (${units.length} Reading Units${includeOfficerCase ? ' + Officer Case' : ''})</h1>
+    <p class="chapter">Full Textbook, Structured Breakdown, Detailed Notes, 1-Min Short Notes, Memory Hooks, Prelims Traps &amp; Mains Answer Frameworks packaged for offline study and printing.</p>
+
+    <nav class="box toc" style="border-left-color:#090A0E; background:#f8fafc;">
+      <strong>Table of Contents</strong>
+      <ol style="margin:8px 0 0; padding-left:20px;">
+        ${tocItems}
+        ${tocCaseItem}
+      </ol>
+    </nav>
+
+    ${unitsMarkup}
+    ${officerCaseMarkup}
+
+    <div class="footer">M.R.S. — MINDS REIMAGINING SOCIETY • BharatIAS OpenDesk • 100% Free Civil Services Self-Study Workspace</div>
+  </article>
+</body>
+</html>`;
+
+  return { filename, html };
+}
+
 

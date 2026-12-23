@@ -3,9 +3,12 @@ import {
   Award,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   Lock,
+  PieChart,
   RotateCcw,
   Search,
   Trophy,
@@ -22,6 +25,7 @@ import {
 } from '../data/rankSystem';
 import { AppUserState } from '../types/curriculum';
 import { EarlyStarterTrackBanner } from './EarlyStarterTrackBanner';
+import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
 import { sanitizeDownloadUrl } from '../utils/security';
 import {
   DAILY_STUDY_HOUR_OPTIONS,
@@ -69,6 +73,7 @@ export function Roadmap730({
   const [phaseFilter, setPhaseFilter] = useState<number>(1);
   const [search, setSearch] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [showSyllabusTracker, setShowSyllabusTracker] = useState(true);
   const [dailyHours, setDailyHours] = useState<DailyStudyHoursOption>(() =>
     dailyTargetHours ?? getSavedDailyStudyHours(uid),
   );
@@ -178,6 +183,37 @@ export function Roadmap730({
         ).length}
         onToggle={onToggleSchoolFoundationMode}
       />
+
+      {/* Collapsible Subject Syllabus Completion Tracker (Animated SVG Donut Charts) */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSyllabusTracker((v) => !v)}
+            aria-expanded={showSyllabusTracker}
+            className="btn-luxury inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#C9A962]/50 bg-[#090A0E] px-3.5 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#141720]"
+          >
+            <PieChart className="h-3.5 w-3.5" />
+            <span>
+              {showSyllabusTracker
+                ? 'Hide Subject Syllabus Donut Tracker'
+                : 'Show Subject Syllabus Donut Tracker'}
+            </span>
+            {showSyllabusTracker ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+
+        {showSyllabusTracker && (
+          <SubjectSyllabusPieTracker
+            userState={userState}
+            onJumpToLevel={onSelectDay}
+          />
+        )}
+      </div>
 
       <section
         className={`rounded-2xl border p-4 sm:p-5 ${

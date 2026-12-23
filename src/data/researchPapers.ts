@@ -4,6 +4,7 @@ export interface ResearchPaperDigest {
   id: string;
   number: number;
   domain: PolicyDomain;
+  examRelevanceTag: string;
   title: string;
   shortTitle: string;
   gsTags: string[];
@@ -27,7 +28,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'arc-4',
     number: 1,
-    domain: 'Reports & Indices',
+    domain: 'Governance',
+    examRelevanceTag: 'Ethics & Governance',
     title: '2nd Administrative Reforms Commission (ARC) — 4th Report: Ethics in Governance',
     shortTitle: '2nd ARC 4th Report: Ethics in Governance',
     gsTags: ['GS-IV', 'GS-II'],
@@ -49,7 +51,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'arc-6',
     number: 2,
-    domain: 'Constitutional & Supreme Court',
+    domain: 'Polity & Law',
+    examRelevanceTag: 'Polity & Law',
     title: '2nd ARC — 6th Report: Local Governance — An Inspiring Journey into the Future',
     shortTitle: '2nd ARC 6th Report: Local Governance',
     gsTags: ['GS-II'],
@@ -71,7 +74,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'arc-12',
     number: 3,
-    domain: 'Reports & Indices',
+    domain: 'Governance',
+    examRelevanceTag: 'Ethics & Governance',
     title: '2nd ARC — 12th Report: Citizen-Centric Administration — The Heart of Governance',
     shortTitle: '2nd ARC 12th Report: Citizen-Centric Admin',
     gsTags: ['GS-II', 'GS-IV'],
@@ -93,7 +97,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'arc-13',
     number: 4,
-    domain: 'Reports & Indices',
+    domain: 'Governance',
+    examRelevanceTag: 'Ethics & Governance',
     title: '2nd ARC — 13th Report: Organisational Structure of Government of India',
     shortTitle: '2nd ARC 13th Report: Govt Structure & e-Gov',
     gsTags: ['GS-II'],
@@ -115,7 +120,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'economic-survey',
     number: 5,
-    domain: 'Economic & Fiscal',
+    domain: 'Economy',
+    examRelevanceTag: 'Economy',
     title: 'Economic Survey (Latest Edition — Key Analytical Chapters)',
     shortTitle: 'Economic Survey Key Chapters',
     gsTags: ['GS-III'],
@@ -137,7 +143,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'niti-aayog',
     number: 6,
-    domain: 'Reports & Indices',
+    domain: 'Social Sector',
+    examRelevanceTag: 'Ethics & Governance',
     title: 'NITI Aayog: Strategy for New India @75 & National Multidimensional Poverty Index (MPI)',
     shortTitle: 'NITI Aayog @75 & National MPI',
     gsTags: ['GS-II', 'GS-III'],
@@ -159,7 +166,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'sarkaria-punchhi',
     number: 7,
-    domain: 'Constitutional & Supreme Court',
+    domain: 'Polity & Law',
+    examRelevanceTag: 'Polity & Law',
     title: 'Sarkaria Commission (1988) & Punchhi Commission (2010) on Centre-State Relations',
     shortTitle: 'Sarkaria & Punchhi Commissions',
     gsTags: ['GS-II'],
@@ -181,7 +189,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'law-commission',
     number: 8,
-    domain: 'Bills & Acts',
+    domain: 'Polity & Law',
+    examRelevanceTag: 'Polity & Law',
     title: 'Law Commission of India Key Reports (255, 262, 279 & Simultaneous Elections)',
     shortTitle: 'Law Commission Reports (255, 262, 279)',
     gsTags: ['GS-II'],
@@ -203,7 +212,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'malimath-srikrishna',
     number: 9,
-    domain: 'Bills & Acts',
+    domain: 'Security & Policing',
+    examRelevanceTag: 'Police / SI / IPS',
     title: 'Malimath Committee (Criminal Justice) & Justice B.N. Srikrishna Committee (Data Protection)',
     shortTitle: 'Malimath & Srikrishna Reports (BNS & DPDP)',
     gsTags: ['GS-II', 'GS-III'],
@@ -224,7 +234,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'gadgil-kasturirangan',
     number: 10,
-    domain: 'Reports & Indices',
+    domain: 'Environment',
+    examRelevanceTag: 'Environment',
     title: 'Madhav Gadgil (WGEEP) vs. Kasturirangan (HLWG) Reports on Western Ghats Ecology',
     shortTitle: 'Gadgil vs Kasturirangan (Western Ghats)',
     gsTags: ['GS-III', 'GS-I'],
@@ -245,7 +256,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'swaminathan',
     number: 11,
-    domain: 'Economic & Fiscal',
+    domain: 'Economy',
+    examRelevanceTag: 'Economy',
     title: 'Swaminathan Commission Report (National Commission on Farmers)',
     shortTitle: 'Swaminathan Report (Farmers & MSP)',
     gsTags: ['GS-III'],
@@ -267,7 +279,8 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
   {
     id: 'ipcc-panchamrit',
     number: 12,
-    domain: 'International & Strategic',
+    domain: 'Environment',
+    examRelevanceTag: 'Environment',
     title: 'IPCC AR6 Synthesis Report & India\'s Panchamrit Commitments (UNFCCC)',
     shortTitle: 'IPCC AR6 & India Panchamrit (UNFCCC)',
     gsTags: ['GS-III', 'GS-II'],

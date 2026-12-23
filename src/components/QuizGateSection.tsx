@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Award, CheckCircle2, Play, ShieldCheck, Trophy } from 'lucide-react';
+import { Award, CheckCircle2, ChevronDown, ChevronUp, Eye, Filter, Play, ShieldCheck, Trophy } from 'lucide-react';
 import { buildAssessmentQuestions } from '../data/quizzes/questionSelector';
 import { getLevelExamSpec } from '../data/rankSystem';
 import { MalpracticeLogEntry, QuizQuestion, RotationSubjectUnit } from '../types/curriculum';
+import {
+  classifyQuestionServiceTags,
+  getServiceFilterCounts,
+  TARGET_SERVICE_FILTERS,
+  TargetServiceFilter,
+} from '../utils/questionServiceFilter';
+import { recordStudyActivity } from '../utils/studyStreak';
 import { evaluateDayQuiz, normalizeScoreOutOf30, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
 import {
   CbtScorecardData,
@@ -16,6 +23,7 @@ import {
 interface QuizGateSectionProps {
   dayNumber: number;
   masterLevel?: number | null;
+  uid?: string | null;
   aspirantRollId: string;
   studentName: string;
   studentPhotoUrl?: string | null;
@@ -61,6 +69,7 @@ interface QuizGateSectionProps {
 export function QuizGateSection({
   dayNumber,
   masterLevel = null,
+  uid = null,
   aspirantRollId,
   studentName,
   studentPhotoUrl,
@@ -97,6 +106,17 @@ export function QuizGateSection({
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [markedForReview, setMarkedForReview] = useState<Record<number, boolean>>({});
   const [scorecard, setScorecard] = useState<CbtScorecardData | null>(null);
+  const [serviceFilter, setServiceFilter] = useState<TargetServiceFilter>('All');
+  const [showFilteredPreview, setShowFilteredPreview] = useState(false);
+
+  const serviceCounts = useMemo(() => getServiceFilterCounts(examQuestions), [examQuestions]);
+  const filteredPracticeQuestions = useMemo(
+    () =>
+      serviceFilter === 'All'
+        ? examQuestions
+        : examQuestions.filter((q) => classifyQuestionServiceTags(q).includes(serviceFilter)),
+    [examQuestions, serviceFilter],
+  );
 
   const answersRef = useRef(answers);
   answersRef.current = answers;
@@ -209,6 +229,8 @@ export function QuizGateSection({
         year: 'numeric',
       }).format(new Date());
 
+      recordStudyActivity(uid || aspirantRollId, 'quiz');
+
       if (examSpec.kind === 'MASTER_EXAM' && examSpec.masterLevel) {
         const masterPassed = !terminatedByMalpractice && exactPercent >= PASS_THRESHOLD_PERCENT;
         setScorecard({
@@ -303,6 +325,8 @@ export function QuizGateSection({
       examSpec,
       requiredMarksDisplay,
       unlockedUpToDay,
+      uid,
+      aspirantRollId,
       onQuizEvaluated,
       onMasterEvaluated,
     ]
@@ -453,6 +477,105 @@ export function QuizGateSection({
                 </>
               )}
             </p>
+
+            {/* Step 3: Non-Blocking PYQ & Target-Service Practice Filter */}
+            <div
+              className={`mt-4 rounded-xl border p-3.5 ${
+                darkMode ? 'border-[#23262E] bg-[#090A0E]' : 'border-slate-200 bg-slate-50/90'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Filter className="h-3.5 w-3.5 text-[#B45309] dark:text-[#C9A962]" />
+                  <span className="font-mono-code text-[10px] font-bold uppercase tracking-[0.12em] text-[#0F172A] dark:text-[#C9A962]">
+                    Target-Service Practice Lens · {filteredPracticeQuestions.length} Matching Qs
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFilteredPreview((v) => !v)}
+                  className="btn-luxury inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#C9A962]/50 bg-[#090A0E] px-2.5 py-1 text-[11px] font-semibold text-[#C9A962] hover:bg-[#141720]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>{showFilteredPreview ? 'Hide Sample Qs' : 'Inspect Sample Qs'}</span>
+                  {showFilteredPreview ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {TARGET_SERVICE_FILTERS.map((filter) => {
+                  const active = serviceFilter === filter;
+                  const count = serviceCounts[filter] ?? 0;
+                  return (
+                    <button
+                      key={filter}
+                      type="button"
+                      onClick={() => {
+                        setServiceFilter(filter);
+                        setShowFilteredPreview(true);
+                      }}
+                      className={`btn-luxury inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                        active
+                          ? 'border-[#C9A962] bg-[#C9A962] text-[#090A0E]'
+                          : darkMode
+                            ? 'border-[#23262E] bg-[#141720] text-slate-200 hover:border-[#C9A962]/50'
+                            : 'border-slate-300 bg-white text-slate-700 hover:border-[#0F172A]'
+                      }`}
+                    >
+                      <span>{filter}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono-code text-[10px] ${
+                          active
+                            ? 'bg-[#090A0E]/15 text-[#090A0E]'
+                            : darkMode
+                              ? 'bg-[#090A0E] text-[#C9A962]'
+                              : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400">
+                Non-blocking review filter only: launching the proctored gate tests all{' '}
+                <strong>{examQuestions.length}</strong> official questions with ≥{PASS_THRESHOLD_PERCENT}% unlock gating.
+              </p>
+
+              {showFilteredPreview && (
+                <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3 dark:border-[#23262E]">
+                  {filteredPracticeQuestions.length === 0 ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      No items in this level match "{serviceFilter}". Switch back to All or another track above.
+                    </p>
+                  ) : (
+                    filteredPracticeQuestions.slice(0, 4).map((q, idx) => (
+                      <div
+                        key={q.id}
+                        className={`rounded-lg border p-3 text-xs ${
+                          darkMode ? 'border-[#23262E] bg-[#111319] text-slate-200' : 'border-slate-200 bg-white text-slate-800'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                            Preview {idx + 1} · {q.subjectCategory || 'General Studies'} · {q.conceptTag}
+                          </span>
+                          <span className="font-mono-code text-[10px] text-slate-500 dark:text-slate-400">
+                            {classifyQuestionServiceTags(q).filter((t) => t !== 'All').join(' · ')}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 font-semibold leading-relaxed">{q.question}</p>
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-300">
+                          <strong>Answer:</strong> {q.options[q.correctIndex]} — {q.explanation}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <button

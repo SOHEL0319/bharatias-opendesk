@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   CheckCircle2,
   Clock,
@@ -85,6 +86,16 @@ export function StudentMailboxModal({
   );
   const [flushingQueue, setFlushingQueue] = useState(false);
   const [flushSummary, setFlushSummary] = useState<string | null>(null);
+  const { isClosing, requestClose } = useAnimatedPresence(true, 190);
+  const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleClose]);
 
   const runQueueFlush = useCallback(async () => {
     const pending = getQueuedLocalTickets();
@@ -215,15 +226,15 @@ export function StudentMailboxModal({
 
   return createPortal(
     <div
-      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5"
+      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5`}
       role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      onMouseDown={(event) => event.target === event.currentTarget && handleClose()}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="student-mailbox-title"
-        className="anim-modal-in my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col overflow-y-auto rounded-xl border border-amber-500/30 bg-zinc-950 text-slate-100 shadow-2xl"
+        className={`${isClosing ? 'anim-modal-out' : 'anim-modal-in'} my-0 flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-2xl flex-col overflow-y-auto rounded-xl border border-amber-500/30 bg-zinc-950 text-slate-100 shadow-2xl`}
       >
         <header className="border-b border-amber-500/25 px-4 py-4 sm:px-6">
           <div className="flex items-center justify-between gap-3">
@@ -242,9 +253,9 @@ export function StudentMailboxModal({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close student mailbox"
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+              className="btn-close-spin inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
             >
               <X className="h-4 w-4" />
             </button>
@@ -455,8 +466,8 @@ export function StudentMailboxModal({
               </button>
               <button
                 type="button"
-                onClick={onClose}
-                className="min-h-10 rounded-md border border-zinc-700 bg-zinc-900 px-4 text-xs font-bold text-zinc-200 hover:bg-zinc-800"
+                onClick={handleClose}
+                className="btn-luxury min-h-10 rounded-md border border-zinc-700 bg-zinc-900 px-4 text-xs font-bold text-zinc-200 hover:bg-zinc-800"
               >
                 Close mailbox
               </button>

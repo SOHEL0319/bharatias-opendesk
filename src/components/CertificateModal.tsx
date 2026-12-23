@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   Award,
   Check,
@@ -219,6 +220,8 @@ export function CertificateModal({
   const [copiedId, setCopiedId] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [logoImgError, setLogoImgError] = useState(false);
+  const { shouldRender, isClosing, requestClose } = useAnimatedPresence(open, 190);
+  const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
 
   const certificates = useMemo(
     () =>
@@ -250,7 +253,7 @@ export function CertificateModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
     const prevOverflow = document.body.style.overflow;
@@ -259,9 +262,9 @@ export function CertificateModal({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open, onClose]);
+  }, [open, handleClose]);
 
-  if (!open) return null;
+  if (!shouldRender) return null;
 
   const handlePngDownload = async (cert: RankCertificateRecord) => {
     if (!cert.unlocked) return;
@@ -318,12 +321,12 @@ export function CertificateModal({
       role="dialog"
       aria-modal="true"
       aria-label="Rank Credentials and Grand Scholar Certificate"
-      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-2 backdrop-blur-md sm:p-5"
+      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-2 backdrop-blur-md sm:p-5`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) handleClose();
       }}
     >
-      <div className="anim-modal-in flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#23262E] bg-[#090A0E] text-[#F5F2EB] shadow-2xl">
+      <div className={`${isClosing ? 'anim-modal-out' : 'anim-modal-in'} flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#23262E] bg-[#090A0E] text-[#F5F2EB] shadow-2xl`}>
         {/* Matte-Black Header */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F222A] bg-[#090A0E] px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
@@ -355,9 +358,9 @@ export function CertificateModal({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close certificates modal"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#2B2F3A] bg-[#12141B] text-[#E5E0D5] transition hover:border-[#C9A962]/60 hover:text-white sm:min-h-[38px] sm:min-w-[38px]"
+              className="btn-close-spin inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#2B2F3A] bg-[#12141B] text-[#E5E0D5] transition hover:border-[#C9A962]/60 hover:text-white sm:min-h-[38px] sm:min-w-[38px]"
             >
               <X className="h-4 w-4" />
             </button>

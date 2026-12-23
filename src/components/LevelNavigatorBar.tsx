@@ -1,5 +1,6 @@
 import { KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, Star } from 'lucide-react';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { RankTierId, RankTierMeta } from '../data/rankSystem';
 import { AppUserState, DayCurriculum } from '../types/curriculum';
 
@@ -61,6 +62,7 @@ export function LevelNavigatorBar({
   onSelectMasterLevel,
 }: LevelNavigatorBarProps) {
   const [open, setOpen] = useState(false);
+  const { shouldRender: renderMenu, isClosing: menuClosing } = useAnimatedPresence(open, 170);
 
   const dropdownWrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -179,17 +181,17 @@ export function LevelNavigatorBar({
             />
           )}
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+            className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
               open ? 'rotate-180' : ''
             }`}
           />
         </button>
 
-        {open && (
+        {renderMenu && (
           <div
             role="listbox"
             aria-label="Unlocked levels"
-            className={`absolute right-0 top-full z-50 mt-1.5 max-h-64 w-44 overflow-y-auto rounded-xl border py-1 shadow-xl sm:left-1/2 sm:right-auto sm:w-48 sm:-translate-x-1/2 ${
+            className={`${menuClosing ? 'anim-panel-close' : 'anim-panel-open'} absolute right-0 top-full z-50 mt-1.5 max-h-64 w-44 overflow-y-auto rounded-xl border py-1 shadow-xl sm:left-1/2 sm:right-auto sm:w-48 sm:-translate-x-1/2 ${
               darkMode
                 ? 'border-slate-700 bg-slate-900 text-slate-100'
                 : 'border-slate-200 bg-white text-[#0F172A]'

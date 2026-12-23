@@ -1255,8 +1255,13 @@ export function DailyWorkspace({
                     </button>
 
                     {/* Expandable Details Drawer */}
-                    {isExpanded && (
-                      <div className="border-t border-slate-200 dark:border-slate-800">
+                    <div
+                      className="anim-accordion"
+                      data-open={isExpanded ? 'true' : 'false'}
+                      aria-hidden={!isExpanded}
+                    >
+                      <div className="anim-accordion-inner">
+                        <div className="border-t border-slate-200 dark:border-slate-800">
                         {/* Action Row + Study Mode Switcher */}
                         <div className="space-y-3 bg-white px-3.5 py-3 sm:px-4 dark:bg-slate-900">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1447,8 +1452,9 @@ export function DailyWorkspace({
                             )}
                           </div>
                         </div>
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 </div>
               );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   Award,
   BookMarked,
@@ -77,6 +78,10 @@ export function Navbar({
   onToggleTheme,
 }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const { shouldRender: renderDrawer, isClosing: drawerClosing } = useAnimatedPresence(
+    drawerOpen,
+    170,
+  );
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.scrollY > 12 : false,
@@ -266,15 +271,15 @@ export function Navbar({
               onClick={() => setDrawerOpen((open) => !open)}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 sm:h-9 sm:w-9 lg:hidden"
+              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 transition sm:h-9 sm:w-9 lg:hidden`}
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
-        {drawerOpen && (
-          <div className="space-y-3 border-t border-slate-800 px-1 py-3 lg:hidden">
+        {renderDrawer && (
+          <div className={`${drawerClosing ? 'anim-panel-close' : 'anim-panel-open'} space-y-3 border-t border-slate-800 px-1 py-3 lg:hidden`}>
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"

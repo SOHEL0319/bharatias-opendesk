@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { Award, CheckCircle2, Download, FileText, X } from 'lucide-react';
 import {
   BRAND_PHILOSOPHY,
@@ -133,6 +134,16 @@ export function StudentMarksCardModal({
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
   const [downloadingHtml, setDownloadingHtml] = useState(false);
+  const { isClosing, requestClose } = useAnimatedPresence(true, 190);
+  const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleClose]);
 
   const resolvedAspirantName = resolveAspirantDisplayName(aspirantName, email);
   const avatarInitials = getAspirantInitials(aspirantName, email);
@@ -217,16 +228,16 @@ export function StudentMarksCardModal({
 
   return createPortal(
     <div
-      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-[#0F172A]/80 p-2 sm:p-5"
+      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-[#0F172A]/80 p-2 sm:p-5`}
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) handleClose();
       }}
     >
       <section
         aria-labelledby="marks-card-title"
         aria-modal="true"
-        className="anim-modal-in my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl border border-[#C5A059]/60 bg-[#EDE7D6] shadow-2xl"
+        className={`${isClosing ? 'anim-modal-out' : 'anim-modal-in'} my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl border border-[#C5A059]/60 bg-[#EDE7D6] shadow-2xl`}
         role="dialog"
       >
         {/* Top Action Bar (Direct Downloads Only — No window.print) */}
@@ -267,9 +278,9 @@ export function StudentMarksCardModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close marks card"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+              className="btn-close-spin inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
             >
               <X className="h-4 w-4" />
             </button>

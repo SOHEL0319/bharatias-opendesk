@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   Award,
   BookOpen,
@@ -121,6 +122,8 @@ export function StudentProfileModal({
   const [copiedRollId, setCopiedRollId] = useState(false);
   const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const { isClosing, requestClose } = useAnimatedPresence(true, 190);
+  const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
 
   useEffect(() => {
     setForm(
@@ -133,11 +136,11 @@ export function StudentProfileModal({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [handleClose]);
 
   const safeAvatarUrl = useMemo(
     () => sanitizeAssetUrl(photoURL) || sanitizeHttpsUrl(photoURL) || '',
@@ -332,16 +335,16 @@ export function StudentProfileModal({
 
   return createPortal(
     <div
-      className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs sm:p-5"
+      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs sm:p-5`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="student-dossier-title"
     >
       <div
-        className={`anim-modal-in flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${surfaceCard}`}
+        className={`${isClosing ? 'anim-modal-out' : 'anim-modal-in'} flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${surfaceCard}`}
       >
         {/* Section A — Institutional Dossier Header */}
         <header className="border-b border-amber-500/30 bg-[#0F172A] px-5 py-4 text-white sm:px-6">
@@ -411,9 +414,9 @@ export function StudentProfileModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close student dossier"
-              className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition hover:bg-slate-700 hover:text-white"
+              className="btn-close-spin rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 transition hover:bg-slate-700 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>

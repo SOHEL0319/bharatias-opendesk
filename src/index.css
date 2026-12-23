@@ -825,19 +825,18 @@
 }
 
 /* Quiz Launch Sequence & Page/View Transitions */
+/* Note: Animate opacity only on fixed overlays so CSS transform never creates a containing block */
 @keyframes iasExamCurtain {
   from {
     opacity: 0;
-    transform: scale(0.985);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
 .anim-exam-curtain {
-  animation: iasExamCurtain 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: iasExamCurtain 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes iasQuestionStep {
@@ -881,12 +880,12 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .anim-page-enter {
-  animation: iasPageEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: iasPageEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

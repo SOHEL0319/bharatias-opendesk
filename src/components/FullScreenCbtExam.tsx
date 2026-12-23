@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -703,18 +704,18 @@ export function FullScreenCbtExam({
     });
   }, [scorecard?.passed, dayNumber, masterLevel, scorecardProgressPercent, isMegaExam, streakCount]);
 
-  return (
+  const examOverlay = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={examTitle}
-      className={`anim-exam-curtain fixed inset-0 z-50 overflow-y-auto overflow-x-hidden select-none ${
-        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
+      className={`anim-exam-curtain fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden select-none ${
+        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF8F5] text-[#0F172A]'
       }`}
     >
       {/* 1. Authentic Top UPSC/NTA CBT Header Bar (NO live score counter during active test) */}
       <header
-        className={`sticky top-0 z-30 border-b backdrop-blur-md ${
+        className={`shrink-0 z-30 border-b backdrop-blur-md ${
           darkMode
             ? 'border-slate-800 bg-slate-900/95'
             : 'border-slate-200 bg-white/95 shadow-xs'
@@ -831,7 +832,8 @@ export function FullScreenCbtExam({
       </header>
 
       {/* Main Docked Two-Column UPSC / NTA CBT Workspace (Solution view collapsed until Review Solutions) */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
         {scorecard && !showScorecardModal && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-900">
             <span className="font-semibold text-[#0F172A] dark:text-slate-200">
@@ -1231,6 +1233,7 @@ export function FullScreenCbtExam({
           </div>
         )}
       </main>
+      </div>
 
       {/* Blocking Red Proctoring Violation Modal Overlay (hides question until fullscreen re-entered) */}
       {blockingViolation && !scorecard && (
@@ -1601,4 +1604,6 @@ export function FullScreenCbtExam({
       )}
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(examOverlay, document.body) : examOverlay;
 }

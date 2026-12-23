@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Award, CheckCircle2, Play, ShieldCheck, Trophy } from 'lucide-react';
 import { buildAssessmentQuestions } from '../data/quizzes/questionSelector';
 import { getLevelExamSpec } from '../data/rankSystem';
@@ -366,7 +367,7 @@ export function QuizGateSection({
   }, [launchSignal, handleLaunch]);
 
   if (launchingCurtain) {
-    return (
+    const curtain = (
       <div
         role="status"
         aria-live="polite"
@@ -394,6 +395,7 @@ export function QuizGateSection({
         </div>
       </div>
     );
+    return typeof document !== 'undefined' ? createPortal(curtain, document.body) : curtain;
   }
 
   if (!launched) {

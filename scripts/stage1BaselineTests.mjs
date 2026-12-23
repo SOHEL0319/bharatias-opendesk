@@ -461,7 +461,41 @@ async function runTests() {
       assert.equal(/tileFallbackNotice/.test(leafletCanvasSrc), true);
     });
 
-    console.log(`\nALL ${passedTests} STAGE 1–5 TESTS PASSED.`);
+    // 9. Stage 6 PWA Manifest, offline Service Worker, API/Auth bypass & cache/status UI
+    const manifestSrc = await fs.readFile(path.join(ROOT, 'public', 'manifest.webmanifest'), 'utf8');
+    const manifestJson = JSON.parse(manifestSrc);
+    const indexHtmlSrc = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8');
+    const swSrc = await fs.readFile(path.join(ROOT, 'public', 'sw.js'), 'utf8');
+    const mainTsxSrc = await fs.readFile(path.join(ROOT, 'src', 'main.tsx'), 'utf8');
+    const navbarSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'Navbar.tsx'), 'utf8');
+    const profileModalSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'StudentProfileModal.tsx'), 'utf8');
+
+    test('manifest.webmanifest and index.html configure standalone PWA metadata cleanly', () => {
+      assert.equal(manifestJson.display, 'standalone');
+      assert.equal(manifestJson.theme_color, '#090A0E');
+      assert.equal(manifestJson.background_color, '#090A0E');
+      assert.equal(Array.isArray(manifestJson.icons) && manifestJson.icons.some((i) => i.src === '/ias-opendesk-logo.png'), true);
+      assert.equal(/rel="manifest"\s+href="\/manifest\.webmanifest"/.test(indexHtmlSrc), true);
+      assert.equal(/name="theme-color"\s+content="#090A0E"/.test(indexHtmlSrc), true);
+    });
+
+    test('public/sw.js bypasses /api/, Firebase Auth & cross-origin traffic and main.tsx registers in PROD', () => {
+      assert.equal(/url\.pathname\.startsWith\('\/api\/'\)/.test(swSrc), true);
+      assert.equal(/url\.pathname\.startsWith\('\/__\/'\)/.test(swSrc), true);
+      assert.equal(/firestore\.googleapis\.com/.test(swSrc), true);
+      assert.equal(/identitytoolkit\.googleapis\.com/.test(swSrc), true);
+      assert.equal(/url\.origin !== self\.location\.origin/.test(swSrc), true);
+      assert.equal(/caches\.delete/.test(swSrc), true);
+      assert.equal(/import\.meta\.env\.PROD/.test(mainTsxSrc), true);
+      assert.equal(/serviceWorker\.register\('\/sw\.js'\)/.test(mainTsxSrc), true);
+    });
+
+    test('Navbar and StudentProfileModal provide offline status indicator and Clear App Cache action', () => {
+      assert.equal(/WifiOff/.test(navbarSrc) && /!isOnline/.test(navbarSrc), true);
+      assert.equal(/Clear App Cache/.test(profileModalSrc) && /handleClearAppCache/.test(profileModalSrc), true);
+    });
+
+    console.log(`\nALL ${passedTests} STAGE 1–6 TESTS PASSED.`);
   } finally {
     await fs.unlink(TEMP_OUT).catch(() => {});
   }

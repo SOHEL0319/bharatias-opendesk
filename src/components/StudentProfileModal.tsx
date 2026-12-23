@@ -13,11 +13,14 @@ import {
   Flame,
   GraduationCap,
   MapPin,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Target,
   TrendingUp,
   User,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -222,6 +225,43 @@ export function StudentProfileModal({
       }
     } catch {
       // Ignore clipboard permission errors cleanly
+    }
+  };
+
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  );
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheCleared, setCacheCleared] = useState(false);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const handleClearAppCache = async () => {
+    if (clearingCache) return;
+    setClearingCache(true);
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_BHARATIAS_CACHE' });
+      }
+      setCacheCleared(true);
+      setTimeout(() => setCacheCleared(false), 2600);
+    } catch {
+      // Cache API may be restricted in private tabs
+    } finally {
+      setClearingCache(false);
     }
   };
 
@@ -829,6 +869,32 @@ export function StudentProfileModal({
               <Download className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>{backupDownloaded ? 'Backup Downloaded!' : 'Export .bharatias Backup'}</span>
             </button>
+
+            <button
+              type="button"
+              disabled={clearingCache}
+              onClick={() => void handleClearAppCache()}
+              title="Clears cached shell/assets without erasing your study progress"
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition disabled:opacity-60 sm:w-auto ${
+                darkMode
+                  ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400'
+                  : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-sky-700'
+              }`}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-sky-600 dark:text-sky-400 ${clearingCache ? 'animate-spin' : ''}`} />
+              <span>{cacheCleared ? 'App Cache Cleared!' : 'Clear App Cache'}</span>
+            </button>
+
+            <span
+              className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                isOnline
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-amber-500/45 bg-amber-500/15 text-[#B45309] dark:text-amber-300'
+              }`}
+            >
+              {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+              <span>{isOnline ? 'Online · Cloud Ready' : 'Offline · Local Cache'}</span>
+            </span>
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">

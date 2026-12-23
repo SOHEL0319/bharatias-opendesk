@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Award,
   BookMarked,
@@ -15,6 +15,7 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { StudentProfile } from '../lib/firebase';
@@ -77,6 +78,20 @@ export function Navbar({
 }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const safePhotoUrl =
     sanitizeAssetUrl(studentProfile.photoURL) ?? sanitizeHttpsUrl(studentProfile.photoURL);
@@ -179,6 +194,16 @@ export function Navbar({
               <span className="whitespace-nowrap sm:hidden">{levelLabel}</span>
               <span className="hidden whitespace-nowrap sm:inline">{rankLabel} • {levelLabel}</span>
             </div>
+
+            {!isOnline && (
+              <span
+                title="Offline Mode: Cached notes, quizzes, and local backup remain available"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/70 px-2 font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-200 sm:h-9"
+              >
+                <WifiOff className="h-3.5 w-3.5 text-amber-300" />
+                <span className="hidden sm:inline">Offline</span>
+              </span>
+            )}
 
             {admin && (
               <button

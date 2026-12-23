@@ -1,0 +1,26 @@
+{
+  "name": "BharatIAS OpenDesk — M.R.S. Civil Services Fellowship",
+  "short_name": "BharatIAS",
+  "description": "Free 730-level UPSC Civil Services preparation platform by M.R.S. — Minds Reimagining Society.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#090A0E",
+  "background_color": "#090A0E",
+  "categories": ["education", "books", "reference"],
+  "icons": [
+    {
+      "src": "/ias-opendesk-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ias-opendesk-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

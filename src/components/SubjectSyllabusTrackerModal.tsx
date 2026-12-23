@@ -33,26 +33,32 @@ export function SubjectSyllabusTrackerModal({
 
   if (!open || typeof document === 'undefined') return null;
 
+  const darkMode = Boolean(userState.darkMode);
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Subject Syllabus Completion Tracker"
-      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#090A0E] text-[#F5F2EB]"
+      className={`fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden ${
+        darkMode
+          ? 'dark bg-slate-950 text-slate-100'
+          : 'bg-[#F8F9FB] text-[#0F172A]'
+      }`}
     >
-      <header className="shrink-0 border-b border-[#C9A962]/30 bg-[#0D1017] px-4 py-3 sm:px-6">
+      <header className="shrink-0 border-b border-slate-200/90 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:px-6">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A962]/50 bg-[#141720] px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#C9A962]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B48A3E] dark:border-[#C9A962]/50 dark:bg-amber-950/40 dark:text-[#C9A962]">
                 <PieChart className="h-3 w-3 shrink-0" />
                 <span>M.R.S. · SYLLABUS TELEMETRY</span>
               </span>
-              <span className="font-mono-code text-[11px] font-semibold text-slate-300">
+              <span className="font-mono-code text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 730 Levels · 2,190 Reading Units
               </span>
             </div>
-            <h2 className="font-editorial mt-1 truncate text-base font-bold text-white sm:text-xl">
+            <h2 className="font-editorial mt-1 truncate text-base font-bold text-[#0F172A] dark:text-white sm:text-xl">
               Subject Syllabus Completion Tracker
             </h2>
           </div>
@@ -61,7 +67,7 @@ export function SubjectSyllabusTrackerModal({
             type="button"
             onClick={onClose}
             aria-label="Close Syllabus Tracker"
-            className="btn-luxury inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#C9A962]/60 bg-[#141720] px-3 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#C9A962] hover:text-[#090A0E]"
+            className="btn-luxury inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#B48A3E] hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-[#C9A962]"
           >
             <X className="h-4 w-4" />
             <span className="hidden sm:inline">Close</span>

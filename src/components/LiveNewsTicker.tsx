@@ -50,6 +50,7 @@ export function LiveNewsTicker({
   const [headlines, setHeadlines] = useState<TickerHeadline[]>(curatedFallback);
   const [isLiveFeed, setIsLiveFeed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [flipNonce, setFlipNonce] = useState(0);
   const [pausedByUser, setPausedByUser] = useState(false);
   const [pointerSuspended, setPointerSuspended] = useState(false);
 
@@ -96,10 +97,12 @@ export function LiveNewsTicker({
         );
         setIsLiveFeed(true);
         setActiveIndex(0);
+        setFlipNonce((n) => n + 1);
         lastFetchedAtRef.current = Date.now();
       } catch {
         setHeadlines(curatedFallback);
         setIsLiveFeed(false);
+        setFlipNonce((n) => n + 1);
         lastFetchedAtRef.current = Date.now();
       } finally {
         window.clearTimeout(timeout);
@@ -144,6 +147,7 @@ export function LiveNewsTicker({
     if (pausedByUser || pointerSuspended || headlines.length <= 1) return;
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % headlines.length);
+      setFlipNonce((n) => n + 1);
     }, FLIP_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [pausedByUser, pointerSuspended, headlines.length]);
@@ -153,10 +157,12 @@ export function LiveNewsTicker({
 
   const handlePrev = () => {
     setActiveIndex((prev) => (prev - 1 + headlines.length) % headlines.length);
+    setFlipNonce((n) => n + 1);
   };
 
   const handleNext = () => {
     setActiveIndex((prev) => (prev + 1) % headlines.length);
+    setFlipNonce((n) => n + 1);
   };
 
   return (
@@ -185,23 +191,25 @@ export function LiveNewsTicker({
           )}
 
           {/* Animated Flipping Headline Button */}
-          <button
-            key={current.id}
-            type="button"
-            onClick={() => onSelectHeadline(current)}
-            title={`${current.title} — Click to inspect Live Headlines & AI Exam Angle`}
-            className="headline-flip-in group flex min-h-[32px] min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-[#141720]"
-          >
-            <span className="hidden shrink-0 rounded bg-[#1D212D] px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#F5E6B3] sm:inline-block">
-              {formatSourceShortBadge(current.source)}
-            </span>
-            <span className="shrink-0 rounded bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-[#090A0E]">
-              {formatTagShort(current.tag)}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#F5F2EB] transition-colors group-hover:text-[#F5E6B3]">
-              {current.title}
-            </span>
-          </button>
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <button
+              key={`${current.id}-${flipNonce}`}
+              type="button"
+              onClick={() => onSelectHeadline(current)}
+              title={`${current.title} — Click to inspect Live Headlines & AI Exam Angle`}
+              className="headline-flip-in group flex min-h-[32px] w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-[#141720]"
+            >
+              <span className="hidden shrink-0 rounded bg-[#1D212D] px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#F5E6B3] sm:inline-block">
+                {formatSourceShortBadge(current.source)}
+              </span>
+              <span className="shrink-0 rounded bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-[#090A0E]">
+                {formatTagShort(current.tag)}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#F5F2EB] transition-colors group-hover:text-[#F5E6B3]">
+                {current.title}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Right Compact Controls */}

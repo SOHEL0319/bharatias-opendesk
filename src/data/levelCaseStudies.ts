@@ -25,8 +25,8 @@ export interface OfficerCaseOption {
 export type CaseDifficulty = 'Easy' | 'Moderate' | 'Challenging' | 'Hard';
 
 export type CaseDifficultyTierLabel =
-  | 'Gold · Foundational'
-  | 'Platinum · Moderate'
+  | 'Platinum I · Foundational'
+  | 'Platinum II · Moderate'
   | 'Diamond · Challenging'
   | 'Heroic · Crisis-Grade';
 
@@ -1702,20 +1702,20 @@ function getTierScalingMeta(levelNumber: number): {
   difficultyTier: CaseDifficultyTierLabel;
   tierComplexityBrief: string;
 } {
-  if (levelNumber <= 180) {
+  if (levelNumber <= 300) {
     return {
       difficulty: 'Easy',
-      difficultyTier: 'Gold · Foundational',
+      difficultyTier: 'Platinum I · Foundational',
       tierComplexityBrief:
-        'Foundational Officer Drill: Clear primary legal/SOP rule with direct single-jurisdiction trade-offs.',
+        'Platinum I Entry Case (Lv 181–300): Clear single-dilemma field scenarios rooted in core legal & SOP duties.',
     };
   }
   if (levelNumber <= 420) {
     return {
       difficulty: 'Moderate',
-      difficultyTier: 'Platinum · Moderate',
+      difficultyTier: 'Platinum II · Moderate',
       tierComplexityBrief:
-        'Multi-Stakeholder Triage: Balance statutory limits, tight budget/logistics, local media optics & public trust.',
+        'Platinum II Multi-Stakeholder Triage (Lv 301–420): Balance statutory rules, budget limits & public trust.',
     };
   }
   if (levelNumber <= 570) {
@@ -1723,14 +1723,14 @@ function getTierScalingMeta(levelNumber: number): {
       difficulty: 'Challenging',
       difficultyTier: 'Diamond · Challenging',
       tierComplexityBrief:
-        'Constitutional & Inter-Agency Friction: Resolve competing rights, senior political pressure & tight deadlines.',
+        'Diamond Inter-Agency Friction (Lv 421–570): Resolve competing constitutional rights & political pressure.',
     };
   }
   return {
     difficulty: 'Hard',
     difficultyTier: 'Heroic · Crisis-Grade',
     tierComplexityBrief:
-      'Crisis-Grade Gray Zone: Handle scarce life-critical resources, viral misinformation & long-term policy fallout.',
+      'Heroic Crisis-Grade Gray Zone (Lv 571–730): Severe ethical gray zones, scarce resources & policy fallout.',
   };
 }
 

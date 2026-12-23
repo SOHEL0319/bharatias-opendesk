@@ -41,9 +41,14 @@ import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
 import { SubjectQuickExamCheck } from './SubjectQuickExamCheck';
-import { OfficerCaseChallengeCard } from './OfficerCaseChallengeCard';
 import { DailyMainsExamDesk } from './DailyMainsExamDesk';
 import { LevelNavigatorBar } from './LevelNavigatorBar';
+
+const OfficerCaseChallengeCard = lazy(() =>
+  import('./OfficerCaseChallengeCard').then((m) => ({
+    default: m.OfficerCaseChallengeCard,
+  })),
+);
 
 const SubjectFocusReaderModal = lazy(() =>
   import('./SubjectFocusReaderModal').then((m) => ({
@@ -1240,15 +1245,60 @@ export function DailyWorkspace({
         );
       })()}
 
-      {/* Real-World Case Challenge — Solve Like an Officer */}
-      <OfficerCaseChallengeCard
-        levelNumber={dayData.day}
-        primarySubject={effectiveRotationSubjects[0]?.subject}
-        gsPaper={effectiveRotationSubjects[0]?.gsPaper}
-        topicFocus={effectiveRotationSubjects[0]?.topicFocus}
-        uid={uid}
-        aspirantRollId={aspirantRollId}
-      />
+      {/* Real-World Case Challenge — Locked Foundation Banner (Levels 1–180) / Active Officer Desk (181–730) */}
+      {dayData.day < 181 ? (
+        <section
+          aria-label="Officer Case Challenges Unlock Milestone"
+          className="rounded-2xl border border-[#C9A962]/40 bg-[#090A0E] px-4 py-4 text-[#F5F2EB] shadow-sm sm:px-6 sm:py-5"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A962]/45 bg-[#141720] px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#C9A962]">
+                  <Lock className="h-3 w-3 shrink-0" />
+                  <span>Platinum Milestone · Level 181+</span>
+                </span>
+                <span className="font-mono-code text-[11px] font-bold text-slate-400">
+                  Level {dayData.day} / 181
+                </span>
+              </div>
+              <h3 className="font-editorial mt-2 text-base font-bold text-white sm:text-lg">
+                Officer Case Challenges · Unlocks at Platinum (Level 181)
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Build your core Polity, History, Geography, Economy, and Governance foundation through Levels 1–180 first. Real-world administrative case solving begins at Platinum (Level 181).
+              </p>
+            </div>
+
+            <div className="w-full shrink-0 sm:w-48">
+              <div className="flex items-center justify-between font-mono-code text-[10px] font-bold text-[#C9A962]">
+                <span>FOUNDATION PROGRESS</span>
+                <span>{Math.min(100, Math.round((dayData.day / 181) * 100))}%</span>
+              </div>
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="anim-progress-sweep h-full rounded-full bg-[#C9A962]"
+                  style={{ width: `${Math.min(100, Math.round((dayData.day / 181) * 100))}%` }}
+                />
+              </div>
+              <p className="mt-1 text-right font-mono-code text-[10px] text-slate-400">
+                Level {dayData.day} / 181
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <Suspense fallback={null}>
+          <OfficerCaseChallengeCard
+            levelNumber={dayData.day}
+            primarySubject={effectiveRotationSubjects[0]?.subject}
+            gsPaper={effectiveRotationSubjects[0]?.gsPaper}
+            topicFocus={effectiveRotationSubjects[0]?.topicFocus}
+            uid={uid}
+            aspirantRollId={aspirantRollId}
+          />
+        </Suspense>
+      )}
 
       {/* World Bank Live India Economy Macro Card on Economy Study Days or Group B Rotation */}
       {(dayData.subject.toLowerCase().includes('econom') ||

@@ -24,6 +24,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
 import { StudyReminderToast } from './components/StudyReminderToast';
+import type { SupportTicketPrefill } from './components/SupportAiChatbot';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -232,6 +233,7 @@ export function App() {
   const [showProfile, setShowProfile] = useState(false);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
   const [mailboxInitialTab, setMailboxInitialTab] = useState<'submit' | 'my_tickets'>('submit');
+  const [mailboxPrefill, setMailboxPrefill] = useState<SupportTicketPrefill | null>(null);
   const [showAdminDesk, setShowAdminDesk] = useState(false);
   const [adminTopicSelection, setAdminTopicSelection] = useState<{
     levelId: string;
@@ -765,12 +767,14 @@ export function App() {
           <Suspense fallback={<ModuleLoadingFallback label="Loading Help &amp; Support Center…" darkMode={darkMode} />}>
             <HelpSupportView
               uid={studentProfile.uid}
-              onOpenReportIssue={() => {
+              onOpenReportIssue={(prefill) => {
+                setMailboxPrefill(prefill ?? null);
                 setMailboxInitialTab('submit');
                 setShowStudentMailbox(true);
                 appHistory.openModal('mailbox');
               }}
               onOpenMyIssues={() => {
+                setMailboxPrefill(null);
                 setMailboxInitialTab('my_tickets');
                 setShowStudentMailbox(true);
                 appHistory.openModal('mailbox');
@@ -1018,12 +1022,16 @@ export function App() {
         <StudentMailboxModal
           studentProfile={studentProfile}
           initialTab={mailboxInitialTab}
+          initialCategory={mailboxPrefill?.category}
+          initialSubject={mailboxPrefill?.subject}
+          initialDescription={mailboxPrefill?.description}
           darkMode={darkMode}
           pageContext={`${activeView === 'daily' ? (state.activeMasterLevel ? `Master Level ${state.activeMasterLevel}` : `Level ${state.currentDay} · ${dayData.topicTitle}`) : activeView}`}
           onGoogleLogin={() => void handleGoogleSignIn('header')}
           onClose={() => {
             setShowStudentMailbox(false);
             setMailboxInitialTab('submit');
+            setMailboxPrefill(null);
             appHistory.closeModal('mailbox');
           }}
         />

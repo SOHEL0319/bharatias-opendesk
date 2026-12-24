@@ -12,6 +12,7 @@ import {
   Info,
   MailPlus,
   MessageCircle,
+  Newspaper,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -92,13 +93,13 @@ export function ReferEarnView({ studentProfile, darkMode }: ReferEarnViewProps) 
             </div>
             <div>
               <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Open-Access Fellowship Referral
+                Open-Access Aspirant Share
               </p>
               <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
-                Refer &amp; Invite Fellow Aspirants
+                Share BharatIAS OpenDesk
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Invite fellow UPSC aspirants to study free on BharatIAS OpenDesk. Every student gets complete open access to all 730 curriculum levels, 750 Mains questions, 350 field mystery cases, and Visual Maps at zero cost.
+                Share BharatIAS OpenDesk with fellow UPSC aspirants so everyone can study free across all 730 curriculum levels, 750 Mains questions, 350 mystery cases, and Visual Maps at zero cost.
               </p>
             </div>
           </div>
@@ -441,19 +442,29 @@ export function AboutUsView({ darkMode }: AboutUsViewProps) {
         })}
       </div>
 
-      {/* Quick Verification & Transparency Note */}
+      {/* Quick Verification & Public RSS Attribution */}
       <section
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm ${
+        className={`flex flex-col gap-3 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between ${
           darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
         }`}
       >
-        <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-          <span>
-            Official primary sources cited across the platform link directly to NCERT, PRS India, PIB, and India Code portals.
-          </span>
+        <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <p className="flex items-center gap-2.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+            <span>
+              Official primary sources cited across the platform link directly to NCERT, PRS India, PIB, and India Code portals.
+            </span>
+          </p>
+          <p className="flex items-center gap-2.5">
+            <Newspaper className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.75} />
+            <span>
+              Public RSS news attribution: <strong className="text-[#0F172A] dark:text-white">PIB</strong>,{' '}
+              <strong className="text-[#0F172A] dark:text-white">The Hindu</strong> &amp;{' '}
+              <strong className="text-[#0F172A] dark:text-white">Indian Express</strong>.
+            </span>
+          </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
           <Info className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>Free Open-Access Standard</span>
         </span>

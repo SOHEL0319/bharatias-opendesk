@@ -22,7 +22,6 @@ import { subscribeTopicOverrides, TopicOverride } from './services/topicOverride
 import { AppView, Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { Footer } from './components/Footer';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
 
@@ -682,7 +681,7 @@ export function App() {
         )}
 
         {activeView === 'refer' && (
-          <Suspense fallback={<ModuleLoadingFallback label="Loading Refer &amp; Invite Desk…" darkMode={darkMode} />}>
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Share BharatIAS OpenDesk…" darkMode={darkMode} />}>
             <ReferEarnView studentProfile={studentProfile} darkMode={darkMode} />
           </Suspense>
         )}
@@ -706,8 +705,6 @@ export function App() {
         )}
         </div>
       </main>
-
-      {!isExamOpen && <Footer />}
 
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}
       {!isExamOpen && (

@@ -131,7 +131,7 @@ export function Sidebar({
   const moreItems: SidebarNavItem[] = [
     {
       id: 'refer',
-      label: 'Refer & Earn',
+      label: 'Share',
       icon: Share2,
       active: activeView === 'refer',
       onClick: () => onNavigate('refer'),

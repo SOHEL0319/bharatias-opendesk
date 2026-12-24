@@ -82,7 +82,7 @@ const VIEW_HEADER_TITLES: Record<AppView, string> = {
   interview: 'Interview Board',
   mains: 'Mains Pad',
   cases: 'Case Files',
-  refer: 'Refer & Earn',
+  refer: 'Share',
   support: 'Help & Support',
   about: 'About Us',
   research: 'Privacy & Policy Hub',
@@ -632,7 +632,7 @@ export function Navbar({
                     </p>
                     <div className="space-y-1.5">
                       {[
-                        { id: 'refer' as AppView, label: 'Refer & Earn', icon: Share2 },
+                        { id: 'refer' as AppView, label: 'Share', icon: Share2 },
                         { id: 'support' as AppView, label: 'Help & Support', icon: Headphones },
                         { id: 'about' as AppView, label: 'About Us', icon: Info },
                         { id: 'research' as AppView, label: 'Privacy Policy', icon: ShieldCheck },

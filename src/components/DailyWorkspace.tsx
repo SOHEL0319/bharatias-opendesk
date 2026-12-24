@@ -14,6 +14,7 @@ import {
   ExternalLink,
   FileText,
   Lock,
+  Maximize2,
   Newspaper,
   PlayCircle,
   ShieldCheck,
@@ -71,6 +72,12 @@ const CurrentAffairsDigestModal = lazy(() =>
 const FlashcardsReviewModal = lazy(() =>
   import('./FlashcardsReviewModal').then((m) => ({
     default: m.FlashcardsReviewModal,
+  })),
+);
+
+const SocraticDoubtTutor = lazy(() =>
+  import('./SocraticDoubtTutor').then((m) => ({
+    default: m.SocraticDoubtTutor,
   })),
 );
 import { WeaknessRepairQueue } from './WeaknessRepairQueue';
@@ -311,6 +318,10 @@ export function DailyWorkspace({
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
   const [showCurrentAffairs, setShowCurrentAffairs] = useState(false);
   const [showFlashcards, setShowFlashcards] = useState(false);
+  const [mentorTarget, setMentorTarget] = useState<{
+    unit: RotationSubjectUnit;
+    sectionTitle?: string | null;
+  } | null>(null);
   const [showLevelInfo, setShowLevelInfo] = useState(false);
   const [downloadingPack, setDownloadingPack] = useState(false);
   const [bookmarkTick, setBookmarkTick] = useState(0);
@@ -322,10 +333,12 @@ export function DailyWorkspace({
     const u1 = appHistory.registerModalHandler('daily_news', () => setShowCurrentAffairs(false));
     const u2 = appHistory.registerModalHandler('flashcards', () => setShowFlashcards(false));
     const u3 = appHistory.registerModalHandler('focus_reader', () => setFocusReader(null));
+    const u4 = appHistory.registerModalHandler('unit_mentor', () => setMentorTarget(null));
     return () => {
       u1();
       u2();
       u3();
+      u4();
     };
   }, [appHistory]);
 
@@ -335,6 +348,11 @@ export function DailyWorkspace({
   }) => {
     setFocusReader(next);
     appHistory?.openModal('focus_reader', () => setFocusReader(null));
+  };
+
+  const openUnitMentor = (unit: RotationSubjectUnit, sectionTitle?: string) => {
+    setMentorTarget({ unit, sectionTitle: sectionTitle ?? null });
+    appHistory?.openModal('unit_mentor', () => setMentorTarget(null));
   };
 
   const downloadUnitNotes = async (
@@ -1245,52 +1263,78 @@ export function DailyWorkspace({
                         {/* Single-Row Deduplicated Toolbar: Left 3-Tier Switcher | Right Video + Download + Save */}
                         <div className="space-y-2.5 bg-slate-50/60 px-3.5 py-3 sm:px-5 dark:bg-slate-900/90">
                           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-                            {/* Left: Segmented 3-Tier Pill Toggle */}
-                            <div
-                              className={`inline-flex w-full flex-wrap items-center gap-1 rounded-xl border p-1 lg:w-auto ${
-                                darkMode
-                                  ? 'border-slate-700 bg-slate-800'
-                                  : 'border-slate-200 bg-white'
-                              }`}
-                              role="tablist"
-                              aria-label={`${unit.subject} reader mode`}
-                            >
-                              {(
-                                [
-                                  { id: 'full-textbook', label: 'Full Textbook', icon: BookOpen },
-                                  { id: 'detailed-notes', label: 'Detailed Notes', icon: FileText },
-                                  { id: 'short-notes', label: 'Short Notes', icon: Zap },
-                                ] as const
-                              ).map((tab) => {
-                                const TabIcon = tab.icon;
-                                const active = readerMode === tab.id;
-                                return (
-                                  <button
-                                    key={tab.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={active}
-                                    onClick={() =>
-                                      setUnitReaderModes((prev) => ({
-                                        ...prev,
-                                        [unitKey]: tab.id,
-                                      }))
-                                    }
-                                    className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition lg:flex-none ${
-                                      active
-                                        ? 'bg-indigo-600 text-white shadow-xs'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
-                                    }`}
-                                  >
-                                    <TabIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                                    <span>{tab.label}</span>
-                                  </button>
-                                );
-                              })}
+                            {/* Left: Segmented 3-Tier Pill Toggle + Full Screen Expand */}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div
+                                className={`inline-flex w-full flex-wrap items-center gap-1 rounded-xl border p-1 sm:w-auto ${
+                                  darkMode
+                                    ? 'border-slate-700 bg-slate-800'
+                                    : 'border-slate-200 bg-white'
+                                }`}
+                                role="tablist"
+                                aria-label={`${unit.subject} reader mode`}
+                              >
+                                {(
+                                  [
+                                    { id: 'full-textbook', label: 'Full Textbook', icon: BookOpen },
+                                    { id: 'detailed-notes', label: 'Detailed Notes', icon: FileText },
+                                    { id: 'short-notes', label: 'Short Notes', icon: Zap },
+                                  ] as const
+                                ).map((tab) => {
+                                  const TabIcon = tab.icon;
+                                  const active =
+                                    tab.id !== 'full-textbook' && readerMode === tab.id;
+                                  return (
+                                    <button
+                                      key={tab.id}
+                                      type="button"
+                                      role="tab"
+                                      aria-selected={active}
+                                      onClick={() => {
+                                        if (tab.id === 'full-textbook') {
+                                          openFocusReader({ unitIndex: idx, mode: 'full-textbook' });
+                                          return;
+                                        }
+                                        setUnitReaderModes((prev) => ({
+                                          ...prev,
+                                          [unitKey]: tab.id,
+                                        }));
+                                      }}
+                                      className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
+                                        active
+                                          ? 'bg-indigo-600 text-white shadow-xs'
+                                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
+                                      }`}
+                                    >
+                                      <TabIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                      <span>{tab.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => openFocusReader({ unitIndex: idx, mode: readerMode })}
+                                title="Open in full-screen reader"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                              >
+                                <Maximize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                <span>Full Screen</span>
+                              </button>
                             </div>
 
-                            {/* Right: Watch Video, Download Notes (.txt), Save Bookmark */}
+                            {/* Right: Ask AI Mentor, Watch Video, Download Notes (.txt), Save Bookmark */}
                             <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openUnitMentor(unit)}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 active:scale-[0.98] dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+                              >
+                                <Sparkles className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                <span>Ask AI Mentor</span>
+                              </button>
+
                               {unitWatchHref ? (
                                 <a
                                   href={unitWatchHref}
@@ -1394,6 +1438,7 @@ export function DailyWorkspace({
                               }))
                             }
                             sectionIdPrefix={`ws-${idx}`}
+                            onAskMentor={(sectionTitle) => openUnitMentor(unit, sectionTitle)}
                           />
                         </div>
 
@@ -1959,6 +2004,24 @@ export function DailyWorkspace({
           levelId={`day-${dayData.day}`}
           onEditTopicOverride={onEditTopicOverride}
         />
+        </Suspense>
+      )}
+
+      {mentorTarget && (
+        <Suspense fallback={null}>
+          <SocraticDoubtTutor
+            dayNumber={dayData.day}
+            unit={mentorTarget.unit}
+            isSchoolFoundationMode={isSchoolFoundationMode}
+            academicStage={academicStage}
+            initialSectionFocus={mentorTarget.sectionTitle ?? null}
+            darkMode={darkMode}
+            uid={uid}
+            onClose={() => {
+              setMentorTarget(null);
+              appHistory?.closeModal('unit_mentor');
+            }}
+          />
         </Suspense>
       )}
 

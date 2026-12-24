@@ -98,6 +98,7 @@ export function SubjectFocusReaderModal({
   const [fontStep, setFontStep] = useState<FontStep>(1);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
   const [showTutor, setShowTutor] = useState(false);
+  const [tutorSectionFocus, setTutorSectionFocus] = useState<string | null>(null);
   const [notesDownloaded, setNotesDownloaded] = useState(false);
 
   const handleDownloadClick = () => {
@@ -194,7 +195,7 @@ export function SubjectFocusReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${unit.subject} Distraction-Free Study Reader`}
-      className={`${darkMode ? 'dark ' : ''}anim-page-enter fixed inset-0 z-[9999] flex flex-col overflow-hidden ${
+      className={`${darkMode ? 'dark ' : ''}anim-page-enter fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden ${
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
@@ -689,7 +690,10 @@ export function SubjectFocusReaderModal({
 
                 <button
                   type="button"
-                  onClick={() => setShowTutor(true)}
+                  onClick={() => {
+                    setTutorSectionFocus(null);
+                    setShowTutor(true);
+                  }}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
                   <MessageCircleQuestion className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
@@ -723,6 +727,10 @@ export function SubjectFocusReaderModal({
                 proseClass={proseClass}
                 compactClass={compactClass}
                 sectionIdPrefix="sec"
+                onAskMentor={(sectionTitle) => {
+                  setTutorSectionFocus(sectionTitle);
+                  setShowTutor(true);
+                }}
               />
 
               {/* Official Primary Source & Standard Book Reference Citation Block */}
@@ -895,9 +903,13 @@ export function SubjectFocusReaderModal({
           unit={unit}
           isSchoolFoundationMode={isFoundationCadre}
           academicStage={academicStage}
+          initialSectionFocus={tutorSectionFocus}
           darkMode={darkMode}
           uid={uid}
-          onClose={() => setShowTutor(false)}
+          onClose={() => {
+            setShowTutor(false);
+            setTutorSectionFocus(null);
+          }}
         />
       )}
     </div>,

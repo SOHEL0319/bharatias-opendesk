@@ -7,6 +7,7 @@ import {
   FileText,
   Landmark,
   Lightbulb,
+  MessageCircleQuestion,
   Scale,
   Table2,
   Zap,
@@ -30,6 +31,7 @@ export interface AcademyThreeTierViewProps {
   compactClass?: string;
   sectionIdPrefix?: string;
   showSubheadingChecklist?: boolean;
+  onAskMentor?: (sectionTitle: string) => void;
 }
 
 export function AcademyThreeTierView({
@@ -45,6 +47,7 @@ export function AcademyThreeTierView({
   compactClass = 'text-[14px] leading-[1.7]',
   sectionIdPrefix = 'sec',
   showSubheadingChecklist = true,
+  onAskMentor,
 }: AcademyThreeTierViewProps) {
   const [enrichment, setEnrichment] = useState<AcademyUnitEnrichment | undefined>(() =>
     getCachedAcademyEnrichment(unit.unitId),
@@ -71,6 +74,18 @@ export function AcademyThreeTierView({
 
   const pack = useMemo(() => buildDeepUpscNotes(unit, enrichment), [unit, enrichment]);
   const { fullTextbook, detailedNotes, shortNotes, isFlagshipEnriched } = pack.academyThreeTiers;
+
+  const renderAskMentorBtn = (sectionTitle: string) =>
+    onAskMentor ? (
+      <button
+        type="button"
+        onClick={() => onAskMentor(sectionTitle)}
+        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-indigo-50/80 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-100 hover:text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+      >
+        <MessageCircleQuestion className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+        <span>Ask Mentor</span>
+      </button>
+    ) : null;
 
   const surfaceCard = darkMode
     ? 'border-slate-800 bg-slate-900 text-slate-100'
@@ -111,9 +126,12 @@ export function AcademyThreeTierView({
         {/* Subheading Checklist (Optional in modal/drawer) */}
         {showSubheadingChecklist && unit.subheadings.length > 0 && (
           <section id={`${sectionIdPrefix}-chapter`} className={`rounded-2xl border p-4 sm:p-6 ${surfaceCard}`}>
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Prescribed Scope &amp; Learning Objectives
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Prescribed Scope &amp; Learning Objectives
+              </p>
+              {renderAskMentorBtn(unit.freeBookChapter)}
+            </div>
             <h3 className="font-editorial mt-1 text-base font-bold sm:text-lg">
               {unit.freeBookChapter}
             </h3>
@@ -151,10 +169,13 @@ export function AcademyThreeTierView({
           id={`${sectionIdPrefix}-core`}
           className={`rounded-2xl border border-l-4 border-l-indigo-500 p-4 sm:p-6 dark:border-l-indigo-400 ${surfaceCard}`}
         >
-          <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            <BookOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span>Core Concept &amp; Historical / Constitutional Context</span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <BookOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span>Core Concept &amp; Historical / Constitutional Context</span>
+            </p>
+            {renderAskMentorBtn('Core Concept & Historical / Constitutional Context')}
+          </div>
           <p className={`font-editorial mt-3 break-words ${proseClass}`}>
             {coreConceptAndContext.definition}
           </p>
@@ -183,10 +204,13 @@ export function AcademyThreeTierView({
 
         {/* 2. Structured Sub-Topics */}
         <section id={`${sectionIdPrefix}-subtopics`} className={`rounded-2xl border p-4 sm:p-6 ${surfaceCard}`}>
-          <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            <Landmark className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span>Structured Sub-Topics &amp; Policy Anchors</span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <Landmark className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span>Structured Sub-Topics &amp; Policy Anchors</span>
+            </p>
+            {renderAskMentorBtn('Structured Sub-Topics & Policy Anchors')}
+          </div>
           <div className="mt-4 space-y-4">
             {structuredSubTopics.map((sub, idx) => (
               <div key={`${sub.heading}-${idx}`} className={`rounded-xl border p-4 ${nestedCard}`}>
@@ -226,10 +250,13 @@ export function AcademyThreeTierView({
 
         {/* 3. Comparison Table */}
         <section id={`${sectionIdPrefix}-table`} className={`rounded-2xl border p-4 sm:p-6 ${surfaceCard}`}>
-          <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            <Table2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span>Exam Comparison Matrix</span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <Table2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span>Exam Comparison Matrix</span>
+            </p>
+            {renderAskMentorBtn(comparisonTable.caption || 'Exam Comparison Matrix')}
+          </div>
           <p className="font-editorial mt-1 text-sm font-bold">{comparisonTable.caption}</p>
           <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-700">
             <table className="w-full min-w-[480px] border-collapse text-left text-xs sm:text-sm">
@@ -275,10 +302,13 @@ export function AcademyThreeTierView({
 
         {/* 4. Real-World Examples & Case Studies Callouts */}
         <section id={`${sectionIdPrefix}-examples`} className={`rounded-2xl border p-4 sm:p-6 ${surfaceCard}`}>
-          <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-            <Compass className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span>Real-World Examples &amp; Case Studies</span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              <Compass className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span>Real-World Examples &amp; Case Studies</span>
+            </p>
+            {renderAskMentorBtn('Real-World Examples & Case Studies')}
+          </div>
           <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {realWorldExamples.map((ex, idx) => (
               <div
@@ -313,10 +343,13 @@ export function AcademyThreeTierView({
               : 'border-rose-200 bg-rose-50/60 text-slate-900'
           }`}
         >
-          <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-            <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span>UPSC Prelims Trap Alert</span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>UPSC Prelims Trap Alert</span>
+            </p>
+            {renderAskMentorBtn('UPSC Prelims Trap Alert')}
+          </div>
           <p className="mt-2 text-sm font-semibold leading-[1.75]">
             {prelimsTrapAlerts.primaryTrap}
           </p>
@@ -343,9 +376,12 @@ export function AcademyThreeTierView({
               <Scale className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span>Mains Answer Hook · {mainsAngle.paperTag}</span>
             </p>
-            <span className="rounded border border-indigo-400/40 bg-indigo-500/20 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-200">
-              {mainsAngle.marksLabel}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded border border-indigo-400/40 bg-indigo-500/20 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-200">
+                {mainsAngle.marksLabel}
+              </span>
+              {renderAskMentorBtn(`Mains Answer Hook (${mainsAngle.paperTag})`)}
+            </div>
           </div>
           <p className="font-editorial mt-2.5 text-base font-semibold leading-snug text-white">
             {mainsAngle.questionPrompt}
@@ -458,10 +494,15 @@ export function AcademyThreeTierView({
             id={sec.id}
             className={`rounded-2xl border border-l-4 ${sec.accent} p-4 sm:p-5 ${surfaceCard}`}
           >
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              {sec.tag}
-            </p>
-            <h4 className="font-editorial mt-1 text-base font-bold">{sec.title}</h4>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  {sec.tag}
+                </p>
+                <h4 className="font-editorial mt-1 text-base font-bold">{sec.title}</h4>
+              </div>
+              {renderAskMentorBtn(`${sec.tag} — ${sec.title}`)}
+            </div>
             <ul className="mt-2.5 space-y-2">
               {sec.items.map((item, idx) => (
                 <li
@@ -485,9 +526,12 @@ export function AcademyThreeTierView({
             darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-indigo-50/40'
           }`}
         >
-          <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            Exam Trap Reminder + Mains Hook
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Exam Trap Reminder + Mains Hook
+            </p>
+            {renderAskMentorBtn('Exam Trap Reminder + Mains Hook')}
+          </div>
           <p className="mt-1.5 text-sm leading-[1.7] font-semibold text-rose-700 dark:text-rose-300">
             Trap: {fullTextbook.prelimsTrapAlerts.primaryTrap}
           </p>
@@ -521,9 +565,12 @@ export function AcademyThreeTierView({
 
       {/* 5–8 Key Takeaways */}
       <section id={`${sectionIdPrefix}-takeaways`} className={`rounded-2xl border p-4 sm:p-6 ${surfaceCard}`}>
-        <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-          High-Yield Key Takeaways ({shortNotes.keyTakeaways.length})
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            High-Yield Key Takeaways ({shortNotes.keyTakeaways.length})
+          </p>
+          {renderAskMentorBtn('High-Yield Key Takeaways')}
+        </div>
         <div className="mt-3 space-y-2">
           {shortNotes.keyTakeaways.map((bullet, bIdx) => {
             const bKey = `${dayNumber}-${unit.subject}-bullet-${bIdx}`;
@@ -554,9 +601,12 @@ export function AcademyThreeTierView({
 
       {/* Must-Remember Facts & Articles */}
       <section id={`${sectionIdPrefix}-facts-short`} className={`rounded-2xl border border-l-4 border-l-indigo-500 p-4 sm:p-5 dark:border-l-indigo-400 ${surfaceCard}`}>
-        <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-          Must-Remember Facts / Articles / Terms
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            Must-Remember Facts / Articles / Terms
+          </p>
+          {renderAskMentorBtn('Must-Remember Facts & Articles')}
+        </div>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {shortNotes.mustRememberFacts.map((fact) => (
             <div
@@ -574,9 +624,12 @@ export function AcademyThreeTierView({
         id={`${sectionIdPrefix}-hook`}
         className="rounded-2xl border border-slate-800 bg-slate-900 p-4 text-slate-100 sm:p-5"
       >
-        <p className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-indigo-400">
-          1-Line Memory Hook / Acronym
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-indigo-400">
+            1-Line Memory Hook / Acronym
+          </p>
+          {renderAskMentorBtn('1-Line Memory Hook')}
+        </div>
         <p className="font-editorial mt-2 text-base font-bold leading-relaxed text-white sm:text-lg">
           {shortNotes.memoryHook}
         </p>
@@ -584,9 +637,12 @@ export function AcademyThreeTierView({
 
       {/* One Quick Self-Check Question */}
       <section id={`${sectionIdPrefix}-selfcheck`} className={`rounded-2xl border p-4 sm:p-6 ${surfaceCard}`}>
-        <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-          Instant 1-Question Self-Check
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+            Instant 1-Question Self-Check
+          </p>
+          {renderAskMentorBtn('Instant 1-Question Self-Check')}
+        </div>
         <p className={`font-editorial mt-2 font-semibold ${proseClass}`}>{sc.question}</p>
         <div className="mt-3 space-y-2">
           {sc.options.map((opt, idx) => {

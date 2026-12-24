@@ -11,6 +11,7 @@ interface SocraticDoubtTutorProps {
   unit: RotationSubjectUnit;
   isSchoolFoundationMode: boolean;
   academicStage?: AcademicStage;
+  initialSectionFocus?: string | null;
   onClose: () => void;
   darkMode: boolean;
 }
@@ -134,12 +135,17 @@ export function SocraticDoubtTutor({
   unit,
   isSchoolFoundationMode,
   academicStage,
+  initialSectionFocus = null,
   onClose,
   darkMode,
 }: SocraticDoubtTutorProps) {
   const storageKey = getSocraticThreadStorageKey(uid, dayNumber, unit.unitId);
   const [messages, setMessages] = useState<TutorMessage[]>(() => loadStoredThread(storageKey));
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState(() =>
+    initialSectionFocus
+      ? `Explain "${initialSectionFocus}" clearly with exam steps and UPSC Prelims traps.`
+      : '',
+  );
   const [busy, setBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [mentorMode, setMentorMode] = useState<'live_ai' | 'offline_rubric'>(() =>
@@ -150,6 +156,14 @@ export function SocraticDoubtTutor({
     setMessages(loadStoredThread(storageKey));
     setStatusNotice(null);
   }, [storageKey]);
+
+  useEffect(() => {
+    if (initialSectionFocus) {
+      setQuestion(
+        `Explain "${initialSectionFocus}" clearly with exam steps and UPSC Prelims traps.`,
+      );
+    }
+  }, [initialSectionFocus]);
 
   useEffect(() => {
     try {
@@ -311,6 +325,11 @@ ASPIRANT DOUBT: ${studentQuestion}`;
             <p className="mt-0.5 text-xs font-semibold text-slate-900 dark:text-white">
               {unit.topicFocus}
             </p>
+            {initialSectionFocus && (
+              <p className="mt-1 font-mono-code text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
+                Section Focus: {initialSectionFocus}
+              </p>
+            )}
           </div>
         </div>
 

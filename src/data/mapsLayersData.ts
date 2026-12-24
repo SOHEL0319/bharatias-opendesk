@@ -1,9 +1,17 @@
+export interface RiverTributary {
+  name: string;
+  bank: 'left' | 'right';
+  origin: string;
+  confluence: string;
+  coords: [number, number][];
+}
+
 export interface PhysicalRiver {
   id: string;
   name: string;
   basin: 'Himalayan' | 'Peninsular';
   origin: string;
-  tributaries: string;
+  tributaries: RiverTributary[];
   damsProjects: string;
   svgPath: string;
   labelX: number;
@@ -40,6 +48,7 @@ export interface WorldCountryProfile {
   capital: string;
   currency: string;
   headOfStateOrPM: string;
+  lastUpdated?: string;
   subNationalStates?: { name: string; capital: string; leader: string }[];
   indiaBilateral: {
     tradeAndEconomy: string;
@@ -94,10 +103,74 @@ export interface HistoricalEraConfig {
 export const INDIA_RIVERS: PhysicalRiver[] = [
   {
     id: 'indus',
-    name: 'Indus & 5 Tributaries',
+    name: 'Indus & Tributary Basin',
     basin: 'Himalayan',
     origin: 'Bokhar Chu Glacier (near Lake Mansarovar, Tibet)',
-    tributaries: 'Jhelum (Verinag), Chenab (Bara Lacha La), Ravi, Beas, Sutlej (Rakas Tal)',
+    tributaries: [
+      {
+        name: 'Zanskar',
+        bank: 'left',
+        origin: 'Zanskar Range / Padum (Doda & Tsarap confluence, Ladakh)',
+        confluence: 'Nimu (near Leh, Ladakh)',
+        coords: [[33.5, 76.9], [33.85, 77.2], [34.17, 77.33]],
+      },
+      {
+        name: 'Jhelum',
+        bank: 'left',
+        origin: 'Verinag Spring (Pir Panjal foothills, Kashmir)',
+        confluence: 'Trimmu (joins Chenab, Punjab)',
+        coords: [[33.54, 75.25], [34.08, 74.79], [34.22, 74.35], [33.15, 73.7], [31.95, 72.4], [31.17, 72.14]],
+      },
+      {
+        name: 'Chenab',
+        bank: 'left',
+        origin: 'Bara Lacha La (Chandra & Bhaga, Lahaul, HP)',
+        confluence: 'Mithankot / Panjnad (Indus)',
+        coords: [[32.72, 77.42], [33.25, 75.95], [32.92, 74.88], [32.15, 73.65], [31.17, 72.14], [29.35, 71.05], [28.95, 70.48]],
+      },
+      {
+        name: 'Ravi',
+        bank: 'left',
+        origin: 'Rohtang Pass / Kullu Hills (Himachal Pradesh)',
+        confluence: 'Sarai Sidhu (joins Chenab)',
+        coords: [[32.35, 77.05], [32.55, 76.12], [32.35, 75.4], [31.58, 74.3], [30.65, 72.3], [30.58, 71.82]],
+      },
+      {
+        name: 'Beas',
+        bank: 'left',
+        origin: 'Beas Kund near Rohtang Pass (HP)',
+        confluence: 'Harike Pattan (joins Sutlej, Punjab)',
+        coords: [[32.35, 77.15], [31.95, 77.11], [31.7, 76.93], [31.98, 75.95], [31.16, 74.98]],
+      },
+      {
+        name: 'Sutlej',
+        bank: 'left',
+        origin: 'Rakas Tal near Mansarovar (enters India via Shipki La)',
+        confluence: 'Panjnad / Mithankot (Indus)',
+        coords: [[31.42, 81.2], [31.82, 78.72], [31.38, 77.65], [31.02, 76.5], [31.16, 74.98], [30.25, 73.4], [29.35, 71.05]],
+      },
+      {
+        name: 'Shyok',
+        bank: 'right',
+        origin: 'Rimo Glacier (Siachen tongue, Karakoram)',
+        confluence: 'Keris near Skardu (Baltistan)',
+        coords: [[35.35, 77.7], [34.65, 77.6], [34.72, 76.95], [35.2, 75.92]],
+      },
+      {
+        name: 'Nubra',
+        bank: 'right',
+        origin: 'Siachen Glacier snout (Karakoram)',
+        confluence: 'Diskit / Nubra Valley (joins Shyok)',
+        coords: [[35.2, 77.15], [34.85, 77.45], [34.58, 77.58]],
+      },
+      {
+        name: 'Hunza',
+        bank: 'right',
+        origin: 'Kilik & Mintaka Passes (Pamir–Karakoram)',
+        confluence: 'Gilgit–Jaglot (joins Gilgit → Indus)',
+        coords: [[36.85, 74.85], [36.32, 74.66], [35.92, 74.37], [35.75, 74.62]],
+      },
+    ],
     damsProjects: 'Bhakra-Nangal (Sutlej), Pong (Beas), Baglihar/Salal/Dulhasti (Chenab), Kishanganga (Jhelum)',
     svgPath: 'M260,65 Q200,55 150,75 Q115,115 95,180',
     labelX: 145,
@@ -108,7 +181,71 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Ganga System (Bhagirathi + Alaknanda)',
     basin: 'Himalayan',
     origin: 'Gangotri Glacier (Gaumukh) & Satopanth Glacier; confluence at Devprayag',
-    tributaries: 'Left: Ramganga, Gomti, Ghaghara, Gandak, Kosi. Right: Yamuna, Son, Punpun',
+    tributaries: [
+      {
+        name: 'Ramganga',
+        bank: 'left',
+        origin: 'Doodhatoli Hills (Garhwal; flows through Jim Corbett NP)',
+        confluence: 'Kannauj, Uttar Pradesh',
+        coords: [[30.05, 79.05], [29.53, 78.77], [28.82, 78.78], [27.9, 79.55], [27.05, 79.95]],
+      },
+      {
+        name: 'Gomti',
+        bank: 'left',
+        origin: 'Gomat Taal / Fulhar Jheel (Pilibhit, UP — plain-fed)',
+        confluence: 'Saidpur near Ghazipur, UP',
+        coords: [[28.62, 80.1], [27.7, 80.68], [26.85, 80.94], [26.25, 82.07], [25.51, 83.21]],
+      },
+      {
+        name: 'Ghaghara',
+        bank: 'left',
+        origin: 'Mapchachungo Glacier (Tibet; Karnali in Nepal)',
+        confluence: 'Chhapra / Revelganj, Bihar',
+        coords: [[30.25, 81.25], [28.85, 81.28], [27.55, 81.6], [26.8, 82.2], [26.25, 83.7], [25.78, 84.65]],
+      },
+      {
+        name: 'Gandak',
+        bank: 'left',
+        origin: 'Nhubine Himal Glacier (Mustang, Nepal Himalayas)',
+        confluence: 'Sonpur / Hajipur near Patna, Bihar',
+        coords: [[28.9, 83.85], [27.45, 83.92], [26.75, 84.5], [26.15, 85.05], [25.68, 85.18]],
+      },
+      {
+        name: 'Kosi',
+        bank: 'left',
+        origin: 'Sapta Kosi / Gosainthan massif (Nepal–Tibet)',
+        confluence: 'Kursela near Bhagalpur, Bihar',
+        coords: [[27.8, 86.2], [26.85, 87.15], [26.15, 86.95], [25.41, 87.25]],
+      },
+      {
+        name: 'Mahananda',
+        bank: 'left',
+        origin: 'Mahaldiram Hills near Kurseong (Darjeeling, WB)',
+        confluence: 'Godagiri (Bengal–Bangladesh reach)',
+        coords: [[26.88, 88.28], [26.35, 88.1], [25.6, 87.95], [24.85, 88.15], [24.46, 88.32]],
+      },
+      {
+        name: 'Yamuna',
+        bank: 'right',
+        origin: 'Yamunotri Glacier (Bandarpunch massif, Uttarakhand)',
+        confluence: 'Triveni Sangam, Prayagraj (UP)',
+        coords: [[31.01, 78.46], [29.95, 77.25], [28.65, 77.24], [27.18, 78.02], [26.45, 79.22], [25.43, 81.88]],
+      },
+      {
+        name: 'Son',
+        bank: 'right',
+        origin: 'Amarkantak Plateau (MP, near Narmada origin)',
+        confluence: 'Koilwar / Maner near Patna, Bihar',
+        coords: [[22.75, 81.75], [23.6, 81.45], [24.45, 82.6], [24.85, 84.15], [25.64, 84.88]],
+      },
+      {
+        name: 'Damodar',
+        bank: 'right',
+        origin: 'Chota Nagpur Plateau (Latehar/Palamau, Jharkhand)',
+        confluence: 'Uluberia / Falta (Hooghly distributary, WB)',
+        coords: [[23.75, 84.8], [23.7, 86.1], [23.5, 87.3], [23.22, 87.85], [22.28, 88.08]],
+      },
+    ],
     damsProjects: 'Tehri Dam (Bhagirathi), Farakka Barrage, Namami Gange',
     svgPath: 'M242,165 Q270,225 325,245 Q375,260 410,305',
     labelX: 300,
@@ -119,7 +256,43 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Yamuna River (Largest Ganga Tributary)',
     basin: 'Himalayan',
     origin: 'Yamunotri Glacier (Bandarpunch massif, Garhwal, Uttarakhand); joins Ganga at Triveni Sangam, Prayagraj',
-    tributaries: 'Right: Tons (largest), Chambal, Sind, Betwa, Ken. Left: Hindon',
+    tributaries: [
+      {
+        name: 'Hindon',
+        bank: 'left',
+        origin: 'Upper Shivalik Hills (Saharanpur, UP — rain-fed)',
+        confluence: 'Tilwara / Noida Sector-150 (UP)',
+        coords: [[30.22, 77.78], [29.45, 77.5], [28.98, 77.52], [28.45, 77.45]],
+      },
+      {
+        name: 'Tons',
+        bank: 'right',
+        origin: 'Bandarpunch / Har-ki-Dun massif (carries higher volume than upper Yamuna)',
+        confluence: 'Kalsi near Dakpathar, Uttarakhand',
+        coords: [[31.12, 78.32], [30.85, 77.95], [30.52, 77.84]],
+      },
+      {
+        name: 'Chambal',
+        bank: 'right',
+        origin: 'Janapav Hills (Vindhya Range, Mhow, MP)',
+        confluence: 'Muradganj (Etawah, Uttar Pradesh)',
+        coords: [[22.46, 75.68], [23.65, 75.45], [25.18, 75.85], [26.65, 78.15], [26.48, 79.18]],
+      },
+      {
+        name: 'Betwa',
+        bank: 'right',
+        origin: 'Vindhya Range (Kumra Village, Raisen, MP)',
+        confluence: 'Hamirpur, Uttar Pradesh',
+        coords: [[23.08, 77.65], [24.25, 78.15], [25.45, 78.6], [25.95, 80.15]],
+      },
+      {
+        name: 'Ken',
+        bank: 'right',
+        origin: 'Kaimur Hills (Ahirgawan, Katni, MP)',
+        confluence: 'Chilla Ghat (Banda, Uttar Pradesh)',
+        coords: [[23.88, 80.32], [24.75, 80.05], [25.48, 80.32], [25.77, 80.52]],
+      },
+    ],
     damsProjects: 'Hathnikund Barrage, Lakhwar-Vyasi Dam, Ken-Betwa Interlinking Project',
     svgPath: 'M234,168 Q232,208 258,236 L296,256',
     labelX: 248,
@@ -130,7 +303,50 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Brahmaputra (Tsangpo → Dihang → Jamuna)',
     basin: 'Himalayan',
     origin: 'Chemayungdung Glacier (Kailash Range); enters Arunachal via Namcha Barwa gorge',
-    tributaries: 'Subansiri, Kameng, Manas, Sankosh, Teesta (right); Dibang, Lohit, Kopili (left)',
+    tributaries: [
+      {
+        name: 'Dibang',
+        bank: 'left',
+        origin: 'Keya Pass (Mishmi Hills, Dibang Valley, Arunachal)',
+        confluence: 'Sadiya (joins Lohit & Siang, Assam)',
+        coords: [[28.95, 95.8], [28.3, 95.82], [27.85, 95.62], [27.78, 95.32]],
+      },
+      {
+        name: 'Lohit',
+        bank: 'left',
+        origin: 'Zayal Chu Range (Eastern Tibet; enters via Kibithu)',
+        confluence: 'Sadiya / Kobo Chapori, Assam',
+        coords: [[28.35, 97.1], [27.92, 96.35], [27.82, 95.75], [27.78, 95.32]],
+      },
+      {
+        name: 'Subansiri',
+        bank: 'right',
+        origin: 'Tibetan Himalayas (largest tributary by discharge)',
+        confluence: 'Jamurighat near Majuli, Assam',
+        coords: [[28.45, 93.8], [27.85, 94.15], [27.35, 94.25], [26.92, 94.08]],
+      },
+      {
+        name: 'Kameng',
+        bank: 'right',
+        origin: 'Gori Chen Glacier (Tawang–West Kameng, Arunachal)',
+        confluence: 'Tezpur (Bhomoraguri, Assam)',
+        coords: [[27.78, 92.45], [27.25, 92.65], [26.85, 92.82], [26.62, 92.82]],
+      },
+      {
+        name: 'Manas',
+        bank: 'right',
+        origin: 'Bhutan Himalayas (Drangme Chhu basin)',
+        confluence: 'Jogighopa (Goalpara, Assam)',
+        coords: [[27.35, 91.1], [26.82, 90.96], [26.45, 90.75], [26.22, 90.56]],
+      },
+      {
+        name: 'Teesta',
+        bank: 'right',
+        origin: 'Tso Lhamo / Zemu Glacier (North Sikkim)',
+        confluence: 'Fulchhari / Chilmari (Jamuna, Bangladesh)',
+        coords: [[27.95, 88.62], [27.2, 88.5], [26.68, 88.45], [26.0, 89.2], [25.5, 89.68]],
+      },
+    ],
     damsProjects: 'Lower Subansiri Hydro, Bogibeel & Dhola-Sadiya Bridges, Majuli River Island',
     svgPath: 'M535,180 Q495,215 445,232 Q420,255 415,305',
     labelX: 482,
@@ -141,7 +357,29 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Narmada (West-Flowing Rift Valley)',
     basin: 'Peninsular',
     origin: 'Amarkantak Plateau (MP); flows between Vindhya & Satpura ranges into Gulf of Khambhat',
-    tributaries: 'Tawa, Hiran, Banjar, Dudhi (forms Dhuandhar Falls at Jabalpur)',
+    tributaries: [
+      {
+        name: 'Sher',
+        bank: 'left',
+        origin: 'Satpura Hills (Seoni–Chhindwara plateau, MP)',
+        confluence: 'Brahmand Ghat (Narsinghpur, MP)',
+        coords: [[22.42, 79.48], [22.72, 79.25], [22.98, 79.12]],
+      },
+      {
+        name: 'Tawa',
+        bank: 'left',
+        origin: 'Mahadeo Hills (Satpura Range near Pachmarhi — largest tributary)',
+        confluence: 'Bandrabhan (Narmadapuram, MP)',
+        coords: [[22.25, 78.32], [22.52, 77.95], [22.75, 77.78]],
+      },
+      {
+        name: 'Kolar',
+        bank: 'right',
+        origin: 'Vindhya Range (Sehore District, MP; Kolar Dam)',
+        confluence: 'Nasrullaganj (Sehore, Madhya Pradesh)',
+        coords: [[23.15, 77.28], [22.88, 77.32], [22.63, 77.36]],
+      },
+    ],
     damsProjects: 'Sardar Sarovar Dam (Gujarat), Indira Sagar Dam (MP)',
     svgPath: 'M285,332 Q215,345 128,365',
     labelX: 205,
@@ -152,7 +390,29 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Tapi (West-Flowing Rift Valley)',
     basin: 'Peninsular',
     origin: 'Multai (Betul, MP); flows south of Satpura range to Surat',
-    tributaries: 'Purna, Girna, Panjhra',
+    tributaries: [
+      {
+        name: 'Purna',
+        bank: 'left',
+        origin: 'Gawilgarh Hills (Betul–Amravati Satpura edge)',
+        confluence: 'Changdev (Jalgaon, Maharashtra)',
+        coords: [[21.38, 77.65], [20.92, 76.95], [21.05, 76.02]],
+      },
+      {
+        name: 'Girna',
+        bank: 'left',
+        origin: 'Sahyadri / Kem Peak (Nashik, Maharashtra)',
+        confluence: 'Nanded–Raver reach (Jalgaon, Maharashtra)',
+        coords: [[20.52, 73.92], [20.68, 74.75], [21.08, 75.32]],
+      },
+      {
+        name: 'Aner',
+        bank: 'right',
+        origin: 'Satpura Hills (Shirpur–Chopda border)',
+        confluence: 'Thalner (Dhule, Maharashtra)',
+        coords: [[21.45, 75.25], [21.25, 75.05], [21.15, 74.92]],
+      },
+    ],
     damsProjects: 'Ukai Dam & Kakrapar (Gujarat)',
     svgPath: 'M255,365 Q190,372 132,378',
     labelX: 195,
@@ -163,7 +423,50 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Godavari ("Dakshin Ganga")',
     basin: 'Peninsular',
     origin: 'Trimbakeshwar (Nashik, Western Ghats); longest Peninsular river (1,465 km)',
-    tributaries: 'Pravara, Purna, Manjira, Penganga, Wardha, Wainganga (Pranhita), Indravati, Sabari',
+    tributaries: [
+      {
+        name: 'Purna',
+        bank: 'left',
+        origin: 'Ajanta Range (Aurangabad/Jalna, Maharashtra)',
+        confluence: 'Kantheshwar near Parbhani, Maharashtra',
+        coords: [[20.25, 75.75], [19.8, 76.35], [19.42, 76.85], [19.16, 77.08]],
+      },
+      {
+        name: 'Pranahita',
+        bank: 'left',
+        origin: 'Combined Wardha + Wainganga + Penganga (~34% of Godavari basin)',
+        confluence: 'Kaleshwaram (Telangana–Maharashtra border)',
+        coords: [[20.85, 79.6], [20.1, 79.75], [19.45, 79.92], [18.82, 79.92]],
+      },
+      {
+        name: 'Indravati',
+        bank: 'left',
+        origin: 'Dandakaranya / Kalahandi (Odisha; forms Chitrakoot Falls)',
+        confluence: 'Bhadrakali (Bijapur–Telangana tri-reach)',
+        coords: [[19.45, 82.7], [19.15, 81.9], [19.05, 81.1], [18.82, 80.28]],
+      },
+      {
+        name: 'Sabari',
+        bank: 'left',
+        origin: 'Sinkaram Hills (Eastern Ghats, Koraput, Odisha)',
+        confluence: 'Kunavaram (upstream of Polavaram, AP)',
+        coords: [[18.75, 82.65], [18.25, 82.15], [17.85, 81.55], [17.58, 81.25]],
+      },
+      {
+        name: 'Pravara',
+        bank: 'right',
+        origin: 'Western Ghats near Ratangad (Bhandardara Dam, MH)',
+        confluence: 'Pravarasangam (Newasa, Ahmednagar, MH)',
+        coords: [[19.53, 73.72], [19.54, 74.25], [19.58, 74.92]],
+      },
+      {
+        name: 'Manjira',
+        bank: 'right',
+        origin: 'Balaghat Range (Beed, MH; Singur & Nizam Sagar dams)',
+        confluence: 'Kandakurthi (Nizamabad, Telangana)',
+        coords: [[18.75, 75.8], [18.2, 76.95], [17.85, 77.95], [18.4, 77.9], [18.92, 77.95]],
+      },
+    ],
     damsProjects: 'Polavaram Project (AP), Kaleshwaram Lift Irrigation (Telangana), Jayakwadi',
     svgPath: 'M152,402 Q235,418 308,468',
     labelX: 235,
@@ -174,7 +477,50 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Krishna River',
     basin: 'Peninsular',
     origin: 'Mahabaleshwar (Western Ghats, Maharashtra)',
-    tributaries: 'Koyna, Bhima, Tungabhadra (Tunga + Bhadra), Ghataprabha, Malaprabha, Musi',
+    tributaries: [
+      {
+        name: 'Bhima',
+        bank: 'left',
+        origin: 'Bhimashankar Hills (Western Ghats, Pune, MH)',
+        confluence: 'Kadlur (Raichur border, Karnataka)',
+        coords: [[19.07, 73.53], [18.45, 74.45], [17.75, 75.5], [17.1, 76.85], [16.41, 77.28]],
+      },
+      {
+        name: 'Musi',
+        bank: 'left',
+        origin: 'Ananthagiri Hills (Vikarabad; flows through Hyderabad)',
+        confluence: 'Wadapally (Nalgonda, Telangana)',
+        coords: [[17.32, 77.88], [17.37, 78.48], [17.15, 79.32], [16.72, 79.66]],
+      },
+      {
+        name: 'Koyna',
+        bank: 'right',
+        origin: 'Mahabaleshwar (Satara, MH; Koyna Hydro Project)',
+        confluence: 'Karad / Priti Sangam, Maharashtra',
+        coords: [[17.82, 73.72], [17.55, 73.78], [17.29, 74.18]],
+      },
+      {
+        name: 'Ghataprabha',
+        bank: 'right',
+        origin: 'Western Ghats (Sindhudurg–Kolhapur; Gokak Falls)',
+        confluence: 'Almatti Backwater (Bagalkot, Karnataka)',
+        coords: [[16.05, 74.18], [16.18, 74.82], [16.25, 75.55], [16.21, 76.08]],
+      },
+      {
+        name: 'Malaprabha',
+        bank: 'right',
+        origin: 'Kankumbi (Belagavi Western Ghats, Karnataka)',
+        confluence: 'Kudala Sangama (Bagalkot, Karnataka)',
+        coords: [[15.68, 74.28], [15.82, 75.15], [15.96, 75.72], [16.21, 76.08]],
+      },
+      {
+        name: 'Tungabhadra',
+        bank: 'right',
+        origin: 'Tunga + Bhadra confluence at Koodli (Western Ghats, KA; Hampi)',
+        confluence: 'Sangameswaram (Kurnool–Jogulamba Gadwal)',
+        coords: [[13.45, 75.25], [14.02, 75.67], [15.33, 76.46], [15.83, 78.04], [16.01, 78.33]],
+      },
+    ],
     damsProjects: 'Almatti Dam, Nagarjuna Sagar, Srisailam, Prakasam Barrage',
     svgPath: 'M155,445 Q225,465 292,505',
     labelX: 222,
@@ -185,11 +531,94 @@ export const INDIA_RIVERS: PhysicalRiver[] = [
     name: 'Cauvery (Kaveri)',
     basin: 'Peninsular',
     origin: 'Talakaveri (Brahmagiri Hills, Kodagu/Coorg, Karnataka); receives both SW & NE Monsoon',
-    tributaries: 'Hemavati, Kabini, Bhavani, Amaravati, Noyyal',
+    tributaries: [
+      {
+        name: 'Hemavati',
+        bank: 'left',
+        origin: 'Ballalarayana Durga (Chikkamagaluru, Western Ghats, KA)',
+        confluence: 'Krishnarajasagara (KRS), Mandya, Karnataka',
+        coords: [[13.12, 75.45], [12.88, 76.08], [12.55, 76.45], [12.42, 76.57]],
+      },
+      {
+        name: 'Arkavati',
+        bank: 'left',
+        origin: 'Nandi Hills (Chikkaballapur near Bengaluru, KA)',
+        confluence: 'Sangama / Mekedatu, Karnataka',
+        coords: [[13.37, 77.68], [12.92, 77.38], [12.55, 77.45], [12.26, 77.44]],
+      },
+      {
+        name: 'Kabini',
+        bank: 'right',
+        origin: 'Wayanad Hills (Kerala Western Ghats; Kabini Reserve)',
+        confluence: 'Tirumakudal Narasipura, Karnataka',
+        coords: [[11.82, 75.95], [11.98, 76.35], [12.15, 76.72], [12.21, 76.91]],
+      },
+      {
+        name: 'Bhavani',
+        bank: 'right',
+        origin: 'Nilgiri Hills / Silent Valley (Kerala–TN border)',
+        confluence: 'Kooduthurai near Erode, Tamil Nadu',
+        coords: [[11.18, 76.52], [11.3, 76.95], [11.46, 77.38], [11.44, 77.68]],
+      },
+      {
+        name: 'Noyyal',
+        bank: 'right',
+        origin: 'Vellingiri Hills (Coimbatore Western Ghats, TN)',
+        confluence: 'Noyyal (Karur, Tamil Nadu)',
+        coords: [[10.98, 76.72], [11.01, 77.1], [11.06, 77.6], [11.06, 77.96]],
+      },
+      {
+        name: 'Amaravati',
+        bank: 'right',
+        origin: 'Anaimalai–Palani Hills (Munnar/Udumalpet border)',
+        confluence: 'Thirumukkudalur near Karur, Tamil Nadu',
+        coords: [[10.22, 77.18], [10.65, 77.55], [10.96, 78.08], [11.01, 78.16]],
+      },
+    ],
     damsProjects: 'Krishna Raja Sagara (KRS), Mettur Dam, Grand Anicut (Kallanai)',
     svgPath: 'M178,548 Q228,558 274,580',
     labelX: 228,
     labelY: 562,
+  },
+  {
+    id: 'mahanadi',
+    name: 'Mahanadi River',
+    basin: 'Peninsular',
+    origin: 'Sihawa Hills (Dhamtari, Dandakaranya, Chhattisgarh); drains into Bay of Bengal at Paradip',
+    tributaries: [
+      {
+        name: 'Seonath',
+        bank: 'left',
+        origin: 'Panabaras Hills (Rajnandgaon, CG — longest tributary)',
+        confluence: 'Changori near Shivrinarayan, Chhattisgarh',
+        coords: [[20.78, 80.72], [21.25, 81.25], [21.65, 81.82], [21.72, 82.45]],
+      },
+      {
+        name: 'Hasdeo',
+        bank: 'left',
+        origin: 'Koriya Hills / Sonhat Plateau (Hasdeo Arand, CG)',
+        confluence: 'Kera / Shivrinarayan, Chhattisgarh',
+        coords: [[23.25, 82.35], [22.45, 82.65], [21.85, 82.68], [21.71, 82.78]],
+      },
+      {
+        name: 'Jonk',
+        bank: 'right',
+        origin: 'Khariar Plateau (Nuapada, Western Odisha)',
+        confluence: 'Shivrinarayan, Chhattisgarh',
+        coords: [[20.7, 82.5], [21.15, 82.55], [21.68, 82.6]],
+      },
+      {
+        name: 'Ong',
+        bank: 'right',
+        origin: 'Nuapada–Bargarh Uplands (Western Odisha)',
+        confluence: 'Sonepur (downstream of Hirakud Dam, Odisha)',
+        coords: [[21.05, 82.85], [20.92, 83.45], [20.84, 83.92]],
+      },
+    ],
+    damsProjects: 'Hirakud Dam (world\'s longest earthen dam), Gangrel Dam, Paradip Port',
+    svgPath: 'M320,335 Q355,345 385,365',
+    labelX: 350,
+    labelY: 348,
   },
 ];
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Anchor,
   Compass,
@@ -13,7 +13,20 @@ import {
   Trees,
   Waves,
 } from 'lucide-react';
-import { INDIA_STATES_AND_UTS, IndiaStateInfo } from '../data/indiaStatesData';
+import {
+  ATLAS_LEADERS_LAST_UPDATED,
+  INDIA_STATES_AND_UTS,
+  IndiaStateInfo,
+} from '../data/indiaStatesData';
+import {
+  AtlasLeaderOverride,
+  fetchAtlasLeaderOverrides,
+  hasLiveOverrideForCountry,
+  hasLiveOverrideForState,
+  mergeIndiaStateWithOverride,
+  mergeWorldCountryWithOverride,
+  readCachedAtlasLeaders,
+} from '../services/atlasLeadersService';
 import osmProtectedAreasRaw from '../data/indiaProtectedAreas.json';
 import {
   HISTORICAL_ERAS,
@@ -25,6 +38,7 @@ import {
   MARITIME_CHOKEPOINTS,
   MaritimeChokepoint,
   PhysicalRiver,
+  RiverTributary,
   WORLD_COUNTRIES,
   WorldCountryProfile,
 } from '../data/mapsLayersData';
@@ -96,8 +110,39 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
     [],
   );
 
+  // Live Firestore atlas_leaders overrides (cached 24h in localStorage)
+  const [atlasOverrides, setAtlasOverrides] = useState<Record<string, AtlasLeaderOverride>>(() =>
+    readCachedAtlasLeaders(),
+  );
+
+  useEffect(() => {
+    let active = true;
+    void fetchAtlasLeaderOverrides().then((overrides) => {
+      if (active && Object.keys(overrides).length > 0) {
+        setAtlasOverrides(overrides);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const enrichedStates = useMemo(
+    () => INDIA_STATES_AND_UTS.map((st) => mergeIndiaStateWithOverride(st, atlasOverrides)),
+    [atlasOverrides],
+  );
+
+  const enrichedWorldCountries = useMemo(
+    () => WORLD_COUNTRIES.map((wc) => mergeWorldCountryWithOverride(wc, atlasOverrides)),
+    [atlasOverrides],
+  );
+
   // India Political state
-  const [selectedState, setSelectedState] = useState<IndiaStateInfo>(INDIA_STATES_AND_UTS[0]);
+  const [selectedStateId, setSelectedStateId] = useState<string>(INDIA_STATES_AND_UTS[0].id);
+  const selectedState = useMemo(
+    () => enrichedStates.find((st) => st.id === selectedStateId) ?? enrichedStates[0],
+    [enrichedStates, selectedStateId],
+  );
   const [stateSearch, setStateSearch] = useState('');
   const [flyToStateSeq, setFlyToStateSeq] = useState(0);
 
@@ -107,6 +152,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   const [flyToPhysicalSeq, setFlyToPhysicalSeq] = useState(0);
   const [selectedPhysicalKind, setSelectedPhysicalKind] = useState<'river' | 'osm-park' | 'physiography'>('river');
   const [selectedRiver, setSelectedRiver] = useState<PhysicalRiver>(INDIA_RIVERS[1]); // Ganga default
+  const [selectedTributary, setSelectedTributary] = useState<RiverTributary | null>(null);
+  const [flyToTributarySeq, setFlyToTributarySeq] = useState(0);
   const [selectedPhysio, setSelectedPhysio] = useState<PhysiographicDivision>(INDIA_PHYSIOGRAPHIC_REGIONS[0]);
   const [selectedOsmPark, setSelectedOsmPark] = useState<OsmProtectedAreaPin | null>(
     OSM_PROTECTED_AREAS[0] ?? null,
@@ -115,8 +162,12 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   // World Geopolitics state
   const [worldGroupFilter, setWorldGroupFilter] = useState<WorldGroupingFilterId>('ALL');
   const [worldFocusType, setWorldFocusType] = useState<'country' | 'chokepoint'>('country');
-  const [selectedCountry, setSelectedCountry] = useState<WorldCountryProfile>(
+  const [rawSelectedCountry, setRawSelectedCountry] = useState<WorldCountryProfile>(
     WORLD_COUNTRIES.find((c) => c.id === 'india') ?? WORLD_COUNTRIES[0],
+  );
+  const selectedCountry = useMemo(
+    () => mergeWorldCountryWithOverride(rawSelectedCountry, atlasOverrides),
+    [rawSelectedCountry, atlasOverrides],
   );
   const [countrySearch, setCountrySearch] = useState('');
   const [continentFilter, setContinentFilter] = useState<'ALL' | WorldContinent>('ALL');
@@ -167,14 +218,14 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
 
   const filteredStates = useMemo(() => {
     const q = stateSearch.trim().toLowerCase();
-    if (!q) return INDIA_STATES_AND_UTS;
-    return INDIA_STATES_AND_UTS.filter(
+    if (!q) return enrichedStates;
+    return enrichedStates.filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.capitals.toLowerCase().includes(q) ||
         s.code.toLowerCase().includes(q),
     );
-  }, [stateSearch]);
+  }, [stateSearch, enrichedStates]);
 
   const filteredOsmParks = useMemo(() => {
     const q = osmParkSearch.trim().toLowerCase();
@@ -188,7 +239,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   }, [osmParkSearch]);
 
   function handleSelectStateFromSidebar(st: IndiaStateInfo) {
-    setSelectedState(st);
+    setSelectedStateId(st.id);
     setFlyToStateSeq((n) => n + 1);
   }
 
@@ -200,8 +251,15 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
 
   function handleSelectRiver(river: PhysicalRiver, fly = true) {
     setSelectedRiver(river);
+    setSelectedTributary(null);
     setSelectedPhysicalKind('river');
     if (fly) setFlyToPhysicalSeq((n) => n + 1);
+  }
+
+  function handleSelectTributaryChip(trib: RiverTributary) {
+    setSelectedPhysicalKind('river');
+    setSelectedTributary(trib);
+    setFlyToTributarySeq((n) => n + 1);
   }
 
   function handleSelectPhysio(region: PhysiographicDivision, fly = true) {
@@ -213,6 +271,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   function handleSwitchPhysicalSubMode(mode: PhysicalSubMode) {
     setPhysicalSubMode(mode);
     if (mode === 'rivers') {
+      setSelectedTributary(null);
       setSelectedPhysicalKind('river');
     } else if (mode === 'protected-areas') {
       setSelectedPhysicalKind('osm-park');
@@ -225,7 +284,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   }
 
   function handleSelectCountry(country: WorldCountryProfile, fly = true) {
-    setSelectedCountry(country);
+    setRawSelectedCountry(country);
     setWorldFocusType('country');
     if (fly) setFlyToWorldSeq((n) => n + 1);
   }
@@ -569,14 +628,18 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
             baseLayer={baseLayer}
             onBaseLayerChange={setBaseLayer}
             darkMode={darkMode}
-            states={INDIA_STATES_AND_UTS}
+            states={enrichedStates}
             selectedStateId={selectedState.id}
             flyToStateSeq={flyToStateSeq}
-            onSelectState={(st) => setSelectedState(st)}
+            onSelectState={(st) => setSelectedStateId(st.id)}
             physicalSubMode={physicalSubMode}
             rivers={INDIA_RIVERS}
             selectedRiverId={selectedRiver.id}
             onSelectRiver={(r) => handleSelectRiver(r, false)}
+            selectedTributaryName={selectedTributary?.name ?? null}
+            onSelectTributary={(trib) => setSelectedTributary(trib)}
+            flyToTributarySeq={flyToTributarySeq}
+            onResetSelection={() => setSelectedTributary(null)}
             osmParks={filteredOsmParks}
             selectedOsmParkId={selectedOsmPark?.id ?? ''}
             flyToPhysicalSeq={flyToPhysicalSeq}
@@ -588,7 +651,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
             selectedSiteId={selectedHistoricalSite.id}
             flyToHistoricalSeq={flyToHistoricalSeq}
             onSelectSite={(site) => setSelectedHistoricalSite(site)}
-            worldCountries={WORLD_COUNTRIES}
+            worldCountries={enrichedWorldCountries}
             worldFocusType={worldFocusType}
             selectedCountryId={selectedCountry.id}
             worldGroupFilter={worldGroupFilter}
@@ -635,10 +698,19 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
           {activeTab === 'india-political' && (
             <>
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-code text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300 font-semibold">
-                    {selectedState.type} • {selectedState.code}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono-code text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300 font-semibold">
+                      {selectedState.type} • {selectedState.code}
+                    </span>
+                    <span
+                      title="Governance leadership verified date (live overrides merged from Firestore atlas_leaders when available)"
+                      className="font-mono-code text-[10px] px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300"
+                    >
+                      Updated: {selectedState.lastUpdated || ATLAS_LEADERS_LAST_UPDATED}
+                      {hasLiveOverrideForState(selectedState.id, atlasOverrides) ? ' · Live' : ''}
+                    </span>
+                  </div>
                   <span className={`font-mono-code text-xs ${mutedText}`}>
                     Est: {selectedState.formationDate}
                   </span>
@@ -765,29 +837,130 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
           {activeTab === 'india-physical' && (
             <>
               {/* Active Feature Dossier */}
-              {selectedPhysicalKind === 'river' && (
-                <div className={`rounded-lg border p-3.5 space-y-2 ${subCardBg}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono-code uppercase font-semibold px-2 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                      {selectedRiver.basin} River Basin
-                    </span>
-                    {RIVER_TERMINALS[selectedRiver.id] && (
-                      <span className="text-[10px] font-mono-code text-sky-700 dark:text-sky-300 font-semibold">
-                        Source → Mouth Flow
+              {selectedPhysicalKind === 'river' && (() => {
+                const leftTribs = selectedRiver.tributaries.filter((t) => t.bank === 'left');
+                const rightTribs = selectedRiver.tributaries.filter((t) => t.bank === 'right');
+                return (
+                  <div className={`rounded-lg border p-3.5 space-y-2.5 ${subCardBg}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono-code uppercase font-semibold px-2 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                        {selectedRiver.basin} River Basin
                       </span>
+                      {RIVER_TERMINALS[selectedRiver.id] && (
+                        <span className="text-[10px] font-mono-code text-sky-700 dark:text-sky-300 font-semibold">
+                          Source → Mouth Flow
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-editorial text-lg font-bold">{selectedRiver.name}</h3>
+                    {RIVER_TERMINALS[selectedRiver.id] && (
+                      <p className="text-xs font-medium text-sky-800 dark:text-sky-300 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded px-2.5 py-1.5">
+                        {RIVER_TERMINALS[selectedRiver.id].origin} → {RIVER_TERMINALS[selectedRiver.id].mouth}
+                      </p>
                     )}
+                    <p className="text-xs"><strong>Origin:</strong> {selectedRiver.origin}</p>
+                    <p className="text-xs"><strong>Key Dams &amp; Projects:</strong> {selectedRiver.damsProjects}</p>
+
+                    {/* Left & Right Bank Tributary Groups */}
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+                          Interactive Tributaries ({selectedRiver.tributaries.length})
+                        </span>
+                        {selectedTributary && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTributary(null);
+                              setFlyToPhysicalSeq((n) => n + 1);
+                            }}
+                            className="text-[10px] font-semibold text-[#B45309] hover:underline"
+                          >
+                            Show Full Basin
+                          </button>
+                        )}
+                      </div>
+
+                      {leftTribs.length > 0 && (
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
+                            <span className="inline-block h-2 w-2 rounded-full bg-emerald-600" />
+                            <span>Left Bank Tributaries ({leftTribs.length})</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {leftTribs.map((trib) => {
+                              const active = selectedTributary?.name === trib.name;
+                              return (
+                                <button
+                                  key={`left-${trib.name}`}
+                                  type="button"
+                                  onClick={() => handleSelectTributaryChip(trib)}
+                                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                                    active
+                                      ? 'bg-emerald-700 text-white border-emerald-700'
+                                      : 'border-emerald-300/80 bg-emerald-50/60 text-emerald-900 hover:border-emerald-600 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
+                                  }`}
+                                >
+                                  {trib.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {rightTribs.length > 0 && (
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-rose-700 dark:text-rose-400 mb-1">
+                            <span className="inline-block h-2 w-2 rounded-full bg-rose-600" />
+                            <span>Right Bank Tributaries ({rightTribs.length})</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {rightTribs.map((trib) => {
+                              const active = selectedTributary?.name === trib.name;
+                              return (
+                                <button
+                                  key={`right-${trib.name}`}
+                                  type="button"
+                                  onClick={() => handleSelectTributaryChip(trib)}
+                                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                                    active
+                                      ? 'bg-rose-700 text-white border-rose-700'
+                                      : 'border-rose-300/80 bg-rose-50/60 text-rose-900 hover:border-rose-600 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200'
+                                  }`}
+                                >
+                                  {trib.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedTributary && (
+                        <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/35 p-2.5 space-y-1 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#0F172A] dark:text-amber-200">
+                              {selectedTributary.name} Tributary
+                            </span>
+                            <span
+                              className={`font-mono-code text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                selectedTributary.bank === 'left'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                  : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                              }`}
+                            >
+                              {selectedTributary.bank === 'left' ? 'Left Bank' : 'Right Bank'}
+                            </span>
+                          </div>
+                          <p><strong>Origin:</strong> {selectedTributary.origin}</p>
+                          <p><strong>Confluence:</strong> {selectedTributary.confluence}</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <h3 className="font-editorial text-lg font-bold">{selectedRiver.name}</h3>
-                  {RIVER_TERMINALS[selectedRiver.id] && (
-                    <p className="text-xs font-medium text-sky-800 dark:text-sky-300 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded px-2.5 py-1.5">
-                      {RIVER_TERMINALS[selectedRiver.id].origin} → {RIVER_TERMINALS[selectedRiver.id].mouth}
-                    </p>
-                  )}
-                  <p className="text-xs"><strong>Origin:</strong> {selectedRiver.origin}</p>
-                  <p className="text-xs"><strong>Major Tributaries:</strong> {selectedRiver.tributaries}</p>
-                  <p className="text-xs"><strong>Key Dams &amp; Projects:</strong> {selectedRiver.damsProjects}</p>
-                </div>
-              )}
+                );
+              })()}
 
               {selectedPhysicalKind === 'physiography' && (
                 <div className={`rounded-lg border p-3.5 space-y-2 ${subCardBg}`}>
@@ -843,7 +1016,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                 {physicalSubMode === 'rivers' && (
                   <div>
                     <h4 className={`text-[11px] font-semibold uppercase tracking-wider mb-1.5 ${mutedText}`}>
-                      9 Major River Systems (Click to Fly)
+                      {INDIA_RIVERS.length} Major River Systems (Click to Fly &amp; Highlight Basin)
                     </h4>
                     <div className="flex flex-wrap gap-1.5">
                       {INDIA_RIVERS.map((r) => (
@@ -1026,6 +1199,13 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                           World Atlas Selection
                         </span>
                       )}
+                      <span
+                        title="Leadership verified date (live overrides merged from Firestore atlas_leaders when available)"
+                        className="font-mono-code text-[10px] px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300"
+                      >
+                        Updated: {selectedCountry.lastUpdated || ATLAS_LEADERS_LAST_UPDATED}
+                        {hasLiveOverrideForCountry(selectedCountry.id, atlasOverrides) ? ' · Live' : ''}
+                      </span>
                     </div>
                     <h3 className="font-editorial text-xl font-bold mt-2">{selectedCountry.name}</h3>
                     <p className={`text-xs mt-0.5 ${mutedText}`}>

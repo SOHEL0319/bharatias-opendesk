@@ -11,6 +11,8 @@ const INDIA_GEO_ALIAS: Record<string, string> = {
   'dadra & nagar haveli and daman & diu': 'Dadra & Nagar Haveli and Daman & Diu',
   delhi: 'Delhi (NCT)',
   'nct of delhi': 'Delhi (NCT)',
+  kerala: 'Kerala (Keralam)',
+  keralam: 'Kerala (Keralam)',
 };
 
 export function normalizeIndiaGeoName(rawName: string): string {
@@ -223,6 +225,17 @@ export const INDIA_RIVER_COORDS: Record<string, [number, number][]> = {
     [11.02, 79.52],
     [11.13, 79.85],
   ],
+  mahanadi: [
+    [20.28, 81.95],
+    [20.72, 81.6],
+    [21.25, 81.95],
+    [21.65, 82.45],
+    [21.72, 83.05],
+    [21.46, 83.87],
+    [20.85, 84.35],
+    [20.48, 85.85],
+    [20.3, 86.7],
+  ],
 };
 
 export const RIVER_TERMINALS: Record<string, { origin: string; mouth: string }> = {
@@ -235,6 +248,7 @@ export const RIVER_TERMINALS: Record<string, { origin: string; mouth: string }> 
   godavari: { origin: 'Trimbakeshwar (Nashik)', mouth: 'Bay of Bengal Delta (Kakinada)' },
   krishna: { origin: 'Mahabaleshwar (Western Ghats)', mouth: 'Bay of Bengal Delta (Hamsaladeevi)' },
   cauvery: { origin: 'Talakaveri (Brahmagiri, Coorg)', mouth: 'Bay of Bengal Delta (Poompuhar)' },
+  mahanadi: { origin: 'Sihawa Hills (Dhamtari, CG)', mouth: 'Bay of Bengal Delta (Paradip, Odisha)' },
 };
 
 // ---------------------------------------------------------------------------

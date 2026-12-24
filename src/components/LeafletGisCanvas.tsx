@@ -13,6 +13,7 @@ import {
   HistoricalSitePin,
   MaritimeChokepoint,
   PhysicalRiver,
+  RiverTributary,
   WorldCountryProfile,
 } from '../data/mapsLayersData';
 import {
@@ -59,6 +60,10 @@ export interface LeafletGisCanvasProps {
   rivers: PhysicalRiver[];
   selectedRiverId: string;
   onSelectRiver: (river: PhysicalRiver) => void;
+  selectedTributaryName?: string | null;
+  onSelectTributary?: (tributary: RiverTributary | null) => void;
+  flyToTributarySeq?: number;
+  onResetSelection?: () => void;
 
   osmParks: OsmProtectedAreaPin[];
   selectedOsmParkId: string;
@@ -495,6 +500,10 @@ export function LeafletGisCanvas({
   rivers,
   selectedRiverId,
   onSelectRiver,
+  selectedTributaryName = null,
+  onSelectTributary,
+  flyToTributarySeq = 0,
+  onResetSelection,
   osmParks,
   selectedOsmParkId,
   flyToPhysicalSeq,
@@ -551,6 +560,8 @@ export function LeafletGisCanvas({
   const callbacksRef = useRef({
     onSelectState,
     onSelectRiver,
+    onSelectTributary,
+    onResetSelection,
     onSelectOsmPark,
     onSelectPhysio,
     onSelectSite,
@@ -562,6 +573,8 @@ export function LeafletGisCanvas({
   callbacksRef.current = {
     onSelectState,
     onSelectRiver,
+    onSelectTributary,
+    onResetSelection,
     onSelectOsmPark,
     onSelectPhysio,
     onSelectSite,
@@ -1018,20 +1031,31 @@ export function LeafletGisCanvas({
         });
       }
 
-      // 2b) EXCLUSIVE RIVERS (9 Systems): Source -> Mouth animation + Origin/Mouth markers + Permanent Labels
+      // 2b) EXCLUSIVE RIVERS (Major Systems + Interactive Left/Right Bank Tributaries)
       if (physicalSubMode === 'rivers') {
         rivers.forEach((river) => {
           const coords = INDIA_RIVER_COORDS[river.id];
           if (!coords || coords.length < 2) return;
           const isSelected = river.id === selectedRiverId && selectedPhysicalKind === 'river' && !pinQuizActive;
-          const baseColor = isSelected ? '#B45309' : river.basin === 'Himalayan' ? '#0369A1' : '#0F766E';
-          const flowColor = isSelected ? '#FBBF24' : river.basin === 'Himalayan' ? '#38BDF8' : '#2DD4BF';
+          const isHighlighted = isSelected && isFocusedSelection;
+          const baseColor = isHighlighted
+            ? '#1E3A8A'
+            : isSelected
+              ? '#B45309'
+              : river.basin === 'Himalayan'
+                ? '#0369A1'
+                : '#0F766E';
+          const flowColor = isHighlighted || isSelected
+            ? '#FBBF24'
+            : river.basin === 'Himalayan'
+              ? '#38BDF8'
+              : '#2DD4BF';
           const terminals = RIVER_TERMINALS[river.id];
 
           const baseChannel = L.polyline(coords, {
             color: baseColor,
-            weight: isSelected ? 7.5 : 5,
-            opacity: isSelected ? 0.88 : 0.44,
+            weight: isHighlighted ? 8.5 : isSelected ? 7.5 : 4.8,
+            opacity: isHighlighted ? 0.94 : isSelected ? 0.88 : 0.42,
             smoothFactor: 2.5,
             lineCap: 'round',
             lineJoin: 'round',
@@ -1039,7 +1063,7 @@ export function LeafletGisCanvas({
 
           const flowOverlay = L.polyline(coords, {
             color: flowColor,
-            weight: isSelected ? 3.8 : 2.6,
+            weight: isHighlighted ? 4.2 : isSelected ? 3.8 : 2.4,
             dashArray: '10 14',
             opacity: 0.98,
             smoothFactor: 2.5,
@@ -1049,10 +1073,18 @@ export function LeafletGisCanvas({
           });
 
           const tooltipHtml = terminals
-            ? `${river.name} (${river.basin}) • ${terminals.origin} → ${terminals.mouth}`
+            ? `${river.name} (${river.basin}) • ${terminals.origin} → ${terminals.mouth} • ${river.tributaries.length} Tributaries`
             : `${river.name} (${river.basin})`;
           baseChannel.bindTooltip(tooltipHtml, { sticky: true, className: 'ias-map-tooltip' });
           flowOverlay.bindTooltip(tooltipHtml, { sticky: true, className: 'ias-map-tooltip' });
+
+          const computeBasinBounds = () => {
+            const bounds = L.latLngBounds(coords);
+            river.tributaries.forEach((trib) => {
+              if (trib.coords.length > 0) bounds.extend(trib.coords);
+            });
+            return bounds;
+          };
 
           const handleRiverClick = (e: L.LeafletMouseEvent) => {
             if (callbacksRef.current.pinQuizActive) {
@@ -1060,9 +1092,10 @@ export function LeafletGisCanvas({
               callbacksRef.current.onPinQuizMapClick(e.latlng.lat, e.latlng.lng);
               return;
             }
+            callbacksRef.current.onSelectTributary?.(null);
             callbacksRef.current.onSelectRiver(river);
             setIsFocusedSelection(true);
-            map.flyToBounds(baseChannel.getBounds(), FLY_BOUNDS_OPTS);
+            map.flyToBounds(computeBasinBounds(), FLY_BOUNDS_OPTS);
           };
           baseChannel.on('click', handleRiverClick);
           flowOverlay.on('click', handleRiverClick);
@@ -1070,9 +1103,90 @@ export function LeafletGisCanvas({
           baseChannel.addTo(group);
           flowOverlay.addTo(group);
 
+          // Automatically draw & highlight all Left/Right Bank tributaries when this river is focused
+          if (isHighlighted && river.tributaries.length > 0) {
+            river.tributaries.forEach((trib) => {
+              if (!trib.coords || trib.coords.length < 2) return;
+              const isActiveTrib = selectedTributaryName === trib.name;
+              const hasAnyActiveTrib = Boolean(selectedTributaryName);
+              const bankColor = trib.bank === 'left' ? '#059669' : '#E11D48';
+
+              const tribLine = L.polyline(trib.coords, {
+                color: isActiveTrib ? '#F59E0B' : bankColor,
+                weight: isActiveTrib ? 5.2 : 2.8,
+                dashArray: isActiveTrib ? undefined : '6 5',
+                opacity: hasAnyActiveTrib ? (isActiveTrib ? 1 : 0.45) : 0.9,
+                smoothFactor: 2.2,
+                lineCap: 'round',
+                lineJoin: 'round',
+              });
+
+              if (isActiveTrib) {
+                L.polyline(trib.coords, {
+                  color: bankColor,
+                  weight: 2.4,
+                  dashArray: '8 10',
+                  opacity: 0.98,
+                  lineCap: 'round',
+                  className: 'ias-river-flow',
+                  interactive: false,
+                }).addTo(group);
+              }
+
+              const tribTooltip = `${trib.name} (${trib.bank === 'left' ? 'Left Bank' : 'Right Bank'}) • Origin: ${trib.origin} → Confluence: ${trib.confluence}`;
+              tribLine.bindTooltip(tribTooltip, { sticky: true, className: 'ias-map-tooltip' });
+
+              const handleTribClick = (e: L.LeafletMouseEvent) => {
+                L.DomEvent.stopPropagation(e);
+                callbacksRef.current.onSelectRiver(river);
+                callbacksRef.current.onSelectTributary?.(trib);
+                setIsFocusedSelection(true);
+                map.flyToBounds(tribLine.getBounds(), FLY_BOUNDS_OPTS);
+              };
+              tribLine.on('click', handleTribClick);
+              tribLine.addTo(group);
+
+              // Source origin marker + Confluence junction dot
+              L.circleMarker(trib.coords[0], {
+                radius: isActiveTrib ? 4.5 : 3.0,
+                color: bankColor,
+                weight: 1.5,
+                fillColor: '#FFFFFF',
+                fillOpacity: hasAnyActiveTrib && !isActiveTrib ? 0.5 : 0.95,
+              })
+                .bindTooltip(`${trib.name} Origin: ${trib.origin}`, { className: 'ias-map-tooltip' })
+                .on('click', handleTribClick)
+                .addTo(group);
+
+              L.circleMarker(trib.coords[trib.coords.length - 1], {
+                radius: isActiveTrib ? 5.2 : 3.4,
+                color: '#FFFFFF',
+                weight: 1.6,
+                fillColor: isActiveTrib ? '#F59E0B' : bankColor,
+                fillOpacity: hasAnyActiveTrib && !isActiveTrib ? 0.55 : 0.98,
+              })
+                .bindTooltip(`Confluence: ${trib.name} → ${trib.confluence}`, { className: 'ias-map-tooltip' })
+                .on('click', handleTribClick)
+                .addTo(group);
+
+              if (isActiveTrib || !hasAnyActiveTrib) {
+                const midIdx = Math.floor(trib.coords.length / 2);
+                L.tooltip({
+                  permanent: true,
+                  direction: 'top',
+                  offset: [0, -4],
+                  className: 'ias-region-label',
+                })
+                  .setLatLng(trib.coords[midIdx])
+                  .setContent(trib.name)
+                  .addTo(group);
+              }
+            });
+          }
+
           // Origin source dot
           L.circleMarker(coords[0], {
-            radius: isSelected ? 5.2 : 3.8,
+            radius: isHighlighted || isSelected ? 5.5 : 3.8,
             color: baseColor,
             weight: 2,
             fillColor: '#FFFFFF',
@@ -1087,7 +1201,7 @@ export function LeafletGisCanvas({
           // Directional mouth arrowhead / delta badge
           const lastIdx = coords.length - 1;
           L.marker(coords[lastIdx], {
-            icon: createArrowHeadIcon(coords[lastIdx - 1], coords[lastIdx], baseColor, isSelected ? 17 : 13),
+            icon: createArrowHeadIcon(coords[lastIdx - 1], coords[lastIdx], baseColor, isHighlighted || isSelected ? 17 : 13),
           })
             .bindTooltip(terminals ? `Mouth: ${terminals.mouth}` : `${river.name} Mouth`, {
               className: 'ias-map-tooltip',
@@ -1637,6 +1751,7 @@ export function LeafletGisCanvas({
     physicalSubMode,
     rivers,
     selectedRiverId,
+    selectedTributaryName,
     osmParks,
     selectedOsmParkId,
     selectedPhysioId,
@@ -1751,8 +1866,13 @@ export function LeafletGisCanvas({
     }
     const riverCoords = INDIA_RIVER_COORDS[selectedRiverId];
     if (riverCoords && riverCoords.length > 0) {
+      const basinBounds = L.latLngBounds(riverCoords);
+      const selectedRiver = rivers.find((r) => r.id === selectedRiverId);
+      selectedRiver?.tributaries.forEach((trib) => {
+        if (trib.coords.length > 0) basinBounds.extend(trib.coords);
+      });
       setIsFocusedSelection(true);
-      map.flyToBounds(L.latLngBounds(riverCoords), FLY_BOUNDS_OPTS);
+      map.flyToBounds(basinBounds, FLY_BOUNDS_OPTS);
     }
   }, [
     flyToPhysicalSeq,
@@ -1761,8 +1881,22 @@ export function LeafletGisCanvas({
     selectedPhysioId,
     selectedOsmParkId,
     selectedRiverId,
+    rivers,
     osmParks,
   ]);
+
+  // Smooth flyToBounds when user clicks a specific Left/Right Bank tributary chip
+  useEffect(() => {
+    if (flyToTributarySeq === 0 || activeTab !== 'india-physical' || selectedPhysicalKind !== 'river') return;
+    if (!selectedTributaryName) return;
+    const map = mapRef.current;
+    const selectedRiver = rivers.find((r) => r.id === selectedRiverId);
+    const trib = selectedRiver?.tributaries.find((t) => t.name === selectedTributaryName);
+    if (map && trib && trib.coords.length > 0) {
+      setIsFocusedSelection(true);
+      map.flyToBounds(L.latLngBounds(trib.coords), FLY_BOUNDS_OPTS);
+    }
+  }, [flyToTributarySeq, activeTab, selectedPhysicalKind, selectedRiverId, selectedTributaryName, rivers]);
 
   // Smooth flyTo when user selects a country or chokepoint from World sidebar
   useEffect(() => {
@@ -1868,6 +2002,7 @@ export function LeafletGisCanvas({
     if (!map) return;
     triggerPulse('reset');
     setIsFocusedSelection(false);
+    callbacksRef.current.onResetSelection?.();
     if (activeTab === 'world-geopolitics') {
       map.flyToBounds(WORLD_BOUNDS, { padding: [12, 12], duration: 0.75, easeLinearity: 0.22 });
     } else {

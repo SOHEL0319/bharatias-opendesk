@@ -416,6 +416,11 @@ service cloud.firestore {
       allow write: if isVerifiedAdmin();
     }
 
+    match /atlas_leaders/{entityId} {
+      allow read: if request.auth != null;
+      allow write: if isVerifiedAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

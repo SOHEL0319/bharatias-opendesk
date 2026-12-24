@@ -148,8 +148,8 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <section
-        className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${
-          darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
+        className={`min-w-0 rounded-2xl border p-4 sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white shadow-sm'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -288,8 +288,8 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
               return (
                 <article
                   key={portal.id}
-                  className={`flex flex-col justify-between rounded-xl border p-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#C9A962]/60 ${
-                    darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                  className={`flex flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                    darkMode ? 'border-slate-800 bg-slate-900 hover:border-slate-700' : 'border-slate-200/70 bg-white hover:border-slate-300'
                   }`}
                 >
                   <div>

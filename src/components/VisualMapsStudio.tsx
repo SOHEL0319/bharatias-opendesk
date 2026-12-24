@@ -457,17 +457,17 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   }
 
   const cardBg = darkMode
-    ? 'bg-slate-900 border-slate-700 text-slate-100'
-    : 'bg-white border-slate-200 text-[#0F172A]';
+    ? 'bg-slate-900 border-slate-800 text-slate-100'
+    : 'bg-white border-slate-200/70 text-[#0F172A]';
   const subCardBg = darkMode
-    ? 'bg-slate-800/80 border-slate-700 text-slate-200'
-    : 'bg-[#F8FAFC] border-slate-200 text-[#0F172A]';
+    ? 'bg-slate-800/80 border-slate-800 text-slate-200'
+    : 'bg-[#F8FAFC] border-slate-200/70 text-[#0F172A]';
   const mutedText = darkMode ? 'text-slate-400' : 'text-slate-600';
 
   return (
     <div className="space-y-4">
       {/* Executive Atlas Command Header */}
-      <div className={`rounded-xl border p-4 shadow-sm ${cardBg}`}>
+      <div className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${cardBg}`}>
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">

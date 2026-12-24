@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { useOptionalAppHistory } from '../hooks/useAppHistory';
@@ -7,6 +7,7 @@ import {
   Bookmark,
   BookMarked,
   CalendarDays,
+  ChevronDown,
   ClipboardList,
   Compass,
   FileCheck2,
@@ -21,6 +22,7 @@ import {
   Newspaper,
   ShieldCheck,
   Sun,
+  User,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -36,6 +38,7 @@ export type AppView = 'daily' | 'maps' | 'library' | 'research' | 'roadmap' | 'i
 
 interface NavbarProps {
   activeView: AppView;
+  breadcrumbLabel?: string;
   studentProfile: StudentProfile;
   rankLabel: string;
   levelLabel: string;
@@ -56,6 +59,15 @@ interface NavbarProps {
   onToggleTheme: () => void;
 }
 
+const VIEW_HEADER_TITLES: Record<AppView, string> = {
+  daily: 'Level Desk',
+  roadmap: '730-Level Map',
+  maps: 'Visual Maps',
+  library: 'Open Library',
+  interview: 'Interview Board',
+  research: 'Policy Hub',
+};
+
 const PRIMARY_NAV_ITEMS: Array<{
   id: AppView;
   label: string;
@@ -70,6 +82,7 @@ const PRIMARY_NAV_ITEMS: Array<{
 
 export function Navbar({
   activeView,
+  breadcrumbLabel,
   studentProfile,
   rankLabel,
   levelLabel,
@@ -90,6 +103,8 @@ export function Navbar({
   onToggleTheme,
 }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const appHistory = useOptionalAppHistory();
   const { shouldRender: renderDrawer, isClosing: drawerClosing } = useAnimatedPresence(
     drawerOpen,
@@ -128,6 +143,24 @@ export function Navbar({
     };
   }, []);
 
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [userMenuOpen]);
+
   const safePhotoUrl =
     sanitizeAssetUrl(studentProfile.photoURL) ?? sanitizeHttpsUrl(studentProfile.photoURL);
   const showAvatarImage = Boolean(safePhotoUrl) && failedPhotoUrl !== safePhotoUrl;
@@ -164,59 +197,141 @@ export function Navbar({
     appHistory?.closeModal('nav_drawer');
   };
 
-  const candidateDossier = (
-    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-700/80 bg-[#1E293B]/90 px-2 py-1 transition-all duration-200 hover:border-[#C9A962]/50">
+  const pageTitle = VIEW_HEADER_TITLES[activeView] || 'Level Desk';
+
+  const userDropdown = (
+    <div ref={userMenuRef} className="relative">
       <button
         type="button"
-        onClick={onOpenProfile}
-        title="Edit your cadre profile"
-        aria-label="Edit your cadre profile"
-        className="flex min-w-0 items-center gap-2 rounded-md text-left hover:text-amber-200"
+        onClick={() => setUserMenuOpen((open) => !open)}
+        aria-expanded={userMenuOpen}
+        aria-haspopup="menu"
+        className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 text-left shadow-xs transition-all duration-200 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700/80 dark:bg-slate-800 dark:hover:border-slate-600 dark:hover:bg-slate-700/70"
       >
         {renderAvatarCircle('h-7 w-7')}
-        <div className="hidden min-w-0 flex-col leading-tight md:flex">
+        <div className="hidden min-w-0 flex-col leading-tight sm:flex">
           <span
-            className="max-w-[96px] truncate whitespace-nowrap text-[10px] font-bold text-white lg:max-w-[140px] lg:text-[11px]"
+            className="max-w-[120px] truncate whitespace-nowrap text-xs font-bold text-[#0F172A] dark:text-white lg:max-w-[150px]"
             title={resolvedDisplayName}
           >
             {resolvedDisplayName}
           </span>
-          <div className="flex items-center gap-1">
-            <span className="font-mono-code whitespace-nowrap text-[9px] text-amber-300 lg:text-[10px]">
-              {studentProfile.aspirantRollId}
-              {cloudSyncing ? ' · Sync' : ''}
-            </span>
-            <span className="rounded border border-[#C9A962]/45 bg-[#C9A962]/15 px-1 py-px text-[8px] font-extrabold uppercase tracking-wider text-amber-200">
-              {ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]}
-            </span>
+          <span className="font-mono-code whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-slate-400">
+            {studentProfile.aspirantRollId}
+            {cloudSyncing ? ' · Syncing' : ''}
+          </span>
+        </div>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+            userMenuOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {userMenuOpen && (
+        <div
+          role="menu"
+          className="anim-modal-in absolute right-0 mt-2 w-60 origin-top-right rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xl ring-1 ring-black/5 dark:border-slate-700 dark:bg-slate-900"
+        >
+          <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+            <p className="truncate text-xs font-bold text-[#0F172A] dark:text-white">
+              {resolvedDisplayName}
+            </p>
+            <p className="font-mono-code truncate text-[10px] text-slate-500 dark:text-slate-400">
+              {ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]} · {studentProfile.aspirantRollId}
+            </p>
+          </div>
+
+          <div className="py-1">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setUserMenuOpen(false);
+                onOpenProfile();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <User className="h-4 w-4 text-slate-400" />
+              <span>Cadre Profile &amp; Preferences</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setUserMenuOpen(false);
+                onOpenMarksCard();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Award className="h-4 w-4 text-[#B45309] dark:text-[#C9A962]" />
+              <span>Official Marks Card</span>
+            </button>
+
+            {onOpenCertificates && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  onOpenCertificates();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+                <span>Rank &amp; Grand Certificates</span>
+              </button>
+            )}
+
+            {admin && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  onOpenAdmin();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 dark:text-[#C9A962] dark:hover:bg-amber-950/30"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Admin Control Suite</span>
+              </button>
+            )}
+          </div>
+
+          <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setUserMenuOpen(false);
+                onSignOut();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Sign Out</span>
+            </button>
           </div>
         </div>
-      </button>
-      <button
-        type="button"
-        onClick={onSignOut}
-        title="Sign out"
-        aria-label="Sign out"
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-700 hover:text-rose-300"
-      >
-        <LogOut className="h-3.5 w-3.5" />
-      </button>
+      )}
     </div>
   );
 
   return (
-    <header className="sticky top-0 z-30 w-full max-w-full overflow-x-hidden border-b border-[#C9A962]/20 bg-[#0F172A]/95 text-white shadow-[0_8px_30px_rgba(15,23,42,0.28)] backdrop-blur-md transition-all duration-300">
-      <div className="mx-auto max-w-7xl px-2.5 sm:px-6">
-        {/* Top Row: Clean Brand & Account Bar */}
-        <div className="flex h-14 min-w-0 items-center justify-between gap-2 sm:gap-2.5">
-          {/* Left: Hamburger (mobile/tablet) + Circular Crest Logo + Unclipped Brand Title */}
-          <div className="group flex min-w-0 items-center gap-2.5">
+    <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/90 text-[#0F172A] backdrop-blur-md transition-colors duration-200 dark:border-slate-800/80 dark:bg-slate-900/90 dark:text-slate-100">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        {/* Left: Mobile Hamburger + Logo OR Tablet/Desktop Current Page Title + Breadcrumb */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          {/* Mobile-only Hamburger + Crest + Unclipped Brand */}
+          <div className="flex min-w-0 items-center gap-2.5 md:hidden">
             <button
               type="button"
               onClick={toggleMobileDrawer}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
-              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700/80 bg-[#1E293B] text-amber-300 transition active:scale-[0.97] hover:border-[#C9A962]/60 lg:hidden`}
+              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300`}
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -224,123 +339,95 @@ export function Navbar({
             <img
               src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
               alt="BharatIAS OpenDesk"
-              className="h-8 w-8 shrink-0 rounded-full bg-white object-contain p-0.5 shadow-xs transition-all duration-200 group-hover:scale-[1.03] group-hover:shadow-[0_0_16px_rgba(201,169,98,0.45)] sm:h-9 sm:w-9"
+              className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs dark:border-slate-700"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}
             />
-            <div className="min-w-0">
-              <h1 className="whitespace-nowrap text-base font-extrabold tracking-tight text-white transition-colors duration-200 group-hover:text-[#F5E6B3] sm:text-base lg:text-lg">
-                BharatIAS <span className="hidden text-[#C9A962] sm:inline">OpenDesk</span>
-              </h1>
-              <p className="hidden truncate text-[9px] font-semibold uppercase tracking-wide text-slate-300 md:flex md:items-center md:gap-1">
-                <span>AN INITIATIVE BY M.R.S. — MINDS REIMAGINING SOCIETY</span>
-                <img
-                  src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                  className="hidden h-3.5 w-3.5 rounded object-cover lg:inline-block"
-                />
-              </p>
-            </div>
+            <h1 className="whitespace-nowrap text-base font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+              BharatIAS
+            </h1>
           </div>
 
-          {/* Right Controls: Strictly 2 Minimal Icons on Mobile (< md); full controls on md+ */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="hidden h-9 shrink-0 items-center gap-1.5 rounded-md border border-[#C9A962]/50 bg-[#C9A962]/10 px-2.5 font-mono-code text-[11px] font-extrabold text-[#F5E6B3] md:inline-flex">
-              <Flame className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-              <span className="whitespace-nowrap">
-                {rankLabel} · {levelLabel}
-              </span>
-            </div>
-
-            {!isOnline && (
-              <span
-                title="Offline Mode: Cached notes, quizzes, and local backup remain available"
-                className="hidden h-9 shrink-0 items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/70 px-2 font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-200 md:inline-flex"
-              >
-                <WifiOff className="h-3.5 w-3.5 text-amber-300" />
-                <span>Offline</span>
-              </span>
-            )}
-
-            {admin && (
-              <button
-                type="button"
-                onClick={onOpenAdmin}
-                className="btn-gold-sweep hidden min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C9A962]/60 bg-[#1E293B] px-2.5 text-xs font-extrabold text-[#F5E6B3] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962] active:scale-[0.97] lg:inline-flex"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-                <span>Admin Control</span>
-              </button>
-            )}
-
-            <div className="hidden shrink-0 md:flex">{candidateDossier}</div>
-
-            {onOpenSaved && (
-              <button
-                type="button"
-                onClick={onOpenSaved}
-                title="Saved Bookmarks & Revision Vault"
-                aria-label={`Saved for revision (${savedBookmarksCount})`}
-                className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-slate-700 bg-[#1E293B] px-2.5 text-xs font-bold text-[#F5E6B3] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 active:scale-[0.97]"
-              >
-                <Bookmark className="h-4 w-4 shrink-0 text-[#C9A962] md:h-3.5 md:w-3.5" />
-                <span className="hidden xl:inline">Saved</span>
-                {savedBookmarksCount > 0 && (
-                  <span className="rounded-full bg-[#C9A962] px-1.5 py-px font-mono-code text-[10px] font-extrabold text-[#0F172A]">
-                    {savedBookmarksCount}
+          {/* Tablet / Desktop Slim Page Header & Breadcrumb */}
+          <div className="hidden min-w-0 flex-col md:flex">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-base font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-lg">
+                {pageTitle}
+              </h1>
+              {breadcrumbLabel && (
+                <>
+                  <span className="text-slate-300 dark:text-slate-600">/</span>
+                  <span className="truncate font-mono-code text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {breadcrumbLabel}
                   </span>
-                )}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onOpenMarksCard}
-              title="View & Print Official Marks Card"
-              aria-label="View and Print Official Marks Card"
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-[#1E293B] text-[#C9A962] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-slate-700 active:scale-[0.97] md:inline-flex"
-            >
-              <Award className="h-4 w-4" />
-            </button>
-
-            {onOpenCertificates && (
-              <button
-                type="button"
-                onClick={onOpenCertificates}
-                title="Rank & Grand Completion Certificates"
-                aria-label="Rank and Grand Completion Certificates"
-                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-[#1E293B] text-amber-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-slate-700 active:scale-[0.97] md:inline-flex"
-              >
-                <GraduationCap className="h-4 w-4" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle dark mode"
-              title="Toggle theme"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-[#1E293B] text-amber-300 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-slate-700 active:scale-[0.97]"
-            >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Mobile / Tablet Slide-Over Side Drawer (Mounted in document.body to avoid backdrop-blur fixed trap) */}
-        {renderDrawer &&
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Navigation Drawer"
-              className="fixed inset-0 z-50 flex lg:hidden"
+        {/* Right Controls: Strictly 2 minimal icons on Mobile (< md); compact PW cluster on md+ */}
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 font-mono-code text-[11px] font-bold text-slate-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-amber-300">
+            <Flame className="h-3.5 w-3.5 shrink-0 text-[#B45309] dark:text-[#C9A962]" />
+            <span className="whitespace-nowrap">
+              {rankLabel} • {levelLabel}
+            </span>
+          </div>
+
+          {!isOnline && (
+            <span
+              title="Offline Mode: Cached notes, quizzes, and local backup remain available"
+              className="hidden h-9 shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-800 md:inline-flex dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
             >
+              <WifiOff className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
+              <span>Offline</span>
+            </span>
+          )}
+
+          {onOpenSaved && (
+            <button
+              type="button"
+              onClick={onOpenSaved}
+              title="Saved Bookmarks & Revision Vault"
+              aria-label={`Saved for revision (${savedBookmarksCount})`}
+              className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Bookmark className="h-4 w-4 shrink-0 text-[#B45309] dark:text-[#C9A962]" />
+              <span className="hidden lg:inline">Saved</span>
+              {savedBookmarksCount > 0 && (
+                <span className="rounded-full bg-[#0F172A] px-1.5 py-px font-mono-code text-[10px] font-bold text-white dark:bg-[#C9A962] dark:text-[#0F172A]">
+                  {savedBookmarksCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label="Toggle dark mode"
+            title="Toggle theme"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-700 shadow-xs transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700"
+          >
+            {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <div className="hidden shrink-0 md:flex">{userDropdown}</div>
+        </div>
+      </div>
+
+      {/* Mobile Slide-Over Side Drawer (< md; Mounted in document.body to avoid backdrop-blur fixed trap) */}
+      {renderDrawer &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation Drawer"
+            className="fixed inset-0 z-50 flex md:hidden"
+          >
               {/* Frosted Backdrop */}
               <div
                 onClick={closeDrawer}
@@ -559,87 +646,7 @@ export function Navbar({
             document.body,
           )}
 
-        {/* Second Row: Strict Single-Line Desktop/Tablet Nav Strip (zero wrapping onto a 3rd row) */}
-        <nav
-          aria-label="Primary Navigation"
-          className="no-scrollbar hidden items-center justify-center gap-1.5 overflow-x-auto border-t border-slate-800/80 py-1.5 lg:flex lg:flex-nowrap"
-        >
-          <div className="flex flex-nowrap items-center gap-0.5 xl:gap-1">
-            {PRIMARY_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeView === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNavigate(item.id)}
-                  data-active={active ? 'true' : undefined}
-                  className={`nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-[11px] font-medium transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 xl:px-2.5 xl:text-xs ${
-                    active
-                      ? 'border-[#C9A962]/50 bg-[#C9A962]/15 font-semibold text-[#F5E6B3]'
-                      : 'border-transparent text-slate-300 hover:bg-[#1E293B] hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-
-            {onOpenFullMock && (
-              <button
-                type="button"
-                onClick={onOpenFullMock}
-                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 py-1.5 text-[11px] font-medium text-slate-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B] hover:text-[#F5E6B3] xl:px-2.5 xl:text-xs"
-              >
-                <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-                <span>Full Mock (100Q)</span>
-              </button>
-            )}
-
-            {onOpenLiveNews && (
-              <button
-                type="button"
-                onClick={onOpenLiveNews}
-                className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#C9A962]/40 bg-[#1E293B]/90 px-2 py-1.5 text-[11px] font-medium text-[#F5E6B3] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-[#1E293B] xl:px-2.5 xl:text-xs"
-              >
-                <span
-                  aria-hidden="true"
-                  className="live-beacon h-2 w-2 shrink-0 rounded-full bg-[#10B981]"
-                />
-                <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-                <span>Live News</span>
-              </button>
-            )}
-          </div>
-
-          {/* Secondary Utilities Slot */}
-          <div className="ml-1 flex shrink-0 flex-nowrap items-center gap-1 border-l border-slate-700/60 pl-2">
-            <button
-              type="button"
-              onClick={() => handleNavigate('research')}
-              data-active={activeView === 'research' ? 'true' : undefined}
-              className={`nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-[11px] font-medium transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 xl:px-2.5 xl:text-xs ${
-                activeView === 'research'
-                  ? 'border-[#C9A962]/50 bg-[#C9A962]/15 font-semibold text-[#F5E6B3]'
-                  : 'border-transparent text-slate-300 hover:bg-[#1E293B] hover:text-white'
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5 shrink-0" />
-              <span>Policy Hub</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onReportIssue}
-              className="nav-link-underline inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-1.5 text-[11px] font-medium text-amber-200 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#C9A962]/60 hover:bg-amber-500/20 xl:px-2.5 xl:text-xs"
-            >
-              <MailPlus className="h-3.5 w-3.5 shrink-0" />
-              <span>Report Issue</span>
-            </button>
-          </div>
-        </nav>
-      </div>
+        {/* Removed desktop 2nd-row dark navbar — replaced by Sidebar.tsx */}
     </header>
   );
 }

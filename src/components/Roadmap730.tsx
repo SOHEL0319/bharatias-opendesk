@@ -235,8 +235,8 @@ export function Roadmap730({
       </div>
 
       <section
-        className={`rounded-2xl border p-4 sm:p-5 ${
-          darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
+        className={`rounded-2xl border p-4 sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white shadow-sm'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -480,8 +480,8 @@ export function Roadmap730({
 
       {/* Master Rank Vault (Master 1–5) — Unlocked strictly after clearing Heroic Level 730 */}
       <section
-        className={`rounded-2xl border p-5 ${
-          darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+        className={`rounded-2xl border p-5 sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white shadow-sm'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -550,7 +550,7 @@ export function Roadmap730({
       </section>
 
       {/* Day Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
         {filteredDays.map((d) => {
           const isUnlocked = isAdmin || d.day <= userState.unlockedUpToDay;
           const prog = userState.dayProgress[d.day];
@@ -565,18 +565,18 @@ export function Roadmap730({
               type="button"
               disabled={!isUnlocked}
               onClick={() => onSelectDay(d.day)}
-              className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
+              className={`flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition-all duration-200 active:scale-[0.98] ${
                 isCurrent
-                  ? 'border-[#0F172A] bg-[#FAF9F6] ring-2 ring-[#B45309]/40 hover:-translate-y-[2px]'
+                  ? 'border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-500/20 hover:-translate-y-0.5 hover:shadow-md dark:border-indigo-400 dark:bg-indigo-950/25'
                   : isCompleted
-                    ? 'border-emerald-300 bg-emerald-50/30 hover:-translate-y-[2px] dark:border-emerald-800 dark:bg-emerald-950/20'
+                    ? 'border-emerald-200/80 bg-emerald-50/30 hover:-translate-y-0.5 hover:shadow-md dark:border-emerald-800 dark:bg-emerald-950/20'
                     : isUnlocked
                       ? darkMode
-                        ? 'border-slate-700 bg-slate-900 hover:-translate-y-[2px] hover:border-amber-500'
-                        : 'border-slate-200 bg-white hover:-translate-y-[2px] hover:border-[#B45309]'
+                        ? 'border-slate-800 bg-slate-900 hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-md'
+                        : 'border-slate-200/70 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md'
                       : darkMode
                         ? 'cursor-not-allowed border-slate-800 bg-slate-950/60 opacity-60'
-                        : 'cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-65'
+                        : 'cursor-not-allowed border-slate-200/70 bg-slate-100/70 opacity-65'
               }`}
             >
               <div>

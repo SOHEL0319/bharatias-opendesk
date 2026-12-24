@@ -1872,18 +1872,19 @@ Return ONLY valid JSON:
       : linkedDafProfile.streamOrClass || linkedDafProfile.institutionName || 'General Studies Foundation';
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-[#B45309] pb-4">
-        <div>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-              UPSC Personality Test &amp; Dholpur House Simulator
-            </p>
+            <span className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              UPSC Personality Test Simulator
+            </span>
             <span
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase ${boardMode === 'live_ai'
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
-                }`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                boardMode === 'live_ai'
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
             >
               {boardMode === 'live_ai' ? (
                 <>
@@ -1898,40 +1899,40 @@ Return ONLY valid JSON:
               )}
             </span>
           </div>
-          <h1 className="font-editorial mt-1 text-2xl font-bold text-[#0F172A] dark:text-white">
-            AI Interview Board — Practice Tracks &amp; Final Graduation
-          </h1>
-          <p className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Your saved Student Cadre Dossier links automatically. Practice anytime in Easy, Mid, or Hard, and unlock the 9-turn Main Official Final Interview Board after completing Levels 1–730 and Master 1–5.
+          <h2 className="font-editorial mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+            AI Interview Board &amp; Practice Tracks
+          </h2>
+          <p className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            Your Student Cadre Dossier links automatically. Practice anytime across Easy, Mid, or Hard, and unlock the 9-turn Final Official Board after completing Levels 1–730 and Master 1–5.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono-code text-[11px] font-bold ${
               graduationUnlocked
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'border-amber-300 bg-amber-50 text-[#B45309] dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
             }`}
           >
-            {graduationUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Award className="h-3.5 w-3.5" />}
+            {graduationUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Award className="h-3.5 w-3.5 text-[#B45309] dark:text-[#C9A962]" />}
             <span>
               {graduationUnlocked
-                ? 'Main Final Board Unlocked'
-                : `Practice Open · Final Board ${progressCount}/730 · M${masterCompletedCount}/5`}
+                ? 'Final Board Unlocked'
+                : `${progressCount}/730 • M${masterCompletedCount}/5`}
             </span>
           </span>
           {isAdmin && !baseGraduationUnlocked && (
             <button
               type="button"
               onClick={() => setAdminPreviewGraduation((prev) => !prev)}
-              className={`inline-flex min-h-8 items-center gap-1 rounded border px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase transition ${
+              className={`inline-flex min-h-8 items-center gap-1 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
                 adminPreviewGraduation
-                  ? 'border-emerald-400 bg-emerald-600 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
-              <ShieldCheck className="h-3 w-3" />
-              <span>{adminPreviewGraduation ? 'Admin Preview: On' : 'Admin Preview Unlock'}</span>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{adminPreviewGraduation ? 'Admin Preview: On' : 'Preview Unlock'}</span>
             </button>
           )}
         </div>
@@ -1941,19 +1942,19 @@ Return ONLY valid JSON:
         /* PRE-INTERVIEW 4-TRACK SELECTOR & LINKED PROFILE CARD */
         <form
           onSubmit={startInterview}
-          className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
+          className="space-y-6 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900"
         >
-          {/* Step 1: Easy / Mid / Hard / Official Final Graduation Board Selector */}
-          <div className="space-y-2.5">
+          {/* Step 1: Balanced 4-Track Cards (Easy / Mid / Hard / Official Final Board) */}
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                Step 1 · Select Interview Track
+              <p className="text-sm font-bold text-[#0F172A] dark:text-white">
+                1. Select Interview Difficulty Track
               </p>
-              <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                730-Level Progress: {progressCount} / 730
+              <span className="font-mono-code text-xs font-medium text-slate-500 dark:text-slate-400">
+                Campaign Progress: {progressCount} / 730
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {INTERVIEW_DIFFICULTIES.map((diff) => {
                 const isGradCard = diff.id === 'graduation';
                 const isCardLocked = Boolean(diff.requiresFull730 && !graduationUnlocked);
@@ -1966,6 +1967,30 @@ Return ONLY valid JSON:
                       : diff.id === 'hard'
                         ? Landmark
                         : Crown;
+                const trackSubtitle =
+                  diff.id === 'easy'
+                    ? 'Foundation & Confidence'
+                    : diff.id === 'mid'
+                      ? 'Analytical & Policy Board'
+                      : diff.id === 'hard'
+                        ? 'Dholpur House Stress Board'
+                        : 'UPSC Final Personality Test';
+                const iconToneClass = isCardLocked
+                  ? 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
+                  : isSelected
+                    ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                    : diff.id === 'easy'
+                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'
+                      : diff.id === 'mid'
+                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
+                        : diff.id === 'hard'
+                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                          : 'bg-amber-50 text-[#B45309] dark:bg-amber-950/50 dark:text-[#C9A962]';
+                const gradProgressPercent = Math.min(
+                  100,
+                  Math.round(((progressCount + masterCompletedCount * 20) / 830) * 100),
+                );
+
                 return (
                   <button
                     key={diff.id}
@@ -1976,70 +2001,76 @@ Return ONLY valid JSON:
                         setSelectedDifficultyId(diff.id);
                       }
                     }}
-                    className={`flex min-w-0 flex-col justify-between rounded-lg border p-4 text-left transition ${
+                    className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 sm:p-5 ${
                       isCardLocked
-                        ? 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-85 dark:border-slate-800 dark:bg-slate-950/70'
+                        ? 'cursor-not-allowed border-slate-200/70 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60'
                         : isSelected
-                          ? 'border-[#B45309] bg-amber-50/70 ring-2 ring-[#B45309]/25 dark:border-amber-500 dark:bg-amber-950/30'
-                          : isGradCard
-                            ? 'border-emerald-300 bg-emerald-50/40 hover:border-emerald-500 dark:border-emerald-800 dark:bg-emerald-950/20'
-                            : 'border-slate-200 bg-[#FAF9F6] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950'
+                          ? 'border-indigo-500 bg-indigo-50/40 shadow-md ring-2 ring-indigo-500/20 hover:-translate-y-0.5 active:scale-[0.98] dark:border-indigo-400 dark:bg-indigo-950/25'
+                          : 'border-slate-200/70 bg-white shadow-sm hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`rounded px-2 py-0.5 font-mono-code text-[10px] font-extrabold uppercase ${
-                            isCardLocked
-                              ? 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                              : isSelected
-                                ? 'bg-[#B45309] text-white'
-                                : isGradCard
-                                  ? 'bg-emerald-700 text-white'
-                                  : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconToneClass}`}
+                        >
+                          {isCardLocked ? (
+                            <Lock className="h-4 w-4" />
+                          ) : (
+                            <DiffIcon className="h-4 w-4" />
+                          )}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono-code text-[11px] font-semibold ${
+                            isSelected
+                              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                           }`}
                         >
-                          {diff.subtitleTag}
+                          {diff.turnsCount} Turns
                         </span>
-                        {isCardLocked ? (
-                          <Lock className="h-4 w-4 shrink-0 text-slate-500" />
-                        ) : (
-                          <DiffIcon
-                            className={`h-4 w-4 shrink-0 ${
-                              isSelected
-                                ? 'text-[#B45309] dark:text-amber-300'
-                                : isGradCard
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-slate-400'
-                            }`}
-                          />
-                        )}
                       </div>
-                      <h2 className="font-editorial mt-2.5 break-words text-lg font-extrabold text-[#0F172A] dark:text-white">
+
+                      <h3 className="mt-3.5 text-base font-bold leading-snug text-[#0F172A] dark:text-white">
                         {diff.title}
-                      </h2>
-                      <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                      </h3>
+                      <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {trackSubtitle}
+                      </p>
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         {diff.description}
                       </p>
-                      {isGradCard && (
-                        <div className="mt-2.5">
-                          {isCardLocked ? (
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                              <Lock className="h-3 w-3 shrink-0" />
-                              Complete Levels 1–730 &amp; Master 1–5 · {progressCount}/730 · M{masterCompletedCount}/5
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-100 px-2 py-1 font-mono-code text-[10px] font-extrabold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                              <Crown className="h-3 w-3 shrink-0" />
-                              Main Final Board Unlocked
-                            </span>
-                          )}
-                        </div>
+                    </div>
+
+                    <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      {isGradCard ? (
+                        isCardLocked ? (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                              <span>Unlock Progress</span>
+                              <span>
+                                {progressCount}/730 · M{masterCompletedCount}/5
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                              <div
+                                className="h-full rounded-full bg-amber-500 transition-[width] duration-500 ease-out"
+                                style={{ width: `${Math.max(4, gradProgressPercent)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            <Crown className="h-3.5 w-3.5" />
+                            <span>Main Final Board Unlocked</span>
+                          </span>
+                        )
+                      ) : (
+                        <p className="truncate font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                          {diff.focusAreas}
+                        </p>
                       )}
                     </div>
-                    <p className="mt-3 break-words border-t border-slate-200 pt-2 font-mono-code text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                      Focus: {diff.focusAreas}
-                    </p>
                   </button>
                 );
               })}
@@ -2047,14 +2078,14 @@ Return ONLY valid JSON:
           </div>
 
           {/* Step 2: Candidate DAF Profile Linked + Mode Toggle */}
-          <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+          <div className="space-y-3 border-t border-slate-200/80 pt-5 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                <h2 className="text-sm font-extrabold text-[#0F172A] dark:text-white">
-                  Step 2 · Candidate DAF Profile Linked
-                </h2>
-                <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
+                  2. Linked Candidate DAF Profile
+                </h3>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                   Auto-Synced
                 </span>
               </div>
@@ -2063,20 +2094,22 @@ Return ONLY valid JSON:
                 <button
                   type="button"
                   onClick={() => setInterviewMode('live_av')}
-                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'live_av'
-                    ? 'border-[#B45309] bg-[#B45309] text-white'
-                    : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${
+                    interviewMode === 'live_av'
+                      ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
                 >
                   <Mic className="h-3.5 w-3.5" /> Live Voice + Camera
                 </button>
                 <button
                   type="button"
                   onClick={() => setInterviewMode('text_only')}
-                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition ${interviewMode === 'text_only'
-                    ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
-                    : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${
+                    interviewMode === 'text_only'
+                      ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
                 >
                   <MessageSquareText className="h-3.5 w-3.5" /> Text Mode
                 </button>
@@ -2084,7 +2117,7 @@ Return ONLY valid JSON:
             </div>
 
             {/* Auto-Synced Linked Profile Summary Card + Inline Edit Option */}
-            <div className="rounded-lg border border-slate-200 bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-slate-950">
+            <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
               {inlineEditingDaf ? (
                 <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
                   <label className="block">
@@ -2258,14 +2291,14 @@ Return ONLY valid JSON:
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-[#FAF9F6] p-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
             <span>
               Selected: <strong className="text-[#0F172A] dark:text-white">{activeDifficulty.title}</strong> ({activeDifficulty.turnsCount} interactive turns · {interviewMode === 'live_av' ? 'Live Voice + Camera' : 'Text Mode'}).
             </span>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#0F172A] px-5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 dark:bg-[#B45309]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0F172A] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
             >
               {busy ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" />

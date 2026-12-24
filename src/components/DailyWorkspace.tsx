@@ -627,9 +627,9 @@ export function DailyWorkspace({
         className="anim-level-enter space-y-5"
       >
       <section
-        className={`rounded-2xl border border-l-4 ${activeRank.panelBorderClass} p-4 shadow-sm sm:p-6 ${
+        className={`rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 ${
           examActive ? 'hidden' : ''
-        } ${darkMode ? 'border-slate-800/70 bg-slate-900' : 'border-slate-200/70 bg-white'}`}
+        } ${darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'}`}
       >
         {/* Clean Single-Line Breadcrumb + Level Badge + Info Toggle */}
         <div className="flex items-center justify-between gap-2">
@@ -689,38 +689,40 @@ export function DailyWorkspace({
             </div>
 
             {/* Collapsible Level Info Accordion (Secondary Rank, Access & Threshold Badges) */}
-            {showLevelInfo && (
-              <div className="anim-accordion mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="flex flex-wrap items-center gap-2">
-                  {isAdmin && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wide text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                      ADMIN ALL-ACCESS
+            <div className="anim-accordion" data-open={showLevelInfo ? 'true' : 'false'}>
+              <div className="anim-accordion-inner">
+                <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isAdmin && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wide text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        ADMIN ALL-ACCESS
+                      </span>
+                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 font-mono-code text-[11px] font-extrabold ${
+                        darkMode ? activeRank.darkBadgeClass : activeRank.badgeClass
+                      }`}
+                    >
+                      <Award className="h-3 w-3" />
+                      <span>{activeRank.name.toUpperCase()} TIER</span>
                     </span>
-                  )}
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 font-mono-code text-[11px] font-extrabold ${
-                      darkMode ? activeRank.darkBadgeClass : activeRank.badgeClass
-                    }`}
-                  >
-                    <Award className="h-3 w-3" />
-                    <span>{activeRank.name.toUpperCase()} TIER</span>
-                  </span>
-                  {!activeMasterLevel && dayData.day <= 60 && (
-                    <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[9px] font-extrabold tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                      NCERT FOUNDATION • CLASS 10+ READY
+                    {!activeMasterLevel && dayData.day <= 60 && (
+                      <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[9px] font-extrabold tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        NCERT FOUNDATION • CLASS 10+ READY
+                      </span>
+                    )}
+                    <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      {activeExamSpec.examTypeLabel}
                     </span>
-                  )}
-                  <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                    {activeExamSpec.examTypeLabel}
-                  </span>
+                  </div>
+                  <p className="mt-2 font-mono-code text-[11px] text-slate-600 dark:text-slate-400">
+                    UNLOCKED: LEVEL {effectiveUnlockedDay} • CLEARED: {completedDaysCount}/730 (
+                    {totalCompletionPercent}%) • PASS THRESHOLD: ≥{PASS_THRESHOLD_PERCENT}%
+                    {effectiveUnlockedMaster > 0 && ` • MASTER UNLOCKED: ${effectiveUnlockedMaster}/5`}
+                  </p>
                 </div>
-                <p className="mt-2 font-mono-code text-[11px] text-slate-600 dark:text-slate-400">
-                  UNLOCKED: LEVEL {effectiveUnlockedDay} • CLEARED: {completedDaysCount}/730 (
-                  {totalCompletionPercent}%) • PASS THRESHOLD: ≥{PASS_THRESHOLD_PERCENT}%
-                  {effectiveUnlockedMaster > 0 && ` • MASTER UNLOCKED: ${effectiveUnlockedMaster}/5`}
-                </p>
               </div>
-            )}
+            </div>
           </div>
 
           <div className="hidden md:block">
@@ -855,10 +857,10 @@ export function DailyWorkspace({
           });
           return (
             <section
-              className={`rounded-xl border border-l-4 border-l-[#B45309] p-4 shadow-xs ${
+              className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${
                 darkMode
-                  ? 'border-amber-800/70 bg-amber-950/25 text-slate-100'
-                  : 'border-amber-200 bg-gradient-to-r from-[#FFFBEB] via-white to-emerald-50/40 text-[#0F172A]'
+                  ? 'border-slate-800 bg-slate-900 text-slate-100'
+                  : 'border-slate-200/70 bg-white text-[#0F172A]'
               }`}
             >
               <div className="flex items-start justify-between gap-3">

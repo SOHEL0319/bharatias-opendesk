@@ -20,8 +20,8 @@ import { startStudentPresenceHeartbeat } from './services/podcastAndPresenceServ
 import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
+import { Sidebar } from './components/Sidebar';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { LiveNewsTicker } from './components/LiveNewsTicker';
 import { Footer } from './components/Footer';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
@@ -390,76 +390,98 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const levelBreadcrumb =
+    activeView === 'daily'
+      ? state.activeMasterLevel
+        ? `Master ${state.activeMasterLevel} / 5`
+        : `Level ${String(state.currentDay).padStart(3, '0')} / 730`
+      : `${currentRank.shortLabel} Workspace`;
+
   return (
     <AppHistoryProvider controller={appHistory}>
     <div
-      className={`min-h-screen overflow-x-hidden pb-24 transition-colors md:pb-8 ${
-        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
+      className={`flex min-h-screen overflow-x-clip transition-colors ${
+        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'
       }`}
     >
       {!isExamOpen && (
-        <>
-          <Navbar
-            activeView={activeView}
-            studentProfile={studentProfile}
-            rankLabel={currentRank.shortLabel}
-            levelLabel={state.activeMasterLevel ? `M${state.activeMasterLevel}` : `LVL ${state.unlockedUpToDay}`}
-            admin={isFounderAdmin}
-            cloudSyncing={cloudSyncing}
-            darkMode={darkMode}
-            onNavigate={navigateToView}
-            onOpenAdmin={() => {
-              setShowAdminDesk(true);
-              appHistory.openModal('admin');
-            }}
-            onOpenMarksCard={() => {
-              setShowMarksCard(true);
-              appHistory.openModal('marks_card');
-            }}
-            onOpenCertificates={() => {
-              setShowCertificates(true);
-              appHistory.openModal('certificates');
-            }}
-            onOpenLiveNews={() => {
-              setLiveNewsFocusId(null);
-              setShowLiveNews(true);
-              appHistory.openModal('live_news');
-            }}
-            onOpenSaved={() => {
-              setShowSavedModal(true);
-              appHistory.openModal('saved');
-            }}
-            savedBookmarksCount={savedBookmarksCount}
-            onOpenFullMock={() => {
-              setShowFullMock(true);
-              appHistory.openModal('full_mock');
-            }}
-            onOpenProfile={() => {
-              setShowProfile(true);
-              appHistory.openModal('profile');
-            }}
-            onReportIssue={() => {
-              setShowStudentMailbox(true);
-              appHistory.openModal('mailbox');
-            }}
-            onSignOut={handleSignOut}
-            onToggleTheme={toggleDarkMode}
-          />
-          <div className="hidden md:block">
-            <LiveNewsTicker
-              levelNumber={state.currentDay}
-              onSelectHeadline={(headline) => {
-                setLiveNewsFocusId(headline.id);
-                setShowLiveNews(true);
-                appHistory.openModal('live_news');
-              }}
-            />
-          </div>
-        </>
+        <Sidebar
+          activeView={activeView}
+          admin={isFounderAdmin}
+          onNavigate={navigateToView}
+          onOpenFullMock={() => {
+            setShowFullMock(true);
+            appHistory.openModal('full_mock');
+          }}
+          onOpenLiveNews={() => {
+            setLiveNewsFocusId(null);
+            setShowLiveNews(true);
+            appHistory.openModal('live_news');
+          }}
+          onOpenAdmin={() => {
+            setShowAdminDesk(true);
+            appHistory.openModal('admin');
+          }}
+          onReportIssue={() => {
+            setShowStudentMailbox(true);
+            appHistory.openModal('mailbox');
+          }}
+        />
       )}
 
-      {/* Main Content Container */}
-      <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-5">
+      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-8">
+      {!isExamOpen && (
+        <Navbar
+          activeView={activeView}
+          breadcrumbLabel={levelBreadcrumb}
+          studentProfile={studentProfile}
+          rankLabel={currentRank.shortLabel}
+          levelLabel={state.activeMasterLevel ? `M${state.activeMasterLevel}` : `LVL ${state.unlockedUpToDay}`}
+          admin={isFounderAdmin}
+          cloudSyncing={cloudSyncing}
+          darkMode={darkMode}
+          onNavigate={navigateToView}
+          onOpenAdmin={() => {
+            setShowAdminDesk(true);
+            appHistory.openModal('admin');
+          }}
+          onOpenMarksCard={() => {
+            setShowMarksCard(true);
+            appHistory.openModal('marks_card');
+          }}
+          onOpenCertificates={() => {
+            setShowCertificates(true);
+            appHistory.openModal('certificates');
+          }}
+          onOpenLiveNews={() => {
+            setLiveNewsFocusId(null);
+            setShowLiveNews(true);
+            appHistory.openModal('live_news');
+          }}
+          onOpenSaved={() => {
+            setShowSavedModal(true);
+            appHistory.openModal('saved');
+          }}
+          savedBookmarksCount={savedBookmarksCount}
+          onOpenFullMock={() => {
+            setShowFullMock(true);
+            appHistory.openModal('full_mock');
+          }}
+          onOpenProfile={() => {
+            setShowProfile(true);
+            appHistory.openModal('profile');
+          }}
+          onReportIssue={() => {
+            setShowStudentMailbox(true);
+            appHistory.openModal('mailbox');
+          }}
+          onSignOut={handleSignOut}
+          onToggleTheme={toggleDarkMode}
+        />
+      )}
+
+      {/* Standardized Desktop/Tablet/Mobile Main Content Container */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {authError && (
           <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
             {authError}
@@ -607,13 +629,13 @@ export function App() {
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}
       {!isExamOpen && (
         <footer
-          className={`mx-auto mt-6 max-w-7xl px-4 pb-6 sm:px-6 ${
+          className={`mx-auto mt-6 w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-8 ${
             darkMode ? 'text-slate-300' : 'text-slate-700'
           }`}
         >
           <div
-            className={`flex flex-col gap-2 rounded-xl border px-5 py-4 text-xs sm:flex-row sm:items-center sm:justify-between ${
-              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+            className={`flex flex-col gap-2 rounded-2xl border px-5 py-4 text-xs shadow-sm sm:flex-row sm:items-center sm:justify-between ${
+              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
             }`}
           >
             <div>
@@ -828,6 +850,7 @@ export function App() {
         />
       )}
 
+      </div>
     </div>
     </AppHistoryProvider>
   );

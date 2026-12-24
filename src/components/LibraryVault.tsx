@@ -302,8 +302,8 @@ export function LibraryVault({
     <div className="min-w-0 space-y-5 overflow-x-hidden">
       {/* Header + 100% Free Access Guarantee + Quick-Select Controls */}
       <section
-        className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${
-          darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
+        className={`min-w-0 rounded-2xl border p-4 sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white shadow-sm'
         }`}
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -521,7 +521,7 @@ export function LibraryVault({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {filteredBooks.map((book) => {
               const doneCount = book.chapters.filter((c) => bookChecklist[c.id]).length;
               const isAllDone = book.chapters.length > 0 && doneCount === book.chapters.length;
@@ -532,10 +532,10 @@ export function LibraryVault({
               return (
                 <article
                   key={book.id}
-                  className={`flex min-w-0 flex-col justify-between rounded-2xl border p-4 sm:p-5 ${
+                  className={`flex min-w-0 flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
                     darkMode
-                      ? 'border-slate-700 bg-slate-900'
-                      : 'border-slate-200 bg-white shadow-sm'
+                      ? 'border-slate-800 bg-slate-900'
+                      : 'border-slate-200/70 bg-white'
                   }`}
                 >
                   <div className="min-w-0 space-y-3">

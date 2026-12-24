@@ -1,0 +1,264 @@
+import { useState } from 'react';
+import {
+  BookMarked,
+  CalendarDays,
+  ClipboardList,
+  Compass,
+  FileCheck2,
+  FileText,
+  LayoutDashboard,
+  MailPlus,
+  Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldCheck,
+} from 'lucide-react';
+import { sanitizeAssetUrl } from '../utils/security';
+import { AppView } from './Navbar';
+
+interface SidebarProps {
+  activeView: AppView;
+  admin: boolean;
+  onNavigate: (view: AppView) => void;
+  onOpenFullMock?: () => void;
+  onOpenLiveNews?: () => void;
+  onOpenAdmin: () => void;
+  onReportIssue: () => void;
+}
+
+interface SidebarNavItem {
+  id: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  active?: boolean;
+  badgeDot?: boolean;
+  onClick: () => void;
+}
+
+export function Sidebar({
+  activeView,
+  admin,
+  onNavigate,
+  onOpenFullMock,
+  onOpenLiveNews,
+  onOpenAdmin,
+  onReportIssue,
+}: SidebarProps) {
+  // Desktop starts expanded; tablet can toggle smoothly anytime
+  const [collapsed, setCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth < 1024 : false,
+  );
+
+  const studyItems: SidebarNavItem[] = [
+    {
+      id: 'daily',
+      label: 'Level Desk',
+      icon: LayoutDashboard,
+      active: activeView === 'daily',
+      onClick: () => onNavigate('daily'),
+    },
+    {
+      id: 'roadmap',
+      label: '730-Level Map',
+      icon: CalendarDays,
+      active: activeView === 'roadmap',
+      onClick: () => onNavigate('roadmap'),
+    },
+    {
+      id: 'maps',
+      label: 'Visual Maps',
+      icon: Compass,
+      active: activeView === 'maps',
+      onClick: () => onNavigate('maps'),
+    },
+    {
+      id: 'library',
+      label: 'Open Library',
+      icon: BookMarked,
+      active: activeView === 'library',
+      onClick: () => onNavigate('library'),
+    },
+  ];
+
+  const practiceItems: SidebarNavItem[] = [
+    {
+      id: 'interview',
+      label: 'Interview Board',
+      icon: ClipboardList,
+      active: activeView === 'interview',
+      onClick: () => onNavigate('interview'),
+    },
+    ...(onOpenFullMock
+      ? [
+          {
+            id: 'full_mock',
+            label: 'Full Mock (100Q)',
+            icon: FileCheck2,
+            onClick: onOpenFullMock,
+          },
+        ]
+      : []),
+  ];
+
+  const updateItems: SidebarNavItem[] = onOpenLiveNews
+    ? [
+        {
+          id: 'live_news',
+          label: 'Live News',
+          icon: Newspaper,
+          badgeDot: true,
+          onClick: onOpenLiveNews,
+        },
+      ]
+    : [];
+
+  const utilityItems: SidebarNavItem[] = [
+    {
+      id: 'research',
+      label: 'Policy Hub',
+      icon: FileText,
+      active: activeView === 'research',
+      onClick: () => onNavigate('research'),
+    },
+    {
+      id: 'report_issue',
+      label: 'Report Issue',
+      icon: MailPlus,
+      onClick: onReportIssue,
+    },
+    ...(admin
+      ? [
+          {
+            id: 'admin',
+            label: 'Admin',
+            icon: ShieldCheck,
+            onClick: onOpenAdmin,
+          },
+        ]
+      : []),
+  ];
+
+  const renderNavButton = (item: SidebarNavItem) => {
+    const Icon = item.icon;
+    const isActive = Boolean(item.active);
+
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={item.onClick}
+        title={collapsed ? item.label : undefined}
+        aria-current={isActive ? 'page' : undefined}
+        className={`group relative flex min-h-[42px] w-full items-center rounded-xl text-left text-[13px] transition-all duration-200 active:scale-[0.98] ${
+          collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+        } ${
+          isActive
+            ? 'bg-indigo-50/90 font-semibold text-indigo-700 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.18)] dark:bg-indigo-500/15 dark:text-indigo-300 dark:shadow-[inset_0_0_0_1px_rgba(129,140,248,0.22)]'
+            : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white'
+        }`}
+      >
+        {isActive && !collapsed && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400"
+          />
+        )}
+        <span className="relative flex shrink-0 items-center justify-center">
+          <Icon
+            className={`h-[18px] w-[18px] transition-colors ${
+              isActive
+                ? 'text-indigo-600 dark:text-indigo-300'
+                : 'text-slate-400 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'
+            }`}
+          />
+          {item.badgeDot && (
+            <span
+              aria-hidden="true"
+              className="live-beacon absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+            />
+          )}
+        </span>
+        {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+      </button>
+    );
+  };
+
+  const renderGroup = (title: string, items: SidebarNavItem[]) => {
+    if (items.length === 0) return null;
+    return (
+      <div className="space-y-1">
+        {!collapsed ? (
+          <p className="px-3 pb-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {title}
+          </p>
+        ) : (
+          <div className="mx-3 my-2 border-t border-slate-200/70 dark:border-slate-800" />
+        )}
+        {items.map(renderNavButton)}
+      </div>
+    );
+  };
+
+  return (
+    <aside
+      aria-label="Workspace Sidebar"
+      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white transition-[width] duration-200 ease-out md:flex dark:border-slate-800 dark:bg-slate-900 ${
+        collapsed ? 'w-[76px]' : 'w-64'
+      }`}
+    >
+      {/* Top Brand Block */}
+      <div
+        className={`flex h-16 shrink-0 items-center border-b border-slate-200/70 dark:border-slate-800 ${
+          collapsed ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        {!collapsed && (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img
+              src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+              alt="BharatIAS OpenDesk"
+              className="h-9 w-9 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs dark:border-slate-700"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
+            />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-base font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+                BharatIAS
+              </p>
+              <p className="truncate font-mono-code text-[10px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                OpenDesk
+              </p>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setCollapsed((prev) => !prev)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+
+      {/* Scrollable Main Navigation Groups */}
+      <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        {renderGroup('STUDY', studyItems)}
+        {renderGroup('PRACTICE', practiceItems)}
+        {renderGroup('UPDATES', updateItems)}
+      </div>
+
+      {/* Bottom Utility Navigation */}
+      <div className="shrink-0 border-t border-slate-200/70 px-3 py-3 dark:border-slate-800">
+        {renderGroup('UTILITY', utilityItems)}
+      </div>
+    </aside>
+  );
+}

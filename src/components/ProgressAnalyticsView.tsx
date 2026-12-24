@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -7,11 +7,9 @@ import {
   Download,
   FileSpreadsheet,
   Flame,
-  Printer,
   RefreshCw,
   Target,
   TrendingUp,
-  Upload,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -57,7 +55,6 @@ export function ProgressAnalyticsView({
   onOpenMarksCard,
   onOpenCertificates,
   onExportBackup,
-  onImportBackup,
 }: ProgressAnalyticsViewProps) {
   const activityScope = uid?.trim() || rollId || 'local';
   const [reminderPrefs, setReminderPrefs] = useState<StudyReminderPrefs>(() =>
@@ -69,14 +66,14 @@ export function ProgressAnalyticsView({
   } | null>(null);
   const [testingReminder, setTestingReminder] = useState(false);
   const [inAppReminderToast, setInAppReminderToast] = useState<string | null>(null);
-  const [restoreFeedback, setRestoreFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [reportFeedback, setReportFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [reportDownloaded, setReportDownloaded] = useState(false);
   const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
   );
-  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setReminderPrefs(loadReminderPrefs(activityScope));
@@ -291,55 +288,56 @@ export function ProgressAnalyticsView({
       setBackupDownloaded(true);
       setTimeout(() => setBackupDownloaded(false), 2400);
     } catch {
-      setRestoreFeedback({ ok: false, msg: 'Could not generate backup file in this browser.' });
+      setReportFeedback({ ok: false, msg: 'Could not generate backup file in this browser.' });
     }
   };
 
-  const handleExportProgressJson = () => {
+  const handleDownloadWeeklyReport = () => {
     try {
-      const json = onExportBackup();
-      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const reportDate = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(
+        new Date(),
+      );
+      const subjectLines = weeklySummary.subjects.map(
+        (s) => `- ${s.label}: ${s.displayPercentage} (${s.completedUnits}/${s.totalUnits} units)`,
+      );
+
+      const reportText = [
+        'BHARATIAS OPENDESK — WEEKLY STUDY REPORT',
+        '==================================================',
+        `Aspirant: ${displayName} (${rollId})`,
+        `Current Rank: ${rankName} (Level ${levelNumber})`,
+        `Generated: ${reportDate}`,
+        '',
+        'OVERALL PROGRESS',
+        '--------------------------------------------------',
+        `Levels Cleared: ${weeklySummary.clearedLevels} / ${weeklySummary.totalLevels} (${weeklySummary.overallPct})`,
+        `Average Accuracy: ${weeklySummary.avgAccuracy}%`,
+        `Study Streak: ${weeklySummary.streakDays} Days`,
+        `Logged Study Time: ${telemetry.timeLabel}`,
+        `Master Track: ${telemetry.masterStatus}`,
+        '',
+        'SUBJECT-WISE BREAKDOWN',
+        '--------------------------------------------------',
+        ...subjectLines,
+        '',
+        'M.R.S. — Minds Reimagining Society · BharatIAS OpenDesk',
+      ].join('\n');
+
+      const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bharatias-progress-backup.json';
+      a.download = 'BharatIAS-Weekly-Report.txt';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setRestoreFeedback({ ok: true, msg: 'Exported bharatias-progress-backup.json safely.' });
+      setReportDownloaded(true);
+      setReportFeedback({ ok: true, msg: 'Downloaded BharatIAS-Weekly-Report.txt.' });
+      setTimeout(() => setReportDownloaded(false), 2400);
     } catch {
-      setRestoreFeedback({ ok: false, msg: 'Unable to export JSON backup in this browser.' });
+      setReportFeedback({ ok: false, msg: 'Unable to download weekly report in this browser.' });
     }
-  };
-
-  const handleImportProgressJson = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setRestoreFeedback({ ok: false, msg: 'File exceeds 4 MB safety limit.' });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        setRestoreFeedback({ ok: false, msg: 'Could not read selected JSON file.' });
-        return;
-      }
-      if (!onImportBackup) {
-        setRestoreFeedback({ ok: false, msg: 'Import restore handler unavailable.' });
-        return;
-      }
-      const ok = onImportBackup(reader.result);
-      setRestoreFeedback(
-        ok
-          ? { ok: true, msg: 'Progress backup validated and restored successfully!' }
-          : { ok: false, msg: 'Invalid backup schema. Please select a genuine BharatIAS JSON file.' },
-      );
-    };
-    reader.onerror = () => setRestoreFeedback({ ok: false, msg: 'Failed reading backup file.' });
-    reader.readAsText(file);
   };
 
   return (
@@ -598,82 +596,50 @@ export function ProgressAnalyticsView({
         )}
       </section>
 
-      {/* 4. Backup Restore JSON & Printable Weekly Report */}
+      {/* 4. Weekly Study Report */}
       <section
-        aria-label="Progress Backup and Printable Weekly Report"
+        aria-label="Weekly Study Report"
         className={`rounded-2xl border p-5 shadow-xs transition-all hover:shadow-md sm:p-6 ${
           darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
         }`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-400">
-              DATA SAFETY &amp; WEEKLY PROGRESS CARD
+              WEEKLY PROGRESS SUMMARY
             </p>
             <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
-              Backup Restore JSON &amp; Printable Report
+              Weekly Study Report
             </h3>
             <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-              Export or restore <code>bharatias-progress-backup.json</code> anytime, or print a crisp Weekly Report PDF.
+              Download a clean summary of your weekly progress anytime.
             </p>
           </div>
 
-          <div className="no-print flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportProgressJson}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <Download className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>Export Progress JSON</span>
-            </button>
-
-            {onImportBackup && (
-              <>
-                <input
-                  ref={importInputRef}
-                  type="file"
-                  accept=".json,.bharatias,application/json"
-                  onChange={handleImportProgressJson}
-                  className="hidden"
-                  aria-label="Import progress JSON file"
-                />
-                <button
-                  type="button"
-                  onClick={() => importInputRef.current?.click()}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <Upload className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-                  <span>Import Restore JSON</span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E293B] active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
-            >
-              <Printer className="h-4 w-4 text-indigo-300 dark:text-white" strokeWidth={1.75} />
-              <span>Print / Save Weekly PDF</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleDownloadWeeklyReport}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto"
+          >
+            <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>{reportDownloaded ? 'Report Downloaded!' : 'Download Weekly Report'}</span>
+          </button>
         </div>
 
-        {restoreFeedback && (
+        {reportFeedback && (
           <p
             role="status"
             className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-              restoreFeedback.ok
+              reportFeedback.ok
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
             }`}
           >
-            {restoreFeedback.msg}
+            {reportFeedback.msg}
           </p>
         )}
 
-        {/* Printable Weekly Report Summary Card */}
+        {/* Weekly Academic Summary Card */}
         <div className="mt-4 rounded-xl border border-slate-200/60 bg-slate-50/80 p-4 dark:border-slate-700/60 dark:bg-slate-800/50">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5 dark:border-slate-700/60">
             <span className="font-editorial text-sm font-bold text-[#0F172A] dark:text-white">

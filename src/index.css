@@ -1102,6 +1102,7 @@ textarea:focus-visible,
   .hero-aurora-mesh,
   .hero-float,
   .hairline-shimmer,
+  .splash-shimmer-bar,
   .animate-river-flow,
   .ias-river-flow,
   .ias-corridor-flow,
@@ -1184,6 +1185,25 @@ textarea:focus-visible,
     animation-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+
+  .splash-shimmer-bar {
+    width: 100% !important;
+    transform: none !important;
+  }
+}
+
+@keyframes iasSplashShimmer {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(230%);
+  }
+}
+
+.splash-shimmer-bar {
+  width: 45%;
+  animation: iasSplashShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @media print {

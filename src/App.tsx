@@ -23,6 +23,7 @@ import { Sidebar } from './components/Sidebar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
+import { StudyReminderToast } from './components/StudyReminderToast';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -945,6 +946,7 @@ export function App() {
             uid={studentProfile.uid}
             aspirantRollId={studentProfile.aspirantRollId}
             highlightHeadlineId={liveNewsFocusId}
+            darkMode={darkMode}
             onClose={() => {
               setShowLiveNews(false);
               setLiveNewsFocusId(null);
@@ -1043,6 +1045,7 @@ export function App() {
       )}
 
       </div>
+      <StudyReminderToast darkMode={darkMode} />
     </div>
     </AppHistoryProvider>
   );

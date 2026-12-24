@@ -19,6 +19,8 @@ import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
 import { computeSyllabusProgress } from '../utils/syllabusProgress';
 import { getStudyHeatmapSummary } from '../utils/studyStreak';
 import {
+  emitStudyReminderBanner,
+  formatReminderSlotLabel,
   loadReminderPrefs,
   REMINDER_TIME_SLOTS,
   ReminderTimeSlot,
@@ -65,7 +67,6 @@ export function ProgressAnalyticsView({
     text: string;
   } | null>(null);
   const [testingReminder, setTestingReminder] = useState(false);
-  const [inAppReminderToast, setInAppReminderToast] = useState<string | null>(null);
   const [reportFeedback, setReportFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [reportDownloaded, setReportDownloaded] = useState(false);
   const [backupDownloaded, setBackupDownloaded] = useState(false);
@@ -191,15 +192,23 @@ export function ProgressAnalyticsView({
 
   const handleSendTestReminder = async () => {
     setTestingReminder(true);
+    const slotLabel = formatReminderSlotLabel(reminderPrefs.timeSlot);
+    const reminderMessage = `Your UPSC revision window (${slotLabel}) is active. Open Level ${levelNumber} to keep your streak going.`;
+
+    // Always trigger the dismissible in-app banner so visual confirmation is guaranteed even under Windows Do Not Disturb.
+    emitStudyReminderBanner({
+      title: 'Daily Study Reminder',
+      slotLabel,
+      levelNumber,
+      message: reminderMessage,
+    });
+
     try {
       if (typeof window === 'undefined' || !('Notification' in window)) {
         setReminderStatus({
           tone: 'warning',
-          text: 'System notifications are not supported in this browser.',
+          text: 'System notifications are not supported in this browser. In-app reminder displayed.',
         });
-        setInAppReminderToast(
-          `In-App Preview: Level ${levelNumber} revision window (${reminderPrefs.timeSlot}) is active.`,
-        );
         return;
       }
 
@@ -213,40 +222,31 @@ export function ProgressAnalyticsView({
           tone: 'warning',
           text: 'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
         });
-        setInAppReminderToast(
-          `In-App Preview (browser notifications blocked): Stay consistent on Level ${levelNumber}.`,
-        );
         return;
       }
 
       if (permission !== 'granted') {
         setReminderStatus({
           tone: 'info',
-          text: 'Notification permission dismissed. Allow notifications when prompted to see a banner.',
+          text: 'Notification permission dismissed. Allow notifications when prompted to receive OS banners.',
         });
         return;
       }
 
       const res = await sendStudyReminderNotification(
-        'BharatIAS OpenDesk — Study Reminder',
-        `Your UPSC revision slot (${reminderPrefs.timeSlot}) is active. Open Level ${levelNumber} to keep your streak going.`,
-        'bharatias-test-reminder',
+        'BharatIAS OpenDesk — Daily Study Reminder',
+        reminderMessage,
+        `bharatias-test-${Date.now()}`,
       );
 
       if (res.ok) {
         setReminderStatus({ tone: 'success', text: res.statusText });
       } else {
         setReminderStatus({ tone: 'warning', text: res.statusText });
-        setInAppReminderToast(
-          `In-App Preview: UPSC revision reminder for Level ${levelNumber} (${reminderPrefs.timeSlot}).`,
-        );
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to preview notification.';
+      const msg = err instanceof Error ? err.message : 'Unable to preview system notification.';
       setReminderStatus({ tone: 'warning', text: msg });
-      setInAppReminderToast(
-        `In-App Preview: UPSC revision reminder for Level ${levelNumber} (${reminderPrefs.timeSlot}).`,
-      );
     } finally {
       setTestingReminder(false);
     }
@@ -561,6 +561,10 @@ export function ProgressAnalyticsView({
           </button>
         </div>
 
+        <p className="mt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+          If no Windows popup appears, check Windows Settings -&gt; System -&gt; Notifications -&gt; Google Chrome.
+        </p>
+
         {reminderStatus && (
           <p
             role="status"
@@ -574,25 +578,6 @@ export function ProgressAnalyticsView({
           >
             {reminderStatus.text}
           </p>
-        )}
-
-        {inAppReminderToast && (
-          <div
-            role="status"
-            className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3.5 py-2.5 text-xs font-semibold text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200"
-          >
-            <span className="flex items-center gap-2">
-              <Bell className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>{inAppReminderToast}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setInAppReminderToast(null)}
-              className="font-mono-code text-[11px] font-bold underline"
-            >
-              Dismiss
-            </button>
-          </div>
         )}
       </section>
 

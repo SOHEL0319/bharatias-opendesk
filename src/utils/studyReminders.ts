@@ -79,11 +79,31 @@ export async function requestReminderPermission(): Promise<'granted' | 'denied' 
   }
 }
 
+export const STUDY_REMINDER_EVENT = 'bharatias-study-reminder';
+
+export interface StudyReminderBannerDetail {
+  title: string;
+  slotLabel: string;
+  levelNumber?: number;
+  message: string;
+}
+
+export function formatReminderSlotLabel(slot: ReminderTimeSlot): string {
+  return REMINDER_TIME_SLOTS.find((s) => s.value === slot)?.label ?? slot;
+}
+
+export function emitStudyReminderBanner(detail: StudyReminderBannerDetail): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<StudyReminderBannerDetail>(STUDY_REMINDER_EVENT, { detail }));
+}
+
 export async function sendStudyReminderNotification(
   title: string,
   body: string,
-  tag = 'bharatias-test-reminder',
+  tag?: string,
 ): Promise<{ ok: boolean; statusText: string; usedInAppFallback?: boolean }> {
+  const uniqueTag = tag || `bharatias-test-${Date.now()}`;
+
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return {
       ok: false,
@@ -118,26 +138,27 @@ export async function sendStudyReminderNotification(
     };
   }
 
+  const notificationOptions: NotificationOptions & { renotify?: boolean } = {
+    body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: uniqueTag,
+    requireInteraction: true,
+    renotify: true,
+    silent: false,
+  };
+
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker?.getRegistration() : undefined;
     if (reg && typeof reg.showNotification === 'function') {
-      await reg.showNotification(title, {
-        body,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
-        tag,
-      });
+      await reg.showNotification(title, notificationOptions);
       return {
         ok: true,
         statusText: "Test notification sent! Check your system tray if you didn't see a banner.",
       };
     }
 
-    new Notification(title, {
-      body,
-      icon: '/icon-192.png',
-      tag,
-    });
+    new Notification(title, notificationOptions);
     return {
       ok: true,
       statusText: "Test notification sent! Check your system tray if you didn't see a banner.",
@@ -174,9 +195,20 @@ export async function checkAndFireDueReminder(
 
   if (nowMinuteOfDay < dueMinuteOfDay) return false;
 
+  const slotLabel = formatReminderSlotLabel(prefs.timeSlot);
+  const message = `Stay consistent today: complete your 3 reading units, review flashcards, and clear Level ${currentLevel}.`;
+
+  emitStudyReminderBanner({
+    title: 'Daily Study Reminder',
+    slotLabel,
+    levelNumber: currentLevel,
+    message,
+  });
+
   const res = await sendStudyReminderNotification(
     `BharatIAS OpenDesk · Level ${currentLevel} Session`,
-    `Stay consistent today: complete your 3 reading units, review flashcards, and clear Level ${currentLevel}.`,
+    message,
+    `bharatias-test-${Date.now()}`,
   );
 
   if (res.ok) {

@@ -1889,6 +1889,7 @@ export function DailyWorkspace({
             levelNumber={dayData.day}
             uid={uid}
             aspirantRollId={aspirantRollId}
+            darkMode={userState.darkMode}
             onClose={() => {
               setShowCurrentAffairs(false);
               appHistory?.closeModal('daily_news');

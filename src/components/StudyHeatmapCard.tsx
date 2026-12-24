@@ -14,7 +14,7 @@ const INTENSITY_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: 'bg-emerald-600 dark:bg-emerald-400 border border-emerald-700/50 dark:border-emerald-300/60 shadow-xs shadow-emerald-500/30',
 };
 
-const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+const WEEKDAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
 
 function formatHumanDate(isoDate: string): string {
   const [y, m, d] = isoDate.split('-').map(Number);
@@ -70,17 +70,17 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
         </div>
       </div>
 
-      {/* Compact GitHub/LeetCode-style 16-week matrix */}
-      <div className="mt-5 overflow-x-auto pb-2">
-        <div className="inline-block rounded-xl border border-slate-200/60 bg-slate-50/80 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/50">
+      {/* Responsive full-width 16-week matrix */}
+      <div className="mt-5 w-full overflow-x-auto pb-2 sm:overflow-visible sm:pb-0">
+        <div className="w-full min-w-[460px] rounded-xl border border-slate-200/60 bg-slate-50/80 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/50 sm:min-w-0 sm:p-4">
           {/* Month Headers Row */}
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="w-7 shrink-0" aria-hidden="true" />
-            <div className="grid auto-cols-max grid-flow-col gap-1.5">
+          <div className="mb-1.5 grid w-full grid-cols-[28px_1fr] items-center gap-2 sm:grid-cols-[32px_1fr] sm:gap-3">
+            <span className="shrink-0" aria-hidden="true" />
+            <div className="grid w-full grid-flow-col auto-cols-fr gap-1.5 sm:gap-2">
               {summary.monthLabels.map((mLabel, wIdx) => (
                 <span
                   key={`month-${wIdx}`}
-                  className="w-3.5 font-mono-code text-[10px] font-medium leading-none text-slate-400 dark:text-slate-500 sm:w-4"
+                  className="overflow-visible whitespace-nowrap text-center font-mono-code text-[10px] font-medium leading-none text-slate-400 dark:text-slate-500"
                 >
                   {mLabel}
                 </span>
@@ -88,29 +88,29 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
             </div>
           </div>
 
-          {/* Left Weekday Labels + Tight Activity Cells */}
-          <div className="flex items-start gap-2">
-            <div className="grid w-7 shrink-0 grid-rows-7 gap-1.5 text-right">
+          {/* Left Weekday Labels + Full-Width 16-Week Activity Grid */}
+          <div className="grid w-full grid-cols-[28px_1fr] items-stretch gap-2 sm:grid-cols-[32px_1fr] sm:gap-3">
+            <div className="grid h-full grid-rows-7 gap-1.5 text-right sm:gap-2">
               {WEEKDAY_LABELS.map((dayLabel, idx) => (
                 <span
                   key={`wd-${idx}`}
-                  className="flex h-3.5 items-center justify-end pr-0.5 text-[10px] font-medium leading-none text-slate-400 dark:text-slate-500 sm:h-4"
+                  className="flex items-center justify-end pr-0.5 text-[10px] font-medium leading-none text-slate-400 dark:text-slate-500"
                 >
                   {dayLabel}
                 </span>
               ))}
             </div>
 
-            <div className="grid auto-cols-max grid-flow-col gap-1.5">
+            <div className="grid w-full flex-1 grid-flow-col auto-cols-fr gap-1.5 sm:gap-2">
               {summary.weeks.map((week, wIdx) => (
-                <div key={`wk-${wIdx}`} className="grid grid-rows-7 gap-1.5">
+                <div key={`wk-${wIdx}`} className="grid grid-rows-7 gap-1.5 sm:gap-2">
                   {week.map((cell) => {
                     if (cell.isFuture) {
                       return (
                         <span
                           key={cell.dateKey}
                           aria-hidden="true"
-                          className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                          className="mx-auto aspect-square w-full max-w-[26px]"
                         />
                       );
                     }
@@ -125,7 +125,7 @@ export function StudyHeatmapCard({ scope }: StudyHeatmapCardProps) {
                         onFocus={() => setSelectedCell(cell)}
                         aria-label={`${readableDate}: ${cell.count} study ${cell.count === 1 ? 'action' : 'actions'}`}
                         title={`${readableDate}: ${cell.count} study ${cell.count === 1 ? 'action' : 'actions'}`}
-                        className={`h-3.5 w-3.5 rounded-[4px] transition-transform duration-150 hover:scale-110 hover:ring-2 hover:ring-indigo-400/70 sm:h-4 sm:w-4 ${
+                        className={`mx-auto aspect-square w-full max-w-[26px] rounded-[4px] transition-transform duration-150 hover:scale-110 hover:ring-2 hover:ring-indigo-400/70 sm:rounded-md ${
                           INTENSITY_CLASSES[cell.level]
                         } ${
                           isSelected

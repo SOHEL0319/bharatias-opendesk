@@ -54,7 +54,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors dark:border-slate-800/80 dark:bg-[#0F172A]/90 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors dark:border-slate-800 dark:bg-slate-900/95 md:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 py-1.5">
         {items.map((item) => {
@@ -65,24 +65,21 @@ export function MobileBottomNav({
               type="button"
               onClick={item.onClick}
               aria-current={item.active ? 'page' : undefined}
-              className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition-all duration-200 active:scale-[0.97] ${
+              className={`flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-all duration-200 active:scale-[0.97] ${
                 item.active
-                  ? 'bg-[#0F172A] text-[#F5E6B3] shadow-xs dark:bg-[#C9A962]/20 dark:text-[#F5E6B3]'
-                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                  ? 'font-semibold text-indigo-600 dark:text-indigo-400'
+                  : 'font-medium text-slate-500 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
               }`}
             >
               <span
-                aria-hidden="true"
-                className={`h-0.5 rounded-full transition-all duration-200 ${
-                  item.active ? 'w-5 bg-[#C9A962]' : 'w-0 bg-transparent'
+                className={`inline-flex h-7 w-11 items-center justify-center rounded-xl transition-colors ${
+                  item.active
+                    ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
+                    : ''
                 }`}
-              />
-              <Icon
-                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
-                  item.active ? 'scale-105 text-[#C9A962]' : ''
-                }`}
-                strokeWidth={1.75}
-              />
+              >
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={item.active ? 2 : 1.75} />
+              </span>
               <span className="leading-none">{item.label}</span>
             </button>
           );

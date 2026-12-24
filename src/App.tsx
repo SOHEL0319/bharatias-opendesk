@@ -840,43 +840,38 @@ export function App() {
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}
       {!isExamOpen && (
         <footer
-          className={`mx-auto mt-6 w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-8 ${
+          className={`mx-auto mt-4 w-full max-w-6xl px-4 pb-20 sm:px-6 md:pb-6 lg:px-8 ${
             darkMode ? 'text-slate-300' : 'text-slate-700'
           }`}
         >
           <div
-            className={`flex flex-col gap-2 rounded-2xl border px-5 py-4 text-xs shadow-sm sm:flex-row sm:items-center sm:justify-between ${
-              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+            className={`flex flex-col gap-2.5 rounded-2xl border p-4 text-xs shadow-xs sm:flex-row sm:items-center sm:justify-between ${
+              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
             }`}
           >
-            <div>
-              <div className="flex items-center gap-2.5">
-                <img
-                  src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
-                  alt="BharatIAS OpenDesk"
-                  className="h-10 w-10 rounded-lg object-contain"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
-                <img
-                  src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-                  alt="M.R.S."
-                  className="h-8 w-8 rounded object-cover"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
-                <p className="max-w-xl text-xs font-bold leading-relaxed text-[#0F172A] dark:text-amber-300">
-                  BharatIAS OpenDesk • An Open-Access Civil Services Fellowship by M.R.S. (Minds Reimagining Society)
+            <div className="flex min-w-0 items-center gap-3">
+              <img
+                src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+                alt="BharatIAS OpenDesk"
+                className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+              />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                  BharatIAS OpenDesk · M.R.S.
+                </p>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  Open-Access Fellowship · Minds Reimagining Society
                 </p>
               </div>
             </div>
-            <div className="text-left sm:text-right">
-              <p className="font-editorial text-xs font-bold italic text-[#0F172A] dark:text-slate-100">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 sm:block sm:border-t-0 sm:pt-0 sm:text-right dark:border-slate-800">
+              <p className="font-medium italic text-slate-700 dark:text-slate-200">
                 &ldquo;{BRAND_TAGLINE}&rdquo;
               </p>
-              <p className="mt-0.5 font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-400">
+              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 {BRAND_PHILOSOPHY}
               </p>
             </div>
@@ -988,6 +983,7 @@ export function App() {
           <FullMockExamModal
             open={showFullMock}
             scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
+            darkMode={darkMode}
             onClose={() => {
               setShowFullMock(false);
               appHistory.closeModal('full_mock');
@@ -1022,6 +1018,7 @@ export function App() {
         <StudentMailboxModal
           studentProfile={studentProfile}
           initialTab={mailboxInitialTab}
+          darkMode={darkMode}
           pageContext={`${activeView === 'daily' ? (state.activeMasterLevel ? `Master Level ${state.activeMasterLevel}` : `Level ${state.currentDay} · ${dayData.topicTitle}`) : activeView}`}
           onGoogleLogin={() => void handleGoogleSignIn('header')}
           onClose={() => {

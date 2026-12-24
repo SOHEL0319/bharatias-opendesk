@@ -456,50 +456,50 @@ export function Navbar({
             role="dialog"
             aria-modal="true"
             aria-label="Navigation Drawer"
-            className="fixed inset-0 z-50 flex md:hidden"
+            className={`${darkMode ? 'dark ' : ''}fixed inset-0 z-50 flex md:hidden`}
           >
               {/* Frosted Backdrop */}
               <div
                 onClick={closeDrawer}
                 className={`${
                   drawerClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'
-                } fixed inset-0 bg-slate-950/60 backdrop-blur-xs`}
+                } fixed inset-0 bg-slate-950/45 backdrop-blur-xs`}
               />
 
               {/* Slide-Over Panel */}
               <aside
                 className={`${
                   drawerClosing ? 'anim-drawer-out' : 'anim-drawer-in'
-                } relative z-10 flex h-full w-[85vw] max-w-[340px] flex-col overflow-y-auto border-r border-[#C9A962]/25 bg-[#0F172A] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white shadow-2xl`}
+                } relative z-10 flex h-full w-[85vw] max-w-[320px] flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100`}
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <img
                       src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
                       alt="BharatIAS"
-                      className="h-8 w-8 rounded-full bg-white object-contain p-0.5"
+                      className="h-8 w-8 rounded-full border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
                     />
-                    <div>
-                      <p className="text-sm font-extrabold tracking-tight text-white">
-                        BharatIAS <span className="text-[#C9A962]">OpenDesk</span>
+                    <div className="flex items-baseline gap-1.5">
+                      <p className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+                        BharatIAS
                       </p>
-                      <p className="font-mono-code text-[9px] uppercase tracking-wider text-slate-400">
-                        M.R.S. Study Desk
-                      </p>
+                      <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        OpenDesk
+                      </span>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={closeDrawer}
                     aria-label="Close navigation menu"
-                    className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-[#1E293B] text-amber-300"
+                    className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" strokeWidth={1.75} />
                   </button>
                 </div>
 
-                {/* Aspirant Profile + Moved Secondary Status Badges */}
-                <div className="mt-3 space-y-2.5 rounded-2xl border border-slate-800 bg-[#1E293B]/75 p-3">
+                {/* Compact Student Profile Card */}
+                <div className="mt-3 space-y-2 rounded-xl border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
                   <button
                     type="button"
                     onClick={() => {
@@ -511,30 +511,27 @@ export function Navbar({
                   >
                     {renderAvatarCircle('h-9 w-9')}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-white">
+                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                         {resolvedDisplayName}
                       </p>
-                      <p className="font-mono-code truncate text-[10px] text-amber-300">
+                      <p className="font-mono-code truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
                         {studentProfile.aspirantRollId}
                         {cloudSyncing ? ' · Sync' : ''}
-                      </p>
-                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                        Tap to edit Cadre Profile
                       </p>
                     </div>
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[#C9A962]/50 bg-[#C9A962]/15 px-2 py-0.5 font-mono-code text-[10px] font-extrabold text-[#F5E6B3]">
-                      <Flame className="h-3 w-3 text-[#C9A962]" />
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <Flame className="h-3 w-3 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                       {rankLabel} · {levelLabel}
                     </span>
-                    <span className="rounded-md border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-amber-200">
+                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                       {ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]}
                     </span>
                     {!isOnline && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-amber-200">
-                        <WifiOff className="h-3 w-3 text-amber-300" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold uppercase text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                        <WifiOff className="h-3 w-3" strokeWidth={1.75} />
                         Offline
                       </span>
                     )}
@@ -548,14 +545,14 @@ export function Navbar({
                       onOpenAdmin();
                       setDrawerOpen(false);
                     }}
-                    className="btn-gold-sweep mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#C9A962]/60 bg-[#1E293B] px-3 text-xs font-extrabold text-[#F5E6B3] active:scale-[0.98]"
+                    className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full border border-indigo-300 bg-indigo-50/70 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 active:scale-[0.98] dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
                   >
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                    <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                     <span>Admin Control Suite</span>
                   </button>
                 )}
 
-                <nav aria-label="Mobile navigation" className="mt-4 flex-1 space-y-1.5">
+                <nav aria-label="Mobile navigation" className="mt-4 flex-1 space-y-1">
                   {PRIMARY_NAV_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const active = activeView === item.id;
@@ -564,10 +561,10 @@ export function Navbar({
                         key={item.id}
                         type="button"
                         onClick={() => handleNavigate(item.id)}
-                        className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition active:scale-[0.98] ${
+                        className={`flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
                           active
-                            ? 'border-[#C9A962]/70 bg-[#C9A962]/15 text-[#F5E6B3]'
-                            : 'border-slate-800 bg-[#1E293B]/60 text-slate-200 hover:bg-slate-800'
+                            ? 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -583,9 +580,9 @@ export function Navbar({
                         onOpenFullMock();
                         setDrawerOpen(false);
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-800 bg-[#1E293B]/60 px-3 text-left text-xs font-semibold text-slate-100 active:scale-[0.98]"
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
                     >
-                      <ClipboardCheck className="h-4 w-4 shrink-0 text-[#C9A962]" strokeWidth={1.75} />
+                      <ClipboardCheck className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                       <span>Full Mock (100Q)</span>
                     </button>
                   )}
@@ -597,14 +594,14 @@ export function Navbar({
                         onOpenLiveNews();
                         setDrawerOpen(false);
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-[#C9A962]/45 bg-[#1E293B]/80 px-3 text-left text-xs font-semibold text-[#F5E6B3] active:scale-[0.98]"
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
                     >
+                      <Newspaper className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                      <span className="flex-1">Live Current Affairs</span>
                       <span
                         aria-hidden="true"
-                        className="live-beacon h-2 w-2 shrink-0 rounded-full bg-[#10B981]"
+                        className="live-beacon h-2 w-2 shrink-0 rounded-full bg-emerald-500"
                       />
-                      <Newspaper className="h-4 w-4 shrink-0 text-[#C9A962]" />
-                      <span>Live Current Affairs</span>
                     </button>
                   )}
 
@@ -614,9 +611,9 @@ export function Navbar({
                       onOpenMarksCard();
                       setDrawerOpen(false);
                     }}
-                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-800 bg-[#1E293B]/60 px-3 text-left text-xs font-semibold text-slate-200 active:scale-[0.98]"
+                    className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
                   >
-                    <Award className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                    <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                     <span>Official Marks Card</span>
                   </button>
 
@@ -627,18 +624,18 @@ export function Navbar({
                         onOpenCertificates();
                         setDrawerOpen(false);
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-800 bg-[#1E293B]/60 px-3 text-left text-xs font-semibold text-amber-200 active:scale-[0.98]"
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
                     >
-                      <GraduationCap className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                      <GraduationCap className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                       <span>Rank &amp; Grand Certificates</span>
                     </button>
                   )}
 
                   <div className="pt-3">
-                    <p className="px-2 pb-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <p className="px-3 pb-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       MORE
                     </p>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       {[
                         { id: 'refer' as AppView, label: 'Share', icon: Share2 },
                         { id: 'support' as AppView, label: 'Help & Support', icon: Headphones },
@@ -652,18 +649,12 @@ export function Navbar({
                             key={item.id}
                             type="button"
                             onClick={() => handleNavigate(item.id)}
-                            className={`relative flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition active:scale-[0.98] ${
+                            className={`flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
                               active
-                                ? 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200'
-                                : 'border-slate-800 bg-[#1E293B]/60 text-slate-200 hover:bg-slate-800'
+                                ? 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
+                                : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                             }`}
                           >
-                            {active && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-400"
-                              />
-                            )}
                             <MoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                             <span>{item.label}</span>
                           </button>
@@ -676,9 +667,9 @@ export function Navbar({
                             onOpenAdmin();
                             setDrawerOpen(false);
                           }}
-                          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-800 bg-[#1E293B]/60 px-3 text-left text-xs font-semibold text-[#F5E6B3] hover:bg-slate-800 active:scale-[0.98]"
+                          className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
                         >
-                          <Shield className="h-4 w-4 shrink-0 text-[#C9A962]" strokeWidth={1.75} />
+                          <Shield className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                           <span>Admin</span>
                         </button>
                       )}
@@ -692,9 +683,9 @@ export function Navbar({
                     closeDrawer();
                     onSignOut();
                   }}
-                  className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-950/30 px-3 text-xs font-bold text-rose-300 transition hover:bg-rose-950/50 active:scale-[0.98]"
+                  className="mt-4 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] dark:border-rose-800/60 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4" strokeWidth={1.75} />
                   <span>Sign Out</span>
                 </button>
               </aside>

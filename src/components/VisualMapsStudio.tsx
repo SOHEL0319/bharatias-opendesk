@@ -64,6 +64,7 @@ import {
   WorldContinent,
 } from '../data/worldGazetteer';
 import { sanitizeHttpsUrl } from '../utils/security';
+import { useOptionalAppHistory } from '../hooks/useAppHistory';
 import {
   LeafletGisCanvas,
   MapBaseLayerId,
@@ -102,6 +103,28 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   const [activeTab, setActiveTab] = useState<StudioTab>(initialMapped.tab);
   const [baseLayer, setBaseLayer] = useState<MapBaseLayerId>('political');
   const [tileFallbackLayer, setTileFallbackLayer] = useState<string | null>(null);
+  const appHistory = useOptionalAppHistory();
+
+  useEffect(() => {
+    if (!appHistory) return;
+    const unsubTab = appHistory.registerTabHandler('maps', (nextTab) => {
+      if (
+        nextTab === 'india-political' ||
+        nextTab === 'india-physical' ||
+        nextTab === 'historical-eras' ||
+        nextTab === 'world-geopolitics'
+      ) {
+        setActiveTab(nextTab);
+      }
+    });
+    const unsubQuiz = appHistory.registerModalHandler('map_briefing', () => {
+      setPinQuizActive(false);
+    });
+    return () => {
+      unsubTab();
+      unsubQuiz();
+    };
+  }, [appHistory]);
 
   const handleTileFallbackChange = useCallback(
     (active: boolean, layerLabel?: string | null) => {
@@ -241,31 +264,42 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   function handleSelectStateFromSidebar(st: IndiaStateInfo) {
     setSelectedStateId(st.id);
     setFlyToStateSeq((n) => n + 1);
+    appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
   }
 
   function handleSelectOsmPark(park: OsmProtectedAreaPin, fly = true) {
     setSelectedOsmPark(park);
     setSelectedPhysicalKind('osm-park');
-    if (fly) setFlyToPhysicalSeq((n) => n + 1);
+    if (fly) {
+      setFlyToPhysicalSeq((n) => n + 1);
+      appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
+    }
   }
 
   function handleSelectRiver(river: PhysicalRiver, fly = true) {
     setSelectedRiver(river);
     setSelectedTributary(null);
     setSelectedPhysicalKind('river');
-    if (fly) setFlyToPhysicalSeq((n) => n + 1);
+    if (fly) {
+      setFlyToPhysicalSeq((n) => n + 1);
+      appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
+    }
   }
 
   function handleSelectTributaryChip(trib: RiverTributary) {
     setSelectedPhysicalKind('river');
     setSelectedTributary(trib);
     setFlyToTributarySeq((n) => n + 1);
+    appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
   }
 
   function handleSelectPhysio(region: PhysiographicDivision, fly = true) {
     setSelectedPhysio(region);
     setSelectedPhysicalKind('physiography');
-    if (fly) setFlyToPhysicalSeq((n) => n + 1);
+    if (fly) {
+      setFlyToPhysicalSeq((n) => n + 1);
+      appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
+    }
   }
 
   function handleSwitchPhysicalSubMode(mode: PhysicalSubMode) {
@@ -286,13 +320,19 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   function handleSelectCountry(country: WorldCountryProfile, fly = true) {
     setRawSelectedCountry(country);
     setWorldFocusType('country');
-    if (fly) setFlyToWorldSeq((n) => n + 1);
+    if (fly) {
+      setFlyToWorldSeq((n) => n + 1);
+      appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
+    }
   }
 
   function handleSelectChokepoint(cp: MaritimeChokepoint, fly = true) {
     setSelectedChokepoint(cp);
     setWorldFocusType('chokepoint');
-    if (fly) setFlyToWorldSeq((n) => n + 1);
+    if (fly) {
+      setFlyToWorldSeq((n) => n + 1);
+      appHistory?.openPanel('map_briefing', () => setSelectedTributary(null));
+    }
   }
 
   function pickNextQuizTarget(tab: StudioTab = activeTab): QuizTarget {
@@ -380,6 +420,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
     setQuizGuess(null);
     setQuizResult(null);
     setQuizTarget(pickNextQuizTarget(activeTab));
+    appHistory?.openModal('map_briefing', () => setPinQuizActive(false));
   }
 
   function handlePinQuizMapClick(lat: number, lon: number) {
@@ -404,6 +445,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
 
   function handleSwitchTab(tab: StudioTab) {
     setActiveTab(tab);
+    appHistory?.pushTab(tab);
     if (tab === 'historical-eras') {
       setBaseLayer('political');
     }
@@ -467,7 +509,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPinQuizActive(false)}
+                  onClick={() => {
+                    setPinQuizActive(false);
+                    appHistory?.closeModal('map_briefing');
+                  }}
                   className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   Exit Quiz

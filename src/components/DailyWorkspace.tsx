@@ -37,6 +37,7 @@ import {
   readJustClearedCelebration,
 } from '../utils/levelGreetings';
 import { getDefaultDayProgress, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
+import { useOptionalAppHistory } from '../hooks/useAppHistory';
 import {
   buildCompleteLevelPackHtml,
   buildLevelUnitNotesHtml,
@@ -318,6 +319,27 @@ export function DailyWorkspace({
   const [downloadingPack, setDownloadingPack] = useState(false);
   const [bookmarkTick, setBookmarkTick] = useState(0);
   const bookmarkScope = uid || aspirantRollId || 'local';
+  const appHistory = useOptionalAppHistory();
+
+  useEffect(() => {
+    if (!appHistory) return;
+    const u1 = appHistory.registerModalHandler('daily_news', () => setShowCurrentAffairs(false));
+    const u2 = appHistory.registerModalHandler('flashcards', () => setShowFlashcards(false));
+    const u3 = appHistory.registerModalHandler('focus_reader', () => setFocusReader(null));
+    return () => {
+      u1();
+      u2();
+      u3();
+    };
+  }, [appHistory]);
+
+  const openFocusReader = (next: {
+    unitIndex: number;
+    mode: AcademyReadingTab | 'summary' | 'textbook';
+  }) => {
+    setFocusReader(next);
+    appHistory?.openModal('focus_reader', () => setFocusReader(null));
+  };
 
   const downloadUnitNotes = async (
     levelNum: number,
@@ -719,7 +741,10 @@ export function DailyWorkspace({
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowCurrentAffairs(true)}
+              onClick={() => {
+                setShowCurrentAffairs(true);
+                appHistory?.openModal('daily_news', () => setShowCurrentAffairs(false));
+              }}
               className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
@@ -728,7 +753,10 @@ export function DailyWorkspace({
 
             <button
               type="button"
-              onClick={() => setShowFlashcards(true)}
+              onClick={() => {
+                setShowFlashcards(true);
+                appHistory?.openModal('flashcards', () => setShowFlashcards(false));
+              }}
               className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
@@ -982,7 +1010,15 @@ export function DailyWorkspace({
               const nextUnit = !isLastUnit ? effectiveRotationSubjects[idx + 1] : null;
 
               const toggleExpanded = () => {
-                setExpandedUnitKey((prev) => (prev === unitKey ? null : unitKey));
+                setExpandedUnitKey((prev) => {
+                  const next = prev === unitKey ? null : unitKey;
+                  if (next) {
+                    appHistory?.openPanel(`unit:${next}`, () => setExpandedUnitKey(null));
+                  } else if (prev) {
+                    appHistory?.closePanel(`unit:${prev}`);
+                  }
+                  return next;
+                });
               };
 
               const markUnitComplete = (value: boolean) => {
@@ -1182,7 +1218,7 @@ export function DailyWorkspace({
 
                             <button
                               type="button"
-                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'short-notes' })}
+                              onClick={() => openFocusReader({ unitIndex: idx, mode: 'short-notes' })}
                               className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#C9A962] dark:hover:bg-slate-800"
                             >
                               <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
@@ -1194,7 +1230,7 @@ export function DailyWorkspace({
 
                             <button
                               type="button"
-                              onClick={() => setFocusReader({ unitIndex: idx, mode: 'full-textbook' })}
+                              onClick={() => openFocusReader({ unitIndex: idx, mode: 'full-textbook' })}
                               className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             >
                               <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
@@ -1547,7 +1583,7 @@ export function DailyWorkspace({
                         0,
                         effectiveRotationSubjects.findIndex((u) => u.unitId === dayData.anchorUnitId)
                       );
-                      setFocusReader({ unitIndex: anchorIdx, mode: 'textbook' });
+                      openFocusReader({ unitIndex: anchorIdx, mode: 'textbook' });
                     }}
                     className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
                   >
@@ -1806,7 +1842,10 @@ export function DailyWorkspace({
       <WeaknessRepairQueue
         darkMode={darkMode}
         uid={uid}
-        onOpenFlashcards={() => setShowFlashcards(true)}
+        onOpenFlashcards={() => {
+          setShowFlashcards(true);
+          appHistory?.openModal('flashcards', () => setShowFlashcards(false));
+        }}
       />
 
       {showCurrentAffairs && (
@@ -1816,7 +1855,10 @@ export function DailyWorkspace({
             levelNumber={dayData.day}
             uid={uid}
             aspirantRollId={aspirantRollId}
-            onClose={() => setShowCurrentAffairs(false)}
+            onClose={() => {
+              setShowCurrentAffairs(false);
+              appHistory?.closeModal('daily_news');
+            }}
           />
         </Suspense>
       )}
@@ -1829,7 +1871,10 @@ export function DailyWorkspace({
             units={effectiveRotationSubjects}
             uid={uid}
             aspirantRollId={aspirantRollId}
-            onClose={() => setShowFlashcards(false)}
+            onClose={() => {
+              setShowFlashcards(false);
+              appHistory?.closeModal('flashcards');
+            }}
           />
         </Suspense>
       )}
@@ -1891,7 +1936,10 @@ export function DailyWorkspace({
           onDownloadNotes={(lvl, u, tab) => {
             void downloadUnitNotes(lvl, u, tab);
           }}
-          onClose={() => setFocusReader(null)}
+          onClose={() => {
+            setFocusReader(null);
+            appHistory?.closeModal('focus_reader');
+          }}
           isSchoolFoundationMode={isSchoolFoundationMode}
           academicStage={academicStage}
           isAdmin={isAdmin}

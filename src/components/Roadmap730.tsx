@@ -27,6 +27,7 @@ import { AppUserState } from '../types/curriculum';
 import { EarlyStarterTrackBanner } from './EarlyStarterTrackBanner';
 import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
 import { sanitizeDownloadUrl } from '../utils/security';
+import { useOptionalAppHistory } from '../hooks/useAppHistory';
 import {
   DAILY_STUDY_HOUR_OPTIONS,
   DailyStudyHoursOption,
@@ -74,6 +75,24 @@ export function Roadmap730({
   const [search, setSearch] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [showSyllabusTracker, setShowSyllabusTracker] = useState(true);
+  const appHistory = useOptionalAppHistory();
+
+  useEffect(() => {
+    if (!appHistory) return;
+    return appHistory.registerPanelHandler('syllabus_tracker', () => setShowSyllabusTracker(false));
+  }, [appHistory]);
+
+  const toggleSyllabusTracker = () => {
+    setShowSyllabusTracker((prev) => {
+      const next = !prev;
+      if (next) {
+        appHistory?.openPanel('syllabus_tracker', () => setShowSyllabusTracker(false));
+      } else {
+        appHistory?.closePanel('syllabus_tracker');
+      }
+      return next;
+    });
+  };
   const [dailyHours, setDailyHours] = useState<DailyStudyHoursOption>(() =>
     dailyTargetHours ?? getSavedDailyStudyHours(uid),
   );
@@ -189,7 +208,7 @@ export function Roadmap730({
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setShowSyllabusTracker((v) => !v)}
+            onClick={toggleSyllabusTracker}
             aria-expanded={showSyllabusTracker}
             className="btn-luxury inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#C9A962]/50 bg-[#090A0E] px-3.5 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#141720]"
           >

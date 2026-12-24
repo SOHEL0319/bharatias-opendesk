@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { useOptionalAppHistory } from '../hooks/useAppHistory';
 import {
   Award,
   Bookmark,
@@ -88,10 +89,28 @@ export function Navbar({
   onToggleTheme,
 }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const appHistory = useOptionalAppHistory();
   const { shouldRender: renderDrawer, isClosing: drawerClosing } = useAnimatedPresence(
     drawerOpen,
     170,
   );
+
+  useEffect(() => {
+    if (!appHistory) return;
+    return appHistory.registerModalHandler('nav_drawer', () => setDrawerOpen(false));
+  }, [appHistory]);
+
+  const toggleMobileDrawer = () => {
+    setDrawerOpen((open) => {
+      const next = !open;
+      if (next) {
+        appHistory?.openModal('nav_drawer', () => setDrawerOpen(false));
+      } else {
+        appHistory?.closeModal('nav_drawer');
+      }
+      return next;
+    });
+  };
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
@@ -295,7 +314,7 @@ export function Navbar({
 
             <button
               type="button"
-              onClick={() => setDrawerOpen((open) => !open)}
+              onClick={toggleMobileDrawer}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
               className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-[#1E293B] text-amber-300 transition hover:border-[#C9A962]/60 lg:hidden`}

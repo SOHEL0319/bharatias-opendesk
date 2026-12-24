@@ -1,14 +1,27 @@
 {
+  "id": "/",
   "name": "BharatIAS OpenDesk — M.R.S. Civil Services Fellowship",
   "short_name": "BharatIAS",
   "description": "Free 730-level UPSC Civil Services preparation platform by M.R.S. — Minds Reimagining Society.",
   "start_url": "/",
   "scope": "/",
+  "lang": "en-IN",
+  "dir": "ltr",
   "display": "standalone",
-  "orientation": "any",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "theme_color": "#090A0E",
   "background_color": "#090A0E",
-  "categories": ["education", "books", "reference"],
+  "categories": ["education", "books", "productivity"],
+  "prefer_related_applications": false,
+  "related_applications": [],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "edge_side_panel": {
+    "preferred_width": 420
+  },
+  "scope_extensions": [],
   "icons": [
     {
       "src": "/icon-192.png",
@@ -33,6 +46,47 @@
       "sizes": "2048x2048",
       "type": "image/webp",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Daily Workspace",
+      "short_name": "Daily",
+      "description": "Open today's IAS study desk",
+      "url": "/?view=daily",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Visual Maps Studio",
+      "short_name": "Maps",
+      "description": "Explore India & World GIS maps and river tributaries",
+      "url": "/?view=maps",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "730-Level Roadmap",
+      "short_name": "Roadmap",
+      "description": "Track your 730-level UPSC syllabus progress",
+      "url": "/?view=roadmap",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

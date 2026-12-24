@@ -9,6 +9,7 @@ import { getRankForLevel, MASTER_RANK_META } from './data/rankSystem';
 import { useAppUserState } from './hooks/useLocalStorageState';
 import { auth } from './lib/firebase';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from './utils/security';
+import { AppHistoryProvider, useAppHistory } from './hooks/useAppHistory';
 import { MapLayerId } from './types/curriculum';
 import { DailyWorkspace } from './components/DailyWorkspace';
 import { Roadmap730 } from './components/Roadmap730';
@@ -134,7 +135,21 @@ export function App() {
     resetProgress,
   } = useAppUserState();
 
-  const [activeView, setActiveView] = useState<AppView>('daily');
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    if (typeof window === 'undefined') return 'daily';
+    const param = new URLSearchParams(window.location.search).get('view');
+    if (
+      param === 'daily' ||
+      param === 'maps' ||
+      param === 'library' ||
+      param === 'research' ||
+      param === 'roadmap' ||
+      param === 'interview'
+    ) {
+      return param;
+    }
+    return 'daily';
+  });
   const [isExamOpen, setIsExamOpen] = useState(false);
   const [showMarksCard, setShowMarksCard] = useState(false);
   const [showCertificates, setShowCertificates] = useState(false);
@@ -199,6 +214,55 @@ export function App() {
     nonce: number;
   }>({ nonce: 0 });
   const [highlightedPaperId, setHighlightedPaperId] = useState<string | null>(null);
+
+  const activeTopModal = showAdminDesk
+    ? 'admin'
+    : showStudentMailbox
+      ? 'mailbox'
+      : showProfile
+        ? 'profile'
+        : showFullMock
+          ? 'full_mock'
+          : showSavedModal
+            ? 'saved'
+            : showLiveNews
+              ? 'live_news'
+              : showCertificates
+                ? 'certificates'
+                : showMarksCard
+                  ? 'marks_card'
+                  : null;
+
+  const appHistory = useAppHistory({
+    view: activeView,
+    modal: activeTopModal,
+    rootView: 'daily',
+    onRestoreState: (snapshot) => {
+      const validViews: AppView[] = [
+        'daily',
+        'maps',
+        'library',
+        'research',
+        'roadmap',
+        'interview',
+      ];
+      const nextView = validViews.includes(snapshot.view as AppView)
+        ? (snapshot.view as AppView)
+        : 'daily';
+      setActiveView(nextView);
+
+      setShowMarksCard(snapshot.modal === 'marks_card');
+      setShowCertificates(snapshot.modal === 'certificates');
+      setShowLiveNews(snapshot.modal === 'live_news');
+      if (snapshot.modal !== 'live_news') setLiveNewsFocusId(null);
+      setShowSavedModal(snapshot.modal === 'saved');
+      setShowFullMock(snapshot.modal === 'full_mock');
+      setShowProfile(snapshot.modal === 'profile');
+      setShowStudentMailbox(snapshot.modal === 'mailbox');
+      setShowAdminDesk(snapshot.modal === 'admin');
+      if (snapshot.modal !== 'admin') setAdminTopicSelection(null);
+    },
+  });
 
   const configuredAdminEmail = (
     import.meta.env.VITE_ADMIN_EMAIL || 'sohelpersonal319@gmail.com'
@@ -306,19 +370,27 @@ export function App() {
     ? MASTER_RANK_META
     : getRankForLevel(state.currentDay);
 
+  const navigateToView = (view: AppView) => {
+    setActiveView(view);
+    appHistory.pushView(view);
+  };
+
   const handleOpenMapLayer = (layer: MapLayerId, taskPrompt: string) => {
     setMapLaunchTarget((prev) => ({ layer, prompt: taskPrompt, nonce: prev.nonce + 1 }));
     setActiveView('maps');
+    appHistory.pushView('maps', layer);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenResearchPaper = (paperId: string) => {
     setHighlightedPaperId(paperId);
     setActiveView('research');
+    appHistory.pushView('research');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
+    <AppHistoryProvider controller={appHistory}>
     <div
       className={`min-h-screen overflow-x-hidden pb-20 transition-colors md:pb-8 ${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
@@ -334,19 +406,41 @@ export function App() {
             admin={isFounderAdmin}
             cloudSyncing={cloudSyncing}
             darkMode={darkMode}
-            onNavigate={(view) => setActiveView(view)}
-            onOpenAdmin={() => setShowAdminDesk(true)}
-            onOpenMarksCard={() => setShowMarksCard(true)}
-            onOpenCertificates={() => setShowCertificates(true)}
+            onNavigate={navigateToView}
+            onOpenAdmin={() => {
+              setShowAdminDesk(true);
+              appHistory.openModal('admin');
+            }}
+            onOpenMarksCard={() => {
+              setShowMarksCard(true);
+              appHistory.openModal('marks_card');
+            }}
+            onOpenCertificates={() => {
+              setShowCertificates(true);
+              appHistory.openModal('certificates');
+            }}
             onOpenLiveNews={() => {
               setLiveNewsFocusId(null);
               setShowLiveNews(true);
+              appHistory.openModal('live_news');
             }}
-            onOpenSaved={() => setShowSavedModal(true)}
+            onOpenSaved={() => {
+              setShowSavedModal(true);
+              appHistory.openModal('saved');
+            }}
             savedBookmarksCount={savedBookmarksCount}
-            onOpenFullMock={() => setShowFullMock(true)}
-            onOpenProfile={() => setShowProfile(true)}
-            onReportIssue={() => setShowStudentMailbox(true)}
+            onOpenFullMock={() => {
+              setShowFullMock(true);
+              appHistory.openModal('full_mock');
+            }}
+            onOpenProfile={() => {
+              setShowProfile(true);
+              appHistory.openModal('profile');
+            }}
+            onReportIssue={() => {
+              setShowStudentMailbox(true);
+              appHistory.openModal('mailbox');
+            }}
             onSignOut={handleSignOut}
             onToggleTheme={toggleDarkMode}
           />
@@ -355,6 +449,7 @@ export function App() {
             onSelectHeadline={(headline) => {
               setLiveNewsFocusId(headline.id);
               setShowLiveNews(true);
+              appHistory.openModal('live_news');
             }}
           />
         </>
@@ -386,6 +481,7 @@ export function App() {
             onEditTopicOverride={(selection) => {
               setAdminTopicSelection(selection);
               setShowAdminDesk(true);
+              appHistory.openModal('admin');
             }}
             onProceedToNextLevel={(nextLevel) => {
               proceedToNextLevel(nextLevel);
@@ -414,7 +510,10 @@ export function App() {
             onAddStudyMinutes={addStudyMinutes}
             onOpenMapLayer={handleOpenMapLayer}
             onOpenResearchPaper={handleOpenResearchPaper}
-            onOpenCertificates={() => setShowCertificates(true)}
+            onOpenCertificates={() => {
+              setShowCertificates(true);
+              appHistory.openModal('certificates');
+            }}
             onExamOpenChange={setIsExamOpen}
             isSchoolFoundationMode={isSchoolFoundationMode}
             academicStage={studentProfile.cadre.academicStage}
@@ -459,18 +558,23 @@ export function App() {
               selectMasterLevel(null, isFounderAdmin);
               setCurrentDay(day, isFounderAdmin);
               setActiveView('daily');
+              appHistory.pushView('daily');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onSelectMasterLevel={(masterLevel) => {
               selectMasterLevel(masterLevel, isFounderAdmin);
               setActiveView('daily');
+              appHistory.pushView('daily');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onUpdateDailyStudyHours={updateDailyStudyHours}
             onExportBackup={exportBackupJson}
             onImportBackup={importBackupJson}
             onResetProgress={resetProgress}
-            onOpenMarksCard={() => setShowMarksCard(true)}
+            onOpenMarksCard={() => {
+              setShowMarksCard(true);
+              appHistory.openModal('marks_card');
+            }}
             isSchoolFoundationMode={isSchoolFoundationMode}
             onToggleSchoolFoundationMode={setIsSchoolFoundationMode}
           />
@@ -485,7 +589,10 @@ export function App() {
               unlockedUpToDay={state.unlockedUpToDay}
               isAdmin={isFounderAdmin}
               studentProfile={studentProfile}
-              onOpenProfile={() => setShowProfile(true)}
+              onOpenProfile={() => {
+                setShowProfile(true);
+                appHistory.openModal('profile');
+              }}
             />
           </Suspense>
         )}
@@ -550,7 +657,10 @@ export function App() {
             photoURL={sanitizeHttpsUrl(studentProfile.photoURL) ?? undefined}
             rollId={studentProfile.aspirantRollId}
             cadre={studentProfile.cadre}
-            onClose={() => setShowMarksCard(false)}
+            onClose={() => {
+              setShowMarksCard(false);
+              appHistory.closeModal('marks_card');
+            }}
           />
         </Suspense>
       )}
@@ -571,21 +681,27 @@ export function App() {
           onOpenMarksCard={() => {
             setShowProfile(false);
             setShowMarksCard(true);
+            appHistory.openModal('marks_card');
           }}
           onOpenCertificates={() => {
             setShowProfile(false);
             setShowCertificates(true);
+            appHistory.openModal('certificates');
           }}
           onJumpToLevel={(day) => {
             setShowProfile(false);
             selectMasterLevel(null, isFounderAdmin);
             setCurrentDay(day, isFounderAdmin);
             setActiveView('daily');
+            appHistory.pushView('daily');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onExportBackup={exportBackupJson}
           onImportBackup={importBackupJson}
-          onClose={() => setShowProfile(false)}
+          onClose={() => {
+            setShowProfile(false);
+            appHistory.closeModal('profile');
+          }}
         />
       )}
 
@@ -598,7 +714,10 @@ export function App() {
             rollId={studentProfile.aspirantRollId}
             isAdmin={isFounderAdmin}
             darkMode={state.darkMode}
-            onClose={() => setShowCertificates(false)}
+            onClose={() => {
+              setShowCertificates(false);
+              appHistory.closeModal('certificates');
+            }}
           />
         </Suspense>
       )}
@@ -614,6 +733,7 @@ export function App() {
             onClose={() => {
               setShowLiveNews(false);
               setLiveNewsFocusId(null);
+              appHistory.closeModal('live_news');
             }}
           />
         </Suspense>
@@ -629,14 +749,19 @@ export function App() {
               selectMasterLevel(null, isFounderAdmin);
               setCurrentDay(day, isFounderAdmin);
               setActiveView('daily');
+              appHistory.pushView('daily');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenLiveNews={(headlineId) => {
               setShowSavedModal(false);
               setLiveNewsFocusId(headlineId ?? null);
               setShowLiveNews(true);
+              appHistory.openModal('live_news');
             }}
-            onClose={() => setShowSavedModal(false)}
+            onClose={() => {
+              setShowSavedModal(false);
+              appHistory.closeModal('saved');
+            }}
           />
         </Suspense>
       )}
@@ -646,7 +771,10 @@ export function App() {
           <FullMockExamModal
             open={showFullMock}
             scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
-            onClose={() => setShowFullMock(false)}
+            onClose={() => {
+              setShowFullMock(false);
+              appHistory.closeModal('full_mock');
+            }}
           />
         </Suspense>
       )}
@@ -662,10 +790,12 @@ export function App() {
               setCurrentDay(dayNumber);
               setActiveView('daily');
               setShowAdminDesk(false);
+              appHistory.pushView('daily');
             }}
             onClose={() => {
               setShowAdminDesk(false);
               setAdminTopicSelection(null);
+              appHistory.closeModal('admin');
             }}
           />
         </Suspense>
@@ -676,11 +806,15 @@ export function App() {
           studentProfile={studentProfile}
           pageContext={`${activeView === 'daily' ? (state.activeMasterLevel ? `Master Level ${state.activeMasterLevel}` : `Level ${state.currentDay} · ${dayData.topicTitle}`) : activeView}`}
           onGoogleLogin={() => void handleGoogleSignIn('header')}
-          onClose={() => setShowStudentMailbox(false)}
+          onClose={() => {
+            setShowStudentMailbox(false);
+            appHistory.closeModal('mailbox');
+          }}
         />
       )}
 
     </div>
+    </AppHistoryProvider>
   );
 }
 

@@ -224,25 +224,35 @@ export function subscribeToAllTickets(
   );
 }
 
+function sortTicketsNewestFirst(tickets: StudentTicket[]): StudentTicket[] {
+  return [...tickets].sort((a, b) => {
+    const msA = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+    const msB = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+    return msB - msA;
+  });
+}
+
 export function subscribeToMyTickets(
   uid: string,
   onChange: (tickets: StudentTicket[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
   if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return () => {};
+  // Query only by uid equality and sort client-side so Firestore never blocks on a composite index.
   const ticketsQuery = query(
     collection(db, 'student_tickets'),
     where('uid', '==', uid),
-    orderBy('createdAt', 'desc'),
   );
   return onSnapshot(
     ticketsQuery,
     (snapshot) =>
       onChange(
-        snapshot.docs.map((ticketDoc) => ({
-          id: ticketDoc.id,
-          ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
-        })),
+        sortTicketsNewestFirst(
+          snapshot.docs.map((ticketDoc) => ({
+            id: ticketDoc.id,
+            ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
+          })),
+        ),
       ),
     (error) => onError?.(error),
   );

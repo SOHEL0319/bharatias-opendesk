@@ -479,22 +479,22 @@ export function DailyMainsExamDesk({
   return (
     <section
       id="daily-mains-exam-desk"
-      className={`anim-page-enter min-w-0 overflow-x-hidden rounded-2xl border p-4 shadow-sm sm:p-6 ${
-        darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+      className={`anim-page-enter min-w-0 overflow-x-hidden rounded-2xl border p-4 shadow-xs sm:p-6 ${
+        darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
       }`}
     >
       {/* Top Executive Banner */}
-      <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-slate-200/80 pb-4 dark:border-slate-800 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
-              <PenTool className="h-4 w-4" strokeWidth={1.75} />
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono-code text-[11px] font-bold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <PenTool className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>{headerBadgeLabel ?? `UPSC MAINS EXAM DESK · LEVEL ${dayData.day}`}</span>
             </span>
-            <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-1 font-mono-code text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300">
               {activeSpec.gsPaper} · {activeSpec.subject}
             </span>
-            <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {activeSpec.tierLabel}
             </span>
           </div>
@@ -534,12 +534,12 @@ export function DailyMainsExamDesk({
       {showKeyConfig && (
         <div
           className={`mt-4 rounded-xl border p-4 ${
-            darkMode ? 'border-slate-700 bg-slate-950' : 'border-amber-200 bg-[#FAF9F6]'
+            darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200/80 bg-slate-50/80'
           }`}
         >
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div className="space-y-1.5 lg:max-w-xl">
-              <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+              <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Free Multi-Key &amp; Vision Model Pool ({GEMINI_FREE_VISION_MODELS.join(' → ')})
               </p>
               <ol className="list-decimal space-y-1 pl-4 text-xs text-slate-700 dark:text-slate-300">
@@ -551,7 +551,7 @@ export function DailyMainsExamDesk({
                 href={sanitizeHttpsUrl(AI_STUDIO_SETUP_URL) ?? undefined}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#B45309] hover:underline dark:text-amber-300"
+                className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 <span>Open Google AI Studio Free API Keys</span>
                 <ExternalLink className="h-3 w-3" />
@@ -572,16 +572,16 @@ export function DailyMainsExamDesk({
                   value={userKeyDraft}
                   onChange={(e) => setUserKeyDraft(e.target.value)}
                   placeholder="AIzaSy... (stored locally on this device)"
-                  className={`flex-1 rounded-lg border px-3 py-2 font-mono-code text-xs focus:outline-none focus:ring-2 focus:ring-[#B45309] ${
+                  className={`flex-1 rounded-lg border px-3 py-2 font-mono-code text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     darkMode
                       ? 'border-slate-700 bg-slate-900 text-slate-100'
-                      : 'border-slate-300 bg-white text-[#0F172A]'
+                      : 'border-slate-300 bg-white text-slate-900'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={handleSaveUserKey}
-                  className="rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-amber-300 transition hover:bg-[#1E293B] dark:bg-[#B45309] dark:text-white"
+                  className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
                 >
                   Save Key
                 </button>
@@ -607,8 +607,8 @@ export function DailyMainsExamDesk({
           <div className="flex flex-wrap items-center justify-between gap-2">
             {showFormatTabs && !overrideQuestionSpec ? (
               <div
-                className={`inline-flex rounded-lg border p-1 ${
-                  darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
+                className={`inline-flex rounded-xl border p-1 ${
+                  darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-100'
                 }`}
                 role="tablist"
                 aria-label="Mains question marks format"
@@ -627,10 +627,10 @@ export function DailyMainsExamDesk({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setFormat(tab.id)}
-                      className={`rounded-md px-3 py-1.5 font-mono-code text-[11px] font-bold transition ${
+                      className={`rounded-lg px-3 py-1.5 font-mono-code text-[11px] font-bold transition ${
                         active
-                          ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
-                          : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                       }`}
                     >
                       {tab.label}
@@ -639,35 +639,35 @@ export function DailyMainsExamDesk({
                 })}
               </div>
             ) : (
-              <span className="rounded-lg border border-slate-200 bg-[#FAF9F6] px-3 py-1.5 font-mono-code text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300">
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono-code text-[11px] font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300">
                 {activeSpec.maxMarks} Marks · {activeSpec.wordLimit} Words ({formatMmSs(activeSpec.writingSeconds)})
               </span>
             )}
 
-            <span className="font-mono-code rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300">
+            <span className="font-mono-code rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300">
               Directive: {activeSpec.directiveWord}
             </span>
           </div>
 
           <div
-            className={`rounded-xl border p-4 sm:p-5 ${
-              darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
+            className={`rounded-xl border border-l-4 border-l-indigo-500 p-4 sm:p-5 dark:border-l-indigo-400 ${
+              darkMode ? 'border-slate-700/70 bg-slate-800/40' : 'border-slate-200/70 bg-slate-50/80'
             }`}
           >
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Topic-Locked Question • {activeSpec.anchorTopicFocus}
             </p>
-            <p className="font-editorial mt-2 text-base font-bold leading-relaxed text-[#0F172A] sm:text-lg dark:text-white">
+            <p className="font-editorial mt-2 text-base font-bold leading-relaxed text-slate-900 sm:text-lg dark:text-white">
               {activeSpec.questionPrompt}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-700/60">
               <button
                 type="button"
                 onClick={() => setShowRubricHints((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B45309] hover:underline dark:text-amber-300"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
               >
-                <Lightbulb className="h-3.5 w-3.5" />
+                <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>
                   {showRubricHints ? 'Hide Topper Structure & Rubric Keywords' : 'Show Topper Structure & Keywords'}
                 </span>
@@ -676,16 +676,16 @@ export function DailyMainsExamDesk({
               <button
                 type="button"
                 onClick={() => setShowTypedFallback((v) => !v)}
-                className="font-mono-code text-[11px] font-semibold text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
+                className="font-mono-code text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               >
                 {showTypedFallback ? 'Hide Typed Practice Fallback' : '+ Optional Typed Draft Fallback'}
               </button>
             </div>
 
             {showRubricHints && (
-              <div className="mt-3 space-y-2 border-t border-slate-200/80 pt-3 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
+              <div className="mt-3 space-y-2 border-t border-slate-200/80 pt-3 text-xs text-slate-700 dark:border-slate-700/60 dark:text-slate-300">
                 <p>
-                  <strong className="text-[#0F172A] dark:text-amber-300">Intro Hook: </strong>
+                  <strong className="text-slate-900 dark:text-indigo-300">Intro Hook: </strong>
                   {activeSpec.modelTopperFramework.intro}
                 </p>
                 <ul className="space-y-1">
@@ -694,14 +694,14 @@ export function DailyMainsExamDesk({
                   ))}
                 </ul>
                 <p>
-                  <strong className="text-[#0F172A] dark:text-amber-300">Schematic Hint: </strong>
+                  <strong className="text-slate-900 dark:text-indigo-300">Schematic Hint: </strong>
                   {activeSpec.modelTopperFramework.diagramsOrFlowcharts}
                 </p>
                 <div className="flex flex-wrap gap-1 pt-1">
                   {activeSpec.mandatoryRubricKeywords.map((kw) => (
                     <span
                       key={kw}
-                      className="font-mono-code rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-amber-300"
+                      className="font-mono-code rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-300"
                     >
                       {kw}
                     </span>
@@ -711,7 +711,7 @@ export function DailyMainsExamDesk({
             )}
 
             {showTypedFallback && (
-              <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+              <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-slate-700/60">
                 <textarea
                   value={typedAnswer}
                   onChange={(e) =>
@@ -719,10 +719,10 @@ export function DailyMainsExamDesk({
                   }
                   rows={6}
                   placeholder={`Optional typed answer draft (${activeSpec.wordLimit} words) — useful for quick text evaluation or alongside handwritten sheets...`}
-                  className={`w-full rounded-xl border p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#B45309] ${
+                  className={`w-full rounded-xl border p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     darkMode
                       ? 'border-slate-700 bg-slate-900 text-slate-100'
-                      : 'border-slate-300 bg-white text-[#0F172A]'
+                      : 'border-slate-200 bg-white text-slate-900'
                   }`}
                 />
               </div>
@@ -736,29 +736,29 @@ export function DailyMainsExamDesk({
           <div
             className={`rounded-xl border p-4 ${
               timerPhase === 'scan_grace'
-                ? 'border-amber-400 bg-amber-50/80 dark:border-amber-700 dark:bg-amber-950/30'
+                ? 'border-amber-300 bg-amber-50/80 dark:border-amber-700 dark:bg-amber-950/30'
                 : timerPhase === 'grace_ended'
                   ? 'border-rose-300 bg-rose-50/70 dark:border-rose-800 dark:bg-rose-950/30'
                   : darkMode
-                    ? 'border-slate-800 bg-slate-950'
-                    : 'border-slate-200 bg-white'
+                    ? 'border-slate-800 bg-slate-800/40'
+                    : 'border-slate-200/80 bg-white'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+              <div className="flex items-center gap-1.5 font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 {timerPhase === 'scan_grace' ? (
                   <>
-                    <Bell className="h-3.5 w-3.5 animate-pulse" />
-                    <span>PEN DOWN • 02:00 SCAN WINDOW</span>
+                    <Bell className="h-3.5 w-3.5 animate-pulse text-amber-600 dark:text-amber-400" />
+                    <span className="text-amber-700 dark:text-amber-300">PEN DOWN • 02:00 SCAN WINDOW</span>
                   </>
                 ) : timerPhase === 'grace_ended' ? (
                   <>
-                    <Bell className="h-3.5 w-3.5 text-rose-600" />
-                    <span>GRACE WINDOW CLOSED</span>
+                    <Bell className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                    <span className="text-rose-700 dark:text-rose-300">GRACE WINDOW CLOSED</span>
                   </>
                 ) : (
                   <>
-                    <Clock className="h-3.5 w-3.5" />
+                    <Clock className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>
                       {timerPhase === 'writing'
                         ? 'MAINS EXAM IN PROGRESS'
@@ -770,7 +770,7 @@ export function DailyMainsExamDesk({
                 )}
               </div>
 
-              <span className="font-mono-code text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+              <span className="font-mono-code text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {formatMmSs(secondsLeft)}
               </span>
             </div>
@@ -780,9 +780,9 @@ export function DailyMainsExamDesk({
                 <button
                   type="button"
                   onClick={handleStartOrResume}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-[#1E293B] dark:bg-[#B45309] dark:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                 >
-                  <Play className="h-3.5 w-3.5" />
+                  <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>{timerPhase === 'paused' ? 'Resume' : 'Start Mains Timer'}</span>
                 </button>
               )}
@@ -792,17 +792,17 @@ export function DailyMainsExamDesk({
                   <button
                     type="button"
                     onClick={() => setTimerPhase('paused')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
-                    <Pause className="h-3.5 w-3.5" />
+                    <Pause className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Pause</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleFinishWritingIntoScan}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#B45309] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
                   >
-                    <Bell className="h-3.5 w-3.5" />
+                    <Bell className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Finish &amp; Start 2m Scan</span>
                   </button>
                 </>
@@ -812,9 +812,9 @@ export function DailyMainsExamDesk({
                 <button
                   type="button"
                   onClick={handleResetTimer}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Reset</span>
                 </button>
               )}
@@ -824,15 +824,15 @@ export function DailyMainsExamDesk({
           {/* Handwritten Sheet Capture & Upload Box */}
           <div
             className={`rounded-xl border p-4 ${
-              darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
+              darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200/80 bg-slate-50/80'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
+              <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-indigo-300">
                 Handwritten Answer Sheets ({sheets.length} / {MAX_PAGES} Pages)
               </p>
               {preparingFiles && (
-                <span className="inline-flex items-center gap-1 font-mono-code text-[10px] font-bold text-[#B45309]">
+                <span className="inline-flex items-center gap-1 font-mono-code text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>Optimizing...</span>
                 </span>
@@ -869,27 +869,27 @@ export function DailyMainsExamDesk({
                 type="button"
                 disabled={sheets.length >= MAX_PAGES || preparingFiles}
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-indigo-500"
               >
-                <Camera className="h-3.5 w-3.5 text-[#B45309]" />
+                <Camera className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                 <span>Camera</span>
               </button>
               <button
                 type="button"
                 disabled={sheets.length >= MAX_PAGES || preparingFiles}
                 onClick={() => photoInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-indigo-500"
               >
-                <Upload className="h-3.5 w-3.5 text-[#B45309]" />
+                <Upload className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                 <span>Photos</span>
               </button>
               <button
                 type="button"
                 disabled={sheets.length >= MAX_PAGES || preparingFiles}
                 onClick={() => pdfInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-indigo-500"
               >
-                <FileUp className="h-3.5 w-3.5 text-[#B45309]" />
+                <FileUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                 <span>PDF</span>
               </button>
             </div>
@@ -920,7 +920,7 @@ export function DailyMainsExamDesk({
                     </button>
 
                     {sheet.isPdf || !sanitizeAssetUrl(sheet.previewUrl) ? (
-                      <div className="flex h-20 flex-col items-center justify-center rounded bg-amber-50 text-[#B45309] dark:bg-amber-950/40 dark:text-amber-300">
+                      <div className="flex h-20 flex-col items-center justify-center rounded bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
                         <FileText className="h-6 w-6" />
                         <span className="mt-1 font-mono-code text-[10px] font-bold">
                           {sheet.isPdf ? 'PDF' : 'PAGE'}
@@ -958,16 +958,16 @@ export function DailyMainsExamDesk({
               type="button"
               disabled={evaluating || preparingFiles}
               onClick={handleEvaluateSubmission}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E293B] disabled:opacity-60 dark:border dark:border-[#B45309] dark:bg-[#B45309] dark:hover:bg-amber-800"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
             >
               {evaluating ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   <span>{evalStatus || 'Evaluating Handwritten Answer...'}</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-[#B45309] dark:text-amber-200" strokeWidth={1.75} />
+                  <Sparkles className="h-4 w-4" strokeWidth={1.75} />
                   <span>Evaluate Handwritten Answer Sheet</span>
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
                 </>
@@ -981,7 +981,7 @@ export function DailyMainsExamDesk({
       {levelHistory.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
           <span className="inline-flex items-center gap-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            <History className="h-3.5 w-3.5 text-[#B45309]" />
+            <History className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
             <span>Saved Evaluations ({levelHistory.length}):</span>
           </span>
           {uid && cloudSyncStatus !== 'idle' && (
@@ -1008,10 +1008,10 @@ export function DailyMainsExamDesk({
                 key={sub.submissionId}
                 type="button"
                 onClick={() => setActiveReport(sub)}
-                className={`rounded-md border px-2.5 py-1 font-mono-code text-[11px] font-bold transition ${
+                className={`rounded-lg border px-2.5 py-1 font-mono-code text-[11px] font-bold transition ${
                   active
-                    ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-[#B45309] dark:bg-[#B45309] dark:text-white'
-                    : 'border-slate-200 bg-[#FAF9F6] text-slate-700 hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
                 {sub.format}: {sub.evaluation.marksAwarded}/{sub.evaluation.maxMarks}
@@ -1025,24 +1025,24 @@ export function DailyMainsExamDesk({
       {activeReport && (
         <div
           className={`mt-5 space-y-4 rounded-2xl border p-4 sm:p-5 ${
-            darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
+            darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200/80 bg-slate-50/80'
           }`}
         >
           {/* Score Header */}
-          <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-[#0F172A] text-white dark:bg-[#B45309]">
-                <span className="font-mono-code text-lg font-extrabold leading-none text-amber-300 dark:text-white">
+              <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                <span className="font-mono-code text-lg font-extrabold leading-none">
                   {activeReport.evaluation.marksAwarded}
                 </span>
-                <span className="font-mono-code mt-0.5 text-[10px] text-slate-300">
+                <span className="font-mono-code mt-0.5 text-[10px] text-indigo-100">
                   / {activeReport.evaluation.maxMarks}
                 </span>
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 font-mono-code text-[11px] font-bold uppercase text-[#B45309] dark:text-amber-300">
-                    <Award className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1 font-mono-code text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                    <Award className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>UPSC Examiner Evaluation Report</span>
                   </span>
                   <span
@@ -1083,7 +1083,7 @@ export function DailyMainsExamDesk({
               <button
                 type="button"
                 onClick={() => handleDownloadEvalReport(activeReport)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 font-sans text-xs font-bold text-white transition hover:bg-amber-800"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 font-sans text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
               >
                 <Download className="h-4 w-4" strokeWidth={1.75} />
                 <span>{downloadToast ? 'Saved' : 'Download Notes'}</span>
@@ -1120,7 +1120,7 @@ export function DailyMainsExamDesk({
                   <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {item.label}
                   </span>
-                  <span className="font-mono-code rounded bg-amber-50 px-2 py-0.5 text-xs font-extrabold text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300">
+                  <span className="font-mono-code rounded bg-indigo-50 px-2 py-0.5 text-xs font-extrabold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
                     {item.data.score} / {item.data.maxScore}
                   </span>
                 </div>
@@ -1177,12 +1177,12 @@ export function DailyMainsExamDesk({
             <div
               className={`rounded-xl border p-4 ${
                 darkMode
-                  ? 'border-amber-900/60 bg-amber-950/20'
-                  : 'border-amber-200 bg-white'
+                  ? 'border-indigo-500/30 bg-indigo-950/20'
+                  : 'border-slate-200 bg-white'
               }`}
             >
-              <p className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
-                <AlertTriangle className="h-3.5 w-3.5" />
+              <p className="inline-flex items-center gap-1.5 font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>Missing Points, Articles &amp; Empirical Data</span>
               </p>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
@@ -1195,20 +1195,20 @@ export function DailyMainsExamDesk({
 
           {/* Model Topper Framework */}
           <div
-            className={`rounded-xl border border-l-4 border-l-[#0F172A] p-4 ${
+            className={`rounded-xl border border-l-4 border-l-indigo-500 p-4 dark:border-l-indigo-400 ${
               darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white'
             }`}
           >
-            <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#0F172A] dark:text-amber-300">
+            <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Model Topper Answer Framework
             </p>
             <div className="mt-2 space-y-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
               <p>
-                <strong className="text-[#0F172A] dark:text-amber-300">Intro: </strong>
+                <strong className="text-slate-900 dark:text-indigo-300">Intro: </strong>
                 {activeReport.evaluation.modelTopperFramework.intro}
               </p>
               <div>
-                <strong className="text-[#0F172A] dark:text-amber-300">Body Pillars:</strong>
+                <strong className="text-slate-900 dark:text-indigo-300">Body Pillars:</strong>
                 <ul className="mt-1 space-y-1 pl-3">
                   {activeReport.evaluation.modelTopperFramework.bodyPoints.map((bp, i) => (
                     <li key={i}>• {bp}</li>
@@ -1216,11 +1216,11 @@ export function DailyMainsExamDesk({
                 </ul>
               </div>
               <p>
-                <strong className="text-[#0F172A] dark:text-amber-300">Diagram / Flowchart: </strong>
+                <strong className="text-slate-900 dark:text-indigo-300">Diagram / Flowchart: </strong>
                 {activeReport.evaluation.modelTopperFramework.diagramIdea}
               </p>
               <p>
-                <strong className="text-[#0F172A] dark:text-amber-300">Way Forward: </strong>
+                <strong className="text-slate-900 dark:text-indigo-300">Way Forward: </strong>
                 {activeReport.evaluation.modelTopperFramework.wayForward}
               </p>
             </div>

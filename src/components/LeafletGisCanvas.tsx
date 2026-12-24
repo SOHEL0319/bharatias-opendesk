@@ -2054,9 +2054,9 @@ export function LeafletGisCanvas({
       )}
 
       {/* Top-Left: Base Layer Switcher (Political Clean | Physical Terrain | Satellite) */}
-      <div className="absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200 dark:border-slate-700 rounded-lg p-1 shadow-md">
+      <div className="absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/80 dark:border-slate-700 rounded-xl p-1 shadow-md">
         <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          <Layers className="w-3.5 h-3.5 text-[#B45309]" />
+          <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
           Base
         </span>
         {BASE_LAYER_BUTTONS.map((btn) => (
@@ -2064,10 +2064,10 @@ export function LeafletGisCanvas({
             key={btn.id}
             type="button"
             onClick={() => onBaseLayerChange(btn.id)}
-            className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
               baseLayer === btn.id
-                ? 'bg-[#0F172A] text-white dark:bg-[#B45309]'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-indigo-50/60 dark:hover:bg-slate-800'
             }`}
           >
             {btn.label}
@@ -2081,10 +2081,10 @@ export function LeafletGisCanvas({
               onClick={() => setShowWorldLabels((prev) => !prev)}
               aria-pressed={showWorldLabels}
               title="Toggle country name labels on map"
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                 showWorldLabels
-                  ? 'bg-[#0F172A] text-white dark:bg-[#B45309]'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-indigo-50/60 dark:hover:bg-slate-800'
               }`}
             >
               <Tag className="w-3 h-3" />
@@ -2099,7 +2099,7 @@ export function LeafletGisCanvas({
         <button
           type="button"
           onClick={handleResetView}
-          className="absolute top-3 right-16 z-[400] inline-flex items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#0F172A]/95 dark:bg-[#B45309] px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-sm hover:opacity-95 transition-all"
+          className="absolute top-3 right-16 z-[400] inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-sm hover:bg-indigo-700 transition-all"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{activeTab === 'world-geopolitics' ? 'Zoom Out to Full World Map' : 'Zoom Out to Full India Map'}</span>
@@ -2148,7 +2148,7 @@ export function LeafletGisCanvas({
           type="button"
           onClick={handleResetView}
           title={activeTab === 'world-geopolitics' ? 'Fit Full World Map' : 'Fit All India / Back to Overview'}
-          className={`p-1.5 rounded-md text-[#B45309] hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-all active:scale-95 ${
+          className={`p-1.5 rounded-md text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all active:scale-95 ${
             zoomPulse === 'reset' ? 'ias-zoom-ripple' : ''
           }`}
         >
@@ -2160,7 +2160,7 @@ export function LeafletGisCanvas({
       {!pinQuizActive && !geoLoading && !geoError && (
         <div className="absolute bottom-3 left-3 z-[400] max-w-xs sm:max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-3 shadow-lg text-[11px] space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono-code font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+            <span className="font-mono-code font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               UPSC Atlas Legend
             </span>
             <span className="font-mono-code text-[10px] text-slate-500 dark:text-slate-400">
@@ -2338,7 +2338,7 @@ export function LeafletGisCanvas({
           <button
             type="button"
             onClick={() => onBaseLayerChange('political')}
-            className="rounded bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-amber-300 hover:bg-slate-800 dark:bg-[#B45309] dark:text-white"
+            className="rounded-lg bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white hover:bg-indigo-700"
           >
             Political Clean
           </button>

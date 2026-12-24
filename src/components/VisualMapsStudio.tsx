@@ -458,20 +458,20 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
 
   const cardBg = darkMode
     ? 'bg-slate-900 border-slate-800 text-slate-100'
-    : 'bg-white border-slate-200/70 text-[#0F172A]';
+    : 'bg-white border-slate-200/80 text-slate-900';
   const subCardBg = darkMode
-    ? 'bg-slate-800/80 border-slate-800 text-slate-200'
-    : 'bg-[#F8FAFC] border-slate-200/70 text-[#0F172A]';
+    ? 'bg-slate-800/80 border-slate-700/80 text-slate-200'
+    : 'bg-slate-50/80 border-slate-200/80 text-slate-900';
   const mutedText = darkMode ? 'text-slate-400' : 'text-slate-600';
 
   return (
     <div className="space-y-4">
       {/* Executive Atlas Command Header */}
-      <div className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${cardBg}`}>
+      <div className={`rounded-2xl border p-4 shadow-xs sm:p-5 ${cardBg}`}>
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#0F172A] text-white dark:bg-[#B45309] text-[11px] font-mono-code font-semibold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30 text-[11px] font-mono-code font-semibold uppercase tracking-wider">
                 LBSNAA GIS ATLAS
               </span>
               <h2 className="font-editorial text-lg font-bold tracking-tight">
@@ -483,7 +483,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
               9 major river basins, 107 OSM protected areas, historical empires &amp; global corridors.
             </p>
             {activeTaskPrompt && (
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1 text-xs font-medium text-[#B45309] dark:text-amber-300">
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
                 <Compass className="w-3.5 h-3.5 shrink-0" />
                 Active Level Task: {activeTaskPrompt}
               </p>
@@ -503,7 +503,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                     setQuizResult(null);
                     setQuizTarget(pickNextQuizTarget(activeTab));
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#B45309] text-white text-xs font-semibold hover:bg-amber-800 transition-colors"
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-xs hover:bg-indigo-700 transition-colors"
                 >
                   Next Target
                 </button>
@@ -513,7 +513,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                     setPinQuizActive(false);
                     appHistory?.closeModal('map_briefing');
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   Exit Quiz
                 </button>
@@ -522,7 +522,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
               <button
                 type="button"
                 onClick={startQuiz}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 sm:w-auto dark:bg-[#B45309]"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700 sm:w-auto"
               >
                 <Crosshair className="w-3.5 h-3.5" />
                 Pin-Drop Prelims Quiz
@@ -532,7 +532,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
         </div>
 
         {/* 4 Studio Layer Tabs */}
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200 dark:border-slate-800 pt-3">
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200/80 dark:border-slate-800 pt-3">
           {[
             { id: 'india-political' as StudioTab, label: 'India Political (36)', icon: MapPin },
             { id: 'india-physical' as StudioTab, label: 'India Physical & 107 Parks', icon: Mountain },
@@ -546,12 +546,12 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                 key={tab.id}
                 type="button"
                 onClick={() => handleSwitchTab(tab.id)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                     : darkMode
-                      ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700 hover:border-indigo-500/50'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 hover:border-indigo-300'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -581,8 +581,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                   aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     active
-                      ? 'bg-[#0F172A] text-white shadow-xs dark:bg-[#B45309]'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-indigo-50/60 dark:hover:bg-slate-700'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -606,10 +606,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                     setSelectedHistoricalSite(era.sites[0]);
                     setBaseLayer('political');
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                     active
-                      ? 'bg-[#B45309] text-white border-[#B45309]'
-                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
                   {era.title}
@@ -627,10 +627,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                 key={group.id}
                 type="button"
                 onClick={() => setWorldGroupFilter(group.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-colors ${
                   worldGroupFilter === group.id
-                    ? 'bg-[#B45309] text-white border-[#B45309]'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 {group.label}
@@ -641,9 +641,9 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
 
         {/* Active Pin-Drop Quiz Prompt */}
         {pinQuizActive && quizTarget && (
-          <div className="mt-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="mt-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-950/30 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+              <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
                 Pin-Drop Target: {quizTarget.label}
               </p>
               <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5">
@@ -713,7 +713,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
             onTileFallbackChange={handleTileFallbackChange}
           />
           {tileFallbackLayer && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <span>
                 <strong>{tileFallbackLayer}</strong> tiles could not be loaded (offline or blocked). Showing clean offline vector boundaries instead.
               </span>
@@ -723,7 +723,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                   setBaseLayer('political');
                   setTileFallbackLayer(null);
                 }}
-                className="rounded-md bg-[#0F172A] px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-slate-800 dark:bg-[#B45309] dark:text-white"
+                className="rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
               >
                 Switch to Political Clean
               </button>
@@ -738,19 +738,19 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
         </div>
 
         {/* Right Column: Contextual UPSC Dossier */}
-        <div className={`xl:col-span-5 rounded-xl border p-4 shadow-sm space-y-4 max-h-[660px] overflow-y-auto ${cardBg}`}>
+        <div className={`xl:col-span-5 rounded-2xl border p-4 sm:p-5 shadow-xs space-y-4 max-h-[660px] overflow-y-auto ${cardBg}`}>
           {/* TAB 1: INDIA POLITICAL STATE DOSSIER */}
           {activeTab === 'india-political' && (
             <>
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono-code text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300 font-semibold">
+                    <span className="font-mono-code text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30 font-semibold">
                       {selectedState.type} • {selectedState.code}
                     </span>
                     <span
                       title="Governance leadership verified date (live overrides merged from Firestore atlas_leaders when available)"
-                      className="font-mono-code text-[10px] px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300"
+                      className="font-mono-code text-[10px] px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold"
                     >
                       Updated: {selectedState.lastUpdated || ATLAS_LEADERS_LAST_UPDATED}
                       {hasLiveOverrideForState(selectedState.id, atlasOverrides) ? ' · Live' : ''}
@@ -773,10 +773,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                     value={stateSearch}
                     onChange={(e) => setStateSearch(e.target.value)}
                     placeholder="Jump to any State / UT (e.g., Ladakh, Uttar Pradesh)..."
-                    className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border outline-none ${
+                    className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border outline-none transition ${
                       darkMode
-                        ? 'bg-slate-800 border-slate-700 text-white focus:border-[#B45309]'
-                        : 'bg-slate-50 border-slate-200 text-[#0F172A] focus:border-[#0F172A]'
+                        ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500'
+                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500'
                     }`}
                   />
                 </div>
@@ -786,10 +786,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                       key={st.id}
                       type="button"
                       onClick={() => handleSelectStateFromSidebar(st)}
-                      className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                      className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
                         selectedState.id === st.id
-                          ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                          : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                       }`}
                     >
                       {st.name}
@@ -869,8 +869,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                   <p className={`mt-0.5 ${mutedText}`}>Languages: {selectedState.officialLanguages}</p>
                 </div>
                 {selectedState.constitutionalNote && (
-                  <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-xs">
-                    <span className="font-semibold text-[#B45309] dark:text-amber-300">Constitutional Note: </span>
+                  <div className="rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 text-xs">
+                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">Constitutional Note: </span>
                     {selectedState.constitutionalNote}
                   </div>
                 )}
@@ -919,7 +919,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                               setSelectedTributary(null);
                               setFlyToPhysicalSeq((n) => n + 1);
                             }}
-                            className="text-[10px] font-semibold text-[#B45309] hover:underline"
+                            className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                           >
                             Show Full Basin
                           </button>
@@ -983,9 +983,9 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                       )}
 
                       {selectedTributary && (
-                        <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/35 p-2.5 space-y-1 text-xs">
+                        <div className="rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-950/35 p-2.5 space-y-1 text-xs">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#0F172A] dark:text-amber-200">
+                            <span className="font-bold text-slate-900 dark:text-indigo-200">
                               {selectedTributary.name} Tributary
                             </span>
                             <span
@@ -1026,8 +1026,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                   <p className="text-xs"><strong>Crops &amp; Minerals:</strong> {selectedPhysio.cropsOrMinerals}</p>
                   <p className="text-xs"><strong>Key Peaks / Passes / Features:</strong> {selectedPhysio.peaksOrPasses}</p>
                   <p className="text-xs"><strong>Major Rivers:</strong> {selectedPhysio.rivers}</p>
-                  <div className="rounded border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-2 text-xs">
-                    <strong className="text-[#B45309] dark:text-amber-300">Prelims Key Fact: </strong>
+                  <div className="rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 text-xs">
+                    <strong className="text-indigo-700 dark:text-indigo-300">Prelims Key Fact: </strong>
                     {selectedPhysio.upscNote}
                   </div>
                 </div>
@@ -1048,7 +1048,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                       href={sanitizeHttpsUrl(`https://www.wikidata.org/wiki/${encodeURIComponent(selectedOsmPark.wikidata)}`) ?? undefined}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
                       Wikidata Entry ({selectedOsmPark.wikidata}) <ExternalLink className="w-3 h-3" />
                     </a>
@@ -1069,10 +1069,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                           key={r.id}
                           type="button"
                           onClick={() => handleSelectRiver(r, true)}
-                          className={`px-2.5 py-1 rounded text-xs font-medium border ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                             selectedPhysicalKind === 'river' && selectedRiver.id === r.id
-                              ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                              : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                           }`}
                         >
                           {r.name.split(' (')[0]}
@@ -1111,8 +1111,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                             onClick={() => handleSelectPhysio(reg, true)}
                             className={`w-full text-left px-3 py-2 rounded-lg border text-xs transition-colors ${
                               active
-                                ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                                : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                             }`}
                           >
                             <div className="font-semibold">{reg.name}</div>
@@ -1136,10 +1136,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                         value={osmParkSearch}
                         onChange={(e) => setOsmParkSearch(e.target.value)}
                         placeholder="Filter by reserve name, state, Tiger Reserve, National Park..."
-                        className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border outline-none ${
+                        className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border outline-none transition ${
                           darkMode
-                            ? 'bg-slate-800 border-slate-700 text-white focus:border-[#B45309]'
-                            : 'bg-slate-50 border-slate-200 text-[#0F172A] focus:border-[#0F172A]'
+                            ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500'
+                            : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500'
                         }`}
                       />
                     </div>
@@ -1151,8 +1151,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                           onClick={() => handleSelectOsmPark(pin, true)}
                           className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 transition-colors ${
                             selectedPhysicalKind === 'osm-park' && selectedOsmPark?.id === pin.id
-                              ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                              : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                           }`}
                         >
                           <span className="truncate font-medium">{pin.name}</span>
@@ -1170,18 +1170,18 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
           {activeTab === 'historical-eras' && (
             <>
               <div>
-                <span className="font-mono-code text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300 font-semibold">
+                <span className="font-mono-code text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30 font-semibold">
                   Plate {activeEra.eraNumber} • {activeEra.period}
                 </span>
                 <h3 className="font-editorial text-xl font-bold mt-2">{activeEra.title}</h3>
-                <p className="text-xs font-medium text-[#B45309] dark:text-amber-300 mt-1">
+                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400 mt-1">
                   Imperial Capital: {activeEra.capital}
                 </p>
                 <p className={`text-xs mt-1.5 leading-relaxed ${mutedText}`}>{activeEra.summary}</p>
               </div>
 
               <div className={`rounded-lg border p-3.5 space-y-1.5 ${subCardBg}`}>
-                <span className="text-[10px] font-mono-code uppercase font-semibold text-[#B45309] dark:text-amber-300">
+                <span className="text-[10px] font-mono-code uppercase font-semibold text-indigo-600 dark:text-indigo-400">
                   Selected Site Dossier
                 </span>
                 <h4 className="font-editorial text-base font-bold">{selectedHistoricalSite.name}</h4>
@@ -1208,14 +1208,20 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                         }}
                         className={`w-full text-left px-3 py-2 rounded-lg border text-xs transition-colors ${
                           selectedHistoricalSite.id === site.id
-                            ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                            : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold">{site.name}</span>
                           {isCap && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-mono-code font-bold shrink-0">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold shrink-0 ${
+                                selectedHistoricalSite.id === site.id
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                              }`}
+                            >
                               ★ Capital
                             </span>
                           )}
@@ -1240,13 +1246,13 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                         {selectedCountry.region}
                       </span>
                       {selectedCountry.id.startsWith('geo-') && (
-                        <span className="font-mono-code text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300 font-semibold">
+                        <span className="font-mono-code text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold">
                           World Atlas Selection
                         </span>
                       )}
                       <span
                         title="Leadership verified date (live overrides merged from Firestore atlas_leaders when available)"
-                        className="font-mono-code text-[10px] px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300"
+                        className="font-mono-code text-[10px] px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold"
                       >
                         Updated: {selectedCountry.lastUpdated || ATLAS_LEADERS_LAST_UPDATED}
                         {hasLiveOverrideForCountry(selectedCountry.id, atlasOverrides) ? ' · Live' : ''}
@@ -1297,10 +1303,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                     value={countrySearch}
                     onChange={(e) => setCountrySearch(e.target.value)}
                     placeholder="Search country, capital, or region..."
-                    className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border outline-none ${
+                    className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border outline-none transition ${
                       darkMode
-                        ? 'bg-slate-800 border-slate-700 text-white focus:border-[#B45309]'
-                        : 'bg-slate-50 border-slate-200 text-[#0F172A] focus:border-[#0F172A]'
+                        ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500'
+                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500'
                     }`}
                   />
                 </div>
@@ -1312,10 +1318,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                       key={cont}
                       type="button"
                       onClick={() => setContinentFilter(cont)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
                         continentFilter === cont
-                          ? 'bg-[#B45309] text-white border-[#B45309]'
-                          : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                       }`}
                     >
                       {cont === 'ALL' ? 'All' : cont}
@@ -1337,10 +1343,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                             key={entry.id}
                             type="button"
                             onClick={() => handleSelectCountry(entry.profile, true)}
-                            className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
+                            className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                               active
-                                ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                                : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                             }`}
                           >
                             {entry.displayLabel}
@@ -1367,8 +1373,8 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                           onClick={() => handleSelectCountry(entry.profile, true)}
                           className={`w-full text-left px-2.5 py-1.5 rounded-md border text-xs transition-colors flex items-center justify-between gap-2 ${
                             active
-                              ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                              : 'border-transparent hover:border-[#B45309]/50 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'border-transparent hover:border-indigo-200 hover:bg-indigo-50/50 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800/70'
                           }`}
                         >
                           <div className="min-w-0">
@@ -1379,18 +1385,18 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                                   className={`text-[9px] font-mono-code px-1 py-0.2 rounded uppercase ${
                                     active
                                       ? 'bg-white/20 text-white'
-                                      : 'bg-amber-100 text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                                      : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
                                   }`}
                                 >
                                   Partner
                                 </span>
                               )}
                             </div>
-                            <div className={`text-[10px] truncate ${active ? 'text-slate-200' : mutedText}`}>
+                            <div className={`text-[10px] truncate ${active ? 'text-indigo-100' : mutedText}`}>
                               {entry.capital} • {entry.continent}
                             </div>
                           </div>
-                          <MapPin className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
+                          <MapPin className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
                         </button>
                       );
                     })
@@ -1408,10 +1414,10 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                       key={cp.id}
                       type="button"
                       onClick={() => handleSelectChokepoint(cp, true)}
-                      className={`px-2 py-1 rounded text-[11px] font-medium border ${
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                         worldFocusType === 'chokepoint' && selectedChokepoint.id === cp.id
-                          ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#B45309] dark:border-[#B45309]'
-                          : 'border-slate-200 dark:border-slate-700 hover:border-[#B45309]'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500'
                       }`}
                     >
                       {cp.name}

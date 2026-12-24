@@ -11,6 +11,7 @@ export interface HeatmapCell {
   label: string;
   count: number;
   level: 0 | 1 | 2 | 3 | 4;
+  isFuture?: boolean;
 }
 
 export interface StudyHeatmapSummary {
@@ -18,7 +19,8 @@ export interface StudyHeatmapSummary {
   longestStreak: number;
   activeDaysLast90: number;
   totalActivitiesLast90: number;
-  weeks: HeatmapCell[][]; // 12 columns x 7 rows (oldest -> newest)
+  weeks: HeatmapCell[][]; // 16 columns x 7 rows (Mon -> Sun)
+  monthLabels: string[];
 }
 
 function getScopeKey(scope: string | null | undefined): string {
@@ -129,29 +131,54 @@ export function getStudyHeatmapSummary(scope: string | null | undefined): StudyH
     prevTime = time;
   }
 
-  // Build 12-week (84-day) matrix ending today
+  // Build 16-week Monday-aligned calendar matrix ending on the current week
   const fmt = new Intl.DateTimeFormat('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   });
-  const flatCells: HeatmapCell[] = [];
-  for (let offset = 83; offset >= 0; offset -= 1) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - offset);
-    const dk = toLocalDateKey(d);
-    const count = map[dk] ?? 0;
-    flatCells.push({
-      dateKey: dk,
-      label: fmt.format(d),
-      count,
-      level: computeIntensityLevel(count),
-    });
-  }
+  const monthFmt = new Intl.DateTimeFormat('en-US', { month: 'short' });
+
+  // Monday = 0, ..., Sunday = 6
+  const todayMonIndex = (now.getDay() + 6) % 7;
+  const currentWeekMonday = new Date(now);
+  currentWeekMonday.setDate(now.getDate() - todayMonIndex);
+
+  const firstWeekMonday = new Date(currentWeekMonday);
+  firstWeekMonday.setDate(currentWeekMonday.getDate() - 15 * 7);
 
   const weeks: HeatmapCell[][] = [];
-  for (let w = 0; w < 12; w += 1) {
-    weeks.push(flatCells.slice(w * 7, (w + 1) * 7));
+  const monthLabels: string[] = [];
+  let prevMonth = -1;
+
+  for (let w = 0; w < 16; w += 1) {
+    const col: HeatmapCell[] = [];
+    let colMonthLabel = '';
+    for (let row = 0; row < 7; row += 1) {
+      const d = new Date(firstWeekMonday);
+      d.setDate(firstWeekMonday.getDate() + w * 7 + row);
+      const isFuture = d.getTime() > now.getTime();
+      const dk = toLocalDateKey(d);
+      const count = isFuture ? 0 : (map[dk] ?? 0);
+
+      if (!isFuture && (row === 0 || d.getDate() === 1)) {
+        const m = d.getMonth();
+        if (m !== prevMonth && (w === 0 || d.getDate() <= 7)) {
+          colMonthLabel = monthFmt.format(d);
+          prevMonth = m;
+        }
+      }
+
+      col.push({
+        dateKey: dk,
+        label: fmt.format(d),
+        count,
+        level: computeIntensityLevel(count),
+        isFuture,
+      });
+    }
+    weeks.push(col);
+    monthLabels.push(colMonthLabel);
   }
 
   return {
@@ -160,5 +187,6 @@ export function getStudyHeatmapSummary(scope: string | null | undefined): StudyH
     activeDaysLast90,
     totalActivitiesLast90,
     weeks,
+    monthLabels,
   };
 }

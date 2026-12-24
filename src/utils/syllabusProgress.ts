@@ -63,21 +63,21 @@ const SUBJECT_CONFIGS: SubjectConfig[] = [
     label: 'Polity & Governance',
     shortTag: 'POLITY',
     gsFocus: 'GS-II · Constitution, Parliament, Federalism',
-    accentHex: '#B48A3E',
+    accentHex: '#4F46E5',
   },
   {
     key: 'history',
     label: 'History',
     shortTag: 'HISTORY',
     gsFocus: 'GS-I · Ancient, Medieval, Modern & Art/Culture',
-    accentHex: '#C9A962',
+    accentHex: '#D97706',
   },
   {
     key: 'geography',
     label: 'Geography',
     shortTag: 'GEOGRAPHY',
     gsFocus: 'GS-I · Physical, Indian & World Resource Atlas',
-    accentHex: '#2563EB',
+    accentHex: '#0284C7',
   },
   {
     key: 'economy',
@@ -98,14 +98,14 @@ const SUBJECT_CONFIGS: SubjectConfig[] = [
     label: 'Science & Tech',
     shortTag: 'SCI-TECH & IR',
     gsFocus: 'GS-III / II · Space, Bio, Cyber, Defence & IR',
-    accentHex: '#4F46E5',
+    accentHex: '#7C3AED',
   },
   {
     key: 'ethics',
     label: 'Ethics & Integrity',
     shortTag: 'ETHICS · GS-IV',
     gsFocus: 'GS-IV · Probity, Thinkers, Case Studies & Aptitude',
-    accentHex: '#D97706',
+    accentHex: '#E11D48',
   },
 ];
 

@@ -601,15 +601,18 @@ export function HomeLandingPage({
           </div>
           <div className="flex items-center gap-3 sm:justify-end">
             <img
-              src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+              src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
               alt="M.R.S. — Minds Reimagining Society"
-              className="h-9 w-9 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
+              className="h-10 w-10 shrink-0 rounded-xl bg-black p-0.5 object-contain shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}
             />
             <div className="border-l border-slate-200 pl-3 text-left sm:text-right dark:border-slate-800">
-              <p className="text-xs font-semibold italic text-slate-800 dark:text-slate-200">
+              <p className="text-[11px] font-bold tracking-wide text-slate-900 dark:text-white">
+                M.R.S. — Minds Reimagining Society
+              </p>
+              <p className="mt-0.5 text-xs font-medium italic text-slate-700 dark:text-slate-300">
                 &ldquo;{BRAND_TAGLINE}&rdquo;
               </p>
               <p className="mt-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">

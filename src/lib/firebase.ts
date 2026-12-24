@@ -28,6 +28,7 @@ import {
   resolveAspirantDisplayName,
   sanitizeCadreProfile,
 } from '../utils/cadreProfile';
+import { sanitizeHttpsUrl } from '../utils/security';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -98,6 +99,9 @@ export interface StudentProfile {
 
 export async function saveCadreProfile(uid: string, cadre: StudentCadreProfile): Promise<void> {
   if (!db) throw new Error('Firestore is not configured.');
+  if (!auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in with your Google account to save your cadre profile.');
+  }
   // Only sanitized cadre fields are written. uid, email and aspirantRollId are never included.
   const clean = sanitizeCadreProfile({
     ...cadre,
@@ -187,6 +191,7 @@ export async function loginWithGoogle(): Promise<GoogleSignInResult> {
   }
   try {
     const credential = await signInWithPopup(auth, googleProvider);
+    await credential.user.getIdToken().catch(() => undefined);
     return { kind: 'signed-in', profile: await ensureStudentRecord(credential.user) };
   } catch (error) {
     const code =
@@ -215,92 +220,179 @@ export async function logoutStudent(): Promise<void> {
   }
 }
 
-// Guarantees returning students (e.g., Day 30) load their saved day while new students start at Day 1
-export async function ensureStudentRecord(user: User): Promise<StudentProfile> {
+const inFlightEnsureRecord = new Map<string, Promise<StudentProfile>>();
+
+function buildFallbackStudentProfile(user: User): StudentProfile {
+  const safeName = resolveAspirantDisplayName(user.displayName, user.email);
+  const displayName = safeName.length >= 2 ? safeName : 'UPSC Aspirant';
+  return {
+    uid: user.uid,
+    aspirantRollId: `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`,
+    displayName,
+    email: user.email || '',
+    photoURL: sanitizeHttpsUrl(user.photoURL) ?? '',
+    unlockedUpToDay: 1,
+    currentDay: 1,
+    completedDays: [],
+    totalStudyMinutes: 0,
+    cadre: DEFAULT_CADRE_PROFILE,
+  };
+}
+
+function isFirestorePermissionError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  return code === 'permission-denied' || /Missing or insufficient permissions/i.test(msg);
+}
+
+async function runEnsureStudentRecord(user: User, retriedAfterTokenRefresh = false): Promise<StudentProfile> {
   if (!db) {
     throw new Error('Firestore not initialized');
   }
 
+  await user.getIdToken().catch(() => undefined);
+
   const profileRef = doc(db, 'users', user.uid, 'profile', 'main');
   const progressRef = doc(db, 'users', user.uid, 'progress', 'state');
 
-  const [profileSnap, progressSnap] = await Promise.all([
-    getDoc(profileRef),
-    getDoc(progressRef),
-  ]);
-
-  if (!profileSnap.exists() || !progressSnap.exists()) {
-    const rollId = `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`;
-    const newProfile = {
-      uid: user.uid,
-      aspirantRollId: rollId,
-      rollId,
-      displayName: resolveAspirantDisplayName(user.displayName, user.email),
-      email: user.email || '',
-      photoURL: user.photoURL || '',
-      currentLevel: 1,
-      tier: 'Gold',
-      createdAt: serverTimestamp(),
-      lastActiveAt: serverTimestamp(),
-      lastSeen: serverTimestamp(),
-    };
-    const initialProgress = {
-      unlockedUpToDay: 1,
-      currentDay: 1,
-      completedDays: [] as number[],
-      totalStudyMinutes: 0,
-      streakDays: 1,
-      bookChecklist: {} as Record<string, boolean>,
-      updatedAt: serverTimestamp(),
-    };
-
-    await Promise.all([
-      setDoc(profileRef, newProfile),
-      setDoc(progressRef, initialProgress),
+  try {
+    const [profileSnap, progressSnap] = await Promise.all([
+      getDoc(profileRef),
+      getDoc(progressRef),
     ]);
 
+    const rollId = `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`;
+    const resolvedBaseName = resolveAspirantDisplayName(user.displayName, user.email);
+    const safeDisplayName = resolvedBaseName.length >= 2 ? resolvedBaseName : 'UPSC Aspirant';
+    const safeEmail = (user.email || '').trim();
+    const safePhotoUrl = sanitizeHttpsUrl(user.photoURL) ?? '';
+
+    const pendingWrites: Promise<unknown>[] = [];
+
+    if (!profileSnap.exists()) {
+      const newProfile = {
+        uid: user.uid,
+        aspirantRollId: rollId,
+        rollId,
+        displayName: safeDisplayName,
+        email: safeEmail,
+        photoURL: safePhotoUrl,
+        currentLevel: 1,
+        tier: 'Gold',
+        createdAt: serverTimestamp(),
+        lastActiveAt: serverTimestamp(),
+        lastSeen: serverTimestamp(),
+      };
+      pendingWrites.push(setDoc(profileRef, newProfile));
+    }
+
+    if (!progressSnap.exists()) {
+      const initialProgress = {
+        unlockedUpToDay: 1,
+        currentDay: 1,
+        completedDays: [] as number[],
+        totalStudyMinutes: 0,
+        streakDays: 1,
+        dayProgress: {} as Record<string, DayProgressRecord>,
+        bookChecklist: {} as Record<string, boolean>,
+        updatedAt: serverTimestamp(),
+      };
+      pendingWrites.push(setDoc(progressRef, initialProgress));
+    }
+
+    if (pendingWrites.length > 0) {
+      await Promise.all(pendingWrites);
+    }
+
+    if (!profileSnap.exists() && !progressSnap.exists()) {
+      return {
+        uid: user.uid,
+        aspirantRollId: rollId,
+        displayName: safeDisplayName,
+        email: safeEmail,
+        photoURL: safePhotoUrl,
+        unlockedUpToDay: 1,
+        currentDay: 1,
+        completedDays: [],
+        totalStudyMinutes: 0,
+        cadre: DEFAULT_CADRE_PROFILE,
+      };
+    }
+
+    const pData = profileSnap.exists() ? profileSnap.data() : {};
+    const sData = progressSnap.exists() ? progressSnap.data() : {};
+
+    if (profileSnap.exists()) {
+      void setDoc(profileRef, { lastActiveAt: serverTimestamp() }, { merge: true }).catch(() => {
+        // Non-blocking heartbeat timestamp update
+      });
+    }
+
+    const resolvedName = resolveAspirantDisplayName(
+      (typeof pData.displayName === 'string' && pData.displayName) || user.displayName,
+      (typeof pData.email === 'string' && pData.email) || user.email,
+    );
     return {
       uid: user.uid,
-      aspirantRollId: rollId,
-      displayName: newProfile.displayName,
-      email: newProfile.email,
-      photoURL: newProfile.photoURL,
-      unlockedUpToDay: 1,
-      currentDay: 1,
-      completedDays: [],
-      totalStudyMinutes: 0,
-      cadre: DEFAULT_CADRE_PROFILE,
-    };
-  }
-
-  const pData = profileSnap.data();
-  const sData = progressSnap.data();
-  await setDoc(profileRef, { lastActiveAt: serverTimestamp() }, { merge: true });
-
-  const resolvedName = resolveAspirantDisplayName(
-    pData.displayName || user.displayName,
-    pData.email || user.email,
-  );
-  return {
-    uid: user.uid,
-    aspirantRollId: pData.aspirantRollId,
-    displayName: resolvedName,
-    email: pData.email || '',
-    photoURL: pData.photoURL || '',
-    unlockedUpToDay: sData.unlockedUpToDay ?? 1,
-    currentDay: sData.currentDay ?? sData.unlockedUpToDay ?? 1,
-    completedDays: Array.isArray(sData.completedDays) ? sData.completedDays : [],
-    totalStudyMinutes: sData.totalStudyMinutes ?? 0,
-    cadre: sanitizeCadreProfile({
-      ...(pData as Partial<StudentCadreProfile>),
+      aspirantRollId:
+        typeof pData.aspirantRollId === 'string' && pData.aspirantRollId.trim()
+          ? pData.aspirantRollId
+          : rollId,
       displayName: resolvedName,
-    }),
-  };
+      email: (typeof pData.email === 'string' && pData.email) || safeEmail,
+      photoURL:
+        sanitizeHttpsUrl(typeof pData.photoURL === 'string' ? pData.photoURL : undefined) ??
+        safePhotoUrl,
+      unlockedUpToDay: typeof sData.unlockedUpToDay === 'number' ? sData.unlockedUpToDay : 1,
+      currentDay:
+        typeof sData.currentDay === 'number'
+          ? sData.currentDay
+          : typeof sData.unlockedUpToDay === 'number'
+            ? sData.unlockedUpToDay
+            : 1,
+      completedDays: Array.isArray(sData.completedDays) ? sData.completedDays : [],
+      totalStudyMinutes: typeof sData.totalStudyMinutes === 'number' ? sData.totalStudyMinutes : 0,
+      cadre: sanitizeCadreProfile({
+        ...(pData as Partial<StudentCadreProfile>),
+        displayName: resolvedName,
+      }),
+    };
+  } catch (error) {
+    if (!retriedAfterTokenRefresh && isFirestorePermissionError(error)) {
+      await user.getIdToken(true).catch(() => undefined);
+      return runEnsureStudentRecord(user, true);
+    }
+    if (isFirestorePermissionError(error)) {
+      console.warn(
+        '[BharatIAS Firebase] Cloud profile/progress read or create was denied by Firestore rules; falling back to local verified session.',
+        error,
+      );
+      return buildFallbackStudentProfile(user);
+    }
+    throw error;
+  }
+}
+
+// Guarantees returning students (e.g., Day 30) load their saved day while new students start at Day 1
+export function ensureStudentRecord(user: User): Promise<StudentProfile> {
+  const existing = inFlightEnsureRecord.get(user.uid);
+  if (existing) return existing;
+
+  const task = runEnsureStudentRecord(user).finally(() => {
+    if (inFlightEnsureRecord.get(user.uid) === task) {
+      inFlightEnsureRecord.delete(user.uid);
+    }
+  });
+  inFlightEnsureRecord.set(user.uid, task);
+  return task;
 }
 
 export async function loadStudentHydration(user: User): Promise<StudentCloudHydration> {
   const profile = await ensureStudentRecord(user);
-  if (!db) {
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== user.uid) {
     return {
       profile,
       dayProgress: {},
@@ -317,19 +409,19 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
   const notesCol = collection(db, 'users', user.uid, 'micro_notes');
 
   const [progressSnap, quizSnaps, mockSnaps, noteSnaps] = await Promise.all([
-    getDoc(progressRef),
-    getDocs(quizCol),
-    getDocs(mocksCol),
-    getDocs(notesCol),
+    getDoc(progressRef).catch(() => null),
+    getDocs(quizCol).catch(() => null),
+    getDocs(mocksCol).catch(() => null),
+    getDocs(notesCol).catch(() => null),
   ]);
 
-  const progressData = progressSnap.exists() ? progressSnap.data() : {};
+  const progressData = progressSnap && progressSnap.exists() ? progressSnap.data() : {};
   const dayProgress: Record<number, DayProgressRecord> = {};
   if (progressData.dayProgress && typeof progressData.dayProgress === 'object') {
     Object.assign(dayProgress, progressData.dayProgress);
   }
 
-  quizSnaps.forEach((snap) => {
+  quizSnaps?.forEach((snap) => {
     const d = snap.data();
     if (typeof d.day === 'number') {
       const existing = dayProgress[d.day];
@@ -350,7 +442,7 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
   });
 
   const weeklyMocks: Record<number, WeeklyMockRecord> = {};
-  mockSnaps.forEach((snap) => {
+  mockSnaps?.forEach((snap) => {
     const m = snap.data();
     if (typeof m.weekNumber === 'number') {
       weeklyMocks[m.weekNumber] = {
@@ -368,7 +460,7 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
 
   const microNotes: Record<number, string> = {};
   const mainsAnswers: Record<number, string> = {};
-  noteSnaps.forEach((snap) => {
+  noteSnaps?.forEach((snap) => {
     const n = snap.data();
     if (typeof n.day === 'number') {
       if (typeof n.contentMarkdown === 'string') microNotes[n.day] = n.contentMarkdown;
@@ -394,7 +486,7 @@ export async function syncProfileProgressMetadata(
     rollId?: string;
   },
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const clampedLevel = Math.max(1, Math.min(735, Math.round(input.currentLevel)));
   const payload: Record<string, unknown> = {
     currentLevel: clampedLevel,
@@ -420,12 +512,20 @@ export async function syncStudentProgressState(
     bookChecklist: Record<string, boolean>;
   }
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
+  const unlockedUpToDay = Math.max(1, Math.min(730, Math.round(payload.unlockedUpToDay || 1)));
+  const currentDay = Math.max(1, Math.min(unlockedUpToDay, Math.round(payload.currentDay || 1)));
   const progressRef = doc(db, 'users', uid, 'progress', 'state');
   await setDoc(
     progressRef,
     {
-      ...payload,
+      unlockedUpToDay,
+      currentDay,
+      completedDays: Array.isArray(payload.completedDays) ? payload.completedDays.slice(0, 730) : [],
+      totalStudyMinutes: Math.max(0, Number(payload.totalStudyMinutes) || 0),
+      streakDays: Math.max(0, Math.min(100000, Math.round(payload.streakDays || 0))),
+      dayProgress: payload.dayProgress && typeof payload.dayProgress === 'object' ? payload.dayProgress : {},
+      bookChecklist: payload.bookChecklist && typeof payload.bookChecklist === 'object' ? payload.bookChecklist : {},
       updatedAt: serverTimestamp(),
     },
     { merge: true }
@@ -450,7 +550,7 @@ export async function syncQuizAttemptToCloud(
     terminatedByMalpractice?: boolean;
   }
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const ref = doc(db, 'users', uid, 'quiz_attempts', `day_${String(attempt.day).padStart(3, '0')}`);
   const safeNormalizedOutOf30 = Math.min(30, Math.max(0, attempt.scoreOutOf30));
   await setDoc(
@@ -472,7 +572,7 @@ export async function syncWeeklyMockToCloud(
     subjectBreakdown?: unknown;
   }
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const ref = doc(
     db,
     'users',
@@ -499,7 +599,7 @@ export async function syncMicroNoteToCloud(
     mainsAnswer?: string;
   }
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const ref = doc(db, 'users', uid, 'micro_notes', `day_${String(note.day).padStart(3, '0')}`);
   await setDoc(
     ref,
@@ -552,7 +652,7 @@ export async function saveInterviewReportToCloud(
   uid: string,
   report: InterviewReportCloudPayload
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const ref = doc(db, 'users', uid, 'interview_reports', report.reportId);
   await setDoc(
     ref,
@@ -582,7 +682,7 @@ export async function syncMainsSubmissionToCloud(
   uid: string,
   submission: MainsSubmissionCloudPayload,
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const ref = doc(db, 'users', uid, 'mains_submissions', submission.submissionId);
   const nowIso = new Date().toISOString();
   await setDoc(
@@ -601,9 +701,14 @@ export async function syncMainsSubmissionToCloud(
 export async function loadMainsSubmissionsFromCloud(
   uid: string,
 ): Promise<MainsSubmissionCloudPayload[]> {
-  if (!db) return [];
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return [];
   const colRef = collection(db, 'users', uid, 'mains_submissions');
-  const snaps = await getDocs(colRef);
+  let snaps;
+  try {
+    snaps = await getDocs(colRef);
+  } catch {
+    return [];
+  }
   const items: MainsSubmissionCloudPayload[] = [];
   snaps.forEach((snap) => {
     const data = snap.data() as Partial<MainsSubmissionCloudPayload>;
@@ -646,7 +751,7 @@ export async function syncMistakeVaultEntryToCloud(
   uid: string,
   entry: MistakeVaultCloudEntry,
 ): Promise<void> {
-  if (!db) return;
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const safeId = entry.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `mv_${Date.now()}`;
   const ref = doc(db, 'users', uid, 'mistake_vault', safeId);
   await setDoc(
@@ -676,9 +781,14 @@ export async function syncMistakeVaultEntryToCloud(
 export async function loadMistakeVaultFromCloud(
   uid: string,
 ): Promise<MistakeVaultCloudEntry[]> {
-  if (!db) return [];
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return [];
   const colRef = collection(db, 'users', uid, 'mistake_vault');
-  const snaps = await getDocs(colRef);
+  let snaps;
+  try {
+    snaps = await getDocs(colRef);
+  } catch {
+    return [];
+  }
   const items: MistakeVaultCloudEntry[] = [];
   snaps.forEach((snap) => {
     const d = snap.data() as Partial<MistakeVaultCloudEntry>;

@@ -8,7 +8,7 @@ import {
   Unsubscribe,
   collection,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { parseYouTubeVideoId } from './podcastAndPresenceService';
 import { sanitizeHttpsUrl } from '../utils/security';
 
@@ -45,8 +45,9 @@ export function subscribeTopicOverrides(
   callback: (overrides: Record<string, TopicOverride>) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
+  if (!db || !auth?.currentUser) return () => {};
   return onSnapshot(
-    collection(requireFirestore(), 'topic_overrides'),
+    collection(db, 'topic_overrides'),
     (snapshot) => {
       const overrides: Record<string, TopicOverride> = {};
       snapshot.docs.forEach((overrideDoc) => {

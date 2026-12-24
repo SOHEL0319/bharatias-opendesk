@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { getDayCurriculum } from '../data/curriculum730';
 import { getRankForLevel, MASTER_LEVEL_SPECS, MASTER_RANK_META } from '../data/rankSystem';
-import { db, syncProfileProgressMetadata } from '../lib/firebase';
+import { auth, db, syncProfileProgressMetadata } from '../lib/firebase';
 import { sanitizeHttpsUrl } from '../utils/security';
 
 const PODCASTS_COLLECTION = 'ias_podcasts';
@@ -82,9 +82,9 @@ export function subscribeToPodcasts(
   onChange: (podcasts: IasPodcast[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
-  const firestore = requireFirestore();
+  if (!db || !auth?.currentUser) return () => {};
   return onSnapshot(
-    collection(firestore, PODCASTS_COLLECTION),
+    collection(db, PODCASTS_COLLECTION),
     (snapshot) => {
       const podcasts = snapshot.docs
         .map((podcastDoc) => ({ id: podcastDoc.id, ...podcastDoc.data() }) as IasPodcast)
@@ -131,14 +131,21 @@ export async function updateStudentPresence(student: {
   currentDay: number;
   rankTier: string;
 }): Promise<void> {
-  const firestore = requireFirestore();
-  await setDoc(doc(firestore, ACTIVE_STUDENTS_COLLECTION, student.uid), {
-    ...student,
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== student.uid) return;
+  const clampedDay = Math.max(1, Math.min(735, Math.round(student.currentDay || 1)));
+  const cleanEmail = (auth.currentUser.email || student.email || '').trim().slice(0, 254);
+  await setDoc(doc(db, ACTIVE_STUDENTS_COLLECTION, student.uid), {
+    uid: student.uid,
+    displayName: (student.displayName || 'UPSC Aspirant').trim().slice(0, 120),
+    email: cleanEmail,
+    rollId: (student.rollId || '—').trim().slice(0, 64),
+    currentDay: clampedDay,
+    rankTier: (student.rankTier || 'Gold').trim().slice(0, 80),
     status: 'online',
     lastSeen: serverTimestamp(),
   }, { merge: true });
   void syncProfileProgressMetadata(student.uid, {
-    currentLevel: student.currentDay,
+    currentLevel: clampedDay,
     tier: student.rankTier,
     rollId: student.rollId,
   }).catch(() => {
@@ -147,10 +154,13 @@ export async function updateStudentPresence(student: {
 }
 
 export async function markStudentOffline(uid: string): Promise<void> {
-  await setDoc(doc(requireFirestore(), ACTIVE_STUDENTS_COLLECTION, uid), {
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
+  await updateDoc(doc(db, ACTIVE_STUDENTS_COLLECTION, uid), {
     status: 'offline',
     lastSeen: serverTimestamp(),
-  }, { merge: true });
+  }).catch(() => {
+    // Ignore if presence document was not created yet or rules deny update
+  });
 }
 
 export function startStudentPresenceHeartbeat(student: {
@@ -267,7 +277,14 @@ export function subscribeToStudentDirectory(
   refreshUsers: () => Promise<void>;
   loadMoreUsers: () => Promise<void>;
 } {
-  const firestore = requireFirestore();
+  if (!db || !auth?.currentUser) {
+    return {
+      unsubscribe: () => {},
+      refreshUsers: async () => {},
+      loadMoreUsers: async () => {},
+    };
+  }
+  const firestore = db;
   let presenceDocs: ActiveStudentPresence[] = [];
   const profileByUid = new Map<string, Record<string, unknown>>();
   const progressByUid = new Map<string, Record<string, unknown>>();
@@ -480,9 +497,9 @@ export function subscribeToAllPodcasts(
   onChange: (podcasts: IasPodcast[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
-  const firestore = requireFirestore();
+  if (!db || !auth?.currentUser) return () => {};
   return onSnapshot(
-    collection(firestore, PODCASTS_COLLECTION),
+    collection(db, PODCASTS_COLLECTION),
     (snapshot) => {
       onChange(snapshot.docs
         .map((podcastDoc) => ({ id: podcastDoc.id, ...podcastDoc.data() }) as IasPodcast)

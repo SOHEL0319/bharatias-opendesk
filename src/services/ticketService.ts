@@ -206,8 +206,9 @@ export function subscribeToAllTickets(
   onChange: (tickets: StudentTicket[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
+  if (!db || !auth?.currentUser) return () => {};
   const ticketsQuery = query(
-    collection(requireFirestore(), 'student_tickets'),
+    collection(db, 'student_tickets'),
     orderBy('createdAt', 'desc'),
   );
   return onSnapshot(
@@ -228,8 +229,9 @@ export function subscribeToMyTickets(
   onChange: (tickets: StudentTicket[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
+  if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return () => {};
   const ticketsQuery = query(
-    collection(requireFirestore(), 'student_tickets'),
+    collection(db, 'student_tickets'),
     where('uid', '==', uid),
     orderBy('createdAt', 'desc'),
   );

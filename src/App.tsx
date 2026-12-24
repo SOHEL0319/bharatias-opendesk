@@ -166,7 +166,7 @@ export function App() {
   }, [studentProfile?.uid]);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !studentProfile) {
+    if (!isFirebaseConfigured || !studentProfile || !auth?.currentUser || auth.currentUser.uid !== studentProfile.uid) {
       return;
     }
     return subscribeTopicOverrides(
@@ -176,7 +176,7 @@ export function App() {
   }, [isFirebaseConfigured, studentProfile?.uid]);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !studentProfile?.uid) return;
+    if (!isFirebaseConfigured || !studentProfile?.uid || !auth?.currentUser || auth.currentUser.uid !== studentProfile.uid) return;
     void flushQueuedLocalTickets().catch(() => {});
     const onOnline = () => {
       void flushQueuedLocalTickets().catch(() => {});
@@ -219,7 +219,7 @@ export function App() {
   );
 
   useEffect(() => {
-    if (!studentProfile?.uid) return;
+    if (!studentProfile?.uid || !auth?.currentUser || auth.currentUser.uid !== studentProfile.uid) return;
     return startStudentPresenceHeartbeat({
       uid: studentProfile.uid,
       displayName: studentProfile.displayName,

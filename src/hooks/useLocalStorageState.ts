@@ -18,6 +18,9 @@ import {
   syncWeeklyMockToCloud,
 } from '../lib/firebase';
 import {
+  markStudentOffline,
+} from '../services/podcastAndPresenceService';
+import {
   getMistakeVaultEntries,
   mergeMistakeVaultEntries,
   MistakeVaultEntry,
@@ -509,6 +512,8 @@ export function useAppUserState() {
       });
 
       try {
+        // Ensure the Firebase Auth token is attached before issuing Firestore reads/writes
+        await user.getIdToken().catch(() => undefined);
         // Hydrate per-student local cache immediately while fetching Firestore
         const cached = readLocalState(user.uid);
         setState(cached);
@@ -559,12 +564,26 @@ export function useAppUserState() {
         });
       } catch (err) {
         if (!mounted) return;
-        setAuthError(
-          err instanceof Error ? err.message : 'Unable to sync student profile from Firestore.'
+        console.warn('[BharatIAS Auth] Cloud hydration failed; continuing with verified Google session.', err);
+        setStudentProfile((prev) =>
+          prev ?? {
+            uid: user.uid,
+            aspirantRollId: `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`,
+            displayName: user.displayName?.trim() || user.email?.split('@')[0] || 'UPSC Aspirant',
+            email: user.email || '',
+            photoURL: user.photoURL || '',
+            unlockedUpToDay: 1,
+            currentDay: 1,
+            completedDays: [],
+            totalStudyMinutes: 0,
+            cadre: sanitizeCadreProfile(undefined),
+          },
         );
       } finally {
         if (mounted) {
           setAuthLoading(false);
+          setIsSigningIn(false);
+          signInInProgressRef.current = false;
         }
       }
     });
@@ -649,6 +668,10 @@ export function useAppUserState() {
   };
 
   const handleSignOut = async () => {
+    const uid = activeUidRef.current;
+    if (uid && isFirebaseConfigured) {
+      await markStudentOffline(uid).catch(() => {});
+    }
     await logoutStudent();
     activeUidRef.current = null;
     setActiveMistakeVaultUid(null);

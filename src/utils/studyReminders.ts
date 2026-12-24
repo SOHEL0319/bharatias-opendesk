@@ -82,52 +82,72 @@ export async function requestReminderPermission(): Promise<'granted' | 'denied' 
 export async function sendStudyReminderNotification(
   title: string,
   body: string,
-): Promise<{ ok: boolean; statusText: string }> {
+  tag = 'bharatias-test-reminder',
+): Promise<{ ok: boolean; statusText: string; usedInAppFallback?: boolean }> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return {
       ok: false,
       statusText: 'Notifications are not supported in this browser.',
+      usedInAppFallback: true,
     };
   }
 
-  if (Notification.permission !== 'granted') {
+  let permission: NotificationPermission = Notification.permission;
+  if (permission === 'default') {
+    try {
+      permission = await Notification.requestPermission();
+    } catch {
+      permission = Notification.permission;
+    }
+  }
+
+  if (permission === 'denied') {
     return {
       ok: false,
       statusText:
-        Notification.permission === 'denied'
-          ? 'Browser notifications are blocked for this site. Enable them in browser settings if desired.'
-          : 'Grant notification permission first to receive local study reminders.',
+        'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
+      usedInAppFallback: true,
+    };
+  }
+
+  if (permission !== 'granted') {
+    return {
+      ok: false,
+      statusText: 'Notification permission was dismissed. Click Allow when prompted to preview reminders.',
+      usedInAppFallback: true,
     };
   }
 
   try {
-    if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg && typeof reg.showNotification === 'function') {
-        await reg.showNotification(title, {
-          body,
-          icon: '/ias-opendesk-logo.png',
-          badge: '/ias-opendesk-logo.png',
-          tag: 'bharatias-daily-study-reminder',
-        });
-        return { ok: true, statusText: 'Reminder sent via BharatIAS OpenDesk PWA.' };
-      }
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker?.getRegistration() : undefined;
+    if (reg && typeof reg.showNotification === 'function') {
+      await reg.showNotification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag,
+      });
+      return {
+        ok: true,
+        statusText: "Test notification sent! Check your system tray if you didn't see a banner.",
+      };
     }
-  } catch {
-    // fall through cleanly to direct Notification API
-  }
 
-  try {
     new Notification(title, {
       body,
-      icon: '/ias-opendesk-logo.png',
-      tag: 'bharatias-daily-study-reminder',
+      icon: '/icon-192.png',
+      tag,
     });
-    return { ok: true, statusText: 'Local browser reminder delivered.' };
-  } catch {
+    return {
+      ok: true,
+      statusText: "Test notification sent! Check your system tray if you didn't see a banner.",
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'System notification API threw an error.';
     return {
       ok: false,
-      statusText: 'Unable to display system notification in this browser context.',
+      statusText: `Could not trigger OS banner (${reason}). Showing an in-app preview instead.`,
+      usedInAppFallback: true,
     };
   }
 }

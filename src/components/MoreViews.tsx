@@ -3,7 +3,9 @@ import {
   Award,
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Clock,
   Compass,
   Copy,
   Database,
@@ -12,8 +14,8 @@ import {
   Headphones,
   Info,
   Lock,
-  MailPlus,
   MessageCircle,
+  MessageSquareText,
   Newspaper,
   Share2,
   ShieldCheck,
@@ -27,7 +29,13 @@ import {
   COMPANY_NAME,
   OFFICIAL_ATTRIBUTION,
 } from '../config/brandConfig';
-import { StudentProfile } from '../lib/firebase';
+import { auth, isFirebaseConfigured, StudentProfile } from '../lib/firebase';
+import {
+  getQueuedLocalTickets,
+  QueuedLocalTicket,
+  StudentTicket,
+  subscribeToMyTickets,
+} from '../services/ticketService';
 import { sanitizeAssetUrl } from '../utils/security';
 
 interface ReferEarnViewProps {
@@ -221,123 +229,281 @@ export function ReferEarnView({ studentProfile, darkMode }: ReferEarnViewProps) 
 }
 
 interface HelpSupportViewProps {
+  uid?: string | null;
   onOpenReportIssue: () => void;
+  onOpenMyIssues?: () => void;
   darkMode: boolean;
 }
 
 const SUPPORT_FAQS = [
   {
     id: 'faq-roadmap',
-    question: 'How does the 730-level UPSC study roadmap work?',
+    question: 'How does the 730-Level Roadmap work?',
     answer:
       'Levels 1 to 730 progress sequentially across Gold (NCERT Foundation, 1–180), Platinum (Standard References, 181–420), Diamond (Mains & Policy Synthesis, 421–570), and Heroic (571–730), followed by Master 1–5. You unlock each next level by scoring at least 65.0% in the level quiz gate.',
   },
   {
     id: 'faq-mains-cases',
-    question: 'Are the 750 Mains Questions and 350 Mystery Cases locked behind levels?',
+    question: 'Where can I practice Mains Questions (750) and Case Files (350)?',
     answer:
-      'No. Both practice banks—the 750 Mains Questions in Mains Pad and the 350 Mystery Cases in Case Files—are completely open from Day 1 with zero level-locking. Completing a question or solving a case automatically saves your progress and unlocks the next sequential prompt.',
+      'Open Mains Pad in the sidebar for the A4 handwritten Mains Evaluator and the sequential 750 Mains Questions bank, or open Case Files for all 350 Real-World Mystery Cases. Both banks are open from Day 1 with zero level locking.',
+  },
+  {
+    id: 'faq-reminders',
+    question: "Why isn't my Daily Study Reminder notification showing?",
+    answer:
+      'Ensure browser Notifications are allowed for this site (click the address-bar site settings icon -> Notifications -> Allow), keep Focus Assist / Do Not Disturb off on your OS, and tap "Send Test Reminder" inside My Progress to verify delivery.',
   },
   {
     id: 'faq-install-pwa',
-    question: 'How can I install BharatIAS OpenDesk as an app on my phone or desktop?',
+    question: 'How do I install BharatIAS OpenDesk on my phone or desktop?',
     answer:
       'On Android Chrome, tap the browser menu and select "Install app" or "Add to Home screen". On iPhone/iPad Safari, tap Share -> "Add to Home Screen". On desktop Chrome or Edge, click the Install icon in the address bar.',
   },
   {
     id: 'faq-support-ticket',
-    question: 'How do I report a content correction, bug, or account sync issue?',
+    question: 'How do I track a ticket or issue I reported?',
     answer:
-      'Click "Open Ticket / Report Issue" above to open the Student Support Mailbox. Your ticket is linked to your signed-in Google account and synced securely with admin review under "My Tickets". Offline tickets flush automatically once you reconnect.',
+      'Click "My Issues" at the top right (or "View All" under Help with recent activity) to inspect ticket statuses (Open, In Review, Resolved) and admin replies. Queued offline reports sync automatically once reconnected.',
   },
 ];
 
-export function HelpSupportView({ onOpenReportIssue, darkMode }: HelpSupportViewProps) {
+function getTicketStatusChip(status: 'open' | 'in_progress' | 'resolved' | 'queued') {
+  if (status === 'resolved') {
+    return {
+      label: 'Resolved',
+      cls: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300',
+    };
+  }
+  if (status === 'in_progress') {
+    return {
+      label: 'In Review',
+      cls: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-300',
+    };
+  }
+  if (status === 'queued') {
+    return {
+      label: 'Queued',
+      cls: 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    };
+  }
+  return {
+    label: 'Open',
+    cls: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300',
+  };
+}
+
+export function HelpSupportView({
+  uid = null,
+  onOpenReportIssue,
+  onOpenMyIssues,
+  darkMode,
+}: HelpSupportViewProps) {
   const [openFaqId, setOpenFaqId] = useState<string | null>(SUPPORT_FAQS[0].id);
+  const [recentTickets, setRecentTickets] = useState<StudentTicket[]>([]);
+  const [queuedTickets, setQueuedTickets] = useState<QueuedLocalTicket[]>(() =>
+    getQueuedLocalTickets(),
+  );
+
+  useEffect(() => {
+    setQueuedTickets(getQueuedLocalTickets());
+    if (!uid || !isFirebaseConfigured || auth?.currentUser?.uid !== uid) return;
+    return subscribeToMyTickets(
+      uid,
+      (tickets) => setRecentTickets(tickets.slice(0, 3)),
+      () => {},
+    );
+  }, [uid]);
+
+  const handleOpenIssues = onOpenMyIssues ?? onOpenReportIssue;
+
+  const combinedActivity = [
+    ...queuedTickets.slice(0, 2).map((q) => ({
+      id: q.localId,
+      subject: q.subject,
+      meta: 'Queued offline · pending sync',
+      status: 'queued' as const,
+    })),
+    ...recentTickets.slice(0, 3).map((t) => ({
+      id: t.id,
+      subject: t.subject,
+      meta: t.category.replace(/_/g, ' '),
+      status: t.status,
+    })),
+  ].slice(0, 4);
 
   return (
     <div className="space-y-6">
+      {/* Clean Top Header Bar */}
       <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 shadow-xs sm:px-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
         }`}
       >
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-              <Headphones className="h-5 w-5" strokeWidth={1.75} />
-            </div>
-            <div>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Aspirant Support &amp; Issue Desk
-              </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
-                Help &amp; Support Center
-              </h2>
-              <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-                Raise a support ticket, track founder admin replies inside My Tickets, or browse common roadmap and PWA installation answers below.
-              </p>
-            </div>
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <Headphones className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <div>
+            <h2 className="font-editorial text-xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+              Help &amp; Support
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Answers, ticket status updates, and direct support assistance
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleOpenIssues}
+          className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 transition hover:bg-indigo-50/70 active:scale-[0.98] dark:border-indigo-400 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
+        >
+          <Clock className="h-4 w-4" strokeWidth={1.75} />
+          <span>My Issues</span>
+        </button>
+      </section>
+
+      {/* PW-Style 2-Column Layout */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left Column: Most Asked Questions */}
+        <section
+          className={`rounded-2xl border p-5 shadow-xs sm:p-6 lg:col-span-7 ${
+            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+          }`}
+        >
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+              Most asked questions
+            </h3>
+            <span className="font-mono-code text-[11px] font-medium text-slate-400">
+              {SUPPORT_FAQS.length} topics
+            </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenReportIssue}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
-          >
-            <MailPlus className="h-4 w-4" strokeWidth={1.75} />
-            <span>Open Ticket / Report Issue</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Collapsible FAQ Accordion */}
-      <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
-        }`}
-      >
-        <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
-          Frequently Asked Questions
-        </h3>
-        <div className="mt-4 space-y-2.5">
-          {SUPPORT_FAQS.map((faq) => {
-            const isOpen = openFaqId === faq.id;
-            return (
-              <div
-                key={faq.id}
-                className={`rounded-xl border transition-colors ${
-                  darkMode
-                    ? 'border-slate-800 bg-slate-950/60'
-                    : 'border-slate-200/80 bg-slate-50/70'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenFaqId((curr) => (curr === faq.id ? null : faq.id))}
-                  aria-expanded={isOpen}
-                  className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-[#0F172A] dark:text-white"
+          <div className="space-y-2.5">
+            {SUPPORT_FAQS.map((faq) => {
+              const isOpen = openFaqId === faq.id;
+              return (
+                <div
+                  key={faq.id}
+                  className="rounded-xl border border-slate-200/60 bg-slate-50/90 transition-colors hover:bg-slate-100/80 dark:border-slate-700/60 dark:bg-slate-800/50 dark:hover:bg-slate-800/75"
                 >
-                  <span>{faq.question}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                    strokeWidth={1.75}
-                  />
-                </button>
-                <div className="anim-accordion" data-open={isOpen ? 'true' : 'false'}>
-                  <div className="anim-accordion-inner">
-                    <p className="border-t border-slate-200/70 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                      {faq.answer}
-                    </p>
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqId((curr) => (curr === faq.id ? null : faq.id))}
+                    aria-expanded={isOpen}
+                    className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-[#0F172A] dark:text-white"
+                  >
+                    <span>{faq.question}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-400' : ''
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                  </button>
+                  <div className="anim-accordion" data-open={isOpen ? 'true' : 'false'}>
+                    <div className="anim-accordion-inner">
+                      <p className="border-t border-slate-200/70 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-700/60 dark:text-slate-300">
+                        {faq.answer}
+                      </p>
+                    </div>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Right Column: Recent Activity + Need Help Callout */}
+        <div className="space-y-5 lg:col-span-5">
+          {/* Card 1: Help with recent activity */}
+          <section
+            className={`rounded-2xl border p-5 shadow-xs sm:p-6 ${
+              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+                Help with recent activity
+              </h3>
+              <button
+                type="button"
+                onClick={handleOpenIssues}
+                className="text-xs font-semibold text-indigo-600 transition hover:underline dark:text-indigo-400"
+              >
+                View All
+              </button>
+            </div>
+
+            {combinedActivity.length === 0 ? (
+              <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-800/30">
+                <CheckCircle2
+                  className="h-6 w-6 text-emerald-600 dark:text-emerald-400"
+                  strokeWidth={1.75}
+                />
+                <p className="mt-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  No open issues yet — you&apos;re all caught up!
+                </p>
               </div>
-            );
-          })}
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                {combinedActivity.map((item) => {
+                  const chip = getTicketStatusChip(item.status);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={handleOpenIssues}
+                      className="flex w-full items-start justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/80 p-3 text-left transition hover:border-indigo-300 hover:bg-white dark:border-slate-700/60 dark:bg-slate-800/50 dark:hover:border-slate-600"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-[#0F172A] dark:text-white">
+                          {item.subject}
+                        </p>
+                        <p className="mt-0.5 truncate font-mono-code text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          {item.meta}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 font-mono-code text-[10px] font-bold ${chip.cls}`}
+                      >
+                        {chip.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Card 2: Need help? Callout */}
+          <section className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-6 dark:border-slate-700 dark:bg-slate-800/60">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-xs dark:bg-slate-900 dark:text-indigo-400">
+                <MessageSquareText className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+                  Need help?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Get in touch with us for support or report a bug.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenReportIssue}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-600 active:scale-[0.98]"
+                >
+                  <Headphones className="h-4 w-4" strokeWidth={1.75} />
+                  <span>Report an Issue</span>
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

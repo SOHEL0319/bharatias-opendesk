@@ -29,6 +29,7 @@ import {
 interface StudentMailboxModalProps {
   studentProfile: StudentProfile;
   pageContext: string;
+  initialTab?: 'submit' | 'my_tickets';
   onGoogleLogin?: () => void;
   onClose: () => void;
 }
@@ -61,13 +62,14 @@ const STATUS_META: Record<
 export function StudentMailboxModal({
   studentProfile,
   pageContext,
+  initialTab = 'submit',
   onGoogleLogin,
   onClose,
 }: StudentMailboxModalProps) {
   const activeUid = auth?.currentUser?.uid || studentProfile.uid || '';
   const isAuthenticated = Boolean(auth?.currentUser?.uid);
 
-  const [activeTab, setActiveTab] = useState<'submit' | 'my_tickets'>('submit');
+  const [activeTab, setActiveTab] = useState<'submit' | 'my_tickets'>(initialTab);
   const [category, setCategory] = useState<StudentTicketCategory>('content_mistake');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');

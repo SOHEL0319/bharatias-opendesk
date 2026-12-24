@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import {
   BRAND_PHILOSOPHY,
   BRAND_TAGLINE,
@@ -97,6 +96,31 @@ const ProgressAnalyticsView = lazy(() =>
   })),
 );
 
+function BrandedCrestSpinner({ size = 'lg' }: { size?: 'md' | 'lg' }) {
+  const ringClass = size === 'lg' ? 'h-20 w-20 sm:h-22 sm:w-22' : 'h-14 w-14';
+  const imgClass =
+    size === 'lg'
+      ? 'h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-white object-cover p-0.5 shadow-md'
+      : 'h-10 w-10 rounded-full bg-white object-cover p-0.5 shadow-xs';
+
+  return (
+    <div className="relative flex items-center justify-center">
+      <div
+        aria-hidden="true"
+        className={`${ringClass} animate-spin rounded-full border-2 border-indigo-100 border-t-indigo-600 dark:border-slate-800 dark:border-t-indigo-400`}
+      />
+      <img
+        src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+        alt="BharatIAS OpenDesk"
+        className={`absolute ${imgClass}`}
+        onError={(event) => {
+          event.currentTarget.style.display = 'none';
+        }}
+      />
+    </div>
+  );
+}
+
 function ModuleLoadingFallback({
   label,
   darkMode,
@@ -108,30 +132,34 @@ function ModuleLoadingFallback({
 }) {
   if (modal) {
     return (
-      <div className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-4">
-        <div
-          className={`anim-modal-in flex items-center gap-3 rounded-xl border px-5 py-4 shadow-xl ${
-            darkMode
-              ? 'border-slate-700 bg-slate-900 text-slate-100'
-              : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
-          }`}
-        >
-          <Loader2 className="h-5 w-5 animate-spin text-[#B45309]" />
-          <span className="font-mono-code text-xs font-bold uppercase tracking-wider">{label}</span>
+      <div
+        className={`anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs ${
+          darkMode ? 'dark' : ''
+        }`}
+      >
+        <div className="anim-modal-in flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-6 py-5 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <BrandedCrestSpinner size="md" />
+          <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+            <div className="splash-shimmer-bar h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600" />
+          </div>
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</span>
         </div>
       </div>
     );
   }
   return (
     <div
-      className={`anim-page-enter flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border p-8 ${
+      className={`anim-page-enter flex min-h-[280px] flex-col items-center justify-center gap-3.5 rounded-2xl border p-8 shadow-xs ${
         darkMode
           ? 'border-slate-800 bg-slate-900 text-slate-200'
-          : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+          : 'border-slate-200/80 bg-white text-slate-900'
       }`}
     >
-      <Loader2 className="h-6 w-6 animate-spin text-[#B45309]" />
-      <p className="font-mono-code text-xs font-bold uppercase tracking-wider">{label}</p>
+      <BrandedCrestSpinner size="md" />
+      <div className="h-1 w-36 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+        <div className="splash-shimmer-bar h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600" />
+      </div>
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
     </div>
   );
 }
@@ -202,6 +230,7 @@ export function App() {
   const [savedBookmarksCount, setSavedBookmarksCount] = useState(0);
   const [showProfile, setShowProfile] = useState(false);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
+  const [mailboxInitialTab, setMailboxInitialTab] = useState<'submit' | 'my_tickets'>('submit');
   const [showAdminDesk, setShowAdminDesk] = useState(false);
   const [adminTopicSelection, setAdminTopicSelection] = useState<{
     levelId: string;
@@ -370,16 +399,47 @@ export function App() {
 
   const darkMode = state.darkMode;
 
-  // 1. Auth Loading Gate
+  // 1. Auth Loading Gate (Executive Branded Splash Screen)
   if (authLoading && !studentProfile) {
     return (
       <div
-        className={`flex min-h-screen flex-col items-center justify-center gap-3 ${
-          darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-stone-50 text-slate-900'
+        role="status"
+        aria-live="polite"
+        className={`relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 ${
+          darkMode
+            ? 'dark bg-slate-950 text-slate-100'
+            : 'bg-slate-50 text-slate-900'
         }`}
       >
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
-        <p className="text-sm font-bold">Verifying Aspirant Session...</p>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute h-72 w-72 rounded-full bg-indigo-500/5 blur-3xl dark:bg-indigo-500/10"
+        />
+
+        <div className="relative z-10 flex flex-col items-center text-center">
+          <BrandedCrestSpinner size="lg" />
+
+          <div className="mt-5">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+              BharatIAS
+            </h1>
+            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-indigo-600 dark:text-indigo-400">
+              OPENDESK
+            </p>
+          </div>
+
+          <div className="mt-5 h-1 w-44 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+            <div className="splash-shimmer-bar h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600" />
+          </div>
+
+          <p className="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+            Verifying your study session...
+          </p>
+        </div>
+
+        <p className="absolute bottom-6 text-center text-[10px] uppercase tracking-wider text-slate-400/80">
+          M.R.S. — MINDS REIMAGINING SOCIETY
+        </p>
       </div>
     );
   }
@@ -703,7 +763,14 @@ export function App() {
         {activeView === 'support' && (
           <Suspense fallback={<ModuleLoadingFallback label="Loading Help &amp; Support Center…" darkMode={darkMode} />}>
             <HelpSupportView
+              uid={studentProfile.uid}
               onOpenReportIssue={() => {
+                setMailboxInitialTab('submit');
+                setShowStudentMailbox(true);
+                appHistory.openModal('mailbox');
+              }}
+              onOpenMyIssues={() => {
+                setMailboxInitialTab('my_tickets');
                 setShowStudentMailbox(true);
                 appHistory.openModal('mailbox');
               }}
@@ -952,10 +1019,12 @@ export function App() {
       {showStudentMailbox && (
         <StudentMailboxModal
           studentProfile={studentProfile}
+          initialTab={mailboxInitialTab}
           pageContext={`${activeView === 'daily' ? (state.activeMasterLevel ? `Master Level ${state.activeMasterLevel}` : `Level ${state.currentDay} · ${dayData.topicTitle}`) : activeView}`}
           onGoogleLogin={() => void handleGoogleSignIn('header')}
           onClose={() => {
             setShowStudentMailbox(false);
+            setMailboxInitialTab('submit');
             appHistory.closeModal('mailbox');
           }}
         />

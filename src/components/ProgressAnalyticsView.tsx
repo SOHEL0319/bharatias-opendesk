@@ -63,8 +63,12 @@ export function ProgressAnalyticsView({
   const [reminderPrefs, setReminderPrefs] = useState<StudyReminderPrefs>(() =>
     loadReminderPrefs(activityScope),
   );
-  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [reminderStatus, setReminderStatus] = useState<{
+    tone: 'info' | 'warning' | 'success';
+    text: string;
+  } | null>(null);
   const [testingReminder, setTestingReminder] = useState(false);
+  const [inAppReminderToast, setInAppReminderToast] = useState<string | null>(null);
   const [restoreFeedback, setRestoreFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
@@ -147,7 +151,7 @@ export function ProgressAnalyticsView({
     if (reminderPrefs.enabled) {
       const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: false });
       setReminderPrefs(updated);
-      setReminderStatus('Daily study reminder turned off.');
+      setReminderStatus({ tone: 'info', text: 'Daily study reminder turned off.' });
       return;
     }
 
@@ -155,43 +159,97 @@ export function ProgressAnalyticsView({
     if (perm === 'granted') {
       const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: true });
       setReminderPrefs(updated);
-      setReminderStatus(`Daily reminder enabled for ${updated.timeSlot} local time.`);
+      setReminderStatus({
+        tone: 'success',
+        text: `Daily reminder enabled for ${updated.timeSlot} local time.`,
+      });
     } else if (perm === 'unsupported') {
-      setReminderStatus('This browser does not support system notifications.');
+      setReminderStatus({
+        tone: 'warning',
+        text: 'This browser does not support system notifications.',
+      });
     } else if (perm === 'denied') {
-      setReminderStatus('Notifications are blocked in browser site settings. Allow notifications to enable reminders.');
+      setReminderStatus({
+        tone: 'warning',
+        text: 'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
+      });
     } else {
-      setReminderStatus('Permission dismissed. Grant notification access when ready to opt in.');
+      setReminderStatus({
+        tone: 'info',
+        text: 'Permission dismissed. Grant notification access when ready to opt in.',
+      });
     }
   };
 
   const handleReminderSlotChange = (slot: ReminderTimeSlot) => {
     const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, timeSlot: slot });
     setReminderPrefs(updated);
-    setReminderStatus(
-      updated.enabled
+    setReminderStatus({
+      tone: 'info',
+      text: updated.enabled
         ? `Daily study reminder updated to ${slot} local time.`
         : `Preferred time saved (${slot}). Toggle reminder ON to activate.`,
-    );
+    });
   };
 
   const handleSendTestReminder = async () => {
     setTestingReminder(true);
     try {
-      const perm = await requestReminderPermission();
-      if (perm !== 'granted') {
-        setReminderStatus(
-          perm === 'unsupported'
-            ? 'Browser notifications are unavailable here.'
-            : 'Notification permission is required to preview a reminder.',
+      if (typeof window === 'undefined' || !('Notification' in window)) {
+        setReminderStatus({
+          tone: 'warning',
+          text: 'System notifications are not supported in this browser.',
+        });
+        setInAppReminderToast(
+          `In-App Preview: Level ${levelNumber} revision window (${reminderPrefs.timeSlot}) is active.`,
         );
         return;
       }
+
+      let permission: NotificationPermission = Notification.permission;
+      if (permission === 'default') {
+        permission = await Notification.requestPermission();
+      }
+
+      if (permission === 'denied') {
+        setReminderStatus({
+          tone: 'warning',
+          text: 'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
+        });
+        setInAppReminderToast(
+          `In-App Preview (browser notifications blocked): Stay consistent on Level ${levelNumber}.`,
+        );
+        return;
+      }
+
+      if (permission !== 'granted') {
+        setReminderStatus({
+          tone: 'info',
+          text: 'Notification permission dismissed. Allow notifications when prompted to see a banner.',
+        });
+        return;
+      }
+
       const res = await sendStudyReminderNotification(
-        `BharatIAS OpenDesk · Level ${levelNumber} Study Reminder`,
-        `Your scheduled UPSC revision slot (${reminderPrefs.timeSlot}) is active. Open Level ${levelNumber} Desk to keep your streak going.`,
+        'BharatIAS OpenDesk — Study Reminder',
+        `Your UPSC revision slot (${reminderPrefs.timeSlot}) is active. Open Level ${levelNumber} to keep your streak going.`,
+        'bharatias-test-reminder',
       );
-      setReminderStatus(res.statusText);
+
+      if (res.ok) {
+        setReminderStatus({ tone: 'success', text: res.statusText });
+      } else {
+        setReminderStatus({ tone: 'warning', text: res.statusText });
+        setInAppReminderToast(
+          `In-App Preview: UPSC revision reminder for Level ${levelNumber} (${reminderPrefs.timeSlot}).`,
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to preview notification.';
+      setReminderStatus({ tone: 'warning', text: msg });
+      setInAppReminderToast(
+        `In-App Preview: UPSC revision reminder for Level ${levelNumber} (${reminderPrefs.timeSlot}).`,
+      );
     } finally {
       setTestingReminder(false);
     }
@@ -288,8 +346,8 @@ export function ProgressAnalyticsView({
     <div className="space-y-6">
       {/* Header & Academic Telemetry Summary + Quick Actions */}
       <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`rounded-2xl border p-5 shadow-xs transition-all hover:shadow-md sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
         }`}
       >
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -436,13 +494,13 @@ export function ProgressAnalyticsView({
       {/* 3. Daily Study Reminder */}
       <section
         aria-label="Opt-In Daily Study Reminder Settings"
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`rounded-2xl border p-5 shadow-xs transition-all hover:shadow-md sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#B48A3E] dark:text-[#C9A962]">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-400">
               OPTIONAL PWA NUDGE · OFF BY DEFAULT
             </p>
             <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
@@ -460,7 +518,7 @@ export function ProgressAnalyticsView({
             onClick={handleToggleReminder}
             className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] ${
               reminderPrefs.enabled
-                ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
+                ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
             }`}
           >
@@ -500,28 +558,56 @@ export function ProgressAnalyticsView({
             disabled={testingReminder}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
-            <Bell className="h-4 w-4 text-[#B48A3E] dark:text-[#C9A962]" strokeWidth={1.75} />
+            <Bell className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
             <span>{testingReminder ? 'Sending…' : 'Send Test Reminder'}</span>
           </button>
         </div>
 
         {reminderStatus && (
-          <p className="mt-2.5 font-mono-code text-[11px] font-semibold text-[#B48A3E] dark:text-amber-300" role="status">
-            {reminderStatus}
+          <p
+            role="status"
+            className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+              reminderStatus.tone === 'warning'
+                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200'
+                : reminderStatus.tone === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200'
+            }`}
+          >
+            {reminderStatus.text}
           </p>
+        )}
+
+        {inAppReminderToast && (
+          <div
+            role="status"
+            className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3.5 py-2.5 text-xs font-semibold text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200"
+          >
+            <span className="flex items-center gap-2">
+              <Bell className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <span>{inAppReminderToast}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setInAppReminderToast(null)}
+              className="font-mono-code text-[11px] font-bold underline"
+            >
+              Dismiss
+            </button>
+          </div>
         )}
       </section>
 
       {/* 4. Backup Restore JSON & Printable Weekly Report */}
       <section
         aria-label="Progress Backup and Printable Weekly Report"
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`rounded-2xl border p-5 shadow-xs transition-all hover:shadow-md sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.16em] text-[#B48A3E] dark:text-[#C9A962]">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-400">
               DATA SAFETY &amp; WEEKLY PROGRESS CARD
             </p>
             <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
@@ -538,7 +624,7 @@ export function ProgressAnalyticsView({
               onClick={handleExportProgressJson}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              <Download className="h-4 w-4 text-[#B48A3E] dark:text-[#C9A962]" strokeWidth={1.75} />
+              <Download className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
               <span>Export Progress JSON</span>
             </button>
 
@@ -568,7 +654,7 @@ export function ProgressAnalyticsView({
               onClick={() => window.print()}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E293B] active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
             >
-              <Printer className="h-4 w-4 text-[#C9A962] dark:text-white" strokeWidth={1.75} />
+              <Printer className="h-4 w-4 text-indigo-300 dark:text-white" strokeWidth={1.75} />
               <span>Print / Save Weekly PDF</span>
             </button>
           </div>
@@ -588,8 +674,8 @@ export function ProgressAnalyticsView({
         )}
 
         {/* Printable Weekly Report Summary Card */}
-        <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5 dark:border-slate-800">
+        <div className="mt-4 rounded-xl border border-slate-200/60 bg-slate-50/80 p-4 dark:border-slate-700/60 dark:bg-slate-800/50">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5 dark:border-slate-700/60">
             <span className="font-editorial text-sm font-bold text-[#0F172A] dark:text-white">
               {displayName} ({rollId}) — Weekly Academic Summary
             </span>
@@ -599,7 +685,7 @@ export function ProgressAnalyticsView({
           </div>
 
           <div className="mt-3 grid grid-cols-1 gap-2.5 text-center sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+            <div className="rounded-xl border border-slate-200/70 bg-white p-3 dark:border-slate-700/60 dark:bg-slate-900">
               <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                 Cleared
               </p>
@@ -607,7 +693,7 @@ export function ProgressAnalyticsView({
                 {weeklySummary.clearedLevels}/{weeklySummary.totalLevels} ({weeklySummary.overallPct})
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+            <div className="rounded-xl border border-slate-200/70 bg-white p-3 dark:border-slate-700/60 dark:bg-slate-900">
               <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                 Avg Accuracy
               </p>
@@ -615,11 +701,11 @@ export function ProgressAnalyticsView({
                 {weeklySummary.avgAccuracy}%
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+            <div className="rounded-xl border border-slate-200/70 bg-white p-3 dark:border-slate-700/60 dark:bg-slate-900">
               <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                 Study Streak
               </p>
-              <p className="font-mono-code mt-0.5 text-sm font-extrabold text-[#B48A3E] dark:text-[#C9A962]">
+              <p className="font-mono-code mt-0.5 text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
                 {weeklySummary.streakDays} Days
               </p>
             </div>

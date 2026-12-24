@@ -6,16 +6,19 @@ import {
   ChevronDown,
   Compass,
   Copy,
+  Database,
   ExternalLink,
   Globe2,
   Headphones,
   Info,
+  Lock,
   MailPlus,
   MessageCircle,
   Newspaper,
   Share2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Users,
 } from 'lucide-react';
 import {
@@ -469,6 +472,123 @@ export function AboutUsView({ darkMode }: AboutUsViewProps) {
           <span>Free Open-Access Standard</span>
         </span>
       </section>
+    </div>
+  );
+}
+
+interface PrivacyPolicyViewProps {
+  onOpenSupport: () => void;
+  onOpenProfile: () => void;
+  darkMode: boolean;
+}
+
+export function PrivacyPolicyView({
+  onOpenSupport,
+  onOpenProfile,
+  darkMode,
+}: PrivacyPolicyViewProps) {
+  const sections = [
+    {
+      icon: Info,
+      title: '1. Overview & Independent Platform Notice',
+      body: 'BharatIAS OpenDesk is an independent civil services study platform built by M.R.S. — Minds Reimagining Society. It holds no official affiliation with UPSC or any Central or State Government ministry, and operates strictly for free educational preparation.',
+    },
+    {
+      icon: Database,
+      title: '2. Information We Store',
+      body: 'When you sign in with Google (Firebase Auth), we store your authenticated email, display name, profile photo URL, generated Aspirant Roll ID, cadre preferences, 730-level study progress, and submitted Mains / Case Files drafts or evaluations inside UID-scoped browser localStorage and Cloud Firestore.',
+    },
+    {
+      icon: Lock,
+      title: '3. How We Use Your Data',
+      body: 'Your account data is used strictly to preserve your study progress across devices, run server-proxied AI answer evaluations and mock interviews upon request, and respond to tickets submitted through Help & Support. We never sell student data or display third-party advertising trackers.',
+    },
+    {
+      icon: Trash2,
+      title: '4. Data Retention & Your Controls',
+      body: 'You stay in complete control of your records. You can export portable .bharatias backups or clear cached app data anytime from your Cadre Profile modal, clear local drafts from device storage, or submit an account and cloud-data removal request through Help & Support.',
+    },
+    {
+      icon: Globe2,
+      title: '5. Third-Party Services & External Portals',
+      body: 'Authentication, database sync, and serverless hosting run on Google Firebase and Vercel infrastructure. Official study links and live news feeds inside Open Library, Policy Hub, and Live News open public external websites (such as NCERT, PIB, PRS India, India Code, The Hindu, and Indian Express), which operate under their own privacy policies.',
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <section
+        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        }`}
+      >
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Aspirant Data &amp; Privacy Standards
+              </p>
+              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+                Privacy Policy
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+                Clear, transparent summary of what BharatIAS OpenDesk stores, how synced progress and submissions work, and how you control your personal records.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <Database className="h-4 w-4" strokeWidth={1.75} />
+              <span>Manage Backups &amp; Cache</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSupport}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            >
+              <Headphones className="h-4 w-4" strokeWidth={1.75} />
+              <span>Request Data Removal</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {sections.map((section, idx) => {
+          const Icon = section.icon;
+          const spanFull = idx === sections.length - 1;
+          return (
+            <article
+              key={section.title}
+              className={`rounded-2xl border p-5 shadow-sm transition-all duration-200 hover:shadow-md ${
+                spanFull ? 'md:col-span-2' : ''
+              } ${darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'}`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  <Icon className="h-4 w-4" strokeWidth={1.75} />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
+                    {section.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
+                    {section.body}
+                  </p>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

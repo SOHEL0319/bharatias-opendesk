@@ -16,6 +16,7 @@ import {
   GraduationCap,
   Headphones,
   Info,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -49,7 +50,8 @@ export type AppView =
   | 'cases'
   | 'refer'
   | 'support'
-  | 'about';
+  | 'about'
+  | 'privacy';
 
 interface NavbarProps {
   activeView: AppView;
@@ -79,13 +81,14 @@ const VIEW_HEADER_TITLES: Record<AppView, string> = {
   roadmap: '730-Level Map',
   maps: 'Visual Maps',
   library: 'Open Library',
+  research: 'Policy Hub',
   interview: 'Interview Board',
   mains: 'Mains Pad',
   cases: 'Case Files',
   refer: 'Share',
   support: 'Help & Support',
   about: 'About Us',
-  research: 'Privacy & Policy Hub',
+  privacy: 'Privacy Policy',
 };
 
 const PRIMARY_NAV_ITEMS: Array<{
@@ -97,6 +100,7 @@ const PRIMARY_NAV_ITEMS: Array<{
   { id: 'roadmap', label: '730-Level Map', icon: CalendarDays },
   { id: 'maps', label: 'Visual Maps', icon: Compass },
   { id: 'library', label: 'Open Library', icon: BookMarked },
+  { id: 'research', label: 'Policy Hub', icon: Landmark },
   { id: 'mains', label: 'Mains Pad', icon: PenTool },
   { id: 'cases', label: 'Case Files', icon: Briefcase },
   { id: 'interview', label: 'Interview Board', icon: ClipboardList },
@@ -635,7 +639,7 @@ export function Navbar({
                         { id: 'refer' as AppView, label: 'Share', icon: Share2 },
                         { id: 'support' as AppView, label: 'Help & Support', icon: Headphones },
                         { id: 'about' as AppView, label: 'About Us', icon: Info },
-                        { id: 'research' as AppView, label: 'Privacy Policy', icon: ShieldCheck },
+                        { id: 'privacy' as AppView, label: 'Privacy Policy', icon: ShieldCheck },
                       ].map((item) => {
                         const MoreIcon = item.icon;
                         const active = activeView === item.id;

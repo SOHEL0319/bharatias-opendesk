@@ -8,6 +8,7 @@ import {
   Compass,
   Headphones,
   Info,
+  Landmark,
   LayoutDashboard,
   Newspaper,
   PanelLeftClose,
@@ -80,6 +81,13 @@ export function Sidebar({
       active: activeView === 'library',
       onClick: () => onNavigate('library'),
     },
+    {
+      id: 'research',
+      label: 'Policy Hub',
+      icon: Landmark,
+      active: activeView === 'research',
+      onClick: () => onNavigate('research'),
+    },
   ];
 
   const practiceItems: SidebarNavItem[] = [
@@ -151,11 +159,11 @@ export function Sidebar({
       onClick: () => onNavigate('about'),
     },
     {
-      id: 'research',
+      id: 'privacy',
       label: 'Privacy Policy',
       icon: ShieldCheck,
-      active: activeView === 'research',
-      onClick: () => onNavigate('research'),
+      active: activeView === 'privacy',
+      onClick: () => onNavigate('privacy'),
     },
   ];
 

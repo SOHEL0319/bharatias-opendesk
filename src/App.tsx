@@ -86,6 +86,11 @@ const AboutUsView = lazy(() =>
     default: m.AboutUsView,
   })),
 );
+const PrivacyPolicyView = lazy(() =>
+  import('./components/MoreViews').then((m) => ({
+    default: m.PrivacyPolicyView,
+  })),
+);
 
 function ModuleLoadingFallback({
   label,
@@ -174,7 +179,8 @@ export function App() {
       param === 'cases' ||
       param === 'refer' ||
       param === 'support' ||
-      param === 'about'
+      param === 'about' ||
+      param === 'privacy'
     ) {
       return param;
     }
@@ -280,6 +286,7 @@ export function App() {
         'refer',
         'support',
         'about',
+        'privacy',
       ];
       const nextView = validViews.includes(snapshot.view as AppView)
         ? (snapshot.view as AppView)
@@ -701,6 +708,23 @@ export function App() {
         {activeView === 'about' && (
           <Suspense fallback={<ModuleLoadingFallback label="Loading About BharatIAS OpenDesk…" darkMode={darkMode} />}>
             <AboutUsView darkMode={darkMode} />
+          </Suspense>
+        )}
+
+        {activeView === 'privacy' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Privacy Policy…" darkMode={darkMode} />}>
+            <PrivacyPolicyView
+              onOpenSupport={() => {
+                setActiveView('support');
+                appHistory.pushView('support');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenProfile={() => {
+                setShowProfile(true);
+                appHistory.openModal('profile');
+              }}
+              darkMode={darkMode}
+            />
           </Suspense>
         )}
         </div>

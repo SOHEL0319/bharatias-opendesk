@@ -316,6 +316,7 @@ export function DailyWorkspace({
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
   const [showCurrentAffairs, setShowCurrentAffairs] = useState(false);
   const [showFlashcards, setShowFlashcards] = useState(false);
+  const [showLevelInfo, setShowLevelInfo] = useState(false);
   const [downloadingPack, setDownloadingPack] = useState(false);
   const [bookmarkTick, setBookmarkTick] = useState(0);
   const bookmarkScope = uid || aspirantRollId || 'local';
@@ -620,82 +621,127 @@ export function DailyWorkspace({
         </section>
       )}
 
-      {/* Compact Sticky-Friendly Level Navigator & 5-Rank Progression Header */}
-      <section
-        className={`anim-fade-up rounded-xl border border-l-4 ${activeRank.panelBorderClass} p-4 sm:p-5 ${
-          examActive ? 'hidden' : ''
-        } ${darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'}`}
+      {/* PW-Inspired Clean Level Card & 5-Rank Progression Header */}
+      <div
+        key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
+        className="anim-level-enter space-y-5"
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              {isAdmin && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase tracking-wide text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                  ADMIN ALL-ACCESS
-                </span>
-              )}
-              <span
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-mono-code text-xs font-extrabold ${
-                  darkMode ? activeRank.darkBadgeClass : activeRank.badgeClass
-                }`}
-              >
-                <Award className="h-3.5 w-3.5" />
-                <span>{activeRank.name.toUpperCase()}</span>
-              </span>
+      <section
+        className={`rounded-2xl border border-l-4 ${activeRank.panelBorderClass} p-4 shadow-sm sm:p-6 ${
+          examActive ? 'hidden' : ''
+        } ${darkMode ? 'border-slate-800/70 bg-slate-900' : 'border-slate-200/70 bg-white'}`}
+      >
+        {/* Clean Single-Line Breadcrumb + Level Badge + Info Toggle */}
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate font-mono-code text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            {activeMasterLevel
+              ? 'MASTER RANK • CAPSTONE'
+              : `${dayData.gsPaper} • ${dayData.subject}`}
+          </p>
 
-              <span className="rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-xs font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
-                {activeMasterLevel
-                  ? `MASTER ${activeMasterLevel} / 5`
-                  : `LEVEL ${String(dayData.day).padStart(3, '0')} / 730`}
-              </span>
-              {!activeMasterLevel && dayData.day <= 60 && (
-                <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[9px] font-extrabold tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                  NCERT FOUNDATION • CLASS 10+ READY
-                </span>
-              )}
-
-              <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-1 text-xs font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                {activeExamSpec.examTypeLabel}
-              </span>
-
-              {!activeMasterLevel && (
-                <span className="rounded-md border border-slate-200 bg-[#FAF9F6] px-2.5 py-1 text-xs font-bold text-[#1E293B] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                  {dayData.gsPaper} • {dayData.subject}
-                </span>
-              )}
-
-              <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                100% Free Open-Access UPSC Curriculum — Zero Paid Books or Subscriptions Required
-              </span>
-            </div>
-
-            <h2 className="font-editorial mt-2.5 text-xl font-bold tracking-tight sm:text-2xl">
-              {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
-            </h2>
-            <p className="mt-1 font-mono-code text-xs text-slate-500 dark:text-slate-400">
-              UNLOCKED: LEVEL {effectiveUnlockedDay} • CLEARED: {completedDaysCount}/730 (
-              {totalCompletionPercent}%) • PASS THRESHOLD: ≥{PASS_THRESHOLD_PERCENT}%
-              {effectiveUnlockedMaster > 0 && ` • MASTER UNLOCKED: ${effectiveUnlockedMaster}/5`}
-            </p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="rounded-full bg-[#0F172A] px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+              {activeMasterLevel
+                ? `MASTER ${activeMasterLevel}/5`
+                : `LVL ${String(dayData.day).padStart(3, '0')}/730`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowLevelInfo((prev) => !prev)}
+              aria-expanded={showLevelInfo}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-bold transition-transform active:scale-[0.97] ${
+                darkMode
+                  ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              <span>Level Info</span>
+              <ChevronDown
+                className={`h-3 w-3 transition-transform duration-200 ${showLevelInfo ? 'rotate-180' : ''}`}
+              />
+            </button>
           </div>
-
-          <LevelNavigatorBar
-            dayData={dayData}
-            activeMasterLevel={activeMasterLevel}
-            activeRank={activeRank}
-            effectiveUnlockedDay={effectiveUnlockedDay}
-            effectiveUnlockedMaster={effectiveUnlockedMaster}
-            userState={userState}
-            isAdmin={isAdmin}
-            darkMode={darkMode}
-            canGoNext={canGoNext}
-            onSelectDay={onSelectDay}
-            onSelectMasterLevel={onSelectMasterLevel}
-          />
         </div>
 
-        {/* 5-Rank Progression Strip (Gold -> Platinum -> Diamond -> Heroic -> Master 1-5) */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="mt-2.5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-editorial text-xl font-bold leading-snug tracking-tight sm:text-2xl">
+              {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
+            </h2>
+
+            {/* Single-Line Animated Progress Bar + Concise Metadata */}
+            <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-[#B45309] transition-[width] duration-500 ease-out dark:bg-[#C9A962]"
+                  style={{
+                    width: `${Math.min(100, Math.max(4, Number(totalCompletionPercent) || 0))}%`,
+                  }}
+                />
+              </div>
+              <p className="shrink-0 font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {dayData.quizQuestions.length}Q •{' '}
+                {!activeMasterLevel && dayData.day <= 60
+                  ? 'NCERT Foundation'
+                  : activeExamSpec.examTypeLabel}{' '}
+                • {completedDaysCount}/730 ({totalCompletionPercent}%)
+              </p>
+            </div>
+
+            {/* Collapsible Level Info Accordion (Secondary Rank, Access & Threshold Badges) */}
+            {showLevelInfo && (
+              <div className="anim-accordion mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAdmin && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wide text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                      ADMIN ALL-ACCESS
+                    </span>
+                  )}
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 font-mono-code text-[11px] font-extrabold ${
+                      darkMode ? activeRank.darkBadgeClass : activeRank.badgeClass
+                    }`}
+                  >
+                    <Award className="h-3 w-3" />
+                    <span>{activeRank.name.toUpperCase()} TIER</span>
+                  </span>
+                  {!activeMasterLevel && dayData.day <= 60 && (
+                    <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[9px] font-extrabold tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                      NCERT FOUNDATION • CLASS 10+ READY
+                    </span>
+                  )}
+                  <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    {activeExamSpec.examTypeLabel}
+                  </span>
+                </div>
+                <p className="mt-2 font-mono-code text-[11px] text-slate-600 dark:text-slate-400">
+                  UNLOCKED: LEVEL {effectiveUnlockedDay} • CLEARED: {completedDaysCount}/730 (
+                  {totalCompletionPercent}%) • PASS THRESHOLD: ≥{PASS_THRESHOLD_PERCENT}%
+                  {effectiveUnlockedMaster > 0 && ` • MASTER UNLOCKED: ${effectiveUnlockedMaster}/5`}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="hidden md:block">
+            <LevelNavigatorBar
+              dayData={dayData}
+              activeMasterLevel={activeMasterLevel}
+              activeRank={activeRank}
+              effectiveUnlockedDay={effectiveUnlockedDay}
+              effectiveUnlockedMaster={effectiveUnlockedMaster}
+              userState={userState}
+              isAdmin={isAdmin}
+              darkMode={darkMode}
+              canGoNext={canGoNext}
+              onSelectDay={onSelectDay}
+              onSelectMasterLevel={onSelectMasterLevel}
+            />
+          </div>
+        </div>
+
+        {/* Horizontal Scrollable 5-Rank Tier Chips */}
+        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-slate-100 pt-3 pb-1 dark:border-slate-800">
           {[...RANK_TIERS, MASTER_RANK_META].map((tier) => {
             const isActiveTier = activeRank.id === tier.id;
             const isMasterLocked = tier.id === 'master' && effectiveUnlockedMaster === 0;
@@ -719,7 +765,7 @@ export function DailyWorkspace({
                     );
                   }
                 }}
-                className={`btn-luxury inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-code text-[10px] font-extrabold ${
+                className={`btn-luxury inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono-code text-[10px] font-extrabold transition-transform active:scale-[0.97] ${
                   isActiveTier
                     ? darkMode
                       ? `${tier.darkBadgeClass} ring-2 ring-amber-400/50`
@@ -737,56 +783,57 @@ export function DailyWorkspace({
               </button>
             );
           })}
+        </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+        {/* Secondary Study Tools Strip */}
+        <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCurrentAffairs(true);
+              appHistory?.openModal('daily_news', () => setShowCurrentAffairs(false));
+            }}
+            className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] transition-transform hover:border-[#C9A962] hover:bg-amber-50/50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
+            <span>Current Affairs Digest</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowFlashcards(true);
+              appHistory?.openModal('flashcards', () => setShowFlashcards(false));
+            }}
+            className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] transition-transform hover:border-[#C9A962] hover:bg-amber-50/50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
+            <span>Flashcards</span>
+            <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0F172A]">
+              {dueFlashcardsCount} Due
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleDownloadLevelPack()}
+            disabled={downloadingPack}
+            className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] transition-transform hover:border-[#C9A962] hover:bg-amber-50/50 active:scale-[0.97] disabled:opacity-55 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
+            <span>{downloadingPack ? 'Bundling Pack…' : 'Download Level Pack'}</span>
+          </button>
+
+          {onOpenCertificates && (
             <button
               type="button"
-              onClick={() => {
-                setShowCurrentAffairs(true);
-                appHistory?.openModal('daily_news', () => setShowCurrentAffairs(false));
-              }}
-              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              onClick={onOpenCertificates}
+              className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] transition-transform hover:bg-amber-100 active:scale-[0.97] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
             >
-              <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
-              <span>Current Affairs Digest</span>
+              <Award className="h-3.5 w-3.5 shrink-0" />
+              <span>Rank &amp; Grand Certificates</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowFlashcards(true);
-                appHistory?.openModal('flashcards', () => setShowFlashcards(false));
-              }}
-              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
-              <span>Flashcards</span>
-              <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0F172A]">
-                {dueFlashcardsCount} Due
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleDownloadLevelPack()}
-              disabled={downloadingPack}
-              className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 disabled:opacity-55 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <Download className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
-              <span>{downloadingPack ? 'Bundling Pack…' : 'Download Level Pack'}</span>
-            </button>
-
-            {onOpenCertificates && (
-              <button
-                type="button"
-                onClick={onOpenCertificates}
-                className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
-              >
-                <Award className="h-3.5 w-3.5 shrink-0" />
-                <span>Rank &amp; Grand Certificates</span>
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </section>
 
@@ -1847,6 +1894,33 @@ export function DailyWorkspace({
           appHistory?.openModal('flashcards', () => setShowFlashcards(false));
         }}
       />
+      </div>
+
+      {/* Thumb-Friendly Sticky Mobile Level Switcher Dock (above Bottom Nav) */}
+      {!examActive && (
+        <div
+          className={`md:hidden sticky bottom-[76px] z-20 rounded-2xl border p-2 shadow-lg backdrop-blur-md ${
+            darkMode
+              ? 'border-slate-800/80 bg-slate-900/95'
+              : 'border-slate-200/80 bg-white/95'
+          }`}
+        >
+          <LevelNavigatorBar
+            dayData={dayData}
+            activeMasterLevel={activeMasterLevel}
+            activeRank={activeRank}
+            effectiveUnlockedDay={effectiveUnlockedDay}
+            effectiveUnlockedMaster={effectiveUnlockedMaster}
+            userState={userState}
+            isAdmin={isAdmin}
+            darkMode={darkMode}
+            canGoNext={canGoNext}
+            onSelectDay={onSelectDay}
+            onSelectMasterLevel={onSelectMasterLevel}
+            dropUp
+          />
+        </div>
+      )}
 
       {showCurrentAffairs && (
         <Suspense fallback={null}>
@@ -1952,7 +2026,7 @@ export function DailyWorkspace({
       {downloadToast && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-[9998] inline-flex items-center gap-2 rounded-xl border border-emerald-400 bg-[#0F172A] px-4 py-2.5 font-mono-code text-xs font-bold text-emerald-300 shadow-lg"
+          className="fixed bottom-20 md:bottom-4 right-4 z-[9998] inline-flex items-center gap-2 rounded-xl border border-emerald-400 bg-[#0F172A] px-4 py-2.5 font-mono-code text-xs font-bold text-emerald-300 shadow-lg"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span className="max-w-[calc(100vw-5rem)] truncate">{downloadToast}</span>

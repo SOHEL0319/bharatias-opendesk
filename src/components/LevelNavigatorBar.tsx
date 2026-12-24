@@ -14,6 +14,7 @@ interface LevelNavigatorBarProps {
   isAdmin: boolean;
   darkMode: boolean;
   canGoNext: boolean;
+  dropUp?: boolean;
   onSelectDay: (day: number) => void;
   onSelectMasterLevel?: (masterLevel: number | null) => void;
 }
@@ -58,6 +59,7 @@ export function LevelNavigatorBar({
   isAdmin,
   darkMode,
   canGoNext,
+  dropUp = false,
   onSelectDay,
   onSelectMasterLevel,
 }: LevelNavigatorBarProps) {
@@ -133,7 +135,7 @@ export function LevelNavigatorBar({
         <button
           type="button"
           onClick={() => onSelectMasterLevel?.(null)}
-          className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-xs font-bold transition sm:h-10 sm:px-3.5 ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-xs font-bold transition active:scale-[0.97] sm:h-10 sm:px-3.5 ${
             darkMode
               ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
               : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:bg-slate-100'
@@ -148,7 +150,7 @@ export function LevelNavigatorBar({
           disabled={dayData.day <= 1}
           onClick={() => onSelectDay(dayData.day - 1)}
           aria-label="Previous level"
-          className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-xs font-bold transition disabled:opacity-40 sm:h-10 sm:px-3.5 ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-xs font-bold transition active:scale-[0.97] disabled:opacity-40 sm:h-10 sm:px-3.5 ${
             darkMode
               ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
               : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A] hover:bg-slate-100'
@@ -168,7 +170,7 @@ export function LevelNavigatorBar({
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-label="Select unlocked level"
-          className={`inline-flex h-9 w-auto shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 font-mono-code text-xs font-extrabold transition sm:h-10 sm:px-3.5 ${getCompactTierPillClass(
+          className={`inline-flex h-9 w-auto shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 font-mono-code text-xs font-extrabold transition active:scale-[0.97] sm:h-10 sm:px-3.5 ${getCompactTierPillClass(
             activeRank.id,
             darkMode,
           )}`}
@@ -191,7 +193,9 @@ export function LevelNavigatorBar({
           <div
             role="listbox"
             aria-label="Unlocked levels"
-            className={`${menuClosing ? 'anim-panel-close' : 'anim-panel-open'} absolute right-0 top-full z-50 mt-1.5 max-h-64 w-44 overflow-y-auto rounded-xl border py-1 shadow-xl sm:left-1/2 sm:right-auto sm:w-48 sm:-translate-x-1/2 ${
+            className={`${menuClosing ? 'anim-panel-close' : 'anim-panel-open'} absolute left-1/2 z-50 max-h-64 w-48 -translate-x-1/2 overflow-y-auto rounded-xl border py-1 shadow-xl ${
+              dropUp ? 'bottom-full mb-2' : 'top-full mt-1.5'
+            } ${
               darkMode
                 ? 'border-slate-700 bg-slate-900 text-slate-100'
                 : 'border-slate-200 bg-white text-[#0F172A]'
@@ -300,7 +304,7 @@ export function LevelNavigatorBar({
               : `Go to Level ${dayData.day + 1}`
             : 'Clear current assessment (≥65%) to unlock next level'
         }
-        className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-10 sm:gap-1.5 sm:px-3.5 ${
+        className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition active:scale-[0.97] sm:h-10 sm:gap-1.5 sm:px-3.5 ${
           canGoNext
             ? 'bg-[#0F172A] text-white hover:bg-[#1E293B] dark:bg-[#B45309] dark:hover:bg-amber-700'
             : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-500'

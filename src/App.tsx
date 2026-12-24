@@ -20,6 +20,7 @@ import { startStudentPresenceHeartbeat } from './services/podcastAndPresenceServ
 import { flushQueuedLocalTickets } from './services/ticketService';
 import { subscribeTopicOverrides, TopicOverride } from './services/topicOverrideService';
 import { AppView, Navbar } from './components/Navbar';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { LiveNewsTicker } from './components/LiveNewsTicker';
 import { Footer } from './components/Footer';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
@@ -392,7 +393,7 @@ export function App() {
   return (
     <AppHistoryProvider controller={appHistory}>
     <div
-      className={`min-h-screen overflow-x-hidden pb-20 transition-colors md:pb-8 ${
+      className={`min-h-screen overflow-x-hidden pb-24 transition-colors md:pb-8 ${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
       }`}
     >
@@ -444,14 +445,16 @@ export function App() {
             onSignOut={handleSignOut}
             onToggleTheme={toggleDarkMode}
           />
-          <LiveNewsTicker
-            levelNumber={state.currentDay}
-            onSelectHeadline={(headline) => {
-              setLiveNewsFocusId(headline.id);
-              setShowLiveNews(true);
-              appHistory.openModal('live_news');
-            }}
-          />
+          <div className="hidden md:block">
+            <LiveNewsTicker
+              levelNumber={state.currentDay}
+              onSelectHeadline={(headline) => {
+                setLiveNewsFocusId(headline.id);
+                setShowLiveNews(true);
+                appHistory.openModal('live_news');
+              }}
+            />
+          </div>
         </>
       )}
 
@@ -809,6 +812,18 @@ export function App() {
           onClose={() => {
             setShowStudentMailbox(false);
             appHistory.closeModal('mailbox');
+          }}
+        />
+      )}
+
+      {!isExamOpen && (
+        <MobileBottomNav
+          activeView={activeView}
+          isFullMockOpen={showFullMock}
+          onNavigate={navigateToView}
+          onOpenTests={() => {
+            setShowFullMock(true);
+            appHistory.openModal('full_mock');
           }}
         />
       )}

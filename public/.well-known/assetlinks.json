@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "in.bharatias.opendesk",
+        "sha256_cert_fingerprints": ["B8:5A:2F:54:22:6D:31:7E:ED:9B:50:D1:96:17:A9:F5:E2:F6:11:52:57:0E:4A:8D:42:DE:6D:57:46:D7:BB:56"]
+      }
+    }]

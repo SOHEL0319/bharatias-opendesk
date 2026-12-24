@@ -13,6 +13,7 @@ export interface SupportTicketPrefill {
 interface SupportAiChatbotProps {
   open: boolean;
   darkMode?: boolean;
+  onToggle: () => void;
   onClose: () => void;
   onReportAsTicket: (prefill: SupportTicketPrefill) => void;
 }
@@ -88,6 +89,7 @@ function matchLocalSupportAnswer(query: string): {
 export function SupportAiChatbot({
   open,
   darkMode = false,
+  onToggle,
   onClose,
   onReportAsTicket,
 }: SupportAiChatbotProps) {
@@ -196,139 +198,157 @@ export function SupportAiChatbot({
     void sendPrompt(input);
   };
 
-  if (!open || typeof document === 'undefined') return null;
+  if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div
-      className={`${
-        darkMode ? 'dark ' : ''
-      }fixed inset-0 z-[9995] flex items-end justify-center bg-slate-950/35 p-3 backdrop-blur-[2px] sm:items-end sm:justify-end sm:p-6`}
-      role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="BharatIAS AI Assistant"
-        className="modal-fade-slide-in flex h-[78dvh] max-h-[600px] w-full max-w-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-      >
-        {/* Header */}
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-              <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  BharatIAS AI Assistant
-                </h3>
-                <span
-                  aria-label="Online"
-                  className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
-                />
+    <div className={darkMode ? 'dark' : undefined}>
+      {/* Floating Bottom-Right Chat Panel */}
+      {open && (
+        <section
+          role="dialog"
+          aria-modal="false"
+          aria-label="BharatIAS AI Assistant"
+          className="modal-fade-slide-in fixed inset-x-3 bottom-20 z-40 flex h-[72dvh] max-h-[72dvh] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 md:inset-x-auto md:right-6 md:bottom-24 md:h-[520px] md:max-h-[76dvh] md:w-[380px]"
+        >
+          {/* Header */}
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    BharatIAS AI Assistant
+                  </h3>
+                  <span
+                    aria-label="Online"
+                    className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+                  />
+                </div>
+                <p className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                  Instant portal guide · Free help
+                </p>
               </div>
-              <p className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                Instant portal guide · Free help
-              </p>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close AI Assistant"
-            className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-          >
-            <X className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-        </header>
-
-        {/* Scrollable Message Thread */}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-slate-950/50">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`animate-fade-in-up flex flex-col ${
-                msg.role === 'user' ? 'items-end' : 'items-start'
-              }`}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close AI Assistant"
+              className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          </header>
+
+          {/* Scrollable Message Thread */}
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-slate-950/50">
+            {messages.map((msg) => (
               <div
-                className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
-                  msg.role === 'user'
-                    ? 'rounded-br-sm bg-indigo-600 text-white'
-                    : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                key={msg.id}
+                className={`animate-fade-in-up flex flex-col ${
+                  msg.role === 'user' ? 'items-end' : 'items-start'
                 }`}
               >
-                <p>{msg.text}</p>
-                {msg.role === 'assistant' && msg.ticketPrefill && (
-                  <button
-                    type="button"
-                    onClick={() => onReportAsTicket(msg.ticketPrefill!)}
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
-                  >
-                    <LifeBuoy className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>Report as Ticket</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {/* Quick Prompt Suggestion Chips on Start */}
-          {messages.length === 1 && !isTyping && (
-            <div className="animate-fade-in-up flex flex-wrap gap-1.5 pt-1">
-              {QUICK_PROMPTS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => void sendPrompt(chip)}
-                  className="rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-left text-[11px] font-medium text-indigo-700 shadow-xs transition hover:border-indigo-400 hover:bg-indigo-50 active:scale-[0.98] dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-500/15"
+                <div
+                  className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
+                    msg.role === 'user'
+                      ? 'rounded-br-sm bg-indigo-600 text-white'
+                      : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                  }`}
                 >
-                  {chip}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* 3-Dot Animated Typing Indicator */}
-          {isTyping && (
-            <div className="animate-fade-in-up flex items-start">
-              <div className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <span className="typing-dot h-1.5 w-1.5 rounded-full bg-indigo-500" style={{ animationDelay: '0ms' }} />
-                <span className="typing-dot h-1.5 w-1.5 rounded-full bg-indigo-500" style={{ animationDelay: '150ms' }} />
-                <span className="typing-dot h-1.5 w-1.5 rounded-full bg-indigo-500" style={{ animationDelay: '300ms' }} />
+                  <p>{msg.text}</p>
+                  {msg.role === 'assistant' && msg.ticketPrefill && (
+                    <button
+                      type="button"
+                      onClick={() => onReportAsTicket(msg.ticketPrefill!)}
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    >
+                      <LifeBuoy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>Report as Ticket</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            ))}
 
-          <div ref={listEndRef} />
-        </div>
+            {/* Quick Prompt Suggestion Chips on Start */}
+            {messages.length === 1 && !isTyping && (
+              <div className="animate-fade-in-up flex flex-wrap gap-1.5 pt-1">
+                {QUICK_PROMPTS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => void sendPrompt(chip)}
+                    className="rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-left text-[11px] font-medium text-indigo-700 shadow-xs transition hover:border-indigo-400 hover:bg-indigo-50 active:scale-[0.98] dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-500/15"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
 
-        {/* Bottom Input Bar */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex shrink-0 items-center gap-2 border-t border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask anything about BharatIAS..."
-            className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || isTyping}
-            aria-label="Send message"
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+            {/* 3-Dot Animated Typing Indicator */}
+            {isTyping && (
+              <div className="animate-fade-in-up flex items-start">
+                <div className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <span className="typing-dot h-1.5 w-1.5 rounded-full bg-indigo-500" style={{ animationDelay: '0ms' }} />
+                  <span className="typing-dot h-1.5 w-1.5 rounded-full bg-indigo-500" style={{ animationDelay: '150ms' }} />
+                  <span className="typing-dot h-1.5 w-1.5 rounded-full bg-indigo-500" style={{ animationDelay: '300ms' }} />
+                </div>
+              </div>
+            )}
+
+            <div ref={listEndRef} />
+          </div>
+
+          {/* Bottom Input Bar */}
+          <form
+            onSubmit={handleSubmit}
+            className="flex shrink-0 items-center gap-2 border-t border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
           >
-            <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Send</span>
-          </button>
-        </form>
-      </section>
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask anything about BharatIAS..."
+              className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || isTyping}
+              aria-label="Send message"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Send</span>
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* Single Floating Action Button (FAB) — bottom-20 clears mobile bottom nav; md:bottom-6 sits below md:bottom-24 panel */}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-label={open ? 'Close BharatIAS AI Assistant' : 'Open BharatIAS AI Assistant'}
+        className={`${
+          open ? 'hidden md:flex' : 'flex'
+        } fixed right-4 bottom-20 z-40 h-13 w-13 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-700 active:scale-95 sm:h-14 sm:w-14 md:right-6 md:bottom-6`}
+      >
+        {open ? (
+          <X className="h-5 w-5" strokeWidth={1.75} />
+        ) : (
+          <Sparkles className="h-5 w-5" strokeWidth={1.75} />
+        )}
+        <span
+          aria-hidden="true"
+          className="absolute top-0 right-0 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900"
+        />
+      </button>
     </div>,
     document.body,
   );

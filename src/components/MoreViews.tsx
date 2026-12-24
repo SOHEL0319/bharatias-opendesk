@@ -356,25 +356,14 @@ export function HelpSupportView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAiChatOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
-          >
-            <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-            <span>Ask AI Assistant</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenIssues}
-            className="inline-flex items-center gap-2 rounded-xl border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50/70 active:scale-[0.98] dark:border-indigo-400 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
-          >
-            <Clock className="h-4 w-4" strokeWidth={1.75} />
-            <span>My Issues</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleOpenIssues}
+          className="inline-flex items-center gap-2 rounded-xl border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50/70 active:scale-[0.98] dark:border-indigo-400 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
+        >
+          <Clock className="h-4 w-4" strokeWidth={1.75} />
+          <span>My Issues</span>
+        </button>
       </section>
 
       {/* PW-Style 2-Column Layout */}
@@ -502,26 +491,16 @@ export function HelpSupportView({
                   Need help?
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Chat instantly with our AI Assistant or submit a ticket to our support desk.
+                  Get in touch with us for technical support or report a question mistake.
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setAiChatOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
-                  >
-                    <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-                    <span>Chat with us</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenReportIssue()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-indigo-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    <Headphones className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                    <span>Report an Issue</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenReportIssue()}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
+                >
+                  <Headphones className="h-4 w-4" strokeWidth={1.75} />
+                  <span>Report an Issue</span>
+                </button>
               </div>
             </div>
           </section>
@@ -531,6 +510,7 @@ export function HelpSupportView({
       <SupportAiChatbot
         open={aiChatOpen}
         darkMode={darkMode}
+        onToggle={() => setAiChatOpen((curr) => !curr)}
         onClose={() => setAiChatOpen(false)}
         onReportAsTicket={(prefill) => {
           setAiChatOpen(false);

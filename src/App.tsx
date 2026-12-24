@@ -848,34 +848,49 @@ export function App() {
             darkMode ? 'text-slate-300' : 'text-slate-700'
           }`}
         >
-          <div
-            className={`flex flex-col gap-2.5 rounded-2xl border p-4 text-xs shadow-xs sm:flex-row sm:items-center sm:justify-between ${
-              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
-            }`}
-          >
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex min-w-0 items-center gap-3">
-              <img
-                src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
-                alt="BharatIAS OpenDesk"
-                className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                }}
-              />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                  BharatIAS OpenDesk · M.R.S.
-                </p>
-                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  Open-Access Fellowship · Minds Reimagining Society
+              <div className="flex shrink-0 items-center gap-2.5">
+                <img
+                  src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+                  alt="BharatIAS OpenDesk"
+                  className="h-10 w-10 rounded-full bg-white object-cover ring-1 ring-slate-200 dark:ring-slate-700"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
+                <span aria-hidden="true" className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
+                <img
+                  src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
+                  alt="M.R.S. — Minds Reimagining Society"
+                  className="h-10 w-10 rounded-xl bg-black p-0.5 object-contain shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white">
+                    BharatIAS OpenDesk
+                  </span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">by</span>
+                  <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold tracking-wide text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    M.R.S. — MINDS REIMAGINING SOCIETY
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  An Open-Access Civil Services Fellowship
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 sm:block sm:border-t-0 sm:pt-0 sm:text-right dark:border-slate-800">
-              <p className="font-medium italic text-slate-700 dark:text-slate-200">
+
+            <div className="border-t border-slate-100 pt-2.5 text-left sm:shrink-0 sm:border-t-0 sm:pt-0 sm:text-right dark:border-slate-800">
+              <p className="text-sm font-medium italic text-slate-700 dark:text-slate-300">
                 &ldquo;{BRAND_TAGLINE}&rdquo;
               </p>
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <p className="mt-0.5 text-[11px] font-semibold tracking-widest text-indigo-600 dark:text-indigo-400">
                 {BRAND_PHILOSOPHY}
               </p>
             </div>

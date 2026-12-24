@@ -1,6 +1,7 @@
 export type StudyActivityKind =
   | 'reading'
   | 'case'
+  | 'mains'
   | 'flashcards'
   | 'quiz'
   | 'current_affairs';

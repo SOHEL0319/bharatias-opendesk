@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, Compass, FileCheck2 } from 'lucide-react';
+import { BookOpen, CalendarDays, ClipboardCheck, Compass } from 'lucide-react';
 import { AppView } from './Navbar';
 
 interface MobileBottomNavProps {
@@ -45,7 +45,7 @@ export function MobileBottomNav({
     {
       id: 'tests',
       label: 'Tests',
-      icon: FileCheck2,
+      icon: ClipboardCheck,
       active: isFullMockOpen,
       onClick: onOpenTests,
     },
@@ -81,6 +81,7 @@ export function MobileBottomNav({
                 className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
                   item.active ? 'scale-105 text-[#C9A962]' : ''
                 }`}
+                strokeWidth={1.75}
               />
               <span className="leading-none">{item.label}</span>
             </button>

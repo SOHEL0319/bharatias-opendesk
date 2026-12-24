@@ -8,9 +8,9 @@ import {
   BookMarked,
   CalendarDays,
   ChevronDown,
+  ClipboardCheck,
   ClipboardList,
   Compass,
-  FileCheck2,
   FileText,
   Flame,
   GraduationCap,
@@ -20,6 +20,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  PenTool,
   ShieldCheck,
   Sun,
   User,
@@ -34,7 +35,7 @@ import {
 } from '../utils/cadreProfile';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 
-export type AppView = 'daily' | 'maps' | 'library' | 'research' | 'roadmap' | 'interview';
+export type AppView = 'daily' | 'maps' | 'library' | 'research' | 'roadmap' | 'interview' | 'mains';
 
 interface NavbarProps {
   activeView: AppView;
@@ -65,6 +66,7 @@ const VIEW_HEADER_TITLES: Record<AppView, string> = {
   maps: 'Visual Maps',
   library: 'Open Library',
   interview: 'Interview Board',
+  mains: 'Mains Pad',
   research: 'Policy Hub',
 };
 
@@ -74,9 +76,10 @@ const PRIMARY_NAV_ITEMS: Array<{
   icon: typeof LayoutDashboard;
 }> = [
   { id: 'daily', label: 'Level Desk', icon: LayoutDashboard },
+  { id: 'roadmap', label: '730-Level Map', icon: CalendarDays },
   { id: 'maps', label: 'Visual Maps', icon: Compass },
   { id: 'library', label: 'Open Library', icon: BookMarked },
-  { id: 'roadmap', label: '730-Level Map', icon: CalendarDays },
+  { id: 'mains', label: 'Mains Pad', icon: PenTool },
   { id: 'interview', label: 'Interview Board', icon: ClipboardList },
 ];
 
@@ -540,7 +543,7 @@ export function Navbar({
                             : 'border-slate-800 bg-[#1E293B]/60 text-slate-200 hover:bg-slate-800'
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                         <span>{item.label}</span>
                       </button>
                     );
@@ -555,7 +558,7 @@ export function Navbar({
                       }}
                       className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-800 bg-[#1E293B]/60 px-3 text-left text-xs font-semibold text-slate-100 active:scale-[0.98]"
                     >
-                      <FileCheck2 className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                      <ClipboardCheck className="h-4 w-4 shrink-0 text-[#C9A962]" strokeWidth={1.75} />
                       <span>Full Mock (100Q)</span>
                     </button>
                   )}

@@ -6,12 +6,12 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Flag,
   Pause,
   Play,
   RotateCcw,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { buildFullLength100QPrelimsMock } from '../data/quizzes/questionSelector';
@@ -321,7 +321,7 @@ export function FullMockExamModal({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B48A3E]/70 bg-amber-50/90 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#0F172A]">
-                <ShieldCheck className="h-3 w-3 shrink-0 text-[#B48A3E]" />
+                <ClipboardCheck className="h-4 w-4 shrink-0 text-[#B48A3E]" strokeWidth={1.75} />
                 <span>Full GS Prelims Mock · {questions.length} Qs</span>
               </span>
               <span className="font-mono-code text-[11px] font-semibold text-[#64748B]">
@@ -339,7 +339,7 @@ export function FullMockExamModal({
                 <div
                   className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 py-1.5 font-mono-code text-xs font-extrabold tabular-nums transition-colors ${timerPillClass}`}
                 >
-                  <Clock className={`h-3.5 w-3.5 shrink-0 ${timerIconClass}`} />
+                  <Clock className={`h-4 w-4 shrink-0 ${timerIconClass}`} strokeWidth={1.75} />
                   <span>{formatExamClock(secondsLeft)}</span>
                   {isPaused && (
                     <span className="rounded bg-[#0F172A] px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-[#F5E6B3]">

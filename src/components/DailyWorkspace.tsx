@@ -52,7 +52,6 @@ import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
 import { SubjectQuickExamCheck } from './SubjectQuickExamCheck';
-import { DailyMainsExamDesk } from './DailyMainsExamDesk';
 import { LevelNavigatorBar } from './LevelNavigatorBar';
 
 const OfficerCaseChallengeCard = lazy(() =>
@@ -208,7 +207,7 @@ export function DailyWorkspace({
   onToggleSlot,
   onSubjectRevisionSynced,
   onUpdateMicroNote,
-  onUpdateMainsAnswer,
+  onUpdateMainsAnswer: _onUpdateMainsAnswer,
   onQuizEvaluated,
   onOpenMapLayer,
   onOpenResearchPaper,
@@ -428,7 +427,6 @@ export function DailyWorkspace({
       ? userState.masterProgress[activeMasterLevel] ?? getDefaultDayProgress()
       : userState.dayProgress[dayData.day] ?? getDefaultDayProgress();
   const microNote = userState.microNotes[dayData.day] ?? '';
-  const mainsAnswer = userState.mainsAnswers[dayData.day] ?? '';
   const noteWordCount = countWords(microNote);
   const darkMode = userState.darkMode;
   const effectiveUnlockedDay = isAdmin ? 730 : userState.unlockedUpToDay;
@@ -611,8 +609,8 @@ export function DailyWorkspace({
                     }}
                     className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3.5 text-xs font-bold text-white transition hover:bg-emerald-800 sm:flex-none"
                   >
-                    <Check className="h-3.5 w-3.5 shrink-0" />
-                    <span>Mark Revised ✓</span>
+                    <Check className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                    <span>Mark Revised</span>
                   </button>
                 </div>
               </div>
@@ -1245,8 +1243,9 @@ export function DailyWorkspace({
                                     : 'bg-[#0F172A] hover:bg-[#1E293B] dark:bg-slate-700 dark:hover:bg-slate-600'
                                 }`}
                               >
-                                <Youtube className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                                <span>{wasViewed ? 'Watch Concept Video ✓' : 'Watch Concept Video'}</span>
+                                <Youtube className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.75} />
+                                <span>Watch Concept Video</span>
+                                {wasViewed && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" strokeWidth={1.75} />}
                                 <ExternalLink className="h-3 w-3 shrink-0 text-slate-300" />
                               </a>
                             ) : (
@@ -1307,12 +1306,15 @@ export function DailyWorkspace({
                                   : 'border-slate-300 bg-white text-[#475569] hover:border-[#C9A962] hover:text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                               }`}
                             >
-                              <Bookmark className="h-3.5 w-3.5 shrink-0" />
+                              <Bookmark className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                               <span>
                                 {isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
-                                  ? 'Saved for Revision ✓'
+                                  ? 'Saved for Revision'
                                   : 'Save for Revision'}
                               </span>
+                              {isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`) && (
+                                <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                              )}
                             </button>
                           </div>
 
@@ -1363,8 +1365,8 @@ export function DailyWorkspace({
 
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                                <ShieldCheck className="h-3 w-3 shrink-0" />
-                                <span>✓ Deep 3-Tier Verified</span>
+                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                <span>Deep 3-Tier Verified</span>
                               </span>
                               <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                                 {unit.chapterProgressNote}
@@ -1426,8 +1428,8 @@ export function DailyWorkspace({
                                   : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
                               }`}
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                              <span>{isUnitComplete ? 'Completed ✓' : 'Mark Subject Complete'}</span>
+                              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                              <span>{isUnitComplete ? 'Completed' : 'Mark Subject Complete'}</span>
                             </button>
 
                             {nextUnit ? (
@@ -1812,21 +1814,6 @@ export function DailyWorkspace({
           </div>
         </article>
       </div>
-
-      {/* Dedicated Daily UPSC Mains Exam & Handwritten Paper Evaluator */}
-      <DailyMainsExamDesk
-        dayData={dayData}
-        aspirantRollId={aspirantRollId}
-        uid={uid}
-        typedAnswer={mainsAnswer}
-        onUpdateTypedAnswer={onUpdateMainsAnswer}
-        onSubmissionCompleted={() => {
-          if (!progress.slotChecks.slot4) {
-            onToggleSlot(dayData.day, 'slot4');
-          }
-        }}
-        darkMode={darkMode}
-      />
       </div>
       )}
 

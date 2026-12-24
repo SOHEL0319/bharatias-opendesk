@@ -1,9 +1,11 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   Bell,
   Camera,
+  Check,
   CheckCircle2,
   Clock,
   Download,
@@ -23,6 +25,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  DailyMainsQuestionSpec,
   generateDailyMainsQuestions,
   MainsQuestionFormat,
 } from '../data/mainsQuestionsGenerator';
@@ -70,6 +73,10 @@ interface DailyMainsExamDeskProps {
   typedAnswer: string;
   onUpdateTypedAnswer: (day: number, text: string, subject?: string) => void;
   onSubmissionCompleted?: () => void;
+  overrideQuestionSpec?: DailyMainsQuestionSpec | null;
+  headerBadgeLabel?: string;
+  headerTitle?: string;
+  showFormatTabs?: boolean;
   darkMode: boolean;
 }
 
@@ -114,6 +121,10 @@ export function DailyMainsExamDesk({
   typedAnswer,
   onUpdateTypedAnswer,
   onSubmissionCompleted,
+  overrideQuestionSpec = null,
+  headerBadgeLabel,
+  headerTitle,
+  showFormatTabs = true,
   darkMode,
 }: DailyMainsExamDeskProps) {
   const submissionsStorageKey = `bharatias_mains_submissions_v1_${aspirantRollId || 'local'}`;
@@ -124,7 +135,8 @@ export function DailyMainsExamDesk({
   );
 
   const [format, setFormat] = useState<MainsQuestionFormat>('10M');
-  const activeSpec = format === '10M' ? tenMarker : fifteenMarker;
+  const activeSpec =
+    overrideQuestionSpec ?? (format === '10M' ? tenMarker : fifteenMarker);
 
   const [timerPhase, setTimerPhase] = useState<TimerPhase>('idle');
   const [secondsLeft, setSecondsLeft] = useState<number>(activeSpec.writingSeconds);
@@ -253,13 +265,15 @@ export function DailyMainsExamDesk({
     setEvalError(null);
     setShowRubricHints(false);
 
-    const match = savedSubmissions.find(
-      (s) => s.dayNumber === dayData.day && s.format === format,
-    ) ??
-      savedSubmissions.find((s) => s.dayNumber === dayData.day) ??
-      null;
+    const match = overrideQuestionSpec
+      ? savedSubmissions.find((s) => s.questionId === overrideQuestionSpec.id) ?? null
+      : savedSubmissions.find(
+          (s) => s.dayNumber === dayData.day && s.format === format,
+        ) ??
+        savedSubmissions.find((s) => s.dayNumber === dayData.day) ??
+        null;
     setActiveReport(match);
-  }, [dayData.day, format, activeSpec.writingSeconds, savedSubmissions]);
+  }, [dayData.day, format, activeSpec.writingSeconds, overrideQuestionSpec?.id, savedSubmissions]);
 
   // Countdown tick logic (Writing Phase -> 02:00 Scan Grace Phase -> Grace Ended)
   useEffect(() => {
@@ -377,11 +391,18 @@ export function DailyMainsExamDesk({
         onStatusUpdate: setEvalStatus,
       });
 
+      const activeDayOrBank = overrideQuestionSpec
+        ? overrideQuestionSpec.dayNumber
+        : dayData.day;
+      const activeFormat = overrideQuestionSpec
+        ? overrideQuestionSpec.format
+        : format;
+
       const submission: SavedMainsSubmission = {
         submissionId: `sub_${Date.now()}`,
-        dayNumber: dayData.day,
+        dayNumber: activeDayOrBank,
         questionId: activeSpec.id,
-        format,
+        format: activeFormat,
         questionPrompt: activeSpec.questionPrompt,
         sheetCount: sheets.length,
         sheetNames: sheets.map((s) => s.fileName),
@@ -416,8 +437,11 @@ export function DailyMainsExamDesk({
   };
 
   const levelHistory = useMemo(
-    () => savedSubmissions.filter((s) => s.dayNumber === dayData.day),
-    [savedSubmissions, dayData.day],
+    () =>
+      overrideQuestionSpec
+        ? savedSubmissions.filter((s) => s.questionId === overrideQuestionSpec.id)
+        : savedSubmissions.filter((s) => s.dayNumber === dayData.day),
+    [savedSubmissions, dayData.day, overrideQuestionSpec?.id],
   );
 
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
@@ -455,8 +479,8 @@ export function DailyMainsExamDesk({
   return (
     <section
       id="daily-mains-exam-desk"
-      className={`anim-page-enter min-w-0 overflow-x-hidden rounded-2xl border border-l-4 border-l-[#B45309] p-4 sm:p-6 ${
-        darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+      className={`anim-page-enter min-w-0 overflow-x-hidden rounded-2xl border p-4 shadow-sm sm:p-6 ${
+        darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
       }`}
     >
       {/* Top Executive Banner */}
@@ -464,8 +488,8 @@ export function DailyMainsExamDesk({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
-              <PenTool className="h-3.5 w-3.5" />
-              <span>UPSC MAINS EXAM DESK • LEVEL {dayData.day}</span>
+              <PenTool className="h-4 w-4" strokeWidth={1.75} />
+              <span>{headerBadgeLabel ?? `UPSC MAINS EXAM DESK · LEVEL ${dayData.day}`}</span>
             </span>
             <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-1 font-mono-code text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
               {activeSpec.gsPaper} · {activeSpec.subject}
@@ -476,7 +500,7 @@ export function DailyMainsExamDesk({
           </div>
 
           <h2 className="font-editorial mt-2 text-lg font-bold text-[#0F172A] sm:text-xl dark:text-white">
-            Level UPSC Mains Exam &amp; Handwritten Paper Evaluator
+            {headerTitle ?? 'UPSC Mains Exam & Handwritten Paper Evaluator'}
           </h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Write strictly on A4 UPSC-margin paper against the live bell timer, scan up to 4 handwritten sheets, and receive instant Vision-AI Examiner scoring.
@@ -581,38 +605,44 @@ export function DailyMainsExamDesk({
         {/* Left Col: Question Prompt + Expected Rubric Hints */}
         <div className="space-y-3 md:col-span-1 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              className={`inline-flex rounded-lg border p-1 ${
-                darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
-              }`}
-              role="tablist"
-              aria-label="Mains question marks format"
-            >
-              {(
-                [
-                  { id: '10M', label: '10 Marks · 150 Words (07:00)' },
-                  { id: '15M', label: '15 Marks · 250 Words (11:00)' },
-                ] as const
-              ).map((tab) => {
-                const active = format === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setFormat(tab.id)}
-                    className={`rounded-md px-3 py-1.5 font-mono-code text-[11px] font-bold transition ${
-                      active
-                        ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
-                        : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            {showFormatTabs && !overrideQuestionSpec ? (
+              <div
+                className={`inline-flex rounded-lg border p-1 ${
+                  darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
+                }`}
+                role="tablist"
+                aria-label="Mains question marks format"
+              >
+                {(
+                  [
+                    { id: '10M', label: '10 Marks · 150 Words (07:00)' },
+                    { id: '15M', label: '15 Marks · 250 Words (11:00)' },
+                  ] as const
+                ).map((tab) => {
+                  const active = format === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setFormat(tab.id)}
+                      className={`rounded-md px-3 py-1.5 font-mono-code text-[11px] font-bold transition ${
+                        active
+                          ? 'bg-[#0F172A] text-amber-300 shadow-xs dark:bg-[#B45309] dark:text-white'
+                          : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className="rounded-lg border border-slate-200 bg-[#FAF9F6] px-3 py-1.5 font-mono-code text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300">
+                {activeSpec.maxMarks} Marks · {activeSpec.wordLimit} Words ({formatMmSs(activeSpec.writingSeconds)})
+              </span>
+            )}
 
             <span className="font-mono-code rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300">
               Directive: {activeSpec.directiveWord}
@@ -937,8 +967,9 @@ export function DailyMainsExamDesk({
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-[#B45309] dark:text-amber-200" />
-                  <span>Evaluate Handwritten Answer Sheet →</span>
+                  <Sparkles className="h-4 w-4 text-[#B45309] dark:text-amber-200" strokeWidth={1.75} />
+                  <span>Evaluate Handwritten Answer Sheet</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
                 </>
               )}
             </button>
@@ -1038,18 +1069,24 @@ export function DailyMainsExamDesk({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              <span>
+              <span className="inline-flex items-center gap-1">
                 {activeReport.sheetCount > 0 ? `${activeReport.sheetCount} Sheet(s)` : 'Typed Draft'} ·{' '}
                 {formatMmSs(activeReport.timeTakenSec)} used ·{' '}
-                {activeReport.submittedWithinGrace ? 'Within Timer ✓' : 'Late Scan'}
+                {activeReport.submittedWithinGrace ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                    Within Timer <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </span>
+                ) : (
+                  'Late Scan'
+                )}
               </span>
               <button
                 type="button"
                 onClick={() => handleDownloadEvalReport(activeReport)}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3 py-1.5 font-sans text-xs font-bold text-white transition hover:bg-amber-800"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>{downloadToast ? 'Saved ✓' : 'Download Notes'}</span>
+                <Download className="h-4 w-4" strokeWidth={1.75} />
+                <span>{downloadToast ? 'Saved' : 'Download Notes'}</span>
               </button>
             </div>
           </div>

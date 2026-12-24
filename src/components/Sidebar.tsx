@@ -2,15 +2,16 @@ import { useState } from 'react';
 import {
   BookMarked,
   CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   Compass,
-  FileCheck2,
   FileText,
   LayoutDashboard,
   MailPlus,
   Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
+  PenTool,
   ShieldCheck,
 } from 'lucide-react';
 import { sanitizeAssetUrl } from '../utils/security';
@@ -82,6 +83,13 @@ export function Sidebar({
 
   const practiceItems: SidebarNavItem[] = [
     {
+      id: 'mains',
+      label: 'Mains Pad',
+      icon: PenTool,
+      active: activeView === 'mains',
+      onClick: () => onNavigate('mains'),
+    },
+    {
       id: 'interview',
       label: 'Interview Board',
       icon: ClipboardList,
@@ -93,7 +101,7 @@ export function Sidebar({
           {
             id: 'full_mock',
             label: 'Full Mock (100Q)',
-            icon: FileCheck2,
+            icon: ClipboardCheck,
             onClick: onOpenFullMock,
           },
         ]
@@ -165,11 +173,12 @@ export function Sidebar({
         )}
         <span className="relative flex shrink-0 items-center justify-center">
           <Icon
-            className={`h-[18px] w-[18px] transition-colors ${
+            className={`h-4 w-4 transition-colors ${
               isActive
                 ? 'text-indigo-600 dark:text-indigo-300'
                 : 'text-slate-400 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'
             }`}
+            strokeWidth={1.75}
           />
           {item.badgeDot && (
             <span
@@ -241,9 +250,9 @@ export function Sidebar({
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
         >
           {collapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
           ) : (
-            <PanelLeftClose className="h-4 w-4" />
+            <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} />
           )}
         </button>
       </div>

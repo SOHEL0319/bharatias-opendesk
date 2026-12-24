@@ -62,6 +62,11 @@ const FullMockExamModal = lazy(() =>
     default: m.FullMockExamModal,
   })),
 );
+const MainsPadView = lazy(() =>
+  import('./components/MainsPadView').then((m) => ({
+    default: m.MainsPadView,
+  })),
+);
 
 function ModuleLoadingFallback({
   label,
@@ -145,7 +150,8 @@ export function App() {
       param === 'library' ||
       param === 'research' ||
       param === 'roadmap' ||
-      param === 'interview'
+      param === 'interview' ||
+      param === 'mains'
     ) {
       return param;
     }
@@ -246,6 +252,7 @@ export function App() {
         'research',
         'roadmap',
         'interview',
+        'mains',
       ];
       const nextView = validViews.includes(snapshot.view as AppView)
         ? (snapshot.view as AppView)
@@ -618,6 +625,24 @@ export function App() {
                 setShowProfile(true);
                 appHistory.openModal('profile');
               }}
+            />
+          </Suspense>
+        )}
+
+        {activeView === 'mains' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Mains Pad &amp; Question Banks…" darkMode={darkMode} />}>
+            <MainsPadView
+              dayData={dayData}
+              aspirantRollId={studentProfile.aspirantRollId}
+              uid={studentProfile.uid}
+              typedAnswer={state.mainsAnswers[dayData.day] ?? ''}
+              onUpdateTypedAnswer={updateMainsAnswer}
+              onMarkEvaluatorCompleted={() => {
+                if (!state.dayProgress[dayData.day]?.slotChecks?.slot4) {
+                  toggleSlotCheck(dayData.day, 'slot4');
+                }
+              }}
+              darkMode={darkMode}
             />
           </Suspense>
         )}

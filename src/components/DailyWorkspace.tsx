@@ -20,6 +20,7 @@ import {
   Sparkles,
   X,
   Youtube,
+  Zap,
 } from 'lucide-react';
 import { getLevelExamSpec, getRankForLevel, RANK_TIERS, MASTER_RANK_META } from '../data/rankSystem';
 import {
@@ -1160,15 +1161,15 @@ export function DailyWorkspace({
                     } ${
                       isExpanded
                         ? darkMode
-                          ? 'border-amber-500/60 bg-slate-950/70 shadow-md'
-                          : 'border-slate-300 bg-[#FAF9F6] shadow-md'
+                          ? 'border-indigo-500/40 bg-slate-900 shadow-md'
+                          : 'border-indigo-200 bg-white shadow-md'
                         : isUnitComplete
                           ? darkMode
                             ? 'border-emerald-800/70 bg-emerald-950/20 hover:border-emerald-700 hover:shadow-sm'
                             : 'border-emerald-200 bg-emerald-50/20 hover:border-emerald-300 hover:shadow-sm'
                           : darkMode
                             ? 'border-slate-800 bg-slate-900 hover:border-slate-700 hover:shadow-sm'
-                            : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-sm'
+                            : 'border-slate-200/80 bg-white hover:border-indigo-200 hover:shadow-sm'
                     }`}
                   >
                     {/* Collapsed / Clickable Summary Trigger */}
@@ -1183,7 +1184,7 @@ export function DailyWorkspace({
                             : 'bg-emerald-50/20 hover:bg-emerald-50/40'
                           : darkMode
                             ? 'bg-slate-900 hover:bg-slate-900/80'
-                            : 'bg-white hover:bg-slate-50/60'
+                            : 'bg-white hover:bg-slate-50/70'
                       }`}
                     >
                       {/* Top Metadata Row */}
@@ -1200,7 +1201,7 @@ export function DailyWorkspace({
                             {unit.gsPaper}
                           </span>
                           {unit.unitId === dayData.anchorUnitId && (
-                            <span className="rounded-full border border-amber-300/80 bg-amber-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                               Lead Focus
                             </span>
                           )}
@@ -1217,10 +1218,10 @@ export function DailyWorkspace({
                           {unit.topicFocus}
                         </p>
                         <span
-                          className={`inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[42px] sm:w-auto sm:text-sm ${
+                          className={`inline-flex min-h-[42px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${
                             isExpanded
-                              ? 'border-slate-900 bg-slate-900 text-white dark:border-amber-500 dark:bg-[#B45309]'
-                              : 'border-slate-200 bg-slate-50 text-slate-700 group-hover:border-slate-900 group-hover:bg-slate-900 group-hover:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:group-hover:border-amber-500 dark:group-hover:bg-[#B45309]'
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                           }`}
                         >
                           <span>{isExpanded ? 'Hide Details' : 'Show Details'}</span>
@@ -1240,109 +1241,16 @@ export function DailyWorkspace({
                       aria-hidden={!isExpanded}
                     >
                       <div className="anim-accordion-inner">
-                        <div className="border-t border-slate-200 dark:border-slate-800">
-                        {/* Action Row + Study Mode Switcher */}
-                        <div className="space-y-3 bg-white px-3.5 py-3 sm:px-4 dark:bg-slate-900">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {unitWatchHref ? (
-                              <a
-                                href={unitWatchHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  setViewedVideos((prev) => ({
-                                    ...prev,
-                                    [videoViewedKey]: true,
-                                  }))
-                                }
-                                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition sm:w-auto ${
-                                  wasViewed
-                                    ? 'bg-emerald-700 hover:bg-emerald-800'
-                                    : 'bg-[#0F172A] hover:bg-[#1E293B] dark:bg-slate-700 dark:hover:bg-slate-600'
-                                }`}
-                              >
-                                <Youtube className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.75} />
-                                <span>Watch Concept Video</span>
-                                {wasViewed && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" strokeWidth={1.75} />}
-                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-300" />
-                              </a>
-                            ) : (
-                              <span className="inline-flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold text-slate-600 opacity-70 sm:w-auto dark:bg-slate-800 dark:text-slate-400">
-                                <Youtube className="h-3.5 w-3.5" />
-                                <span>Video Unavailable</span>
-                              </span>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => void downloadUnitNotes(dayData.day, unit, readerMode)}
-                              className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E0D5] bg-white px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-[#C9A962]"
-                            >
-                              <Download className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" strokeWidth={1.75} />
-                              <span>Download Notes</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openFocusReader({ unitIndex: idx, mode: 'short-notes' })}
-                              className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B] sm:w-auto dark:border dark:border-[#C9A962] dark:hover:bg-slate-800"
-                            >
-                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-                              <span>
-                                Open Summary &amp; Short Notes{' '}
-                                <span className="btn-arrow inline-block">→</span>
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openFocusReader({ unitIndex: idx, mode: 'full-textbook' })}
-                              className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold text-[#0F172A] hover:border-[#C9A962] hover:bg-amber-50/50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            >
-                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#C9A962]" />
-                              <span>Read Full Textbook</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              data-bt={bookmarkTick}
-                              onClick={() => {
-                                toggleBookmark(bookmarkScope, {
-                                  id: `unit_${dayData.day}_${unit.unitId}`,
-                                  kind: 'reading',
-                                  title: unit.topicFocus,
-                                  subtitle: `Level ${dayData.day} · ${unit.subject} (${unit.gsPaper})`,
-                                  detail: unit.shortNotes.plainEnglishSummary,
-                                  levelNumber: dayData.day,
-                                  tag: unit.subject,
-                                });
-                                setBookmarkTick((t) => t + 1);
-                              }}
-                              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
-                                isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
-                                  ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
-                                  : 'border-slate-300 bg-white text-[#475569] hover:border-[#C9A962] hover:text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                              }`}
-                            >
-                              <Bookmark className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                              <span>
-                                {isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
-                                  ? 'Saved for Revision'
-                                  : 'Save for Revision'}
-                              </span>
-                              {isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`) && (
-                                <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                              )}
-                            </button>
-                          </div>
-
-                          {/* 3-Tier Study Tabs Inside Expanded Panel */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 dark:border-slate-800">
+                        <div className="border-t border-slate-200/80 dark:border-slate-800">
+                        {/* Single-Row Deduplicated Toolbar: Left 3-Tier Switcher | Right Video + Download + Save */}
+                        <div className="space-y-2.5 bg-slate-50/60 px-3.5 py-3 sm:px-5 dark:bg-slate-900/90">
+                          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                            {/* Left: Segmented 3-Tier Pill Toggle */}
                             <div
-                              className={`inline-flex w-full flex-wrap items-center gap-1 rounded-lg border p-1 sm:w-auto ${
+                              className={`inline-flex w-full flex-wrap items-center gap-1 rounded-xl border p-1 lg:w-auto ${
                                 darkMode
-                                  ? 'border-slate-700 bg-slate-950'
-                                  : 'border-slate-200 bg-[#FAF9F6]'
+                                  ? 'border-slate-700 bg-slate-800'
+                                  : 'border-slate-200 bg-white'
                               }`}
                               role="tablist"
                               aria-label={`${unit.subject} reader mode`}
@@ -1351,7 +1259,7 @@ export function DailyWorkspace({
                                 [
                                   { id: 'full-textbook', label: 'Full Textbook', icon: BookOpen },
                                   { id: 'detailed-notes', label: 'Detailed Notes', icon: FileText },
-                                  { id: 'short-notes', label: 'Short Notes', icon: Sparkles },
+                                  { id: 'short-notes', label: 'Short Notes', icon: Zap },
                                 ] as const
                               ).map((tab) => {
                                 const TabIcon = tab.icon;
@@ -1368,34 +1276,104 @@ export function DailyWorkspace({
                                         [unitKey]: tab.id,
                                       }))
                                     }
-                                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-bold transition sm:min-h-[38px] sm:flex-none ${
+                                    className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition lg:flex-none ${
                                       active
-                                        ? 'bg-[#C9A962] text-[#0F172A] shadow-xs'
-                                        : 'text-slate-600 hover:bg-white hover:text-[#0F172A] dark:text-slate-300 dark:hover:bg-slate-800'
+                                        ? 'bg-indigo-600 text-white shadow-xs'
+                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
                                     }`}
                                   >
-                                    <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <TabIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                                     <span>{tab.label}</span>
                                   </button>
                                 );
                               })}
                             </div>
 
+                            {/* Right: Watch Video, Download Notes (.txt), Save Bookmark */}
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                                <span>Deep 3-Tier Verified</span>
-                              </span>
-                              <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                                {unit.chapterProgressNote}
-                                {unit.tier ? ` · ${unit.tier} Tier` : ''}
-                              </span>
+                              {unitWatchHref ? (
+                                <a
+                                  href={unitWatchHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() =>
+                                    setViewedVideos((prev) => ({
+                                      ...prev,
+                                      [videoViewedKey]: true,
+                                    }))
+                                  }
+                                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                                    wasViewed
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                                  }`}
+                                >
+                                  <Youtube className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                                  <span>Watch Video</span>
+                                  {wasViewed && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />}
+                                  <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" strokeWidth={1.75} />
+                                </a>
+                              ) : (
+                                <span className="inline-flex min-h-[38px] cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">
+                                  <Youtube className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  <span>Video Unavailable</span>
+                                </span>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => void downloadUnitNotes(dayData.day, unit, readerMode)}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              >
+                                <Download className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                                <span>Download Notes</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-bt={bookmarkTick}
+                                onClick={() => {
+                                  toggleBookmark(bookmarkScope, {
+                                    id: `unit_${dayData.day}_${unit.unitId}`,
+                                    kind: 'reading',
+                                    title: unit.topicFocus,
+                                    subtitle: `Level ${dayData.day} · ${unit.subject} (${unit.gsPaper})`,
+                                    detail: unit.shortNotes.plainEnglishSummary,
+                                    levelNumber: dayData.day,
+                                    tag: unit.subject,
+                                  });
+                                  setBookmarkTick((t) => t + 1);
+                                }}
+                                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${
+                                  isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
+                                    ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                <Bookmark className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                <span>
+                                  {isBookmarked(bookmarkScope, `unit_${dayData.day}_${unit.unitId}`)
+                                    ? 'Saved'
+                                    : 'Save'}
+                                </span>
+                              </button>
                             </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                              <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                              <span>Deep 3-Tier Verified</span>
+                            </span>
+                            <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                              {unit.chapterProgressNote}
+                              {unit.tier ? ` · ${unit.tier} Tier` : ''}
+                            </span>
                           </div>
                         </div>
 
                         {/* Reader Body */}
-                        <div className="p-3.5 sm:p-5">
+                        <div className="bg-white p-3.5 sm:p-5 dark:bg-slate-900">
                           <AcademyThreeTierView
                             dayNumber={dayData.day}
                             unit={unit}
@@ -1440,10 +1418,10 @@ export function DailyWorkspace({
                             <button
                               type="button"
                               onClick={() => markUnitComplete(!isUnitRead)}
-                              className={`btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold sm:w-auto ${
+                              className={`inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:w-auto ${
                                 isUnitComplete
-                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                  : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                  : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
                               }`}
                             >
                               <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />

@@ -13,9 +13,9 @@ import {
   ListChecks,
   MessageCircleQuestion,
   Pencil,
-  Sparkles,
   X,
   Youtube,
+  Zap,
 } from 'lucide-react';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import { matchPyqs } from '../data/pyqMatcher';
@@ -194,8 +194,8 @@ export function SubjectFocusReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${unit.subject} Distraction-Free Study Reader`}
-      className={`anim-page-enter fixed inset-0 z-[9999] flex flex-col overflow-hidden ${
-        darkMode ? 'bg-slate-950 text-slate-100' : 'bg-[#FAF9F6] text-[#0F172A]'
+      className={`${darkMode ? 'dark ' : ''}anim-page-enter fixed inset-0 z-[9999] flex flex-col overflow-hidden ${
+        darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
       {/* ===================================================================== */}
@@ -203,27 +203,27 @@ export function SubjectFocusReaderModal({
       {/* ===================================================================== */}
       <header
         className={`sticky top-0 z-30 border-b px-3 py-2.5 md:hidden ${
-          darkMode ? 'border-slate-800 bg-[#0F172A]' : 'border-slate-200 bg-white shadow-xs'
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-xs'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onClose}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
               darkMode
-                ? 'border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800'
-                : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:bg-slate-100'
+                ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#B45309]" />
+            <ArrowLeft className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
             <span>Back to Level</span>
           </button>
 
           <div className="flex items-center gap-1.5">
             <div
-              className={`inline-flex items-center rounded-lg border p-0.5 ${
-                darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-[#FAF9F6]'
+              className={`inline-flex items-center rounded-xl border p-0.5 ${
+                darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'
               }`}
             >
               <button
@@ -231,7 +231,7 @@ export function SubjectFocusReaderModal({
                 onClick={decreaseFont}
                 disabled={fontStep === 0}
                 aria-label="Decrease font size"
-                className="rounded px-2 py-1 font-mono-code text-[11px] font-bold disabled:opacity-40"
+                className="rounded-lg px-2 py-1 font-mono-code text-[11px] font-bold disabled:opacity-40"
               >
                 A-
               </button>
@@ -241,7 +241,7 @@ export function SubjectFocusReaderModal({
                 onClick={increaseFont}
                 disabled={fontStep === 3}
                 aria-label="Increase font size"
-                className="rounded px-2 py-1 font-mono-code text-[11px] font-bold disabled:opacity-40"
+                className="rounded-lg px-2 py-1 font-mono-code text-[11px] font-bold disabled:opacity-40"
               >
                 A+
               </button>
@@ -250,17 +250,17 @@ export function SubjectFocusReaderModal({
               type="button"
               onClick={handleDownloadClick}
               aria-label="Download notes"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#B45309] bg-[#B45309] px-2.5 text-white"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl bg-indigo-600 px-2.5 text-white shadow-xs hover:bg-indigo-700"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4" strokeWidth={1.75} />
             </button>
           </div>
         </div>
 
         {/* Mobile 3-Tier Mode Switcher */}
         <div
-          className={`mt-2 grid grid-cols-3 gap-1 rounded-lg border p-1 ${
-            darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-[#FAF9F6]'
+          className={`mt-2 grid grid-cols-3 gap-1 rounded-xl border p-1 ${
+            darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-100'
           }`}
           role="tablist"
           aria-label="Mobile reading mode"
@@ -278,9 +278,9 @@ export function SubjectFocusReaderModal({
               role="tab"
               aria-selected={activeTab === t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`inline-flex min-h-[36px] items-center justify-center rounded-md px-1.5 py-1 text-[11px] font-bold transition ${
+              className={`inline-flex min-h-[36px] items-center justify-center rounded-lg px-1.5 py-1 text-[11px] font-semibold transition ${
                 activeTab === t.id
-                  ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
+                  ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
@@ -295,7 +295,7 @@ export function SubjectFocusReaderModal({
       {/* ===================================================================== */}
       <header
         className={`hidden shrink-0 border-b px-5 py-3 md:block ${
-          darkMode ? 'border-slate-800 bg-[#0F172A]' : 'border-slate-200 bg-white shadow-xs'
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-xs'
         }`}
       >
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
@@ -303,21 +303,21 @@ export function SubjectFocusReaderModal({
             <button
               type="button"
               onClick={onClose}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 darkMode
-                  ? 'border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800'
-                  : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A] hover:bg-slate-100'
+                  ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#B45309]" />
+              <ArrowLeft className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
               <span>Back to Level {dayNumber}</span>
             </button>
 
-            <span className="font-mono-code rounded-md bg-[#0F172A] px-2.5 py-1 text-[11px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+            <span className="font-mono-code rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
               UNIT 0{unitIndex + 1} / 0{units.length} • {unit.subject}
             </span>
 
-            <span className="font-mono-code hidden rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-bold text-[#B45309] xl:inline-block dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+            <span className="font-mono-code hidden rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 xl:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {rankLabel} • {unit.gsPaper}
             </span>
           </div>
@@ -327,13 +327,13 @@ export function SubjectFocusReaderModal({
             <button
               type="button"
               onClick={() => setTabletDrawerOpen((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold lg:hidden ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold lg:hidden ${
                 darkMode
-                  ? 'border-slate-700 bg-slate-900 text-slate-200'
-                  : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A]'
+                  ? 'border-slate-700 bg-slate-800 text-slate-200'
+                  : 'border-slate-200 bg-slate-50 text-slate-700'
               }`}
             >
-              <ListChecks className="h-3.5 w-3.5 text-[#B45309]" />
+              <ListChecks className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
               <span>Sections</span>
               {tabletDrawerOpen ? (
                 <ChevronUp className="h-3.5 w-3.5" />
@@ -344,8 +344,8 @@ export function SubjectFocusReaderModal({
 
             {/* Desktop/Tablet 3-Tier Mode Switcher */}
             <div
-              className={`inline-flex items-center rounded-lg border p-0.5 ${
-                darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-[#FAF9F6]'
+              className={`inline-flex items-center rounded-xl border p-0.5 ${
+                darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-100'
               }`}
               role="tablist"
               aria-label="Desktop reading mode"
@@ -354,7 +354,7 @@ export function SubjectFocusReaderModal({
                 [
                   { id: 'full-textbook', label: 'Full Textbook', icon: BookOpen },
                   { id: 'detailed-notes', label: 'Detailed Notes', icon: ListChecks },
-                  { id: 'short-notes', label: 'Short Notes', icon: Sparkles },
+                  { id: 'short-notes', label: 'Short Notes', icon: Zap },
                 ] as const
               ).map((t) => {
                 const TabIcon = t.icon;
@@ -366,13 +366,13 @@ export function SubjectFocusReaderModal({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(t.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                       active
-                        ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
-                        : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                     }`}
                   >
-                    <TabIcon className="h-3.5 w-3.5 text-[#C9A962]" />
+                    <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>{t.label}</span>
                   </button>
                 );
@@ -381,8 +381,8 @@ export function SubjectFocusReaderModal({
 
             {/* Font Size A- / A+ */}
             <div
-              className={`inline-flex items-center rounded-lg border p-0.5 ${
-                darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-[#FAF9F6]'
+              className={`inline-flex items-center rounded-xl border p-0.5 ${
+                darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'
               }`}
             >
               <button
@@ -390,7 +390,7 @@ export function SubjectFocusReaderModal({
                 onClick={decreaseFont}
                 disabled={fontStep === 0}
                 aria-label="Decrease reading font size"
-                className="rounded px-2 py-1 font-mono-code text-xs font-bold disabled:opacity-40"
+                className="rounded-lg px-2 py-1 font-mono-code text-xs font-bold disabled:opacity-40"
               >
                 A-
               </button>
@@ -400,7 +400,7 @@ export function SubjectFocusReaderModal({
                 onClick={increaseFont}
                 disabled={fontStep === 3}
                 aria-label="Increase reading font size"
-                className="rounded px-2 py-1 font-mono-code text-xs font-bold disabled:opacity-40"
+                className="rounded-lg px-2 py-1 font-mono-code text-xs font-bold disabled:opacity-40"
               >
                 A+
               </button>
@@ -409,32 +409,32 @@ export function SubjectFocusReaderModal({
             <button
               type="button"
               onClick={() => onToggleReadUnit(unitKey)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 isUnitRead
                   ? 'border-emerald-600 bg-emerald-600 text-white'
-                  : 'border-slate-300 bg-white text-[#0F172A] hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
               }`}
             >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isUnitRead ? 'Unit Read ✓' : 'Mark Unit Read ✓'}</span>
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>{isUnitRead ? 'Unit Read' : 'Mark Unit Read'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleDownloadClick}
-              className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#C9A962] bg-[#090A0E] px-3.5 py-1.5 text-xs font-bold text-[#C9A962] transition hover:bg-[#141720]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>{notesDownloaded ? 'Saved Offline ✓' : 'Print / Download Notes'}</span>
+              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>{notesDownloaded ? 'Saved Offline' : 'Download Notes'}</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
               aria-label="Close reader modal"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" strokeWidth={1.75} />
             </button>
           </div>
         </div>
@@ -443,11 +443,11 @@ export function SubjectFocusReaderModal({
         {tabletDrawerOpen && (
           <div
             className={`mx-auto mt-3 max-w-[68ch] rounded-xl border p-3 lg:hidden ${
-              darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-[#FAF9F6]'
+              darkMode ? 'border-slate-700 bg-slate-800/60' : 'border-slate-200 bg-slate-50'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-              <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309]">
+              <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Jump to Section • {unit.subject}
               </span>
               <div className="flex items-center gap-1">
@@ -461,8 +461,8 @@ export function SubjectFocusReaderModal({
                     }}
                     className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${
                       uIdx === unitIndex
-                        ? 'bg-[#0F172A] text-amber-300 dark:bg-[#B45309] dark:text-white'
-                        : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        ? 'bg-indigo-600 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     0{uIdx + 1} {u.subject.split(' ')[0]}
@@ -478,8 +478,8 @@ export function SubjectFocusReaderModal({
                   onClick={() => jumpToSection(sec.id)}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                     darkMode
-                      ? 'border-slate-700 bg-slate-950 text-slate-200 hover:border-[#B45309]'
-                      : 'border-slate-200 bg-white text-[#0F172A] hover:border-[#B45309]'
+                      ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-indigo-500'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
                   }`}
                 >
                   {sec.label}
@@ -492,20 +492,17 @@ export function SubjectFocusReaderModal({
 
       {/* ===================================================================== */}
       {/* 3. RESPONSIVE READING WORKSPACE                                       */}
-      {/*    - Mobile (<768px): Edge-to-edge full vertical sheet                */}
-      {/*    - Tablet (768-1024px): Centered 68ch executive reading column      */}
-      {/*    - Laptop (>1024px): 280px Sticky Left Outline + max-w-4xl Right    */}
       {/* ===================================================================== */}
       <div ref={scrollPaneRef} className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl px-3 py-4 md:px-6 md:py-6 lg:flex lg:items-start lg:gap-8">
           {/* Laptop Sticky Left Outline & Key Terms Sidebar (280px, > 1024px) */}
           <aside className="hidden lg:sticky lg:top-6 lg:block lg:w-[280px] lg:shrink-0 lg:space-y-4">
             <div
-              className={`rounded-xl border p-4 ${
-                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+              className={`rounded-2xl border p-4 shadow-xs ${
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
               }`}
             >
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Level {dayNumber} Units
               </p>
               <div className="mt-2 space-y-1.5">
@@ -517,16 +514,23 @@ export function SubjectFocusReaderModal({
                       key={u.unitId}
                       type="button"
                       onClick={() => setUnitIndex(idx)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-bold transition ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
                         active
-                          ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-[#B45309] dark:bg-[#B45309] dark:text-white'
-                          : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A] hover:border-[#B45309]/60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200'
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200'
                       }`}
                     >
                       <span className="truncate">
                         0{idx + 1}. {u.subject}
                       </span>
-                      {uRead && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />}
+                      {uRead && (
+                        <CheckCircle2
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            active ? 'text-emerald-300' : 'text-emerald-500'
+                          }`}
+                          strokeWidth={1.75}
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -541,10 +545,10 @@ export function SubjectFocusReaderModal({
                     key={sec.id}
                     type="button"
                     onClick={() => jumpToSection(sec.id)}
-                    className={`block w-full rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition ${
                       darkMode
-                        ? 'text-slate-300 hover:bg-slate-800 hover:text-amber-300'
-                        : 'text-slate-700 hover:bg-[#FAF9F6] hover:text-[#0F172A]'
+                        ? 'text-slate-300 hover:bg-slate-800 hover:text-indigo-300'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-indigo-700'
                     }`}
                   >
                     {sec.label}
@@ -555,22 +559,22 @@ export function SubjectFocusReaderModal({
 
             {/* Sticky Key Terms Quick Card inside Desktop Sidebar */}
             <div
-              className={`rounded-xl border p-4 ${
-                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+              className={`rounded-2xl border p-4 shadow-xs ${
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
               }`}
             >
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Key Terms Quick-Ref
               </p>
               <dl className="mt-2.5 space-y-2">
                 {sn.keyTermsGlossary.map((item) => (
                   <div
                     key={item.term}
-                    className={`rounded-lg border px-2.5 py-2 text-[11px] ${
-                      darkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200/80 bg-[#FAF9F6]'
+                    className={`rounded-xl border px-3 py-2 text-[11px] ${
+                      darkMode ? 'border-slate-800 bg-slate-800/50' : 'border-slate-200/70 bg-slate-50/80'
                     }`}
                   >
-                    <dt className="font-bold text-[#0F172A] dark:text-amber-300">{item.term}</dt>
+                    <dt className="font-bold text-slate-900 dark:text-indigo-300">{item.term}</dt>
                     <dd className="mt-0.5 text-slate-600 dark:text-slate-300">{item.meaning}</dd>
                   </div>
                 ))}
@@ -583,19 +587,19 @@ export function SubjectFocusReaderModal({
             {/* Editorial Title Header Banner */}
             <article
               className={`rounded-2xl border p-4 sm:p-6 ${
-                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-xs'
               }`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono-code rounded-md bg-[#0F172A] px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
+                <span className="font-mono-code rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                   {unit.subject} • {unit.gsPaper}
                 </span>
                 {unit.tier && (
-                  <span className="font-mono-code rounded-md border border-slate-300 bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300">
+                  <span className="font-mono-code rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {unit.tier} Tier
                   </span>
                 )}
-                <span className="font-mono-code rounded-md border border-amber-700/30 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                <span className="font-mono-code rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                   {unit.pageRange} ({unit.pageCount} Pages)
                 </span>
                 <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -603,16 +607,16 @@ export function SubjectFocusReaderModal({
                 </span>
               </div>
 
-              <h1 className="font-editorial mt-3 text-xl font-bold leading-snug text-[#0F172A] sm:text-2xl dark:text-white">
+              <h1 className="font-editorial mt-3 text-xl font-bold leading-snug text-slate-900 sm:text-2xl dark:text-white">
                 {unit.topicFocus}
               </h1>
 
               <p className="mt-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
                 Prescribed Textbook:{' '}
-                <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
                   {unit.freeBookChapter}
                 </span>{' '}
-                <span className="font-mono-code text-[11px] text-[#B45309] dark:text-amber-300">
+                <span className="font-mono-code text-[11px] text-indigo-600 dark:text-indigo-400">
                   ({unit.pageCount} micro-pages · {unit.pageRange})
                 </span>
               </p>
@@ -626,20 +630,20 @@ export function SubjectFocusReaderModal({
 
               <section
                 aria-label="Core Concept at a Glance"
-                className={`mt-4 rounded-xl border border-l-4 border-l-emerald-600 p-4 ${
+                className={`mt-4 rounded-xl border border-l-4 border-l-emerald-500 p-4 ${
                   darkMode
-                    ? 'border-emerald-900 bg-emerald-950/30'
-                    : 'border-emerald-200 bg-emerald-50/70'
+                    ? 'border-emerald-900/70 bg-emerald-950/25'
+                    : 'border-emerald-200/80 bg-emerald-50/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                     Core Concept at a Glance (Plain-English Summary)
                   </p>
                   <button
                     type="button"
                     onClick={() => setCoreConceptOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-900 transition hover:border-emerald-600 dark:border-emerald-800 dark:text-emerald-200"
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white/80 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:border-emerald-400 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
                   >
                     <span>{coreConceptOpen ? 'Hide' : 'Expand'}</span>
                     {coreConceptOpen ? (
@@ -651,7 +655,7 @@ export function SubjectFocusReaderModal({
                 </div>
                 {coreConceptOpen && (
                   <>
-                    <p className="font-editorial mt-1.5 text-sm leading-relaxed text-[#0F172A] dark:text-slate-100">
+                    <p className="font-editorial mt-1.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100">
                       {sn.plainEnglishSummary}
                     </p>
                     <p className="mt-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
@@ -661,59 +665,8 @@ export function SubjectFocusReaderModal({
                 )}
               </section>
 
-              {/* Quick Resource Actions Bar inside Title Card */}
+              {/* Single Compact Action Row inside Card Header (No Duplicate Mode Tabs or Download Notes) */}
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
-                <div
-                  className={`inline-flex flex-wrap items-center gap-1 rounded-lg border p-1 ${
-                    darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-[#FAF9F6]'
-                  }`}
-                  role="tablist"
-                  aria-label="Reading tier tabs"
-                >
-                  {(
-                    [
-                      { id: 'full-textbook', label: 'Full Textbook' },
-                      { id: 'detailed-notes', label: 'Detailed Notes' },
-                      { id: 'short-notes', label: 'Short Notes' },
-                    ] as const
-                  ).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === t.id}
-                      onClick={() => setActiveTab(t.id)}
-                      className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
-                        activeTab === t.id
-                          ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
-                          : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowTutor(true)}
-                  className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#0F172A] bg-white px-3 py-1.5 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] hover:text-[#B45309] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  <MessageCircleQuestion className="h-3.5 w-3.5 text-[#B45309]" />
-                  <span>Ask Your Mentor</span>
-                </button>
-
-                {isAdmin && onEditTopicOverride && (
-                  <button
-                    type="button"
-                    onClick={() => onEditTopicOverride({ levelId, topicId: unit.unitId, topicTitle: unit.topicFocus })}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#B45309]/50 bg-amber-50 px-3 py-1.5 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-[#B45309]" />
-                    <span>Edit Video / Book</span>
-                  </button>
-                )}
-
                 {(() => {
                   const watchUrl = resolveDirectYouTubeWatchUrl(
                     unit.youtubeUrl,
@@ -725,23 +678,34 @@ export function SubjectFocusReaderModal({
                       href={watchUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-luxury inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1E293B] dark:bg-slate-800 dark:hover:bg-slate-700"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                     >
-                      <Youtube className="h-3.5 w-3.5 text-amber-400" />
+                      <Youtube className="h-3.5 w-3.5" strokeWidth={1.75} />
                       <span>Watch Concept Video</span>
-                      <ExternalLink className="h-3 w-3 text-slate-300" />
+                      <ExternalLink className="h-3 w-3 opacity-80" strokeWidth={1.75} />
                     </a>
                   ) : null;
                 })()}
 
                 <button
                   type="button"
-                  onClick={handleDownloadClick}
-                  className="btn-luxury btn-gold-sweep inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9A962] bg-[#090A0E] px-3.5 py-1.5 text-xs font-bold text-[#C9A962] transition hover:bg-[#141720]"
+                  onClick={() => setShowTutor(true)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{notesDownloaded ? 'Saved Offline ✓' : 'Print / Download Notes'}</span>
+                  <MessageCircleQuestion className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                  <span>Ask Your Mentor</span>
                 </button>
+
+                {isAdmin && onEditTopicOverride && (
+                  <button
+                    type="button"
+                    onClick={() => onEditTopicOverride({ levelId, topicId: unit.unitId, topicTitle: unit.topicFocus })}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                  >
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Edit Video / Book</span>
+                  </button>
+                )}
               </div>
             </article>
 
@@ -765,15 +729,15 @@ export function SubjectFocusReaderModal({
               <section
                 id="sec-citation"
                 className={`rounded-2xl border p-4 sm:p-5 ${
-                  darkMode ? 'border-slate-800 bg-slate-900/80' : 'border-slate-200 bg-[#F8FAFC]'
+                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-xs'
                 }`}
               >
-                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                   Official Primary Source &amp; Standard Book Reference
                 </p>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-0.5 text-xs text-slate-700 dark:text-slate-300">
-                    <p className="font-bold text-[#0F172A] dark:text-white">
+                    <p className="font-bold text-slate-900 dark:text-white">
                       {sn.detailedStudyNote?.authoritativeCitation ?? `${unit.freeBookChapter} (${unit.pageRange})`}
                     </p>
                     <p className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
@@ -785,10 +749,10 @@ export function SubjectFocusReaderModal({
                       href={sanitizeHttpsUrl(unit.freeSourceUrl) ?? undefined}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono-code text-[11px] font-bold text-[#0F172A] transition hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono-code text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       <span>Verify Primary Portal</span>
-                      <ExternalLink className="h-3 w-3 text-[#B45309]" />
+                      <ExternalLink className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
                     </a>
                   )}
                 </div>
@@ -796,37 +760,37 @@ export function SubjectFocusReaderModal({
 
               <section
                 className={`rounded-2xl border p-4 sm:p-5 ${
-                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-xs'
                 }`}
               >
-                <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#B45309]">
+                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                   Past UPSC Questions on This Topic
                 </p>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
                   Year-tagged topic references are paraphrased for study. Verify original wording in the{' '}
-                  <a href={sanitizeHttpsUrl('https://upsc.gov.in/archived-exam-documents/question-papers/') ?? undefined} target="_blank" rel="noreferrer" className="font-bold text-[#B45309] underline underline-offset-2">official UPSC question-paper archive</a>.
+                  <a href={sanitizeHttpsUrl('https://upsc.gov.in/archived-exam-documents/question-papers/') ?? undefined} target="_blank" rel="noreferrer" className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-400">official UPSC question-paper archive</a>.
                 </p>
                 {matchedPyqs.length > 0 ? (
                   <div className="mt-3 space-y-2">
                     {matchedPyqs.map((pyq, index) => (
                       <details
                         key={`${pyq.year}-${pyq.stage}-${pyq.paper}-${index}`}
-                        className="group border border-slate-200 bg-[#FAF9F6] px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"
+                        className="group rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-800/50"
                       >
                         <summary className="cursor-pointer list-none">
                           <span className="inline-flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono-code border border-[#B45309]/30 bg-white px-2 py-0.5 text-[9px] font-extrabold uppercase text-[#B45309]">
+                            <span className="font-mono-code rounded border border-indigo-200 bg-white px-2 py-0.5 text-[9px] font-bold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300">
                               Asked in UPSC {pyq.stage} {pyq.year}
                             </span>
-                            <span className="font-mono-code rounded bg-[#0F172A] px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                            <span className="font-mono-code rounded bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
                               {pyq.paper}
                             </span>
-                            <span className="text-[10px] font-semibold text-slate-600 group-open:hidden">Show question approach</span>
+                            <span className="text-[10px] font-semibold text-slate-600 group-open:hidden dark:text-slate-300">Show question approach</span>
                           </span>
-                          <p className="mt-2 text-xs font-semibold leading-relaxed text-[#0F172A] dark:text-slate-100">{pyq.question}</p>
+                          <p className="mt-2 text-xs font-semibold leading-relaxed text-slate-900 dark:text-slate-100">{pyq.question}</p>
                         </summary>
-                        <div className="mt-2 border-l-2 border-[#B45309] pl-3">
-                          <p className="text-[9px] font-extrabold uppercase text-[#B45309]">Answer key / approach</p>
+                        <div className="mt-2 border-l-2 border-indigo-500 pl-3">
+                          <p className="text-[9px] font-bold uppercase text-indigo-600 dark:text-indigo-400">Answer key / approach</p>
                           <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-300">{pyq.answerOrApproach}</p>
                           <p className="mt-1 text-[9px] italic text-slate-500">Topic-matched reference; prompt paraphrased for study use.</p>
                         </div>
@@ -838,54 +802,43 @@ export function SubjectFocusReaderModal({
                 )}
               </section>
 
-              {/* Desktop / Tablet Footer Navigation & Save Action */}
+              {/* Desktop / Tablet Footer Navigation & Mark Read */}
               <div
                 className={`hidden items-center justify-between gap-3 rounded-2xl border p-4 md:flex ${
-                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-xs'
                 }`}
               >
                 <button
                   type="button"
                   disabled={unitIndex === 0}
                   onClick={() => setUnitIndex((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3.5 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
                   <span>Prev Unit</span>
                 </button>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onToggleReadUnit(unitKey)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition ${
-                      isUnitRead
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-[#0F172A] text-amber-300 hover:bg-[#1E293B] dark:bg-[#B45309] dark:text-white'
-                    }`}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>{isUnitRead ? 'Marked Read ✓' : 'Mark Unit Read ✓'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleDownloadClick}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#B45309] bg-[#B45309] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-800"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>{notesDownloaded ? 'Saved Offline ✓' : 'Download Notes'}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleReadUnit(unitKey)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                    isUnitRead
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
+                  <span>{isUnitRead ? 'Marked Read' : 'Mark Unit Read'}</span>
+                </button>
 
                 <button
                   type="button"
                   disabled={unitIndex >= units.length - 1}
                   onClick={() => setUnitIndex((i) => Math.min(units.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF9F6] px-3.5 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#B45309] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   <span>Next Unit</span>
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
                 </button>
               </div>
             </div>
@@ -898,7 +851,7 @@ export function SubjectFocusReaderModal({
       {/* ===================================================================== */}
       <footer
         className={`sticky bottom-0 z-30 border-t px-3 py-2.5 md:hidden ${
-          darkMode ? 'border-slate-800 bg-[#0F172A]' : 'border-slate-200 bg-white shadow-sm'
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-sm'
         }`}
       >
         <div className="grid grid-cols-3 gap-2">
@@ -906,32 +859,32 @@ export function SubjectFocusReaderModal({
             type="button"
             disabled={unitIndex === 0}
             onClick={() => setUnitIndex((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-[#FAF9F6] px-2 py-2 text-xs font-bold text-[#0F172A] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>Prev Unit</span>
           </button>
 
           <button
             type="button"
             onClick={() => onToggleReadUnit(unitKey)}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold transition ${
               isUnitRead
                 ? 'bg-emerald-600 text-white'
-                : 'bg-[#0F172A] text-amber-300 dark:bg-[#B45309] dark:text-white'
+                : 'bg-indigo-600 text-white hover:bg-indigo-700'
             }`}
           >
-            <span>{isUnitRead ? 'Unit Read ✓' : 'Mark Unit Read ✓'}</span>
+            <span>{isUnitRead ? 'Unit Read' : 'Mark Unit Read'}</span>
           </button>
 
           <button
             type="button"
             disabled={unitIndex >= units.length - 1}
             onClick={() => setUnitIndex((i) => Math.min(units.length - 1, i + 1))}
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-[#FAF9F6] px-2 py-2 text-xs font-bold text-[#0F172A] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <span>Next Unit</span>
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
         </div>
       </footer>

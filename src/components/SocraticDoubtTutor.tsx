@@ -226,47 +226,53 @@ ASPIRANT DOUBT: ${studentQuestion}`;
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex justify-end bg-[#0F172A]/45"
+      className={`${
+        darkMode ? 'dark ' : ''
+      }fixed inset-0 z-[9999] flex items-end justify-end bg-slate-950/45 backdrop-blur-[2px] sm:items-stretch`}
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <aside
-        className={`flex h-full w-full max-w-[440px] flex-col border-l shadow-2xl ${
+        className={`flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t shadow-2xl sm:h-full sm:max-h-full sm:max-w-[440px] sm:rounded-none sm:border-t-0 sm:border-l ${
           darkMode
-            ? 'border-slate-700 bg-slate-950 text-slate-100'
-            : 'border-slate-200 bg-[#FAF9F6] text-[#0F172A]'
+            ? 'border-slate-800 bg-slate-950 text-slate-100'
+            : 'border-slate-200/80 bg-slate-50 text-slate-900'
         }`}
         role="dialog"
         aria-modal="true"
         aria-label="Ask Your Mentor"
       >
-        <header className="flex items-center justify-between border-b border-slate-700 bg-[#0F172A] px-4 py-3 text-white">
-          <div className="flex items-center gap-2">
-            <BookOpenCheck className="h-5 w-5 text-amber-300" />
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <BookOpenCheck className="h-4 w-4" strokeWidth={1.75} />
+            </span>
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="text-sm font-extrabold">Ask Your Mentor</h2>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Ask Your Mentor
+                </h2>
                 <span
-                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
                     mentorMode === 'live_ai'
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-amber-500/20 text-amber-200'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
                   {mentorMode === 'live_ai' ? (
                     <>
-                      <Sparkles className="h-2.5 w-2.5" />
-                      <span>Live AI Mentor</span>
+                      <Sparkles className="h-2.5 w-2.5" strokeWidth={1.75} />
+                      <span>LIVE AI</span>
                     </>
                   ) : (
                     <>
-                      <WifiOff className="h-2.5 w-2.5" />
-                      <span>Offline Rubric Mode</span>
+                      <WifiOff className="h-2.5 w-2.5" strokeWidth={1.75} />
+                      <span>Offline Rubric</span>
                     </>
                   )}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-300">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Level {dayNumber} · {unit.gsPaper} ·{' '}
                 {isFoundation ? 'Foundation mode (10–12)' : unit.subject}
               </p>
@@ -280,9 +286,9 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                 disabled={busy}
                 title="Clear conversation thread"
                 aria-label="Clear tutor conversation"
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-[11px] font-bold text-slate-300 transition hover:bg-slate-700 hover:text-white disabled:opacity-40"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>Clear</span>
               </button>
             )}
@@ -290,53 +296,50 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               type="button"
               onClick={onClose}
               aria-label="Close tutor"
-              className="rounded-md p-2 text-slate-300 hover:bg-slate-700 hover:text-white"
+              className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" strokeWidth={1.75} />
             </button>
           </div>
         </header>
 
-        <div
-          className={`border-b px-4 py-3 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
-          }`}
-        >
-          <p className="text-[9px] font-bold uppercase text-[#B45309] dark:text-amber-300">
-            Topic lock
-          </p>
-          <p className="mt-0.5 text-xs font-bold">{unit.topicFocus}</p>
+        <div className="p-3 sm:p-4 sm:pb-0">
+          <div className="rounded-xl border border-slate-200/80 border-l-4 border-l-indigo-500 bg-white px-3.5 py-2.5 shadow-xs dark:border-slate-800 dark:border-l-indigo-400 dark:bg-slate-900">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Topic lock
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-slate-900 dark:text-white">
+              {unit.topicFocus}
+            </p>
+          </div>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
           {messages.length === 0 && (
-            <div
-              className={`border-l-2 border-[#B45309] p-3 text-xs leading-relaxed ${
-                darkMode ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-700'
-              }`}
-            >
-              Ask about this unit. I’ll explain the concept, flag a likely Prelims trap, and finish
-              with two quick checks.
+            <div className="rounded-xl border border-slate-200/80 border-l-4 border-l-indigo-500 bg-white p-3.5 text-xs leading-relaxed text-slate-600 shadow-xs dark:border-slate-800 dark:border-l-indigo-400 dark:bg-slate-900 dark:text-slate-300">
+              Ask about this unit. I&apos;ll explain the concept clearly, flag a likely Prelims trap, and finish with two quick checks.
             </div>
           )}
           {messages.map((message, index) => (
             <article
               key={`${message.role}-${index}`}
-              className={`max-w-[94%] whitespace-pre-wrap rounded-md border p-3 text-xs leading-relaxed ${
+              className={`animate-fade-in-up max-w-[92%] whitespace-pre-wrap rounded-2xl border p-3.5 text-xs leading-relaxed shadow-xs ${
                 message.role === 'student'
-                  ? darkMode
-                    ? 'ml-auto border-amber-700/50 bg-amber-950/30 text-slate-100'
-                    : 'ml-auto border-[#B45309]/30 bg-amber-50 text-[#0F172A]'
-                  : darkMode
-                    ? 'border-slate-800 bg-slate-900 text-slate-100'
-                    : 'border-slate-200 bg-white text-slate-800'
+                  ? 'ml-auto rounded-br-sm border-indigo-600 bg-indigo-600 text-white'
+                  : 'rounded-bl-sm border-slate-200/80 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
               }`}
             >
-              <p className="mb-1 text-[9px] font-extrabold uppercase text-[#B45309] dark:text-amber-300">
+              <p
+                className={`mb-1 font-mono-code text-[9px] font-bold uppercase tracking-wider ${
+                  message.role === 'student'
+                    ? 'text-indigo-100'
+                    : 'text-indigo-600 dark:text-indigo-400'
+                }`}
+              >
                 {message.role === 'student'
                   ? 'Your doubt'
                   : message.mode === 'offline_rubric'
-                    ? 'Mentor · Offline Rubric Mode'
+                    ? 'Mentor · Offline Rubric'
                     : 'Mentor · Live AI'}
               </p>
               {message.text}
@@ -344,18 +347,14 @@ ASPIRANT DOUBT: ${studentQuestion}`;
           ))}
           {busy && (
             <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-300">
-              <LoaderCircle className="h-4 w-4 animate-spin text-[#B45309]" />
+              <LoaderCircle className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
               Thinking through the topic…
             </p>
           )}
           {statusNotice && (
             <p
               role="status"
-              className={`rounded border p-2 text-[11px] ${
-                darkMode
-                  ? 'border-amber-800 bg-amber-950/30 text-amber-200'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
-              }`}
+              className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
             >
               {statusNotice}
             </p>
@@ -364,9 +363,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
 
         <form
           onSubmit={askMentor}
-          className={`border-t p-3 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
-          }`}
+          className="shrink-0 border-t border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
         >
           <label htmlFor="mentor-question" className="sr-only">
             Ask a question about this reading unit
@@ -379,22 +376,19 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               rows={2}
               maxLength={1200}
               placeholder="Ask a doubt about this topic…"
-              className={`min-h-[64px] flex-1 resize-y rounded-md border px-3 py-2 text-xs outline-none focus:border-[#B45309] focus:ring-2 focus:ring-[#B45309]/20 ${
-                darkMode
-                  ? 'border-slate-700 bg-slate-950 text-slate-100'
-                  : 'border-slate-300 bg-[#FAF9F6] text-[#0F172A]'
-              }`}
+              className="min-h-[56px] flex-1 resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
             />
             <button
               type="submit"
               disabled={busy || !question.trim()}
               aria-label="Send question"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#0F172A] text-amber-300 disabled:opacity-40 dark:bg-[#B45309] dark:text-white"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-45"
             >
-              <Send className="h-4 w-4" />
+              <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Send</span>
             </button>
           </div>
-          <p className="mt-1 text-[9px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
             Questions stay topic-locked to this unit. AI responses can contain errors; verify
             constitutional details.
           </p>

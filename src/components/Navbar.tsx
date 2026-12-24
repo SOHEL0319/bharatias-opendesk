@@ -6,21 +6,24 @@ import {
   Award,
   Bookmark,
   BookMarked,
+  Briefcase,
   CalendarDays,
   ChevronDown,
   ClipboardCheck,
   ClipboardList,
   Compass,
-  FileText,
   Flame,
   GraduationCap,
+  Headphones,
+  Info,
   LayoutDashboard,
   LogOut,
-  MailPlus,
   Menu,
   Moon,
   Newspaper,
   PenTool,
+  Share2,
+  Shield,
   ShieldCheck,
   Sun,
   User,
@@ -35,7 +38,18 @@ import {
 } from '../utils/cadreProfile';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 
-export type AppView = 'daily' | 'maps' | 'library' | 'research' | 'roadmap' | 'interview' | 'mains';
+export type AppView =
+  | 'daily'
+  | 'maps'
+  | 'library'
+  | 'research'
+  | 'roadmap'
+  | 'interview'
+  | 'mains'
+  | 'cases'
+  | 'refer'
+  | 'support'
+  | 'about';
 
 interface NavbarProps {
   activeView: AppView;
@@ -67,7 +81,11 @@ const VIEW_HEADER_TITLES: Record<AppView, string> = {
   library: 'Open Library',
   interview: 'Interview Board',
   mains: 'Mains Pad',
-  research: 'Policy Hub',
+  cases: 'Case Files',
+  refer: 'Refer & Earn',
+  support: 'Help & Support',
+  about: 'About Us',
+  research: 'Privacy & Policy Hub',
 };
 
 const PRIMARY_NAV_ITEMS: Array<{
@@ -80,6 +98,7 @@ const PRIMARY_NAV_ITEMS: Array<{
   { id: 'maps', label: 'Visual Maps', icon: Compass },
   { id: 'library', label: 'Open Library', icon: BookMarked },
   { id: 'mains', label: 'Mains Pad', icon: PenTool },
+  { id: 'cases', label: 'Case Files', icon: Briefcase },
   { id: 'interview', label: 'Interview Board', icon: ClipboardList },
 ];
 
@@ -101,7 +120,7 @@ export function Navbar({
   savedBookmarksCount = 0,
   onOpenFullMock,
   onOpenProfile,
-  onReportIssue,
+  onReportIssue: _onReportIssue,
   onSignOut,
   onToggleTheme,
 }: NavbarProps) {
@@ -607,30 +626,56 @@ export function Navbar({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate('research')}
-                    className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition active:scale-[0.98] ${
-                      activeView === 'research'
-                        ? 'border-[#C9A962]/70 bg-[#C9A962]/15 text-[#F5E6B3]'
-                        : 'border-slate-800 bg-[#1E293B]/60 text-slate-200 hover:bg-slate-800'
-                    }`}
-                  >
-                    <FileText className="h-4 w-4 shrink-0" />
-                    <span>Policy Hub</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onReportIssue();
-                      setDrawerOpen(false);
-                    }}
-                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 text-left text-xs font-semibold text-amber-200 active:scale-[0.98]"
-                  >
-                    <MailPlus className="h-4 w-4 shrink-0" />
-                    <span>Report Issue</span>
-                  </button>
+                  <div className="pt-3">
+                    <p className="px-2 pb-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      MORE
+                    </p>
+                    <div className="space-y-1.5">
+                      {[
+                        { id: 'refer' as AppView, label: 'Refer & Earn', icon: Share2 },
+                        { id: 'support' as AppView, label: 'Help & Support', icon: Headphones },
+                        { id: 'about' as AppView, label: 'About Us', icon: Info },
+                        { id: 'research' as AppView, label: 'Privacy Policy', icon: ShieldCheck },
+                      ].map((item) => {
+                        const MoreIcon = item.icon;
+                        const active = activeView === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleNavigate(item.id)}
+                            className={`relative flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition active:scale-[0.98] ${
+                              active
+                                ? 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200'
+                                : 'border-slate-800 bg-[#1E293B]/60 text-slate-200 hover:bg-slate-800'
+                            }`}
+                          >
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-400"
+                              />
+                            )}
+                            <MoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                      {admin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenAdmin();
+                            setDrawerOpen(false);
+                          }}
+                          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-800 bg-[#1E293B]/60 px-3 text-left text-xs font-semibold text-[#F5E6B3] hover:bg-slate-800 active:scale-[0.98]"
+                        >
+                          <Shield className="h-4 w-4 shrink-0 text-[#C9A962]" strokeWidth={1.75} />
+                          <span>Admin</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </nav>
 
                 <button

@@ -67,6 +67,26 @@ const MainsPadView = lazy(() =>
     default: m.MainsPadView,
   })),
 );
+const CaseFilesView = lazy(() =>
+  import('./components/CaseFilesView').then((m) => ({
+    default: m.CaseFilesView,
+  })),
+);
+const ReferEarnView = lazy(() =>
+  import('./components/MoreViews').then((m) => ({
+    default: m.ReferEarnView,
+  })),
+);
+const HelpSupportView = lazy(() =>
+  import('./components/MoreViews').then((m) => ({
+    default: m.HelpSupportView,
+  })),
+);
+const AboutUsView = lazy(() =>
+  import('./components/MoreViews').then((m) => ({
+    default: m.AboutUsView,
+  })),
+);
 
 function ModuleLoadingFallback({
   label,
@@ -151,7 +171,11 @@ export function App() {
       param === 'research' ||
       param === 'roadmap' ||
       param === 'interview' ||
-      param === 'mains'
+      param === 'mains' ||
+      param === 'cases' ||
+      param === 'refer' ||
+      param === 'support' ||
+      param === 'about'
     ) {
       return param;
     }
@@ -253,6 +277,10 @@ export function App() {
         'roadmap',
         'interview',
         'mains',
+        'cases',
+        'refer',
+        'support',
+        'about',
       ];
       const nextView = validViews.includes(snapshot.view as AppView)
         ? (snapshot.view as AppView)
@@ -428,10 +456,6 @@ export function App() {
           onOpenAdmin={() => {
             setShowAdminDesk(true);
             appHistory.openModal('admin');
-          }}
-          onReportIssue={() => {
-            setShowStudentMailbox(true);
-            appHistory.openModal('mailbox');
           }}
         />
       )}
@@ -630,7 +654,7 @@ export function App() {
         )}
 
         {activeView === 'mains' && (
-          <Suspense fallback={<ModuleLoadingFallback label="Loading Mains Pad &amp; Question Banks…" darkMode={darkMode} />}>
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Mains Pad &amp; 750 Questions Bank…" darkMode={darkMode} />}>
             <MainsPadView
               dayData={dayData}
               aspirantRollId={studentProfile.aspirantRollId}
@@ -644,6 +668,40 @@ export function App() {
               }}
               darkMode={darkMode}
             />
+          </Suspense>
+        )}
+
+        {activeView === 'cases' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Case Files (350 Mystery Cases)…" darkMode={darkMode} />}>
+            <CaseFilesView
+              aspirantRollId={studentProfile.aspirantRollId}
+              uid={studentProfile.uid}
+              darkMode={darkMode}
+            />
+          </Suspense>
+        )}
+
+        {activeView === 'refer' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Refer &amp; Invite Desk…" darkMode={darkMode} />}>
+            <ReferEarnView studentProfile={studentProfile} darkMode={darkMode} />
+          </Suspense>
+        )}
+
+        {activeView === 'support' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Help &amp; Support Center…" darkMode={darkMode} />}>
+            <HelpSupportView
+              onOpenReportIssue={() => {
+                setShowStudentMailbox(true);
+                appHistory.openModal('mailbox');
+              }}
+              darkMode={darkMode}
+            />
+          </Suspense>
+        )}
+
+        {activeView === 'about' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading About BharatIAS OpenDesk…" darkMode={darkMode} />}>
+            <AboutUsView darkMode={darkMode} />
           </Suspense>
         )}
         </div>

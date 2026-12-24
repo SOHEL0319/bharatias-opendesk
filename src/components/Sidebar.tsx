@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import {
   BookMarked,
+  Briefcase,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
   Compass,
-  FileText,
+  Headphones,
+  Info,
   LayoutDashboard,
-  MailPlus,
   Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
   PenTool,
+  Share2,
+  Shield,
   ShieldCheck,
 } from 'lucide-react';
 import { sanitizeAssetUrl } from '../utils/security';
@@ -24,7 +27,6 @@ interface SidebarProps {
   onOpenFullMock?: () => void;
   onOpenLiveNews?: () => void;
   onOpenAdmin: () => void;
-  onReportIssue: () => void;
 }
 
 interface SidebarNavItem {
@@ -43,7 +45,6 @@ export function Sidebar({
   onOpenFullMock,
   onOpenLiveNews,
   onOpenAdmin,
-  onReportIssue,
 }: SidebarProps) {
   // Desktop starts expanded; tablet can toggle smoothly anytime
   const [collapsed, setCollapsed] = useState<boolean>(() =>
@@ -90,6 +91,13 @@ export function Sidebar({
       onClick: () => onNavigate('mains'),
     },
     {
+      id: 'cases',
+      label: 'Case Files',
+      icon: Briefcase,
+      active: activeView === 'cases',
+      onClick: () => onNavigate('cases'),
+    },
+    {
       id: 'interview',
       label: 'Interview Board',
       icon: ClipboardList,
@@ -120,30 +128,35 @@ export function Sidebar({
       ]
     : [];
 
-  const utilityItems: SidebarNavItem[] = [
+  const moreItems: SidebarNavItem[] = [
+    {
+      id: 'refer',
+      label: 'Refer & Earn',
+      icon: Share2,
+      active: activeView === 'refer',
+      onClick: () => onNavigate('refer'),
+    },
+    {
+      id: 'support',
+      label: 'Help & Support',
+      icon: Headphones,
+      active: activeView === 'support',
+      onClick: () => onNavigate('support'),
+    },
+    {
+      id: 'about',
+      label: 'About Us',
+      icon: Info,
+      active: activeView === 'about',
+      onClick: () => onNavigate('about'),
+    },
     {
       id: 'research',
-      label: 'Policy Hub',
-      icon: FileText,
+      label: 'Privacy Policy',
+      icon: ShieldCheck,
       active: activeView === 'research',
       onClick: () => onNavigate('research'),
     },
-    {
-      id: 'report_issue',
-      label: 'Report Issue',
-      icon: MailPlus,
-      onClick: onReportIssue,
-    },
-    ...(admin
-      ? [
-          {
-            id: 'admin',
-            label: 'Admin',
-            icon: ShieldCheck,
-            onClick: onOpenAdmin,
-          },
-        ]
-      : []),
   ];
 
   const renderNavButton = (item: SidebarNavItem) => {
@@ -264,9 +277,16 @@ export function Sidebar({
         {renderGroup('UPDATES', updateItems)}
       </div>
 
-      {/* Bottom Utility Navigation */}
-      <div className="shrink-0 border-t border-slate-200/70 px-3 py-3 dark:border-slate-800">
-        {renderGroup('UTILITY', utilityItems)}
+      {/* Bottom MORE Group & Compact Admin Link */}
+      <div className="shrink-0 space-y-2 border-t border-slate-200/70 px-3 py-3 dark:border-slate-800">
+        {renderGroup('MORE', moreItems)}
+        {admin &&
+          renderNavButton({
+            id: 'admin',
+            label: 'Admin',
+            icon: Shield,
+            onClick: onOpenAdmin,
+          })}
       </div>
     </aside>
   );

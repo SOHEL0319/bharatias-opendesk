@@ -91,6 +91,11 @@ const PrivacyPolicyView = lazy(() =>
     default: m.PrivacyPolicyView,
   })),
 );
+const ProgressAnalyticsView = lazy(() =>
+  import('./components/ProgressAnalyticsView').then((m) => ({
+    default: m.ProgressAnalyticsView,
+  })),
+);
 
 function ModuleLoadingFallback({
   label,
@@ -173,6 +178,7 @@ export function App() {
       param === 'maps' ||
       param === 'library' ||
       param === 'research' ||
+      param === 'progress' ||
       param === 'roadmap' ||
       param === 'interview' ||
       param === 'mains' ||
@@ -279,6 +285,7 @@ export function App() {
         'maps',
         'library',
         'research',
+        'progress',
         'roadmap',
         'interview',
         'mains',
@@ -720,10 +727,42 @@ export function App() {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onOpenProfile={() => {
-                setShowProfile(true);
-                appHistory.openModal('profile');
+                setActiveView('progress');
+                appHistory.pushView('progress');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               darkMode={darkMode}
+            />
+          </Suspense>
+        )}
+
+        {activeView === 'progress' && (
+          <Suspense fallback={<ModuleLoadingFallback label="Loading Progress &amp; Analytics…" darkMode={darkMode} />}>
+            <ProgressAnalyticsView
+              uid={studentProfile.uid}
+              displayName={studentProfile.displayName}
+              rollId={studentProfile.aspirantRollId}
+              rankName={currentRank.id === 'master' ? 'Master' : currentRank.name.replace(' Tier', '')}
+              levelNumber={state.unlockedUpToDay}
+              userState={state}
+              darkMode={state.darkMode}
+              onJumpToLevel={(day) => {
+                selectMasterLevel(null, isFounderAdmin);
+                setCurrentDay(day, isFounderAdmin);
+                setActiveView('daily');
+                appHistory.pushView('daily');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenMarksCard={() => {
+                setShowMarksCard(true);
+                appHistory.openModal('marks_card');
+              }}
+              onOpenCertificates={() => {
+                setShowCertificates(true);
+                appHistory.openModal('certificates');
+              }}
+              onExportBackup={exportBackupJson}
+              onImportBackup={importBackupJson}
             />
           </Suspense>
         )}
@@ -807,26 +846,6 @@ export function App() {
           darkMode={state.darkMode}
           cadre={studentProfile.cadre}
           onSave={updateCadreProfile}
-          onOpenMarksCard={() => {
-            setShowProfile(false);
-            setShowMarksCard(true);
-            appHistory.openModal('marks_card');
-          }}
-          onOpenCertificates={() => {
-            setShowProfile(false);
-            setShowCertificates(true);
-            appHistory.openModal('certificates');
-          }}
-          onJumpToLevel={(day) => {
-            setShowProfile(false);
-            selectMasterLevel(null, isFounderAdmin);
-            setCurrentDay(day, isFounderAdmin);
-            setActiveView('daily');
-            appHistory.pushView('daily');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onExportBackup={exportBackupJson}
-          onImportBackup={importBackupJson}
           onClose={() => {
             setShowProfile(false);
             appHistory.closeModal('profile');

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  BarChart3,
   BookMarked,
   Briefcase,
   CalendarDays,
@@ -87,6 +88,13 @@ export function Sidebar({
       icon: Landmark,
       active: activeView === 'research',
       onClick: () => onNavigate('research'),
+    },
+    {
+      id: 'progress',
+      label: 'My Progress',
+      icon: BarChart3,
+      active: activeView === 'progress',
+      onClick: () => onNavigate('progress'),
     },
   ];
 

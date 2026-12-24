@@ -4,6 +4,7 @@ import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { useOptionalAppHistory } from '../hooks/useAppHistory';
 import {
   Award,
+  BarChart3,
   Bookmark,
   BookMarked,
   Briefcase,
@@ -44,6 +45,7 @@ export type AppView =
   | 'maps'
   | 'library'
   | 'research'
+  | 'progress'
   | 'roadmap'
   | 'interview'
   | 'mains'
@@ -82,6 +84,7 @@ const VIEW_HEADER_TITLES: Record<AppView, string> = {
   maps: 'Visual Maps',
   library: 'Open Library',
   research: 'Policy Hub',
+  progress: 'My Progress',
   interview: 'Interview Board',
   mains: 'Mains Pad',
   cases: 'Case Files',
@@ -101,6 +104,7 @@ const PRIMARY_NAV_ITEMS: Array<{
   { id: 'maps', label: 'Visual Maps', icon: Compass },
   { id: 'library', label: 'Open Library', icon: BookMarked },
   { id: 'research', label: 'Policy Hub', icon: Landmark },
+  { id: 'progress', label: 'My Progress', icon: BarChart3 },
   { id: 'mains', label: 'Mains Pad', icon: PenTool },
   { id: 'cases', label: 'Case Files', icon: Briefcase },
   { id: 'interview', label: 'Interview Board', icon: ClipboardList },

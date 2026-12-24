@@ -468,7 +468,7 @@ async function runTests() {
     const swSrc = await fs.readFile(path.join(ROOT, 'public', 'sw.js'), 'utf8');
     const mainTsxSrc = await fs.readFile(path.join(ROOT, 'src', 'main.tsx'), 'utf8');
     const navbarSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'Navbar.tsx'), 'utf8');
-    const profileModalSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'StudentProfileModal.tsx'), 'utf8');
+    const progressViewSrc = await fs.readFile(path.join(ROOT, 'src', 'components', 'ProgressAnalyticsView.tsx'), 'utf8');
 
     test('manifest.webmanifest and index.html configure standalone PWA metadata cleanly', () => {
       assert.equal(manifestJson.display, 'standalone');
@@ -490,9 +490,9 @@ async function runTests() {
       assert.equal(/serviceWorker\.register\('\/sw\.js'\)/.test(mainTsxSrc), true);
     });
 
-    test('Navbar and StudentProfileModal provide offline status indicator and Clear App Cache action', () => {
+    test('Navbar and ProgressAnalyticsView provide offline status indicator and Clear App Cache action', () => {
       assert.equal(/WifiOff/.test(navbarSrc) && /!isOnline/.test(navbarSrc), true);
-      assert.equal(/Clear App Cache/.test(profileModalSrc) && /handleClearAppCache/.test(profileModalSrc), true);
+      assert.equal(/Clear App Cache/.test(progressViewSrc) && /handleClearAppCache/.test(progressViewSrc), true);
     });
 
     console.log(`\nALL ${passedTests} STAGE 1–6 TESTS PASSED.`);

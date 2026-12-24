@@ -1,0 +1,647 @@
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Award,
+  BarChart3,
+  Bell,
+  BellOff,
+  Download,
+  FileSpreadsheet,
+  Flame,
+  Printer,
+  RefreshCw,
+  Target,
+  TrendingUp,
+  Upload,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { AppUserState } from '../types/curriculum';
+import { StudyHeatmapCard } from './StudyHeatmapCard';
+import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
+import { computeSyllabusProgress } from '../utils/syllabusProgress';
+import { getStudyHeatmapSummary } from '../utils/studyStreak';
+import {
+  loadReminderPrefs,
+  REMINDER_TIME_SLOTS,
+  ReminderTimeSlot,
+  requestReminderPermission,
+  saveReminderPrefs,
+  sendStudyReminderNotification,
+  StudyReminderPrefs,
+} from '../utils/studyReminders';
+
+interface ProgressAnalyticsViewProps {
+  uid?: string | null;
+  displayName: string;
+  rollId: string;
+  rankName: string;
+  levelNumber: number;
+  userState: AppUserState;
+  darkMode: boolean;
+  onJumpToLevel: (levelNumber: number) => void;
+  onOpenMarksCard: () => void;
+  onOpenCertificates?: () => void;
+  onExportBackup: () => string;
+  onImportBackup?: (rawJson: string) => boolean;
+}
+
+export function ProgressAnalyticsView({
+  uid = null,
+  displayName,
+  rollId,
+  rankName,
+  levelNumber,
+  userState,
+  darkMode,
+  onJumpToLevel,
+  onOpenMarksCard,
+  onOpenCertificates,
+  onExportBackup,
+  onImportBackup,
+}: ProgressAnalyticsViewProps) {
+  const activityScope = uid?.trim() || rollId || 'local';
+  const [reminderPrefs, setReminderPrefs] = useState<StudyReminderPrefs>(() =>
+    loadReminderPrefs(activityScope),
+  );
+  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [testingReminder, setTestingReminder] = useState(false);
+  const [restoreFeedback, setRestoreFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [backupDownloaded, setBackupDownloaded] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheCleared, setCacheCleared] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  );
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setReminderPrefs(loadReminderPrefs(activityScope));
+  }, [activityScope]);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const telemetry = useMemo(() => {
+    const progressRecords = Object.values(userState.dayProgress || {});
+    const completedCount = progressRecords.filter((r) => r.completed).length;
+    const attemptedRecords = progressRecords.filter((r) => (r.attempts ?? 0) > 0);
+    const gateAccuracyPercent =
+      attemptedRecords.length > 0
+        ? Math.round(
+            attemptedRecords.reduce(
+              (acc, r) => acc + (r.bestScorePercent || r.lastScorePercent || 0),
+              0,
+            ) / attemptedRecords.length,
+          )
+        : null;
+
+    const hours = Math.floor((userState.totalMinutesLogged || 0) / 60);
+    const mins = (userState.totalMinutesLogged || 0) % 60;
+    const timeLabel = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+
+    const masterStatus =
+      userState.unlockedMasterLevel > 0
+        ? `Master M${userState.unlockedMasterLevel} / M5`
+        : levelNumber >= 730
+          ? 'Heroic Gate Ready'
+          : 'Master Unlocks at 730';
+
+    return {
+      completedCount,
+      attemptedCount: attemptedRecords.length,
+      gateAccuracyPercent,
+      timeLabel,
+      masterStatus,
+    };
+  }, [userState, levelNumber]);
+
+  const weeklySummary = useMemo(() => {
+    const syl = computeSyllabusProgress(userState);
+    const streak = getStudyHeatmapSummary(activityScope);
+    const scores = Object.values(userState.dayProgress)
+      .filter((d) => d.attempts > 0)
+      .map((d) => d.bestScorePercent);
+    const avgAccuracy =
+      scores.length > 0
+        ? (scores.reduce((acc, s) => acc + s, 0) / scores.length).toFixed(1)
+        : '0.0';
+    return {
+      clearedLevels: syl.completedLevels,
+      totalLevels: syl.totalLevels,
+      overallPct: syl.displayPercentage,
+      avgAccuracy,
+      streakDays: Math.max(userState.studyStreakDays || 0, streak.currentStreak),
+      subjects: syl.subjects,
+    };
+  }, [userState, activityScope]);
+
+  const handleToggleReminder = async () => {
+    if (reminderPrefs.enabled) {
+      const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: false });
+      setReminderPrefs(updated);
+      setReminderStatus('Daily study reminder turned off.');
+      return;
+    }
+
+    const perm = await requestReminderPermission();
+    if (perm === 'granted') {
+      const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: true });
+      setReminderPrefs(updated);
+      setReminderStatus(`Daily reminder enabled for ${updated.timeSlot} local time.`);
+    } else if (perm === 'unsupported') {
+      setReminderStatus('This browser does not support system notifications.');
+    } else if (perm === 'denied') {
+      setReminderStatus('Notifications are blocked in browser site settings. Allow notifications to enable reminders.');
+    } else {
+      setReminderStatus('Permission dismissed. Grant notification access when ready to opt in.');
+    }
+  };
+
+  const handleReminderSlotChange = (slot: ReminderTimeSlot) => {
+    const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, timeSlot: slot });
+    setReminderPrefs(updated);
+    setReminderStatus(
+      updated.enabled
+        ? `Daily study reminder updated to ${slot} local time.`
+        : `Preferred time saved (${slot}). Toggle reminder ON to activate.`,
+    );
+  };
+
+  const handleSendTestReminder = async () => {
+    setTestingReminder(true);
+    try {
+      const perm = await requestReminderPermission();
+      if (perm !== 'granted') {
+        setReminderStatus(
+          perm === 'unsupported'
+            ? 'Browser notifications are unavailable here.'
+            : 'Notification permission is required to preview a reminder.',
+        );
+        return;
+      }
+      const res = await sendStudyReminderNotification(
+        `BharatIAS OpenDesk · Level ${levelNumber} Study Reminder`,
+        `Your scheduled UPSC revision slot (${reminderPrefs.timeSlot}) is active. Open Level ${levelNumber} Desk to keep your streak going.`,
+      );
+      setReminderStatus(res.statusText);
+    } finally {
+      setTestingReminder(false);
+    }
+  };
+
+  const handleClearAppCache = async () => {
+    if (clearingCache) return;
+    setClearingCache(true);
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_BHARATIAS_CACHE' });
+      }
+      setCacheCleared(true);
+      setTimeout(() => setCacheCleared(false), 2600);
+    } catch {
+      // Cache API may be restricted in private tabs
+    } finally {
+      setClearingCache(false);
+    }
+  };
+
+  const handleExportBackup = () => {
+    try {
+      const json = onExportBackup();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `bharatias-backup-${rollId.toLowerCase()}-${stamp}.bharatias`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setBackupDownloaded(true);
+      setTimeout(() => setBackupDownloaded(false), 2400);
+    } catch {
+      setRestoreFeedback({ ok: false, msg: 'Could not generate backup file in this browser.' });
+    }
+  };
+
+  const handleExportProgressJson = () => {
+    try {
+      const json = onExportBackup();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bharatias-progress-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setRestoreFeedback({ ok: true, msg: 'Exported bharatias-progress-backup.json safely.' });
+    } catch {
+      setRestoreFeedback({ ok: false, msg: 'Unable to export JSON backup in this browser.' });
+    }
+  };
+
+  const handleImportProgressJson = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setRestoreFeedback({ ok: false, msg: 'File exceeds 4 MB safety limit.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setRestoreFeedback({ ok: false, msg: 'Could not read selected JSON file.' });
+        return;
+      }
+      if (!onImportBackup) {
+        setRestoreFeedback({ ok: false, msg: 'Import restore handler unavailable.' });
+        return;
+      }
+      const ok = onImportBackup(reader.result);
+      setRestoreFeedback(
+        ok
+          ? { ok: true, msg: 'Progress backup validated and restored successfully!' }
+          : { ok: false, msg: 'Invalid backup schema. Please select a genuine BharatIAS JSON file.' },
+      );
+    };
+    reader.onerror = () => setRestoreFeedback({ ok: false, msg: 'Failed reading backup file.' });
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Academic Telemetry Summary + Quick Actions */}
+      <section
+        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        }`}
+      >
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <BarChart3 className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {displayName} · {rollId}
+              </p>
+              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+                Progress &amp; Analytics
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+                Track syllabus mastery across all 730 levels, review your 12-week study consistency heatmap, schedule study reminders, and manage backups or certificates.
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border px-3 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+              isOnline
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-amber-500/45 bg-amber-500/15 text-[#B45309] dark:text-amber-300'
+            }`}
+          >
+            {isOnline ? <Wifi className="h-3.5 w-3.5" strokeWidth={1.75} /> : <WifiOff className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            <span>{isOnline ? 'Online · Cloud Ready' : 'Offline · Local Cache'}</span>
+          </span>
+        </div>
+
+        {/* 4 Telemetry KPIs */}
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <Award className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
+              <span>Current Rank Tier</span>
+            </div>
+            <p className="mt-1.5 font-mono-code text-base font-extrabold text-amber-700 dark:text-amber-300">
+              {rankName}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {telemetry.completedCount} levels cleared
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <TrendingUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <span>Unlocked Level</span>
+            </div>
+            <p className="mt-1.5 font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+              Level {levelNumber} / 730
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {telemetry.masterStatus}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <Target className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+              <span>30-Q Gate Accuracy</span>
+            </div>
+            <p className="mt-1.5 font-mono-code text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+              {telemetry.gateAccuracyPercent !== null ? `${telemetry.gateAccuracyPercent}%` : '--%'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {telemetry.attemptedCount} gate{telemetry.attemptedCount === 1 ? '' : 's'} attempted
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <Flame className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" strokeWidth={1.75} />
+              <span>Study Consistency</span>
+            </div>
+            <p className="mt-1.5 font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
+              {userState.studyStreakDays} Day{userState.studyStreakDays === 1 ? '' : 's'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {telemetry.timeLabel} logged total
+            </p>
+          </div>
+        </div>
+
+        {/* 5. Quick Actions Row */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-4 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onOpenMarksCard}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
+            <span>Open Official Marks Card</span>
+          </button>
+
+          {onOpenCertificates && (
+            <button
+              type="button"
+              onClick={onOpenCertificates}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 text-xs font-semibold text-[#B45309] transition hover:bg-amber-100 active:scale-[0.98] dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+            >
+              <Award className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>Rank &amp; Grand Certificates</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <Download className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+            <span>{backupDownloaded ? 'Backup Downloaded!' : 'Export .bharatias Backup'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={clearingCache}
+            onClick={() => void handleClearAppCache()}
+            title="Clears cached shell/assets without erasing your study progress"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <RefreshCw
+              className={`h-4 w-4 text-sky-600 dark:text-sky-400 ${clearingCache ? 'animate-spin' : ''}`}
+              strokeWidth={1.75}
+            />
+            <span>{cacheCleared ? 'App Cache Cleared!' : 'Clear App Cache'}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 1. Subject Syllabus Completion Tracker (2,190 Units Donut Chart & Breakdown) */}
+      <SubjectSyllabusPieTracker
+        userState={userState}
+        onJumpToLevel={onJumpToLevel}
+      />
+
+      {/* 2. Daily Streak & Consistency Heatmap */}
+      <StudyHeatmapCard scope={activityScope} />
+
+      {/* 3. Daily Study Reminder */}
+      <section
+        aria-label="Opt-In Daily Study Reminder Settings"
+        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-[#B48A3E] dark:text-[#C9A962]">
+              OPTIONAL PWA NUDGE · OFF BY DEFAULT
+            </p>
+            <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
+              Daily Study Reminder
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Receive a quiet local device reminder during your chosen study window whenever you open or install the app.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={reminderPrefs.enabled}
+            onClick={handleToggleReminder}
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] ${
+              reminderPrefs.enabled
+                ? 'border-[#B48A3E] bg-[#C9A962] text-[#0F172A]'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            {reminderPrefs.enabled ? (
+              <Bell className="h-4 w-4" strokeWidth={1.75} />
+            ) : (
+              <BellOff className="h-4 w-4" strokeWidth={1.75} />
+            )}
+            <span>{reminderPrefs.enabled ? 'Reminder ON' : 'Reminder OFF'}</span>
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 pt-3.5 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {REMINDER_TIME_SLOTS.map((slot) => {
+              const active = reminderPrefs.timeSlot === slot.value;
+              return (
+                <button
+                  key={slot.value}
+                  type="button"
+                  onClick={() => handleReminderSlotChange(slot.value)}
+                  className={`min-h-[38px] rounded-xl border px-3 py-1 font-mono-code text-[11px] font-bold transition active:scale-[0.98] ${
+                    active
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {slot.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSendTestReminder}
+            disabled={testingReminder}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <Bell className="h-4 w-4 text-[#B48A3E] dark:text-[#C9A962]" strokeWidth={1.75} />
+            <span>{testingReminder ? 'Sending…' : 'Send Test Reminder'}</span>
+          </button>
+        </div>
+
+        {reminderStatus && (
+          <p className="mt-2.5 font-mono-code text-[11px] font-semibold text-[#B48A3E] dark:text-amber-300" role="status">
+            {reminderStatus}
+          </p>
+        )}
+      </section>
+
+      {/* 4. Backup Restore JSON & Printable Weekly Report */}
+      <section
+        aria-label="Progress Backup and Printable Weekly Report"
+        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.16em] text-[#B48A3E] dark:text-[#C9A962]">
+              DATA SAFETY &amp; WEEKLY PROGRESS CARD
+            </p>
+            <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
+              Backup Restore JSON &amp; Printable Report
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+              Export or restore <code>bharatias-progress-backup.json</code> anytime, or print a crisp Weekly Report PDF.
+            </p>
+          </div>
+
+          <div className="no-print flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportProgressJson}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <Download className="h-4 w-4 text-[#B48A3E] dark:text-[#C9A962]" strokeWidth={1.75} />
+              <span>Export Progress JSON</span>
+            </button>
+
+            {onImportBackup && (
+              <>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".json,.bharatias,application/json"
+                  onChange={handleImportProgressJson}
+                  className="hidden"
+                  aria-label="Import progress JSON file"
+                />
+                <button
+                  type="button"
+                  onClick={() => importInputRef.current?.click()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Upload className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+                  <span>Import Restore JSON</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E293B] active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            >
+              <Printer className="h-4 w-4 text-[#C9A962] dark:text-white" strokeWidth={1.75} />
+              <span>Print / Save Weekly PDF</span>
+            </button>
+          </div>
+        </div>
+
+        {restoreFeedback && (
+          <p
+            role="status"
+            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+              restoreFeedback.ok
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+            }`}
+          >
+            {restoreFeedback.msg}
+          </p>
+        )}
+
+        {/* Printable Weekly Report Summary Card */}
+        <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5 dark:border-slate-800">
+            <span className="font-editorial text-sm font-bold text-[#0F172A] dark:text-white">
+              {displayName} ({rollId}) — Weekly Academic Summary
+            </span>
+            <span className="font-mono-code text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date())}
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5 text-center sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                Cleared
+              </p>
+              <p className="font-mono-code mt-0.5 text-sm font-extrabold text-[#0F172A] dark:text-white">
+                {weeklySummary.clearedLevels}/{weeklySummary.totalLevels} ({weeklySummary.overallPct})
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                Avg Accuracy
+              </p>
+              <p className="font-mono-code mt-0.5 text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
+                {weeklySummary.avgAccuracy}%
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                Study Streak
+              </p>
+              <p className="font-mono-code mt-0.5 text-sm font-extrabold text-[#B48A3E] dark:text-[#C9A962]">
+                {weeklySummary.streakDays} Days
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {weeklySummary.subjects.map((s) => (
+              <div
+                key={s.key}
+                className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-white px-2.5 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900"
+              >
+                <span className="truncate font-semibold text-slate-600 dark:text-slate-300">
+                  {s.label}
+                </span>
+                <span className="ml-1 font-mono-code font-bold text-[#0F172A] dark:text-white">
+                  {s.displayPercentage}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

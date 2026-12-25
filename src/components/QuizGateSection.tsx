@@ -319,6 +319,9 @@ export function QuizGateSection({
 
       if (examSpec.kind === 'MASTER_EXAM' && examSpec.masterLevel) {
         const masterPassed = !terminatedByMalpractice && exactPercent >= PASS_THRESHOLD_PERCENT;
+        const displayMasterPercent = masterPassed
+          ? roundedPercent
+          : Math.min(PASS_THRESHOLD_PERCENT - 1, Math.floor(exactPercent));
         setScorecard({
           passed: masterPassed,
           terminatedByMalpractice,
@@ -327,7 +330,7 @@ export function QuizGateSection({
           scoreDisplay: `${netScore}/${totalQ}`,
           scoreNumerator: netScore,
           scoreDenominator: totalQ,
-          scorePercent: roundedPercent,
+          scorePercent: displayMasterPercent,
           passingScoreDisplay: requiredMarksDisplay,
           attemptedDateLabel,
           timeTakenSec: elapsed,
@@ -340,7 +343,7 @@ export function QuizGateSection({
 
         onMasterEvaluated?.(
           examSpec.masterLevel,
-          roundedPercent,
+          displayMasterPercent,
           masterPassed,
           terminatedByMalpractice,
           exactPercent
@@ -369,7 +372,9 @@ export function QuizGateSection({
         scoreDisplay: examSpec.negativeMarking ? `${netScore}/${totalQ}` : `${correctCount}/${totalQ}`,
         scoreNumerator: examSpec.negativeMarking ? netScore : correctCount,
         scoreDenominator: totalQ,
-        scorePercent: evaluation.scorePercent,
+        scorePercent: effectivePassed
+          ? evaluation.scorePercent
+          : Math.min(PASS_THRESHOLD_PERCENT - 1, Math.floor(evaluation.exactPercent)),
         passingScoreDisplay: requiredMarksDisplay,
         attemptedDateLabel,
         timeTakenSec: elapsed,
@@ -433,11 +438,7 @@ export function QuizGateSection({
     return () => window.clearInterval(timer);
   }, [launched, scorecard]);
 
-  useEffect(() => {
-    if (launched && !scorecard && secondsLeft === 0) {
-      submitEvaluation();
-    }
-  }, [launched, scorecard, secondsLeft, submitEvaluation]);
+  // Note: Timeout submission at 00:00 is triggered cleanly inside FullScreenCbtExam so proctoring telemetry is always preserved.
 
   const handleLaunch = useCallback(() => {
     enterBrowserFullscreen();

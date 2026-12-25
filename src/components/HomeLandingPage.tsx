@@ -536,7 +536,7 @@ export function HomeLandingPage({
             {
               icon: BookMarked,
               title: 'NCERT & 2nd ARC Archive',
-              desc: '19 open-access book groups, 12 official policy digests (Sarkaria, 2nd ARC, Swaminathan), and 48 research briefs.',
+              desc: '33 curated study book groups, official policy digests (Sarkaria, 2nd ARC, Swaminathan), and vetted UPSC research briefs.',
             },
             {
               icon: Compass,

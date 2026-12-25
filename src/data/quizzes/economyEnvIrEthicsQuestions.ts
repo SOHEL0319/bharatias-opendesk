@@ -139,7 +139,7 @@ export const ECONOMY_ENV_ETHICS_QUESTIONS: QuizQuestion[] = [
   {
     id: 'csat_1',
     question:
-      'CSAT Numeracy: A student scores 45% in a 200-mark Prelims paper and fails by 40 marks to reach the 65% threshold. Wait — what is the passing score in marks for 65% of 200, and what was the student\'s raw score?',
+      'CSAT Numeracy: A student scores 45% in a 200-mark Prelims paper and misses the 65% threshold by 40 marks. What is the passing cutoff in marks for 65% of 200, and what was the student\'s raw score?',
     options: [
       'Passing: 130 marks; Raw score: 90 marks',
       'Passing: 120 marks; Raw score: 80 marks',

@@ -437,27 +437,39 @@ export function DailyWorkspace({
   const effectiveRotationSubjects = dayData.rotationSubjects.map((unit) => {
     const override = topicOverrides[getTopicOverrideKey(`day-${dayData.day}`, unit.unitId)];
     if (!override) return unit;
+    const nextVideoId = override.videoId?.trim() || unit.youtubeVideoId;
+    const nextVideoUrl = override.videoUrl?.trim() || unit.youtubeUrl;
+    const videoReplaced =
+      Boolean(override.videoUrl?.trim()) &&
+      (nextVideoId !== unit.youtubeVideoId || nextVideoUrl !== unit.youtubeUrl);
     return {
       ...unit,
-      youtubeUrl: override.videoUrl,
-      youtubeVideoId: override.videoId,
-      youtubeEmbedUrl: override.videoId
-        ? `https://www.youtube-nocookie.com/embed/${override.videoId}`
-        : '',
-      youtubeTitle: override.videoTitle,
-      freeBookChapter: override.bookTitle,
-      freeSourceUrl: override.bookUrl,
-      chapterProgressNote: override.bookChapter,
+      youtubeUrl: nextVideoUrl,
+      youtubeVideoId: nextVideoId,
+      youtubeEmbedUrl: nextVideoId
+        ? `https://www.youtube-nocookie.com/embed/${nextVideoId}`
+        : unit.youtubeEmbedUrl,
+      youtubeTitle: override.videoTitle?.trim() || unit.youtubeTitle,
+      startSeconds: videoReplaced ? 0 : unit.startSeconds,
+      freeBookChapter: override.bookTitle?.trim() || unit.freeBookChapter,
+      freeSourceUrl: override.bookUrl?.trim() || unit.freeSourceUrl,
+      chapterProgressNote: override.bookChapter?.trim() || unit.chapterProgressNote,
       shortNotes: {
         ...unit.shortNotes,
         detailedStudyNote: {
           overviewParagraphs: unit.shortNotes.detailedStudyNote?.overviewParagraphs ?? [],
           statutoryOrEmpiricalAnchors: unit.shortNotes.detailedStudyNote?.statutoryOrEmpiricalAnchors ?? [],
-          authoritativeCitation: override.bookAuthor,
+          authoritativeCitation:
+            override.bookAuthor?.trim() ||
+            unit.shortNotes.detailedStudyNote?.authoritativeCitation ||
+            '',
         },
       },
     };
   });
+  const effectiveAnchorUnit =
+    effectiveRotationSubjects.find((u) => u.unitId === dayData.anchorUnitId) ??
+    effectiveRotationSubjects[0];
   const activeMasterOverride = activeMasterLevel
     ? topicOverrides[getTopicOverrideKey(`master-${activeMasterLevel}`, `master-${activeMasterLevel}-full-syllabus`)]
     : undefined;
@@ -469,9 +481,9 @@ export function DailyWorkspace({
   const totalCompletionPercent = ((completedDaysCount / 730) * 100).toFixed(1);
 
   const slot3YoutubeHref = resolveDirectYouTubeWatchUrl(
-    dayData.slots.visualVideoAndMap30m.youtubeUrl,
-    dayData.slots.visualVideoAndMap30m.youtubeVideoId,
-    dayData.slots.visualVideoAndMap30m.startSeconds,
+    effectiveAnchorUnit?.youtubeUrl ?? dayData.slots.visualVideoAndMap30m.youtubeUrl,
+    effectiveAnchorUnit?.youtubeVideoId ?? dayData.slots.visualVideoAndMap30m.youtubeVideoId,
+    effectiveAnchorUnit?.startSeconds ?? dayData.slots.visualVideoAndMap30m.startSeconds,
   );
 
   const handleDownloadMicroNote = () => {
@@ -694,7 +706,7 @@ export function DailyWorkspace({
                 />
               </div>
               <p className="shrink-0 font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {dayData.quizQuestions.length}Q •{' '}
+                {activeExamSpec.questionCount}Q •{' '}
                 {!activeMasterLevel && dayData.day <= 60
                   ? 'NCERT Foundation'
                   : activeExamSpec.examTypeLabel}{' '}
@@ -929,7 +941,7 @@ export function DailyWorkspace({
             {(activeMasterOverride.bookTitle || activeMasterOverride.bookAuthor || activeMasterOverride.bookChapter) && (
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                 {[activeMasterOverride.bookTitle, activeMasterOverride.bookAuthor, activeMasterOverride.bookChapter].filter(Boolean).join(' · ')}
-                {sanitizeHttpsUrl(activeMasterOverride.bookUrl) && <> · <a href={sanitizeHttpsUrl(activeMasterOverride.bookUrl) ?? undefined} target="_blank" rel="noreferrer" className="font-bold text-[#B45309] underline">Reference</a></>}
+                {sanitizeHttpsUrl(activeMasterOverride.bookUrl) && <> · <a href={sanitizeHttpsUrl(activeMasterOverride.bookUrl) ?? undefined} target="_blank" rel="noopener noreferrer" className="font-bold text-[#B45309] underline">Reference</a></>}
               </p>
             )}
           </div>
@@ -1560,10 +1572,12 @@ export function DailyWorkspace({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-lg font-bold leading-snug text-[#0F172A] dark:text-white sm:text-xl">
-                    {dayData.slots.staticBook90m.bookTitle}
+                    {effectiveAnchorUnit?.freeBookChapter || dayData.slots.staticBook90m.bookTitle}
                   </p>
                   <p className="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-                    Target: {dayData.slots.staticBook90m.chapterAndPages}
+                    Target:{' '}
+                    {effectiveAnchorUnit?.chapterProgressNote ||
+                      dayData.slots.staticBook90m.chapterAndPages}
                   </p>
                 </div>
 
@@ -1679,10 +1693,10 @@ export function DailyWorkspace({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">
-                  {dayData.slots.visualVideoAndMap30m.channel}
+                  {effectiveAnchorUnit?.youtubeChannel || dayData.slots.visualVideoAndMap30m.channel}
                 </span>
                 <h3 className="mt-1 text-base font-bold leading-snug">
-                  {dayData.slots.visualVideoAndMap30m.youtubeTitle}
+                  {effectiveAnchorUnit?.youtubeTitle || dayData.slots.visualVideoAndMap30m.youtubeTitle}
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                   {dayData.slots.visualVideoAndMap30m.whyVisual}

@@ -150,7 +150,10 @@ export function buildMarksCardTranscriptData(params: {
   const gateDetail = `Level ${userState.currentDay} · Best ${currentProg?.bestScorePercent ?? 0}% (≥65% Std)`;
   const mainsAvgLabel = formatAverageMainsScore(mainsSubmissions);
   const mainsEvaluatedCount = mainsSubmissions.filter(
-    (s) => typeof s.evaluation?.marksAwarded === 'number',
+    (s) =>
+      typeof s.evaluation?.marksAwarded === 'number' &&
+      typeof s.evaluation?.maxMarks === 'number' &&
+      s.evaluation.maxMarks > 0,
   ).length;
   const readUnitCount = Object.values(readUnits).filter(Boolean).length;
 

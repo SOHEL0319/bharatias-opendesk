@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
@@ -223,6 +223,8 @@ export function CertificateModal({
   const [logoImgError, setLogoImgError] = useState(false);
   const { shouldRender, isClosing, requestClose } = useAnimatedPresence(open, 190);
   const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
 
   const certificates = useMemo(
     () =>
@@ -254,7 +256,7 @@ export function CertificateModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape') handleCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     const prevOverflow = document.body.style.overflow;
@@ -263,7 +265,7 @@ export function CertificateModal({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open, handleClose]);
+  }, [open]);
 
   if (!shouldRender) return null;
 

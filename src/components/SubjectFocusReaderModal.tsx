@@ -756,7 +756,7 @@ export function SubjectFocusReaderModal({
                     <a
                       href={sanitizeHttpsUrl(unit.freeSourceUrl) ?? undefined}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono-code text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       <span>Verify Primary Portal</span>
@@ -776,7 +776,7 @@ export function SubjectFocusReaderModal({
                 </p>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
                   Year-tagged topic references are paraphrased for study. Verify original wording in the{' '}
-                  <a href={sanitizeHttpsUrl('https://upsc.gov.in/archived-exam-documents/question-papers/') ?? undefined} target="_blank" rel="noreferrer" className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-400">official UPSC question-paper archive</a>.
+                  <a href={sanitizeHttpsUrl('https://upsc.gov.in/archived-exam-documents/question-papers/') ?? undefined} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-400">official UPSC question-paper archive</a>.
                 </p>
                 {matchedPyqs.length > 0 ? (
                   <div className="mt-3 space-y-2">

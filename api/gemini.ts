@@ -155,7 +155,7 @@ async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string }> 
   }
 
   const publicKey = crypto.createPublicKey({
-    key: matchingKey as crypto.JsonWebKey,
+    key: matchingKey as unknown as JsonWebKey,
     format: 'jwk',
   });
   const signatureBytes = Buffer.from(
@@ -250,12 +250,16 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
 
   let body: Record<string, unknown>;
   try {
+    if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+      res.status(413).json({ error: 'Payload exceeds server proxy size cap' });
+      return;
+    }
     const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
       res.status(400).json({ error: 'Invalid JSON request body' });
       return;
     }
-    if (Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES) {
+    if (typeof req.body !== 'string' && Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES) {
       res.status(413).json({ error: 'Payload exceeds server proxy size cap' });
       return;
     }
@@ -303,13 +307,28 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
   const jsonResponse = Boolean(body.jsonResponse);
 
   const attemptPlan: Array<{ model: string; key: string; slotLabel: string }> = [];
+  // Interleave keys/models round-robin per model so MAX_ATTEMPTS tries all models even with >=6 keys
+  for (let keyIdx = 0; keyIdx < serverKeys.length; keyIdx++) {
+    for (const model of modelsToTry) {
+      attemptPlan.push({
+        model,
+        key: serverKeys[keyIdx],
+        slotLabel: `Server Key #${keyIdx + 1}`,
+      });
+    }
+  }
+  // Keep primary model first per key while guaranteeing every fallback model appears within MAX_ATTEMPTS
+  const balancedPlan: Array<{ model: string; key: string; slotLabel: string }> = [];
   for (const model of modelsToTry) {
-    serverKeys.forEach((key, idx) => {
-      attemptPlan.push({ model, key, slotLabel: `Server Key #${idx + 1}` });
-    });
+    if (serverKeys[0]) balancedPlan.push({ model, key: serverKeys[0], slotLabel: 'Server Key #1' });
+  }
+  for (const item of attemptPlan) {
+    if (!balancedPlan.some((b) => b.model === item.model && b.key === item.key)) {
+      balancedPlan.push(item);
+    }
   }
 
-  const boundedPlan = attemptPlan.slice(0, MAX_ATTEMPTS);
+  const boundedPlan = balancedPlan.slice(0, MAX_ATTEMPTS);
   const failures: string[] = [];
 
   for (const { model, key, slotLabel } of boundedPlan) {
@@ -352,6 +371,9 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
       }
 
       failures.push(`${model}/${slotLabel}: HTTP ${upstream.status}`);
+      if (upstream.status === 400 || upstream.status === 404) {
+        break;
+      }
     } catch (err) {
       const msg =
         err instanceof Error ? sanitizeKeyFromText(err.message) : 'upstream error';

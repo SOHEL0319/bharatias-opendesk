@@ -92,6 +92,7 @@ export interface StudentProfile {
   photoURL: string;
   unlockedUpToDay: number;
   currentDay: number;
+  unlockedMasterLevel?: number;
   completedDays: number[];
   totalStudyMinutes: number;
   cadre: StudentCadreProfile;
@@ -131,6 +132,7 @@ export async function saveCadreProfile(uid: string, cadre: StudentCadreProfile):
 export interface StudentCloudHydration {
   profile: StudentProfile;
   dayProgress: Record<number, DayProgressRecord>;
+  masterProgress: Record<number, DayProgressRecord>;
   weeklyMocks: Record<number, WeeklyMockRecord>;
   microNotes: Record<number, string>;
   mainsAnswers: Record<number, string>;
@@ -353,6 +355,10 @@ async function runEnsureStudentRecord(user: User, retriedAfterTokenRefresh = fal
           : typeof sData.unlockedUpToDay === 'number'
             ? sData.unlockedUpToDay
             : 1,
+      unlockedMasterLevel:
+        typeof sData.unlockedMasterLevel === 'number'
+          ? Math.max(0, Math.min(5, sData.unlockedMasterLevel))
+          : 0,
       completedDays: Array.isArray(sData.completedDays) ? sData.completedDays : [],
       totalStudyMinutes: typeof sData.totalStudyMinutes === 'number' ? sData.totalStudyMinutes : 0,
       cadre: sanitizeCadreProfile({
@@ -396,6 +402,7 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
     return {
       profile,
       dayProgress: {},
+      masterProgress: {},
       weeklyMocks: {},
       microNotes: {},
       mainsAnswers: {},
@@ -419,6 +426,10 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
   const dayProgress: Record<number, DayProgressRecord> = {};
   if (progressData.dayProgress && typeof progressData.dayProgress === 'object') {
     Object.assign(dayProgress, progressData.dayProgress);
+  }
+  const masterProgress: Record<number, DayProgressRecord> = {};
+  if (progressData.masterProgress && typeof progressData.masterProgress === 'object') {
+    Object.assign(masterProgress, progressData.masterProgress);
   }
 
   quizSnaps?.forEach((snap) => {
@@ -471,6 +482,7 @@ export async function loadStudentHydration(user: User): Promise<StudentCloudHydr
   return {
     profile,
     dayProgress,
+    masterProgress,
     weeklyMocks,
     microNotes,
     mainsAnswers,
@@ -505,26 +517,32 @@ export async function syncStudentProgressState(
   payload: {
     unlockedUpToDay: number;
     currentDay: number;
+    unlockedMasterLevel?: number;
     completedDays: number[];
     totalStudyMinutes: number;
     streakDays: number;
     dayProgress: Record<number, DayProgressRecord>;
+    masterProgress?: Record<number, DayProgressRecord>;
     bookChecklist: Record<string, boolean>;
   }
 ): Promise<void> {
   if (!db || !auth?.currentUser || auth.currentUser.uid !== uid) return;
   const unlockedUpToDay = Math.max(1, Math.min(730, Math.round(payload.unlockedUpToDay || 1)));
   const currentDay = Math.max(1, Math.min(unlockedUpToDay, Math.round(payload.currentDay || 1)));
+  const unlockedMasterLevel = Math.max(0, Math.min(5, Math.round(payload.unlockedMasterLevel || 0)));
   const progressRef = doc(db, 'users', uid, 'progress', 'state');
   await setDoc(
     progressRef,
     {
       unlockedUpToDay,
       currentDay,
+      unlockedMasterLevel,
       completedDays: Array.isArray(payload.completedDays) ? payload.completedDays.slice(0, 730) : [],
       totalStudyMinutes: Math.max(0, Number(payload.totalStudyMinutes) || 0),
       streakDays: Math.max(0, Math.min(100000, Math.round(payload.streakDays || 0))),
       dayProgress: payload.dayProgress && typeof payload.dayProgress === 'object' ? payload.dayProgress : {},
+      masterProgress:
+        payload.masterProgress && typeof payload.masterProgress === 'object' ? payload.masterProgress : {},
       bookChecklist: payload.bookChecklist && typeof payload.bookChecklist === 'object' ? payload.bookChecklist : {},
       updatedAt: serverTimestamp(),
     },

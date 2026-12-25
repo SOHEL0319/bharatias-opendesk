@@ -62,13 +62,18 @@ export function parseYouTubeVideoId(rawUrl: string): string {
   }
 
   const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+  const cleanPath = url.pathname.replace(/\/+$/, '') || '/';
   let videoId = '';
   if (hostname === 'youtu.be') {
-    videoId = url.pathname.split('/').filter(Boolean)[0] ?? '';
-  } else if (hostname === 'youtube.com' || hostname === 'm.youtube.com') {
-    if (url.pathname === '/watch') videoId = url.searchParams.get('v') ?? '';
-    else if (/^\/(live|shorts|embed)\//.test(url.pathname)) {
-      videoId = url.pathname.split('/').filter(Boolean)[1] ?? '';
+    videoId = cleanPath.split('/').filter(Boolean)[0] ?? '';
+  } else if (
+    hostname === 'youtube.com' ||
+    hostname === 'm.youtube.com' ||
+    hostname === 'youtube-nocookie.com'
+  ) {
+    if (cleanPath === '/watch') videoId = url.searchParams.get('v') ?? '';
+    else if (/^\/(live|shorts|embed)\//.test(cleanPath)) {
+      videoId = cleanPath.split('/').filter(Boolean)[1] ?? '';
     }
   }
 

@@ -92,13 +92,34 @@ function normalize(value: string): string {
 export function matchPyqs(topic: string, subject: string, paper: string): PyqReference[] {
   const topicText = normalize(`${topic} ${subject}`);
   const topicTokens = new Set(topicText.split(' '));
-  const genericTokens = new Set(['indian', 'india', 'gs', 'and', 'for', 'the', 'with', 'from', 'into']);
+  const genericTokens = new Set([
+    'indian',
+    'india',
+    'gs',
+    'and',
+    'for',
+    'the',
+    'with',
+    'from',
+    'into',
+    'policy',
+    'bill',
+    'state',
+    'law',
+    'act',
+    'public',
+    'system',
+    'report',
+    'reform',
+  ]);
   return UPSC_PYQ_REFERENCES
     .map((item) => ({
       item,
       score: item.keywords.reduce((score, keyword) => {
         const normalizedKeyword = normalize(keyword);
-        if (topicText.includes(normalizedKeyword)) return score + 3;
+        if (!normalizedKeyword) return score;
+        const phrasePattern = new RegExp(`(?:^|\\s)${normalizedKeyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`);
+        if (phrasePattern.test(topicText)) return score + 3;
         const keywordTokens = normalizedKeyword
           .split(' ')
           .filter((token) => token.length > 4 && !genericTokens.has(token));

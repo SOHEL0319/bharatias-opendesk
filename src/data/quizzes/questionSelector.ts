@@ -714,6 +714,13 @@ export function buildMasterRankQuestions(masterLevel: 1 | 2 | 3 | 4 | 5): QuizQu
   );
 
   return baseQuestions.map((q, idx) => {
+    const correctOpt = q.options[q.correctIndex] ?? q.options[0];
+    const otherOpts = q.options.filter((_, oi) => oi !== q.correctIndex);
+    const isMetaOrStatementQ =
+      /\b(only|both\s+1|neither\s+1|statement|1,\s*2|1\s+and\s+2|none of the)\b/i.test(
+        correctOpt
+      ) || /\b(statement|consider the following)\b/i.test(q.question);
+
     if (masterLevel === 1) {
       return {
         ...q,
@@ -731,25 +738,34 @@ export function buildMasterRankQuestions(masterLevel: 1 | 2 | 3 | 4 | 5): QuizQu
     }
 
     if (masterLevel === 3) {
+      if (isMetaOrStatementQ) {
+        return {
+          ...q,
+          id: `master3_q${idx + 1}`,
+          question: `[Master III • Multi-Statement UPSC Pattern] ${q.question}`,
+        };
+      }
+      const makeSingleTrue = idx % 2 === 1 && otherOpts.length >= 2;
       const targetIdx = ((idx + 3) % 4) as 0 | 1 | 2 | 3;
-      const correctOpt = q.options[q.correctIndex];
-      const otherOpts = q.options.filter((_, oi) => oi !== q.correctIndex);
+      const stmt1 = makeSingleTrue ? otherOpts[1] : correctOpt;
+      const stmt2 = `Institutional application is anchored in ${q.subjectCategory ?? 'UPSC Core'} constitutional/empirical norms.`;
+      const stmt3 = otherOpts[0] ?? 'It applies without any statutory proviso.';
       const rotated = rotateOptions(
-        'Only statements consistent with Statement 1 & verified exception hold (Only two)',
-        [
-          'All three statements hold without exception',
-          'Only one statement holds true',
-          'None of the statements hold true',
-        ],
+        makeSingleTrue ? 'Only one' : 'Only two',
+        makeSingleTrue
+          ? ['Only two', 'All three', 'None']
+          : ['Only one', 'All three', 'None'],
         targetIdx
       );
       return {
         ...q,
         id: `master3_q${idx + 1}`,
-        question: `[Master III • Multi-Statement UPSC Pattern] #${idx + 1} With reference to ${q.conceptTag}, consider the following statements:\n1. ${correctOpt}\n2. Institutional application is anchored in ${q.subjectCategory ?? 'UPSC Core'} constitutional/empirical norms.\n3. ${otherOpts[0] ?? 'It applies without any statutory proviso.'}\nHow many of the statements given above are correct?`,
+        question: `[Master III • Multi-Statement UPSC Pattern] #${idx + 1} With reference to ${q.conceptTag}, consider the following statements:\n1. ${stmt1}\n2. ${stmt2}\n3. ${stmt3}\nHow many of the statements given above are correct?`,
         options: rotated.options,
         correctIndex: rotated.correctIndex,
-        explanation: `Statement 1 ("${correctOpt}") and Statement 2 are correct, whereas Statement 3 ("${otherOpts[0] ?? ''}") is a UPSC distractor. ${q.explanation}`,
+        explanation: makeSingleTrue
+          ? `Only Statement 2 is valid; Statements 1 and 3 are distractors. Verified principle: "${correctOpt}". ${q.explanation}`
+          : `Statements 1 ("${correctOpt}") and 2 are valid, whereas Statement 3 ("${stmt3}") is a UPSC distractor. ${q.explanation}`,
       };
     }
 
@@ -762,24 +778,40 @@ export function buildMasterRankQuestions(masterLevel: 1 | 2 | 3 | 4 | 5): QuizQu
     }
 
     // Master 5: Apex IAS Ranker Difficulty (Assertion-Reason / Boundary Evaluation)
+    if (isMetaOrStatementQ) {
+      return {
+        ...q,
+        id: `master5_q${idx + 1}`,
+        question: `[Master V • Apex IAS Ranker Difficulty] ${q.question}`,
+      };
+    }
+    const statement1Wrong = idx % 2 === 1 && otherOpts.length >= 1;
     const targetIdx = ((idx + 5) % 4) as 0 | 1 | 2 | 3;
-    const correctOpt = q.options[q.correctIndex];
+    const statement1Text = statement1Wrong ? otherOpts[0] : correctOpt;
     const rotated = rotateOptions(
-      `Both Statement-I and Statement-II are verified: ${correctOpt}`,
-      [
-        'Statement-I is correct, but Statement-II reverses its statutory causation',
-        'Statement-I is incorrect, whereas Statement-II states an unrelated exception',
-        'Both Statement-I and Statement-II fail UPSC conceptual verification',
-      ],
+      statement1Wrong
+        ? 'Statement-I is incorrect, but Statement-II is correct'
+        : 'Both Statement-I and Statement-II are correct, and Statement-II explains Statement-I',
+      statement1Wrong
+        ? [
+            'Both Statement-I and Statement-II are correct, and Statement-II explains Statement-I',
+            'Both Statement-I and Statement-II are correct, but Statement-II is not the explanation of Statement-I',
+            'Statement-I is correct, but Statement-II is incorrect',
+          ]
+        : [
+            'Both Statement-I and Statement-II are correct, but Statement-II is not the explanation of Statement-I',
+            'Statement-I is correct, but Statement-II is incorrect',
+            'Statement-I is incorrect, but Statement-II is correct',
+          ],
       targetIdx
     );
     return {
       ...q,
       id: `master5_q${idx + 1}`,
-      question: `[Master V • Apex IAS Ranker Difficulty] #${idx + 1} Consider the following Assertion-Evaluation with respect to ${q.conceptTag}:\n• Statement-I: ${correctOpt}\n• Statement-II: This principle directly governs Prelims/Mains elimination within ${q.subjectCategory ?? 'General Studies'}.\nWhich one of the following is correct in respect of the above statements?`,
+      question: `[Master V • Apex IAS Ranker Difficulty] #${idx + 1} Consider the following statements with respect to ${q.conceptTag}:\n• Statement-I: ${statement1Text}\n• Statement-II: ${q.subjectCategory ?? 'General Studies'} evaluates verified statutory and empirical boundaries for ${q.conceptTag}.\nWhich one of the following is correct in respect of the above statements?`,
       options: rotated.options,
       correctIndex: rotated.correctIndex,
-      explanation: `Apex Ranker Analysis (${q.conceptTag}): ${q.explanation}`,
+      explanation: `Apex Ranker Analysis (${q.conceptTag}): Verified principle is "${correctOpt}". ${q.explanation}`,
     };
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronDown, ClipboardCheck, HelpCircle, PenTool, RotateCcw, XCircle } from 'lucide-react';
 import { RotationSubjectUnit } from '../types/curriculum';
 import { buildDeepUpscNotes } from '../utils/deepUpscNotes';
@@ -43,37 +43,63 @@ export function SubjectQuickExamCheck({
   const storageKey = `bharatias_qec_mains_v1_${aspirantRollId || 'local'}`;
 
   const [open, setOpen] = useState(false);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>(() => {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return {};
-      const all = JSON.parse(raw) as Record<string, StoredSubjectMainsPractice>;
-      return all?.[unitKey]?.selectedAnswers ?? {};
-    } catch {
-      return {};
-    }
-  });
+  const compositeKey = `${storageKey}::${unitKey}`;
+  const hydratedKeyRef = useRef<string | null>(null);
 
-  const [practiceState, setPracticeState] = useState<StoredSubjectMainsPractice>(() => {
+  const readStoredForKey = (sKey: string, uKey: string) => {
     try {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return { draft: '', checks: [...DEFAULT_RUBRIC_CHECKS] as [boolean, boolean, boolean, boolean, boolean] };
-      const all = JSON.parse(raw) as Record<string, StoredSubjectMainsPractice>;
-      const entry = all?.[unitKey];
-      if (entry && typeof entry.draft === 'string' && Array.isArray(entry.checks) && entry.checks.length === 5) {
+      const raw = localStorage.getItem(sKey);
+      if (!raw) {
         return {
-          draft: entry.draft,
-          checks: entry.checks.map(Boolean) as [boolean, boolean, boolean, boolean, boolean],
+          selectedAnswers: {} as Record<string, number>,
+          practiceState: {
+            draft: '',
+            checks: [...DEFAULT_RUBRIC_CHECKS] as [boolean, boolean, boolean, boolean, boolean],
+          },
         };
       }
+      const all = JSON.parse(raw) as Record<string, StoredSubjectMainsPractice>;
+      const entry = all?.[uKey];
+      const checks: [boolean, boolean, boolean, boolean, boolean] =
+        entry && Array.isArray(entry.checks) && entry.checks.length === 5
+          ? (entry.checks.map(Boolean) as [boolean, boolean, boolean, boolean, boolean])
+          : ([...DEFAULT_RUBRIC_CHECKS] as [boolean, boolean, boolean, boolean, boolean]);
+      return {
+        selectedAnswers: entry?.selectedAnswers ?? {},
+        practiceState: {
+          draft: typeof entry?.draft === 'string' ? entry.draft : '',
+          checks,
+        },
+      };
     } catch {
-      // Ignore storage read issues
+      return {
+        selectedAnswers: {} as Record<string, number>,
+        practiceState: {
+          draft: '',
+          checks: [...DEFAULT_RUBRIC_CHECKS] as [boolean, boolean, boolean, boolean, boolean],
+        },
+      };
     }
-    return { draft: '', checks: [...DEFAULT_RUBRIC_CHECKS] as [boolean, boolean, boolean, boolean, boolean] };
-  });
+  };
+
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>(
+    () => readStoredForKey(storageKey, unitKey).selectedAnswers,
+  );
+  const [practiceState, setPracticeState] = useState<StoredSubjectMainsPractice>(
+    () => readStoredForKey(storageKey, unitKey).practiceState,
+  );
+
+  // Reload state when level/unit/rollId changes before saving
+  useEffect(() => {
+    const loaded = readStoredForKey(storageKey, unitKey);
+    hydratedKeyRef.current = compositeKey;
+    setSelectedAnswers(loaded.selectedAnswers);
+    setPracticeState(loaded.practiceState);
+  }, [storageKey, unitKey, compositeKey]);
 
   // Persist Mains draft, 5-point rubric & MCQ selections locally
   useEffect(() => {
+    if (hydratedKeyRef.current !== compositeKey) return;
     try {
       const raw = localStorage.getItem(storageKey);
       const all = raw ? (JSON.parse(raw) as Record<string, StoredSubjectMainsPractice>) : {};
@@ -85,7 +111,7 @@ export function SubjectQuickExamCheck({
     } catch {
       // Ignore storage quota issues
     }
-  }, [storageKey, unitKey, practiceState, selectedAnswers]);
+  }, [storageKey, unitKey, compositeKey, practiceState, selectedAnswers]);
 
   const mcqs = useMemo(
     () => buildQuickPrelimsStatementMcqs(dayNumber, unit),

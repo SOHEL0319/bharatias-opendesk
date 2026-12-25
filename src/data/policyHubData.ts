@@ -85,7 +85,7 @@ export const OFFICIAL_POLICY_PORTALS: OfficialPolicyPortal[] = [
   },
   {
     id: 'portal-budget',
-    name: 'India Budget, RBI & MoSPI Data',
+    name: 'India Budget & RBI Data',
     domain: 'Economy',
     examRelevanceTag: 'Economy',
     primaryUrl: 'https://www.indiabudget.gov.in/',
@@ -96,7 +96,7 @@ export const OFFICIAL_POLICY_PORTALS: OfficialPolicyPortal[] = [
   },
   {
     id: 'portal-moefcc-ndma',
-    name: 'MoEFCC, Indian Wetlands & NDMA',
+    name: 'MoEFCC & NDMA Portals',
     domain: 'Environment',
     examRelevanceTag: 'Environment',
     primaryUrl: 'https://moef.gov.in/',

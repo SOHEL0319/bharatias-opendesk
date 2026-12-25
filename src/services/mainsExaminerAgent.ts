@@ -219,8 +219,8 @@ export async function prepareHandwrittenSheetFile(
   const id = `sheet_${Date.now()}_${indexSeed}_${Math.random().toString(36).slice(2, 7)}`;
 
   if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-    if (file.size > 12 * 1024 * 1024) {
-      throw new Error(`PDF "${file.name}" exceeds 12 MB free-tier upload limit. Please split or compress pages.`);
+    if (file.size > 3.2 * 1024 * 1024) {
+      throw new Error(`PDF "${file.name}" exceeds 3.2 MB serverless upload limit. Please compress the PDF or upload clear mobile photos.`);
     }
     const dataUrl = await readBlobAsDataUrl(file);
     const commaIdx = dataUrl.indexOf(',');
@@ -427,8 +427,7 @@ function normalizeExaminerResponse(
     spec.maxMarks,
     Math.round((introScore + bodyScore + presScore + wayScore) * 2) / 2,
   );
-  const awardedRaw = clampHalf(parsed.marksAwarded, spec.maxMarks);
-  const marksAwarded = awardedRaw > 0 ? Math.min(spec.maxMarks, awardedRaw) : computedTotal;
+  const marksAwarded = computedTotal;
 
   const modelFrameworkRaw = (parsed.modelTopperFramework ?? {}) as Record<string, unknown>;
 
@@ -540,21 +539,28 @@ function buildDeterministicOfflineMainsEvaluation(
   const maxWay = spec.maxMarks === 10 ? 2 : 3;
 
   const hasSheets = sheets.length > 0;
-  const ratio = hasSheets
-    ? Math.min(0.68, 0.42 + sheets.length * 0.07)
-    : Math.min(0.7, 0.25 + (wordCount / spec.wordLimit) * 0.35 + (matchedKeywords.length * 0.05));
+  const isEmptyOrMinimal = !hasSheets && (wordCount < 5 || cleanText.length < 15);
+  const ratio = isEmptyOrMinimal
+    ? 0
+    : hasSheets
+      ? 0.35
+      : Math.min(0.7, 0.25 + (wordCount / spec.wordLimit) * 0.35 + matchedKeywords.length * 0.05);
 
   const roundHalf = (val: number, cap: number) =>
-    Math.min(cap, Math.max(0.5, Math.round(val * 2) / 2));
+    isEmptyOrMinimal ? 0 : Math.min(cap, Math.max(0.5, Math.round(val * 2) / 2));
 
   const introScore = roundHalf(maxIntro * ratio, maxIntro);
   const bodyScore = roundHalf(maxBody * ratio, maxBody);
-  const presScore = roundHalf(maxPres * (hasSheets ? 0.65 : 0.45), maxPres);
+  const presScore = isEmptyOrMinimal
+    ? 0
+    : roundHalf(maxPres * (hasSheets ? 0.45 : wordCount >= 35 ? 0.45 : 0.25), maxPres);
   const wayScore = roundHalf(maxWay * ratio, maxWay);
-  const total = Math.min(
-    spec.maxMarks,
-    Math.round((introScore + bodyScore + presScore + wayScore) * 2) / 2,
-  );
+  const total = isEmptyOrMinimal
+    ? 0
+    : Math.min(
+        spec.maxMarks,
+        Math.round((introScore + bodyScore + presScore + wayScore) * 2) / 2,
+      );
 
   const ocrSummary = hasSheets
     ? `Offline Rubric Mode recorded ${sheets.length} handwritten sheet(s) (${sheets
@@ -718,7 +724,7 @@ export async function evaluateMainsAnswerWithAgent({
   }
   const boundedPlan = attemptPlan.slice(
     0,
-    Math.max(MAX_FALLBACK_ATTEMPTS, keyPool.length * GEMINI_FREE_VISION_MODELS.length),
+    Math.min(MAX_FALLBACK_ATTEMPTS, keyPool.length * GEMINI_FREE_VISION_MODELS.length),
   );
 
   for (const { keyEntry, modelName } of boundedPlan) {

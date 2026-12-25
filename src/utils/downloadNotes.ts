@@ -357,6 +357,7 @@ export interface InterviewCoachingReportHtmlInput {
     questioner: string;
     question: string;
     whatYouSaid: string;
+    whatWentWell?: string;
     whatWentWrong: string;
     howToImproveNextTime: string;
     modelAnswer: string;
@@ -369,10 +370,10 @@ export function buildInterviewCoachingReportHtml(
 ): { filename: string; html: string } {
   const filename = `BharatIAS-Interview-Coaching-${slugify(input.trackTitle)}-${slugify(input.candidateName)}.html`;
   const pillarRows: Array<[string, number]> = [
-    ['1. Content Depth & Administrative Balance', input.pillars.contentDepth],
-    ['2. Pronunciation & Speech Clarity', input.pillars.pronunciationClarity],
-    ['3. Confidence, Composure & Structure', input.pillars.confidenceStructure],
-    ['4. DAF & Current Affairs Alignment', input.pillars.dafAlignment],
+    ['1. Clarity & Delivery', input.pillars.pronunciationClarity],
+    ['2. Content Depth', input.pillars.contentDepth],
+    ['3. Administrative Maturity', input.pillars.dafAlignment],
+    ['4. Communication Pace & Composure', input.pillars.confidenceStructure],
   ];
 
   const html = `<!doctype html>
@@ -488,6 +489,13 @@ export function buildInterviewCoachingReportHtml(
         <div class="subbox">
           <strong>What You Said:</strong><br/>${escapeHtml(tb.whatYouSaid)}
         </div>
+        ${
+          tb.whatWentWell
+            ? `<div class="subbox subbox-tip">
+          <strong>What Went Well:</strong><br/>${escapeHtml(tb.whatWentWell)}
+        </div>`
+            : ''
+        }
         <div class="subbox subbox-warn">
           <strong>What Went Wrong:</strong><br/>${escapeHtml(tb.whatWentWrong)}
         </div>

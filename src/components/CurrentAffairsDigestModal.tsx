@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Activity,
@@ -237,6 +237,9 @@ export function CurrentAffairsDigestModal({
     [digest.briefs],
   );
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const loadFeed = useCallback(async (manualRefresh = false) => {
     setLoadingLive(true);
     setRefreshNote(null);
@@ -252,6 +255,9 @@ export function CurrentAffairsDigestModal({
       } else if (result.isOfflineFallback && result.items.length > 0) {
         setRefreshNote('Showing cached verified edition (live proxy temporarily unreachable).');
       }
+    } catch {
+      setIsOfflineFallback(true);
+      setRefreshNote('Live verified news feed unavailable right now; showing curated digest.');
     } finally {
       setLoadingLive(false);
     }
@@ -272,7 +278,7 @@ export function CurrentAffairsDigestModal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
 
@@ -281,7 +287,7 @@ export function CurrentAffairsDigestModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, uid, aspirantRollId, onClose, loadFeed]);
+  }, [open, uid, aspirantRollId, loadFeed]);
 
   useEffect(() => {
     if (!open || !highlightHeadlineId || modalTab !== 'live') return;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -46,6 +46,9 @@ export function FlashcardsReviewModal({
   const [progressMap, setProgressMap] = useState(() => loadFlashcardProgressMap(scope));
   const [enrichmentTick, setEnrichmentTick] = useState(0);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     setProgressMap(loadFlashcardProgressMap(scope));
@@ -53,21 +56,27 @@ export function FlashcardsReviewModal({
     setCardIndex(0);
     setReviewedThisSession(0);
 
-    Promise.all(units.map((u) => loadAcademyEnrichmentForUnit(u.unitId))).then(() => {
-      setEnrichmentTick((t) => t + 1);
-    });
+    let cancelled = false;
+    Promise.all(units.map((u) => loadAcademyEnrichmentForUnit(u.unitId)))
+      .then(() => {
+        if (!cancelled) setEnrichmentTick((t) => t + 1);
+      })
+      .catch(() => {
+        // Keep synchronous short notes if chunk fetch fails offline
+      });
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
+      cancelled = true;
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, scope, units, onClose]);
+  }, [open, scope, units]);
 
   const fullDeck = useMemo(() => {
     void enrichmentTick;
@@ -105,7 +114,7 @@ export function FlashcardsReviewModal({
 
     if (rating === 'again' && activeDeck.length > 1) {
       setCardIndex((prev) => (prev + 1) % activeDeck.length);
-    } else if (filter !== 'due' && activeDeck.length > 0) {
+    } else if ((filter !== 'due' || dueCount === 0) && activeDeck.length > 0) {
       setCardIndex((prev) => (prev + 1) % activeDeck.length);
     } else {
       setCardIndex(0);

@@ -98,12 +98,28 @@ export function useAppHistory({
   const localModalRef = useRef<string | null>(modal);
   const localPanelRef = useRef<string | null>(panel);
   const localTabRef = useRef<string | null>(tab);
+  const prevControlledModalRef = useRef<string | null>(modal);
+  const prevControlledPanelRef = useRef<string | null>(panel);
+  const prevControlledTabRef = useRef<string | null>(tab);
 
   const modalClosersRef = useRef<Map<string, () => void>>(new Map());
   const panelClosersRef = useRef<Map<string, () => void>>(new Map());
   const tabSettersRef = useRef<Map<string, (nextTab: string | null) => void>>(new Map());
   const onRestoreRef = useRef(onRestoreState);
   onRestoreRef.current = onRestoreState;
+
+  if (modal !== prevControlledModalRef.current) {
+    localModalRef.current = modal;
+    prevControlledModalRef.current = modal;
+  }
+  if (panel !== prevControlledPanelRef.current) {
+    localPanelRef.current = panel;
+    prevControlledPanelRef.current = panel;
+  }
+  if (tab !== prevControlledTabRef.current) {
+    localTabRef.current = tab;
+    prevControlledTabRef.current = tab;
+  }
 
   // Keep synced with top-level controlled props
   currentRef.current = {
@@ -113,16 +129,6 @@ export function useAppHistory({
     modal: localModalRef.current ?? modal,
     panel: localPanelRef.current ?? panel,
   };
-
-  if (modal !== null) {
-    localModalRef.current = modal;
-  }
-  if (panel !== null) {
-    localPanelRef.current = panel;
-  }
-  if (tab !== null) {
-    localTabRef.current = tab;
-  }
 
   // Track when an overlay entry was replaced in-place by UI close button so Back skips the duplicate
   const replacedEntryCountRef = useRef(0);

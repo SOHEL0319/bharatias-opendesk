@@ -240,6 +240,10 @@ export const MYSTERY_CASES_350: MysteryCaseItem[] = Array.from(
     const ctx = DISTRICT_SETTINGS[(i * 3 + Math.floor(i / 10)) % DISTRICT_SETTINGS.length];
     const variantCode = Math.floor(i / CASE_TEMPLATES.length) + 1;
 
+    const shift = (i + variantCode) % tpl.options.length;
+    const rotatedOptions = tpl.options.map((_, oi) => tpl.options[(oi + shift) % tpl.options.length]);
+    const rotatedOptimalIdx = (tpl.optimalOptionIndex - shift + tpl.options.length) % tpl.options.length;
+
     return {
       index,
       id: `case-${String(index).padStart(3, '0')}`,
@@ -248,12 +252,12 @@ export const MYSTERY_CASES_350: MysteryCaseItem[] = Array.from(
       title: `${tpl.titleStem} · Unit ${String(variantCode).padStart(2, '0')}`,
       roleAssigned: tpl.roleAssigned,
       districtContext: `${ctx.place} (${ctx.sector})`,
-      mysteryBrief: tpl.briefPattern(ctx, difficulty, i),
+      mysteryBrief: `${tpl.briefPattern(ctx, difficulty, i)} [Dispatch Ref: M-${String(index).padStart(3, '0')} · ${tpl.roleAssigned}]`,
       hiddenClue: tpl.hiddenClue,
       stakeholders: tpl.stakeholders,
       constraints: tpl.constraints,
-      options: [...tpl.options],
-      optimalOptionIndex: tpl.optimalOptionIndex,
+      options: rotatedOptions,
+      optimalOptionIndex: rotatedOptimalIdx,
       resolutionVerdict: tpl.resolutionVerdict,
       upscEthicalPrinciple: tpl.upscEthicalPrinciple,
     };

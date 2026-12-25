@@ -105,7 +105,8 @@ function buildTenMarkerPrompt(
   const dims = anchor.shortNotes.mainsDimensions ?? [];
 
   if (anchor.subject === 'Science, IR & Ethics' && anchor.topicFocus.toLowerCase().includes('csat')) {
-    return `${directive} the strategic time-management, accuracy calibration, and problem-selection discipline required for "${anchor.topicFocus}" so GS-I merit is never jeopardized by Prelims Paper II bottlenecks. (150 words · 10 Marks)`;
+    const cleanSub1 = sh1.replace(/`/g, '');
+    return `${directive} the analytical discipline, negative-marking triage, and time-budgeting required for "${anchor.topicFocus.replace(/`/g, '')}" (${cleanSub1}) so GS-I merit is never jeopardized by Prelims Paper II bottlenecks. (150 words · 10 Marks)`;
   }
 
   if (dims.length > 0) {
@@ -131,7 +132,7 @@ function buildFifteenMarkerPrompt(
   const companion = companions[0];
 
   if (anchor.subject === 'Science, IR & Ethics' && anchor.topicFocus.toLowerCase().includes('csat')) {
-    return `${directive} the structural design and evolving analytical demands of "${anchor.topicFocus}", illustrating how multi-step decision rules (${sh1}; ${sh2}) and 3-round paper triage ensure high qualifying consistency. (250 words · 15 Marks)`;
+    return `${directive} the structural design and evolving analytical demands of "${anchor.topicFocus.replace(/`/g, '')}", illustrating how multi-step decision rules (${sh1.replace(/`/g, '')}; ${sh2.replace(/`/g, '')}) and 3-round paper triage ensure high qualifying consistency. (250 words · 15 Marks)`;
   }
 
   if (dims.length >= 2) {

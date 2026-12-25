@@ -83,7 +83,13 @@ export function buildQuickPrelimsStatementMcqs(
   });
 
   // Q3: Glossary / Statement Precision Check
-  const gItem = glossary[dayNumber % Math.max(1, glossary.length)];
+  const gItem =
+    glossary.length > 0
+      ? glossary[dayNumber % glossary.length]
+      : {
+          term: unit.topicFocus,
+          meaning: sn.plainEnglishSummary,
+        };
   const otherMeanings = glossary
     .filter((g) => g.term !== gItem.term)
     .map((g) => g.meaning);

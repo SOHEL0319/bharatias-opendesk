@@ -411,14 +411,18 @@ export function App() {
     }
 
     if (saved.modal) {
-      setShowMarksCard(saved.modal === 'marks_card');
-      setShowCertificates(saved.modal === 'certificates');
-      setShowLiveNews(saved.modal === 'live_news');
-      setShowSavedModal(saved.modal === 'saved');
-      setShowFullMock(saved.modal === 'full_mock');
-      setShowProfile(saved.modal === 'profile');
-      setShowStudentMailbox(saved.modal === 'mailbox');
-      setShowAdminDesk(saved.modal === 'admin' && isFounderAdmin);
+      const targetModal = saved.modal === 'admin' && !isFounderAdmin ? null : saved.modal;
+      setShowMarksCard(targetModal === 'marks_card');
+      setShowCertificates(targetModal === 'certificates');
+      setShowLiveNews(targetModal === 'live_news');
+      setShowSavedModal(targetModal === 'saved');
+      setShowFullMock(targetModal === 'full_mock');
+      setShowProfile(targetModal === 'profile');
+      setShowStudentMailbox(targetModal === 'mailbox');
+      setShowAdminDesk(targetModal === 'admin' && isFounderAdmin);
+      if (targetModal) {
+        window.setTimeout(() => appHistory.openModal(targetModal), 0);
+      }
     }
   }, [authLoading, studentProfile?.uid, isFounderAdmin, selectMasterLevel, setCurrentDay]);
 
@@ -1100,8 +1104,8 @@ export function App() {
             updatedBy={studentProfile.email}
             darkMode={state.darkMode}
             onOpenDay={(dayNumber) => {
-              selectMasterLevel(null);
-              setCurrentDay(dayNumber);
+              selectMasterLevel(null, isFounderAdmin);
+              setCurrentDay(dayNumber, isFounderAdmin);
               setActiveView('daily');
               setShowAdminDesk(false);
               appHistory.pushView('daily');

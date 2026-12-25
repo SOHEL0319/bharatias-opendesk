@@ -41,8 +41,67 @@ import { isLiveGeminiAvailable, USER_GEMINI_KEY_STORAGE } from '../services/main
 import { buildInterviewCoachingReportHtml, triggerHtmlDownload } from '../utils/downloadNotes';
 
 const INTERVIEW_REPORTS_STORAGE_PREFIX = 'bharatias_interview_reports_v1';
-const INTERVIEW_SESSION_STORAGE_KEY = 'bharatias_interview_session_v1';
+const INTERVIEW_SESSION_STORAGE_PREFIX = 'bharatias_interview_session_v1';
 const USER_GROQ_KEY_STORAGE = 'bharatias_user_groq_key';
+
+interface SpeechRecognitionAlternativeLike {
+  transcript?: string;
+  confidence?: number;
+}
+
+interface SpeechRecognitionResultLike {
+  readonly length: number;
+  readonly isFinal: boolean;
+  [index: number]: SpeechRecognitionAlternativeLike | undefined;
+}
+
+interface SpeechRecognitionEventLike {
+  readonly resultIndex: number;
+  readonly results: {
+    readonly length: number;
+    [index: number]: SpeechRecognitionResultLike | undefined;
+  };
+}
+
+interface SpeechRecognitionErrorEventLike {
+  readonly error?: string;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  lang: string;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
+
+interface WindowWithSpeechAndAudio extends Window {
+  SpeechRecognition?: SpeechRecognitionCtor;
+  webkitSpeechRecognition?: SpeechRecognitionCtor;
+  webkitAudioContext?: typeof AudioContext;
+}
+
+interface DocumentWithWebkitFullscreen extends Document {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+}
+
+interface ElementWithWebkitFullscreen extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+}
+
+export function getScopedInterviewSessionKey(uid?: string | null): string {
+  const clean = typeof uid === 'string' ? uid.trim().replace(/[^a-zA-Z0-9_-]/g, '_') : '';
+  return `${INTERVIEW_SESSION_STORAGE_PREFIX}_${clean || 'local'}`;
+}
 
 function getStoredGroqKey(): string {
   if (typeof window === 'undefined') return '';
@@ -118,7 +177,7 @@ function triggerTxtDownload(filename: string, content: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export function getScopedInterviewReportsKey(uid?: string | null): string {
@@ -737,23 +796,25 @@ export function InterviewBoardSimulator({
     baseGraduationUnlocked || (isAdmin && adminPreviewGraduation),
   );
 
+  const activeSessionUid = studentProfile?.uid || auth?.currentUser?.uid || 'local';
+
   const initialSessionSnapshot = useMemo<PersistedInterviewSession | null>(() => {
     if (typeof window === 'undefined') return null;
     try {
-      const raw = window.localStorage.getItem(INTERVIEW_SESSION_STORAGE_KEY);
+      const storageKey = getScopedInterviewSessionKey(activeSessionUid);
+      const raw = window.localStorage.getItem(storageKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<PersistedInterviewSession>;
-      const activeUid = studentProfile?.uid || auth?.currentUser?.uid || 'local';
       if (!parsed.started) return null;
-      if (parsed.uid && parsed.uid !== 'local' && activeUid !== 'local' && parsed.uid !== activeUid) {
+      if (parsed.uid && parsed.uid !== activeSessionUid) {
         return null;
       }
       if (typeof parsed.updatedAt === 'number' && Date.now() - parsed.updatedAt > 7 * 24 * 60 * 60 * 1000) {
-        window.localStorage.removeItem(INTERVIEW_SESSION_STORAGE_KEY);
+        window.localStorage.removeItem(storageKey);
         return null;
       }
       return {
-        uid: parsed.uid || activeUid,
+        uid: parsed.uid || activeSessionUid,
         started: true,
         difficultyId: parsed.difficultyId || 'easy',
         interviewMode: parsed.interviewMode || 'live_av',
@@ -822,6 +883,18 @@ export function InterviewBoardSimulator({
       return [];
     }
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const activeUid = studentProfile?.uid || auth?.currentUser?.uid || null;
+      const raw = window.localStorage.getItem(getScopedInterviewReportsKey(activeUid));
+      const parsed = raw ? (JSON.parse(raw) as SavedInterviewHistoryEntry[]) : [];
+      setSavedHistory(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setSavedHistory([]);
+    }
+  }, [studentProfile?.uid]);
 
   // Audio / Video / Speech states
   const [cameraEnabled, setCameraEnabled] = useState(true);
@@ -952,13 +1025,22 @@ export function InterviewBoardSimulator({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const animFrameRef = useRef<number | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const recognitionRef = useRef<any>(null);
+  const hardwareSessionTokenRef = useRef(0);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const isListeningRef = useRef(false);
   const restartTimerRef = useRef<number | null>(null);
   const autoSendTimerRef = useRef<number | null>(null);
   const speechAutoListenTimerRef = useRef<number | null>(null);
-  const startListeningRef = useRef<() => void>(() => {});
+  const startListeningRef = useRef<() => void>(() => { });
+  const requestBoardTurnRef = useRef<
+    (answeredTurn?: {
+      question: string;
+      questioner: string;
+      answer: string;
+      durationSec: number;
+      tokens?: SpokenWordToken[];
+    }) => Promise<void>
+  >(async () => {});
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const latestAnswerRef = useRef('');
   const latestSpokenTokensRef = useRef<SpokenWordToken[]>([]);
@@ -994,6 +1076,7 @@ export function InterviewBoardSimulator({
   }, [answer, interimTranscript, spokenTokens.length]);
 
   const stopAllHardware = useCallback(() => {
+    hardwareSessionTokenRef.current += 1;
     if (restartTimerRef.current) {
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
@@ -1041,8 +1124,8 @@ export function InterviewBoardSimulator({
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const win = window as WindowWithSpeechAndAudio;
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     setSpeechSupported(Boolean(SpeechRec));
     return () => {
       stopAllHardware();
@@ -1063,8 +1146,8 @@ export function InterviewBoardSimulator({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const syncFullscreen = () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const fsElement = document.fullscreenElement || (document as any).webkitFullscreenElement;
+      const docExt = document as DocumentWithWebkitFullscreen;
+      const fsElement = document.fullscreenElement || docExt.webkitFullscreenElement;
       setIsFullscreen(Boolean(fsElement));
     };
     document.addEventListener('fullscreenchange', syncFullscreen);
@@ -1078,21 +1161,19 @@ export function InterviewBoardSimulator({
   const toggleBrowserFullscreen = useCallback(async () => {
     if (typeof document === 'undefined') return;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const docAny = document as any;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const rootAny = document.documentElement as any;
-      const fsElement = document.fullscreenElement || docAny.webkitFullscreenElement;
+      const docExt = document as DocumentWithWebkitFullscreen;
+      const rootExt = document.documentElement as ElementWithWebkitFullscreen;
+      const fsElement = document.fullscreenElement || docExt.webkitFullscreenElement;
       if (fsElement) {
         if (document.exitFullscreen) {
           await document.exitFullscreen();
-        } else if (docAny.webkitExitFullscreen) {
-          docAny.webkitExitFullscreen();
+        } else if (docExt.webkitExitFullscreen) {
+          await docExt.webkitExitFullscreen();
         }
       } else if (document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen();
-      } else if (rootAny.webkitRequestFullscreen) {
-        rootAny.webkitRequestFullscreen();
+      } else if (rootExt.webkitRequestFullscreen) {
+        await rootExt.webkitRequestFullscreen();
       } else {
         setStatusNotice('Fullscreen mode is handled natively by your mobile browser — scroll inside this board overlay.');
       }
@@ -1221,6 +1302,7 @@ export function InterviewBoardSimulator({
       setCameraAvailable(false);
       return;
     }
+    const token = ++hardwareSessionTokenRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: withVideo ? { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' } : false,
@@ -1231,6 +1313,10 @@ export function InterviewBoardSimulator({
           channelCount: 1,
         },
       });
+      if (token !== hardwareSessionTokenRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
       const hasVideoTrack = stream.getVideoTracks().length > 0;
       setCameraAvailable(hasVideoTrack);
@@ -1241,10 +1327,13 @@ export function InterviewBoardSimulator({
         videoRef.current.play().catch(() => { });
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const win = window as WindowWithSpeechAndAudio;
+      const AudioCtx = window.AudioContext || win.webkitAudioContext;
       if (AudioCtx && stream.getAudioTracks().length > 0) {
         const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          void ctx.resume().catch(() => {});
+        }
         audioContextRef.current = ctx;
         const source = ctx.createMediaStreamSource(stream);
         const highpass = ctx.createBiquadFilter();
@@ -1325,7 +1414,7 @@ export function InterviewBoardSimulator({
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
-      await requestBoardTurn({
+      await requestBoardTurnRef.current({
         question: latestQuestionRef.current,
         questioner: latestQuestionerRef.current,
         answer: cleaned,
@@ -1333,13 +1422,12 @@ export function InterviewBoardSimulator({
         tokens: latestSpokenTokensRef.current,
       });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [stopListening],
   );
 
   const startListening = useCallback(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const win = window as WindowWithSpeechAndAudio;
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
       setStatusNotice('Live Speech-to-Text is not supported in this browser; please type your response below.');
       return;
@@ -1374,15 +1462,15 @@ export function InterviewBoardSimulator({
       setIsListening(true);
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let finalChunk = '';
       let interimChunk = '';
       const newTokens: SpokenWordToken[] = [];
 
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const res = event.results[i];
-        const alt = res?.[0];
+        if (!res) continue;
+        const alt = res[0];
         const rawText = typeof alt?.transcript === 'string' ? alt.transcript : '';
         if (res.isFinal) {
           const trimmedSeg = rawText.trim();
@@ -1438,8 +1526,7 @@ export function InterviewBoardSimulator({
       }
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setStatusNotice('Microphone access was blocked by the browser. Allow mic permission or type your answer.');
         isListeningRef.current = false;
@@ -1481,7 +1568,7 @@ export function InterviewBoardSimulator({
     if (typeof window === 'undefined' || !started) return;
     try {
       const payload: PersistedInterviewSession = {
-        uid: studentProfile?.uid || auth?.currentUser?.uid || 'local',
+        uid: activeSessionUid,
         started,
         difficultyId: selectedDifficultyId,
         interviewMode,
@@ -1496,7 +1583,7 @@ export function InterviewBoardSimulator({
         boardMode,
         updatedAt: Date.now(),
       };
-      window.localStorage.setItem(INTERVIEW_SESSION_STORAGE_KEY, JSON.stringify(payload));
+      window.localStorage.setItem(getScopedInterviewSessionKey(activeSessionUid), JSON.stringify(payload));
     } catch {
       // ignore storage quota errors
     }
@@ -1513,7 +1600,7 @@ export function InterviewBoardSimulator({
     sessionSeconds,
     currentReportId,
     boardMode,
-    studentProfile?.uid,
+    activeSessionUid,
   ]);
 
   // Re-initialize noise-filtered audio/camera stream when resuming an active A/V session after reload
@@ -1699,6 +1786,7 @@ Return ONLY valid JSON with shape:
       setBusy(false);
     }
   };
+  requestBoardTurnRef.current = requestBoardTurn;
 
   const startInterview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1746,7 +1834,8 @@ Return ONLY valid JSON with shape:
     stopAllHardware();
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(INTERVIEW_SESSION_STORAGE_KEY);
+        window.localStorage.removeItem(getScopedInterviewSessionKey(activeSessionUid));
+        window.localStorage.removeItem(INTERVIEW_SESSION_STORAGE_PREFIX);
       } catch {
         // ignore storage errors
       }
@@ -1754,12 +1843,11 @@ Return ONLY valid JSON with shape:
     resumedHardwareInitRef.current = false;
     if (typeof document !== 'undefined') {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const docAny = document as any;
+        const docExt = document as DocumentWithWebkitFullscreen;
         if (document.fullscreenElement && document.exitFullscreen) {
-          void document.exitFullscreen().catch(() => {});
-        } else if (docAny.webkitFullscreenElement && docAny.webkitExitFullscreen) {
-          docAny.webkitExitFullscreen();
+          void document.exitFullscreen().catch(() => { });
+        } else if (docExt.webkitFullscreenElement && docExt.webkitExitFullscreen) {
+          docExt.webkitExitFullscreen();
         }
       } catch {
         // Ignore fullscreen exit errors on mobile browsers
@@ -1942,7 +2030,7 @@ Return ONLY valid JSON with shape:
       turnBreakdowns,
       topActionSteps:
         Array.isArray(aiReportEnrichment?.topActionSteps) &&
-        aiReportEnrichment.topActionSteps.length >= 3
+          aiReportEnrichment.topActionSteps.length >= 3
           ? aiReportEnrichment.topActionSteps.slice(0, 3)
           : deterministicTopActions,
       executiveSummary: aiReportEnrichment?.executiveSummary?.trim() || fallbackExecSummary,
@@ -2064,31 +2152,44 @@ Return ONLY valid JSON:
           const parsed = JSON.parse(
             start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned,
           ) as {
-            executiveSummary?: string;
-            topActionSteps?: string[];
+            executiveSummary?: unknown;
+            topActionSteps?: unknown[];
             turnDiagnoses?: Array<{
-              whatWentWell?: string;
-              whatWentWrong?: string;
-              howToImproveNextTime?: string;
-              modelAnswer?: string;
+              whatWentWell?: unknown;
+              whatWentWrong?: unknown;
+              howToImproveNextTime?: unknown;
+              modelAnswer?: unknown;
             }>;
           };
-          setAiReportEnrichment(parsed);
+          const cleanSteps = Array.isArray(parsed.topActionSteps)
+            ? parsed.topActionSteps
+                .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+                .map((s) => s.trim())
+            : [];
+          const cleanSummary =
+            typeof parsed.executiveSummary === 'string' && parsed.executiveSummary.trim()
+              ? parsed.executiveSummary.trim()
+              : undefined;
+          setAiReportEnrichment({
+            executiveSummary: cleanSummary,
+            topActionSteps: cleanSteps.length > 0 ? cleanSteps : undefined,
+          });
           const enrichedReport = {
             ...finalReport,
-            executiveSummary: parsed.executiveSummary?.trim() || finalReport.executiveSummary,
-            topActionSteps:
-              Array.isArray(parsed.topActionSteps) && parsed.topActionSteps.length >= 3
-                ? parsed.topActionSteps.slice(0, 3)
-                : finalReport.topActionSteps,
-            turnBreakdowns: finalReport.turnBreakdowns.map((tb, idx) => ({
-              ...tb,
-              whatWentWell: parsed.turnDiagnoses?.[idx]?.whatWentWell?.trim() || tb.whatWentWell,
-              whatWentWrong: parsed.turnDiagnoses?.[idx]?.whatWentWrong?.trim() || tb.whatWentWrong,
-              howToImproveNextTime:
-                parsed.turnDiagnoses?.[idx]?.howToImproveNextTime?.trim() || tb.howToImproveNextTime,
-              modelAnswer: parsed.turnDiagnoses?.[idx]?.modelAnswer?.trim() || tb.modelAnswer,
-            })),
+            executiveSummary: cleanSummary || finalReport.executiveSummary,
+            topActionSteps: cleanSteps.length >= 3 ? cleanSteps.slice(0, 3) : finalReport.topActionSteps,
+            turnBreakdowns: finalReport.turnBreakdowns.map((tb, idx) => {
+              const td = Array.isArray(parsed.turnDiagnoses) ? parsed.turnDiagnoses[idx] : undefined;
+              const safeStr = (val: unknown, fallback: string) =>
+                typeof val === 'string' && val.trim() ? val.trim() : fallback;
+              return {
+                ...tb,
+                whatWentWell: safeStr(td?.whatWentWell, tb.whatWentWell),
+                whatWentWrong: safeStr(td?.whatWentWrong, tb.whatWentWrong),
+                howToImproveNextTime: safeStr(td?.howToImproveNextTime, tb.howToImproveNextTime),
+                modelAnswer: safeStr(td?.modelAnswer, tb.modelAnswer),
+              };
+            }),
           };
           void persistReport(enrichedReport, 'live_ai');
         })
@@ -2254,11 +2355,10 @@ Return ONLY valid JSON:
               UPSC Personality Test Simulator
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                boardMode === 'live_ai'
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-              }`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${boardMode === 'live_ai'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
             >
               {boardMode === 'live_ai' ? (
                 <>
@@ -2284,22 +2384,20 @@ Return ONLY valid JSON:
           <button
             type="button"
             onClick={() => setShowAiSettings((s) => !s)}
-            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
-              showAiSettings
-                ? 'border-indigo-600 bg-indigo-600 text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-            }`}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${showAiSettings
+              ? 'border-indigo-600 bg-indigo-600 text-white'
+              : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+              }`}
           >
             <Settings2 className="h-3.5 w-3.5" />
             <span>AI Settings</span>
           </button>
 
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono-code text-[11px] font-bold ${
-              graduationUnlocked
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono-code text-[11px] font-bold ${graduationUnlocked
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
           >
             {graduationUnlocked ? <Unlock className="h-3.5 w-3.5" /> : <Award className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
             <span>
@@ -2312,11 +2410,10 @@ Return ONLY valid JSON:
             <button
               type="button"
               onClick={() => setAdminPreviewGraduation((prev) => !prev)}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
-                adminPreviewGraduation
-                  ? 'border-emerald-500 bg-emerald-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-              }`}
+              className={`inline-flex min-h-8 items-center gap-1 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${adminPreviewGraduation
+                ? 'border-emerald-500 bg-emerald-600 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>{adminPreviewGraduation ? 'Admin Preview: On' : 'Preview Unlock'}</span>
@@ -2447,13 +2544,12 @@ Return ONLY valid JSON:
                         setSelectedDifficultyId(diff.id);
                       }
                     }}
-                    className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 sm:p-5 ${
-                      isCardLocked
-                        ? 'cursor-not-allowed border-slate-200/70 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60'
-                        : isSelected
-                          ? 'border-indigo-500 bg-indigo-50/40 shadow-md ring-2 ring-indigo-500/20 hover:-translate-y-0.5 active:scale-[0.98] dark:border-indigo-400 dark:bg-indigo-950/25'
-                          : 'border-slate-200/70 bg-white shadow-sm hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
-                    }`}
+                    className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 sm:p-5 ${isCardLocked
+                      ? 'cursor-not-allowed border-slate-200/70 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60'
+                      : isSelected
+                        ? 'border-indigo-500 bg-indigo-50/40 shadow-md ring-2 ring-indigo-500/20 hover:-translate-y-0.5 active:scale-[0.98] dark:border-indigo-400 dark:bg-indigo-950/25'
+                        : 'border-slate-200/70 bg-white shadow-sm hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                      }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center justify-between gap-2">
@@ -2467,11 +2563,10 @@ Return ONLY valid JSON:
                           )}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 font-mono-code text-[11px] font-semibold ${
-                            isSelected
-                              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200'
-                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
+                          className={`rounded-full px-2.5 py-0.5 font-mono-code text-[11px] font-semibold ${isSelected
+                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                            }`}
                         >
                           {diff.turnsCount} Turns
                         </span>
@@ -2540,22 +2635,20 @@ Return ONLY valid JSON:
                 <button
                   type="button"
                   onClick={() => setInterviewMode('live_av')}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${
-                    interviewMode === 'live_av'
-                      ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${interviewMode === 'live_av'
+                    ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
                 >
                   <Mic className="h-3.5 w-3.5" /> Live Voice + Camera
                 </button>
                 <button
                   type="button"
                   onClick={() => setInterviewMode('text_only')}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${
-                    interviewMode === 'text_only'
-                      ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${interviewMode === 'text_only'
+                    ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-amber-500 dark:bg-amber-600'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
                 >
                   <MessageSquareText className="h-3.5 w-3.5" /> Text Mode
                 </button>
@@ -2722,11 +2815,10 @@ Return ONLY valid JSON:
                     <button
                       type="button"
                       onClick={onOpenProfile}
-                      className={`inline-flex min-h-8 items-center gap-1 font-bold hover:underline ${
-                        hasIncompleteDafFields
-                          ? 'text-[#B45309] dark:text-amber-300'
-                          : 'text-slate-700 dark:text-slate-300'
-                      }`}
+                      className={`inline-flex min-h-8 items-center gap-1 font-bold hover:underline ${hasIncompleteDafFields
+                        ? 'text-[#B45309] dark:text-amber-300'
+                        : 'text-slate-700 dark:text-slate-300'
+                        }`}
                     >
                       <UserCheck className="h-3 w-3" />
                       <span>{hasIncompleteDafFields ? 'Save in Cadre Dossier' : 'Open Cadre Dossier'}</span>
@@ -2779,11 +2871,10 @@ Return ONLY valid JSON:
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-900 dark:text-white">{item.trackTitle}</span>
                   <span
-                    className={`rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${
-                      item.passed
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-                    }`}
+                    className={`rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold ${item.passed
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                      }`}
                   >
                     {item.overallScore100}/100
                   </span>
@@ -2814,9 +2905,8 @@ Return ONLY valid JSON:
                 <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                     <span
-                      className={`h-2 w-2 rounded-full ${
-                        isCompleted ? 'bg-emerald-500' : 'animate-pulse bg-indigo-600'
-                      }`}
+                      className={`h-2 w-2 rounded-full ${isCompleted ? 'bg-emerald-500' : 'animate-pulse bg-indigo-600'
+                        }`}
                     />
                     {activeDifficulty.title.toUpperCase()} BOARD
                   </span>
@@ -3007,11 +3097,10 @@ Return ONLY valid JSON:
                             Overall Board Rating
                           </p>
                           <span
-                            className={`rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase ${
-                              finalReport.passed
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-                            }`}
+                            className={`rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase ${finalReport.passed
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                              }`}
                           >
                             {finalReport.passed ? 'Passed · Board-Ready (≥65%)' : 'Needs Work (<65%)'}
                           </span>
@@ -3298,11 +3387,10 @@ Return ONLY valid JSON:
                         {/* Subtle Voice Waveform / Speaking Indicator */}
                         <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
                           <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-all ${
-                              aiSpeaking
-                                ? 'scale-105 border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                : 'border-slate-300 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
-                            }`}
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-all ${aiSpeaking
+                              ? 'scale-105 border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-300'
+                              : 'border-slate-300 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
+                              }`}
                           >
                             <Landmark className="h-4 w-4" />
                           </div>
@@ -3393,16 +3481,14 @@ Return ONLY valid JSON:
                               </button>
                             )}
                             <span
-                              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 font-mono-code text-[10px] font-bold ${
-                                isListening
-                                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
-                                  : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                              }`}
+                              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 font-mono-code text-[10px] font-bold ${isListening
+                                ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
+                                : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                                }`}
                             >
                               <span
-                                className={`h-2 w-2 rounded-full ${
-                                  isListening ? 'animate-pulse bg-rose-500' : 'bg-slate-400'
-                                }`}
+                                className={`h-2 w-2 rounded-full ${isListening ? 'animate-pulse bg-rose-500' : 'bg-slate-400'
+                                  }`}
                               />
                               <Mic className="h-3 w-3" />
                               {isListening ? 'DSP MIC LIVE' : 'MIC STANDBY'}
@@ -3449,22 +3535,20 @@ Return ONLY valid JSON:
                               Words: {liveDeliveryMetrics.wordCount}
                             </span>
                             <span
-                              className={`rounded-md border px-2 py-0.5 ${
-                                liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 145
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                  : liveDeliveryMetrics.wpm > 145
-                                    ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
-                                    : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                              }`}
+                              className={`rounded-md border px-2 py-0.5 ${liveDeliveryMetrics.wpm >= 115 && liveDeliveryMetrics.wpm <= 145
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                : liveDeliveryMetrics.wpm > 145
+                                  ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
+                                  : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                                }`}
                             >
                               Pace: {liveDeliveryMetrics.wpm} WPM
                             </span>
                             <span
-                              className={`rounded-md border px-2 py-0.5 ${
-                                liveDeliveryMetrics.clarityScore >= 85
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                  : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
-                              }`}
+                              className={`rounded-md border px-2 py-0.5 ${liveDeliveryMetrics.clarityScore >= 85
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
+                                }`}
                             >
                               Clarity: {liveDeliveryMetrics.clarityScore}%
                             </span>
@@ -3563,11 +3647,10 @@ Return ONLY valid JSON:
                                 type="button"
                                 onClick={() => (isListening ? stopListening() : startListening())}
                                 disabled={busy}
-                                className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition sm:flex-none ${
-                                  isListening
-                                    ? 'animate-pulse bg-rose-600 text-white'
-                                    : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                }`}
+                                className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition sm:flex-none ${isListening
+                                  ? 'animate-pulse bg-rose-600 text-white'
+                                  : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                  }`}
                               >
                                 {isListening ? (
                                   <>

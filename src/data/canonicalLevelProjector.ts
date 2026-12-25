@@ -61,7 +61,20 @@ function resolveMapTargetForUnit(unit: RotationSubjectUnit): {
   }
 
   if (unit.subject === 'Science, IR & Ethics') {
-    if (tf.includes('foreign policy') || tf.includes('chabahar') || tf.includes('imec')) {
+    if (
+      tf.includes('foreign policy') ||
+      tf.includes('chabahar') ||
+      tf.includes('imec') ||
+      tf.includes('quad') ||
+      tf.includes('brics') ||
+      tf.includes('sco') ||
+      tf.includes('india-us') ||
+      tf.includes('nuclear doctrine') ||
+      tf.includes('diaspora') ||
+      tf.includes('unsc') ||
+      tf.includes('g20') ||
+      tf.includes('indo-pacific')
+    ) {
       return {
         mapLayer: 'world-geopolitics',
         mapTask: `Trace Chabahar, INSTC, IMEC corridors & Indo-Pacific groupings for "${unit.topicFocus}".`,

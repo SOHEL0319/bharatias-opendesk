@@ -108,7 +108,7 @@ function formatRelativeLastActive(ms: number, isOnline: boolean): string {
 
 function escapeCsvCell(raw: string | number): string {
   const str = String(raw ?? '');
-  const formulaSafe = /^[=+\-@]/.test(str) ? `'${str}` : str;
+  const formulaSafe = /^[\s\t\r]*[=+\-@]/.test(str) ? `'${str}` : str;
   if (/[",\r\n]/.test(formulaSafe)) {
     return `"${formulaSafe.replace(/"/g, '""')}"`;
   }
@@ -2336,7 +2336,7 @@ export function AdminControlModal({
                         <a
                           href={buildYouTubeWatchUrl(podcast.videoId) ?? undefined}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           aria-label="Open podcast on YouTube"
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                         >

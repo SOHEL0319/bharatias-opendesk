@@ -111,7 +111,7 @@ export interface RotationSubjectUnit {
   unitId: string;
   tier?: 'gold' | 'platinum' | 'diamond' | 'heroic';
   subject: WeeklySubjectCategory;
-  gsPaper: 'GS-I' | 'GS-II' | 'GS-III' | 'GS-IV';
+  gsPaper: 'GS-I' | 'GS-II' | 'GS-III' | 'GS-IV' | 'CSAT';
   minutesAllocated: number;
   topicFocus: string;
   freeBookChapter: string;

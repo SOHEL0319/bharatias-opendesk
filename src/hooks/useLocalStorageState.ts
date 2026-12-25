@@ -37,6 +37,8 @@ import {
   normalizeScoreOutOf30,
 } from '../utils/unlockGate';
 import { parseSafeJson } from '../utils/security';
+import { clearAllResumeDraftsForScope } from '../utils/sessionResumeStore';
+import { getStudyHeatmapSummary } from '../utils/studyStreak';
 import { sanitizeCadreProfile } from '../utils/cadreProfile';
 import { DailyStudyHoursOption, saveDailyStudyHours } from '../utils/paceEstimator';
 
@@ -111,7 +113,8 @@ function readLocalState(uid: string | null): AppUserState {
   try {
     const raw = localStorage.getItem(getStorageKey(uid));
     if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<AppUserState>;
+    const parsed = parseSafeJson(raw) as Partial<AppUserState> | null;
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_STATE;
     const unlocked = Math.max(1, Math.min(730, parsed.unlockedUpToDay ?? 1));
     const dayProgress = parsed.dayProgress ?? {};
     const cleared730 = Boolean(dayProgress[730]?.completed);
@@ -547,15 +550,21 @@ export function useAppUserState() {
             1,
             Math.min(mergedUnlocked, cloud.profile.currentDay || prev.currentDay)
           );
+          const mergedUnlockedMaster = Math.max(
+            prev.unlockedMasterLevel,
+            cloud.profile.unlockedMasterLevel ?? 0
+          );
           return {
             ...prev,
             unlockedUpToDay: mergedUnlocked,
             currentDay: mergedCurrent,
+            unlockedMasterLevel: mergedUnlockedMaster,
             totalMinutesLogged: Math.max(
               prev.totalMinutesLogged,
               cloud.profile.totalStudyMinutes
             ),
             dayProgress: { ...prev.dayProgress, ...cloud.dayProgress },
+            masterProgress: { ...prev.masterProgress, ...cloud.masterProgress },
             weeklyMocks: { ...prev.weeklyMocks, ...cloud.weeklyMocks },
             microNotes: { ...prev.microNotes, ...cloud.microNotes },
             mainsAnswers: { ...prev.mainsAnswers, ...cloud.mainsAnswers },
@@ -628,10 +637,12 @@ export function useAppUserState() {
     syncStudentProgressState(uid, {
       unlockedUpToDay: nextState.unlockedUpToDay,
       currentDay: nextState.currentDay,
+      unlockedMasterLevel: nextState.unlockedMasterLevel,
       completedDays,
       totalStudyMinutes: nextState.totalMinutesLogged,
       streakDays: nextState.studyStreakDays,
       dayProgress: nextState.dayProgress,
+      masterProgress: nextState.masterProgress,
       bookChecklist: nextState.bookChecklist,
     })
       .catch(() => {
@@ -669,6 +680,7 @@ export function useAppUserState() {
 
   const handleSignOut = async () => {
     const uid = activeUidRef.current;
+    clearAllResumeDraftsForScope(uid || 'local');
     if (uid && isFirebaseConfigured) {
       await markStudentOffline(uid).catch(() => {});
     }
@@ -680,7 +692,10 @@ export function useAppUserState() {
     setState(readLocalState(null));
   };
 
-  const setCurrentDay = (day: number, allowAdminAccess = false) => {
+  const pushProgressToCloudRef = useRef(pushProgressToCloud);
+  pushProgressToCloudRef.current = pushProgressToCloud;
+
+  const setCurrentDay = useCallback((day: number, allowAdminAccess = false) => {
     setState((prev) => {
       const next: AppUserState = {
         ...prev,
@@ -688,12 +703,12 @@ export function useAppUserState() {
         currentDay: Math.max(1, Math.min(allowAdminAccess ? 730 : prev.unlockedUpToDay, day)),
       };
       persistLocalState(activeUidRef.current, next);
-      if (!allowAdminAccess) pushProgressToCloud(next);
+      if (!allowAdminAccess) pushProgressToCloudRef.current(next);
       return next;
     });
-  };
+  }, []);
 
-  const selectMasterLevel = (masterLevel: number | null, allowAdminAccess = false) => {
+  const selectMasterLevel = useCallback((masterLevel: number | null, allowAdminAccess = false) => {
     setState((prev) => {
       if (masterLevel === null) {
         const next: AppUserState = { ...prev, activeMasterLevel: null };
@@ -709,7 +724,7 @@ export function useAppUserState() {
       persistLocalState(activeUidRef.current, next);
       return next;
     });
-  };
+  }, []);
 
   const proceedToNextLevel = (nextLevel: number) => {
     setState((prev) => {
@@ -850,6 +865,8 @@ export function useAppUserState() {
     });
   };
 
+  const noteSyncTimersRef = useRef<Record<string, number>>({});
+
   const updateMicroNote = (day: number, text: string, subject = 'General Studies') => {
     setState((prev) => ({
       ...prev,
@@ -860,7 +877,13 @@ export function useAppUserState() {
     }));
     const uid = activeUidRef.current;
     if (uid && isFirebaseConfigured) {
-      syncMicroNoteToCloud(uid, { day, subject, contentMarkdown: text }).catch(() => {});
+      const timerKey = `note_${uid}_${day}`;
+      if (noteSyncTimersRef.current[timerKey]) {
+        window.clearTimeout(noteSyncTimersRef.current[timerKey]);
+      }
+      noteSyncTimersRef.current[timerKey] = window.setTimeout(() => {
+        syncMicroNoteToCloud(uid, { day, subject, contentMarkdown: text }).catch(() => {});
+      }, 450);
     }
   };
 
@@ -874,7 +897,13 @@ export function useAppUserState() {
     }));
     const uid = activeUidRef.current;
     if (uid && isFirebaseConfigured) {
-      syncMicroNoteToCloud(uid, { day, subject, mainsAnswer: text }).catch(() => {});
+      const timerKey = `mains_${uid}_${day}`;
+      if (noteSyncTimersRef.current[timerKey]) {
+        window.clearTimeout(noteSyncTimersRef.current[timerKey]);
+      }
+      noteSyncTimersRef.current[timerKey] = window.setTimeout(() => {
+        syncMicroNoteToCloud(uid, { day, subject, mainsAnswer: text }).catch(() => {});
+      }, 450);
     }
   };
 
@@ -924,14 +953,15 @@ export function useAppUserState() {
         terminatedByMalpractice: details?.terminatedByMalpractice,
       });
 
+      const realStreak = Math.max(
+        1,
+        getStudyHeatmapSummary(activeUidRef.current || studentProfile?.aspirantRollId || 'local').currentStreak,
+      );
       const next: AppUserState = {
         ...prev,
         unlockedUpToDay: transition.nextUnlockedUpToDay,
         unlockedMasterLevel: transition.nextUnlockedMasterLevel,
-        studyStreakDays:
-          !transition.wasPreviouslyCompleted && transition.updatedRecord.completed
-            ? Object.values(prev.dayProgress).filter((p) => p.completed).length + 1
-            : prev.studyStreakDays,
+        studyStreakDays: realStreak,
         dayProgress: {
           ...prev.dayProgress,
           [day]: transition.updatedRecord,
@@ -1120,7 +1150,19 @@ export function useAppUserState() {
   };
 
   const resetProgress = () => {
+    const uid = activeUidRef.current;
+    const rollId = studentProfile?.aspirantRollId || 'local';
+    clearAllResumeDraftsForScope(uid || 'local');
+    clearAllResumeDraftsForScope(rollId);
+    try {
+      localStorage.removeItem(`bharatias_read_units_v1_${rollId}`);
+      localStorage.removeItem(`bharatias_checked_bullets_v1_${rollId}`);
+      localStorage.removeItem(`bharatias_checked_subheadings_v1_${rollId}`);
+    } catch {
+      // ignore storage errors
+    }
     setState(DEFAULT_STATE);
+    persistLocalState(uid, DEFAULT_STATE);
     pushProgressToCloud(DEFAULT_STATE);
   };
 

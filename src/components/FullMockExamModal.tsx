@@ -268,9 +268,47 @@ export function FullMockExamModal({
     setBlockingViolation(null);
   };
 
+  const hydratedOpenRef = useRef(open);
+
+  // Re-hydrate from saved draft (or reset to clean attempt) whenever open transitions false -> true
+  useEffect(() => {
+    if (!open) {
+      hydratedOpenRef.current = false;
+      return;
+    }
+    if (hydratedOpenRef.current) return;
+    const draft = loadFullMockDraft(scope);
+    hydratedOpenRef.current = true;
+    terminatedRef.current = false;
+    warningCountRef.current = 0;
+    setSubmitted(false);
+    setShowReviewAnswers(false);
+    setMobilePaletteOpen(false);
+    setWarningCount(0);
+    setTerminatedByMalpractice(false);
+    setBlockingViolation(null);
+    if (draft) {
+      setAttemptSeed(draft.attemptSeed);
+      setCurrentIdx(Math.max(0, Math.min(99, draft.currentIdx)));
+      setAnswers(draft.answers ?? {});
+      setMarked(draft.marked ?? {});
+      setSecondsLeft(draft.secondsLeft > 0 ? draft.secondsLeft : TOTAL_SECONDS_120M);
+      setIsPaused(Boolean(draft.isPaused));
+      setRestoredNotice(`Session restored from Question ${(draft.currentIdx ?? 0) + 1}`);
+    } else {
+      setAttemptSeed(0);
+      setCurrentIdx(0);
+      setAnswers({});
+      setMarked({});
+      setSecondsLeft(TOTAL_SECONDS_120M);
+      setIsPaused(false);
+      setRestoredNotice(null);
+    }
+  }, [open, scope]);
+
   // Persist immediately on answer/question/mark/pause changes
   useEffect(() => {
-    if (!open || submitted) return;
+    if (!open || submitted || !hydratedOpenRef.current) return;
     saveFullMockDraft(scope, {
       attemptSeed,
       currentIdx,
@@ -284,7 +322,7 @@ export function FullMockExamModal({
 
   // Debounced ~1s timer persistence while countdown runs
   useEffect(() => {
-    if (!open || submitted) return;
+    if (!open || submitted || !hydratedOpenRef.current) return;
     const t = window.setTimeout(() => {
       saveFullMockDraft(scope, {
         attemptSeed,

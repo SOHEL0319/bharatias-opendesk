@@ -224,3 +224,28 @@ export function clearLevelCbtDraft(
   safeRemove(getLevelCbtDraftKey(scope, dayNumber, masterLevel));
   safeRemove(`${ACTIVE_CBT_POINTER_PREFIX}_${safeScope(scope)}`);
 }
+
+export function clearAllResumeDraftsForScope(scope: string): void {
+  const s = safeScope(scope);
+  safeRemove(`${ROUTE_STORAGE_PREFIX}_${s}`);
+  safeRemove(`${READER_STORAGE_PREFIX}_${s}`);
+  safeRemove(`${FULL_MOCK_DRAFT_PREFIX}_${s}`);
+  safeRemove(`${ACTIVE_CBT_POINTER_PREFIX}_${s}`);
+  safeRemove(`bharatias_interview_session_v1_${s}`);
+  safeRemove('bharatias_interview_session_v1');
+  if (typeof window !== 'undefined') {
+    try {
+      const cbtPrefix = `${LEVEL_CBT_DRAFT_PREFIX}_${s}_`;
+      const keysToDelete: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(cbtPrefix)) {
+          keysToDelete.push(k);
+        }
+      }
+      keysToDelete.forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+      // ignore storage errors
+    }
+  }
+}

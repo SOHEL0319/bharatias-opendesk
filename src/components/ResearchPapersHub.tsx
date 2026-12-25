@@ -317,7 +317,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                       <a
                         href={primaryUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-800 dark:bg-[#B45309] dark:hover:bg-amber-700"
                       >
                         <span>Visit Portal</span>
@@ -328,7 +328,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                       <a
                         href={secondaryUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <span>{portal.secondaryLabel}</span>
@@ -386,7 +386,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                       <a
                         href={officialUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline dark:text-[#C9A962]"
                       >
                         <span>Official Portal</span>
@@ -505,7 +505,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                       <a
                         href={officialPortalUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline dark:text-amber-400"
                       >
                         <span>Official Source</span>
@@ -587,7 +587,7 @@ export function ResearchPapersHub({ highlightedPaperId, darkMode }: ResearchPape
                       <a
                         href={safeUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:underline dark:text-amber-400"
                       >
                         <span>Open Paper</span>

@@ -1047,7 +1047,7 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
                     <a
                       href={sanitizeHttpsUrl(`https://www.wikidata.org/wiki/${encodeURIComponent(selectedOsmPark.wikidata)}`) ?? undefined}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
                       Wikidata Entry ({selectedOsmPark.wikidata}) <ExternalLink className="w-3 h-3" />

@@ -199,6 +199,8 @@ export function FullScreenCbtExam({
   const lastStrikeAtRef = useRef<Record<string, number>>({});
   const onSubmitExamRef = useRef(onSubmitExam);
   onSubmitExamRef.current = onSubmitExam;
+  const onNavigationStateChangeRef = useRef(onNavigationStateChange);
+  onNavigationStateChangeRef.current = onNavigationStateChange;
 
   useEffect(() => {
     if (!scorecard) {
@@ -242,12 +244,24 @@ export function FullScreenCbtExam({
   }, [currentIdx]);
 
   useEffect(() => {
-    onNavigationStateChange?.({
+    onNavigationStateChangeRef.current?.({
       currentIdx,
       activeSubjectTab,
       visitedQuestions,
     });
-  }, [currentIdx, activeSubjectTab, visitedQuestions, onNavigationStateChange]);
+  }, [currentIdx, activeSubjectTab, visitedQuestions]);
+
+  // Timeout auto-submit preserves accumulated proctoring warnings & malpractice logs
+  useEffect(() => {
+    if (secondsLeft === 0 && !scorecard && !isSubmittedRef.current && !terminatedRef.current) {
+      isSubmittedRef.current = true;
+      onSubmitExamRef.current({
+        warningCount: warningCountRef.current,
+        malpracticeLogs: malpracticeLogsRef.current,
+        terminatedByMalpractice: false,
+      });
+    }
+  }, [secondsLeft, scorecard]);
 
   // Open Evaluation Dossier Modal when submission completes
   useEffect(() => {
@@ -663,17 +677,20 @@ export function FullScreenCbtExam({
       .map((p) => p[0]?.toUpperCase() ?? '')
       .join('') || 'AS';
 
+  const rawScorePercent = scorecard
+    ? scorecard.scorePercent !== undefined
+      ? scorecard.scorePercent
+      : (scorecard.scoreNumerator / Math.max(1, scorecard.scoreDenominator)) * 100
+    : 0;
   const scorecardProgressPercent = scorecard
     ? Math.max(
         0,
         Math.min(
           100,
-          scorecard.scorePercent !== undefined
-            ? Math.round(scorecard.scorePercent)
-            : Math.round(
-                (scorecard.scoreNumerator / Math.max(1, scorecard.scoreDenominator)) * 100
-              )
-        )
+          scorecard.passed
+            ? Math.round(rawScorePercent)
+            : Math.min(64, Math.floor(rawScorePercent)),
+        ),
       )
     : 0;
   const reviewConcepts = Array.from(new Set([
@@ -693,10 +710,13 @@ export function FullScreenCbtExam({
       && (scorecard.scoreNumerator / Math.max(1, scorecard.scoreDenominator)) * 100 < 65,
   );
 
+  const hasNegativeMarking =
+    isMegaExam ||
+    Boolean(scorecard?.subjectScores.some((sb) => typeof sb.netMarks === 'number'));
   const upscNetMarks = scorecard
-    ? isMegaExam
+    ? hasNegativeMarking
       ? Number(scorecard.scoreNumerator.toFixed(2))
-      : Math.max(0, Number((scorecard.correctCount - scorecard.wrongCount * 0.33).toFixed(2)))
+      : scorecard.correctCount
     : 0;
 
   const levelGreeting = useMemo(() => {
@@ -1461,7 +1481,7 @@ export function FullScreenCbtExam({
                       {upscNetMarks}/{scorecard.scoreDenominator}
                     </span>
                     <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      Net (+1/−0.33)
+                      {hasNegativeMarking ? 'Net (+1/−0.33)' : 'Score (+1.0 / 0)'}
                     </p>
                   </div>
                 </div>

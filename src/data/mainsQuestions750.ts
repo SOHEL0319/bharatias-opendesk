@@ -281,7 +281,7 @@ const DIFFICULTY_TEMPLATES: Record<BankDifficulty, LensTemplate[]> = {
       directives: ['Explain', 'Elucidate', 'Outline', 'Describe'],
       stemBuilder: (s, v) =>
         v % 2 === 0
-          ? ` core constitutional and conceptual foundations of "${s.topic}", highlighting ${s.subThemeA}. (150 words · 10 Marks)`
+          ? ` ${s.gsPaper === 'GS-II' ? 'core constitutional and institutional foundations' : 'key conceptual and structural foundations'} of "${s.topic}", highlighting ${s.subThemeA}. (150 words · 10 Marks)`
           : ` how ${s.subThemeA} and ${s.subThemeB} shape the primary significance of "${s.topic}" in India. (150 words · 10 Marks)`,
       angleNote: 'Foundational Conceptual Clarity & Direct Examples',
     },
@@ -351,11 +351,16 @@ export const MAINS_QUESTIONS_750: MainsBankQuestion[] = Array.from(
     const difficulty: BankDifficulty =
       index <= 250 ? 'Easy' : index <= 500 ? 'Moderate' : 'Hard';
     const localIdx = difficulty === 'Easy' ? i : difficulty === 'Moderate' ? i - 250 : i - 500;
-    const seed = GS_TOPIC_SEEDS[(localIdx + i * 3) % GS_TOPIC_SEEDS.length];
+    const seed = GS_TOPIC_SEEDS[(i * 7 + Math.floor(i / GS_TOPIC_SEEDS.length)) % GS_TOPIC_SEEDS.length];
+    const round = Math.floor(i / GS_TOPIC_SEEDS.length) + 1;
     const templates = DIFFICULTY_TEMPLATES[difficulty];
-    const tpl = templates[localIdx % templates.length];
-    const directive = tpl.directives[(localIdx + seed.topic.length) % tpl.directives.length];
-    const promptBody = tpl.stemBuilder(seed, localIdx);
+    const tpl = templates[(localIdx + round) % templates.length];
+    const directive = tpl.directives[(localIdx + seed.topic.length + round) % tpl.directives.length];
+    const lensSuffix =
+      round > 1
+        ? ` Focus specifically on Round-${round} perspective: ${round % 2 === 0 ? seed.subThemeB : seed.anchors[round % seed.anchors.length]}.`
+        : '';
+    const promptBody = `${tpl.stemBuilder(seed, localIdx + round).replace(/\. \((150|250) words/, `${lensSuffix}. ($1 words`)}`;
     const maxMarks = tpl.format === '10M' ? 10 : 15;
     const wordLimit = tpl.format === '10M' ? 150 : 250;
     const writingSeconds = tpl.format === '10M' ? 420 : 660;

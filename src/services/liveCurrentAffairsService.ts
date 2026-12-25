@@ -314,6 +314,11 @@ export async function verifySingleArticleSource(
       throw new Error(`Verification HTTP ${res.status}`);
     }
 
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.includes('application/json')) {
+      throw new Error('Verification endpoint returned non-JSON response.');
+    }
+
     const probe = (await res.json()) as {
       verified?: boolean;
       checkedAt?: string;

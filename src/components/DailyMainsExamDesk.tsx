@@ -247,7 +247,7 @@ export function DailyMainsExamDesk({
     };
   }, [uid]);
 
-  // Reset transient exam session when Level or format switches, and load latest report for that Level
+  // Reset transient exam session ONLY when Level, format, or explicit question changes
   useEffect(() => {
     setTimerPhase('idle');
     setSecondsLeft(activeSpec.writingSeconds);
@@ -264,16 +264,24 @@ export function DailyMainsExamDesk({
     setFileError(null);
     setEvalError(null);
     setShowRubricHints(false);
+  }, [dayData.day, format, activeSpec.writingSeconds, overrideQuestionSpec?.id]);
 
+  // Sync displayed report cleanly whenever savedSubmissions updates without resetting active sheets/timer
+  useEffect(() => {
     const match = overrideQuestionSpec
       ? savedSubmissions.find((s) => s.questionId === overrideQuestionSpec.id) ?? null
       : savedSubmissions.find(
-          (s) => s.dayNumber === dayData.day && s.format === format,
+          (s) =>
+            !s.questionId?.startsWith('mains-q-') &&
+            s.dayNumber === dayData.day &&
+            s.format === format,
         ) ??
-        savedSubmissions.find((s) => s.dayNumber === dayData.day) ??
+        savedSubmissions.find(
+          (s) => !s.questionId?.startsWith('mains-q-') && s.dayNumber === dayData.day,
+        ) ??
         null;
     setActiveReport(match);
-  }, [dayData.day, format, activeSpec.writingSeconds, overrideQuestionSpec?.id, savedSubmissions]);
+  }, [dayData.day, format, overrideQuestionSpec, savedSubmissions]);
 
   // Countdown tick logic (Writing Phase -> 02:00 Scan Grace Phase -> Grace Ended)
   useEffect(() => {
@@ -550,7 +558,7 @@ export function DailyMainsExamDesk({
               <a
                 href={sanitizeHttpsUrl(AI_STUDIO_SETUP_URL) ?? undefined}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 <span>Open Google AI Studio Free API Keys</span>

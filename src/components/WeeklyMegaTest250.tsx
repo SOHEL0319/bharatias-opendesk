@@ -109,6 +109,9 @@ export function WeeklyMegaTest250({
       scoreDisplay: `${evaluated.netScoreOutOf250}/${questions.length}`,
       scoreNumerator: Math.max(0, evaluated.netScoreOutOf250),
       scoreDenominator: questions.length,
+      scorePercent: effectivePassed
+        ? Math.round(evaluated.percentage)
+        : Math.min(64, Math.floor(evaluated.percentage)),
       passingScoreDisplay: '162.5',
       attemptedDateLabel,
       timeTakenSec: elapsed,
@@ -158,11 +161,7 @@ export function WeeklyMegaTest250({
     return () => window.clearInterval(id);
   }, [launched, scorecard]);
 
-  useEffect(() => {
-    if (launched && !scorecard && secondsLeft === 0) {
-      handleSubmit();
-    }
-  }, [launched, scorecard, secondsLeft, handleSubmit]);
+  // Note: Timeout submission at 00:00 is triggered inside FullScreenCbtExam so proctoring telemetry is preserved.
 
   const handleLaunch = useCallback(() => {
     enterBrowserFullscreen();

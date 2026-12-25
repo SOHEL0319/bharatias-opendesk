@@ -87,11 +87,15 @@ export function StudentMarksCardModal({
   const rankDisplay =
     currentRank.id === 'master' ? 'Master Rank' : currentRank.name;
 
-  const generatedDate = new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date());
+  const generatedDate = useMemo(
+    () =>
+      new Intl.DateTimeFormat('en-IN', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date()),
+    [],
+  );
 
   const transcript = useMemo(
     () =>
@@ -165,8 +169,11 @@ export function StudentMarksCardModal({
         <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <img
-              src="/mrs-logo.png"
+              src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
               alt="M.R.S."
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
               className="h-9 w-9 shrink-0 rounded-xl bg-black p-0.5 object-contain shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
             />
             <div className="min-w-0">
@@ -472,8 +479,11 @@ export function StudentMarksCardModal({
                     />
                     <span className="h-6 w-px bg-slate-200" />
                     <img
-                      src="/mrs-logo.png"
+                      src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
                       alt="M.R.S. Official Seal"
+                      onError={(event) => {
+                        event.currentTarget.style.display = 'none';
+                      }}
                       className="h-9 w-9 rounded-xl bg-black p-0.5 object-contain"
                     />
                   </div>

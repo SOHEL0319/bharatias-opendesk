@@ -25,7 +25,19 @@ async function loadTestBundle() {
     } from './src/utils/paceEstimator.ts';
     export { getLevelExamSpec, MASTER_LEVEL_SPECS, RANK_TIERS } from './src/data/rankSystem.ts';
     export { DAY_CURRICULUM, getDayCurriculum } from './src/data/curriculum730.ts';
-    export { buildAssessmentQuestions } from './src/data/quizzes/questionSelector.ts';
+    export { ALL_TIER_UNITS } from './src/data/weeklyRotationEngine.ts';
+    export {
+      buildAssessmentQuestions,
+      buildMasterRankQuestions,
+      buildFullLength100QPrelimsMock,
+    } from './src/data/quizzes/questionSelector.ts';
+    export { evaluateWeeklyPrelims250 } from './src/utils/weeklyPrelims250.ts';
+    export { MAINS_QUESTIONS_750 } from './src/data/mainsQuestions750.ts';
+    export { MYSTERY_CASES_350 } from './src/data/mysteryCases350.ts';
+    export { getCaseStudyForLevel } from './src/data/levelCaseStudies.ts';
+    export { LIBRARY_BOOKS } from './src/data/libraryBooks.ts';
+    export { RESEARCH_PAPERS } from './src/data/researchPapers.ts';
+    export { OFFICIAL_POLICY_PORTALS, UPSC_POLICY_BRIEFS } from './src/data/policyHubData.ts';
     export { GEMINI_UNIFIED_MODELS } from './src/config/aiConfig.ts';
     export { GEMINI_TEXT_MODELS } from './src/services/geminiFreeTier.ts';
     export { GEMINI_FREE_VISION_MODELS } from './src/services/mainsExaminerAgent.ts';
@@ -97,6 +109,11 @@ async function runTests() {
   let passedTests = 0;
   const test = (name, fn) => {
     fn();
+    passedTests += 1;
+    console.log(`PASS: ${name}`);
+  };
+  const testAsync = async (name, fn) => {
+    await fn();
     passedTests += 1;
     console.log(`PASS: ${name}`);
   };
@@ -813,6 +830,102 @@ async function runTests() {
         ['Factual Understanding', 'Conceptual Understanding', 'Analytical / Application'],
       );
       assert.equal(digest.quickCheckMcqs.every((q) => q.incorrectOptionReasons.length === 4 && Boolean(q.sourceReference)), true);
+    });
+
+    await testAsync('Full Audit 1: All 730 levels, 248 tier units, CSAT gsPaper & canonical URLs stay intact', async () => {
+      assert.equal(mod.DAY_CURRICULUM.length, 730);
+      assert.equal(mod.ALL_TIER_UNITS.length, 248);
+      const csatUnits = mod.ALL_TIER_UNITS.filter((u) => u.unitId.startsWith('hero_csat_'));
+      assert.equal(csatUnits.length, 9);
+      assert.equal(csatUnits.every((u) => u.gsPaper === 'CSAT'), true);
+
+      const allUrls = [
+        ...mod.ALL_TIER_UNITS.map((u) => u.freeSourceUrl),
+        ...mod.LIBRARY_BOOKS.flatMap((b) => [b.officialUrl, b.secondaryPortalUrl].filter(Boolean)),
+        ...mod.RESEARCH_PAPERS.map((r) => r.officialPortal),
+        ...mod.OFFICIAL_POLICY_PORTALS.flatMap((p) => [p.primaryUrl, p.secondaryUrl].filter(Boolean)),
+        ...mod.UPSC_POLICY_BRIEFS.map((b) => b.officialUrl),
+      ];
+      for (const u of allUrls) {
+        assert.equal(typeof u === 'string' && u.startsWith('https://') && !/\s/.test(u), true, `Bad URL: ${u}`);
+        assert.equal(/agricoop\.gov\.in|indiaculture\.gov\.in|darpg\.gov\.in\/arc-reports$/i.test(u), false, `Deprecated URL: ${u}`);
+      }
+    });
+
+    test('Full Audit 2: Master 3 & 5 MCQs avoid embedded meta-options & 100Q Prelims mock has 100 valid unique items', () => {
+      const m3 = mod.buildMasterRankQuestions(3);
+      const m5 = mod.buildMasterRankQuestions(5);
+      assert.equal(m3.length, 100);
+      assert.equal(m5.length, 100);
+      for (const q of [...m3, ...m5]) {
+        assert.equal(q.options.length, 4);
+        assert.equal(new Set(q.options).size, 4);
+        assert.equal(q.correctIndex >= 0 && q.correctIndex <= 3, true);
+        assert.equal(/^\s*1\.\s*(Both 1 and 2|1 only|2 only|Neither)/im.test(q.question), false, `Broken stem in ${q.id}`);
+        assert.equal(/consistent with Statement 1/i.test(q.options.join(' | ')), false, `Leaked key in ${q.id}`);
+      }
+      const mock100 = mod.buildFullLength100QPrelimsMock(0);
+      assert.equal(mock100.length, 100);
+      assert.equal(new Set(mock100.map((q) => q.id)).size, 100);
+    });
+
+    test('Full Audit 3: Weekly Prelims 250 rejects 64.996% (162.49/250) without rounding up to pass', () => {
+      const questions250 = Array.from({ length: 250 }, (_, i) => ({
+        id: `t250_${i}`,
+        question: `Q${i}`,
+        options: ['A', 'B', 'C', 'D'],
+        correctIndex: 0,
+        explanation: 'Exp',
+        conceptTag: 'Test',
+        subjectCategory: 'Indian Polity',
+      }));
+      const answers = {};
+      for (let i = 0; i < 178; i += 1) answers[i] = 0; // +178
+      for (let i = 178; i < 225; i += 1) answers[i] = 1; // -47 * 0.33 = -15.51 => 162.49 (64.996%)
+      const evaluated = mod.evaluateWeeklyPrelims250(1, answers, questions250);
+      assert.equal(evaluated.netScoreOutOf250, 162.49);
+      assert.equal(evaluated.passed, false);
+      assert.equal(evaluated.percentage < 65, true);
+    });
+
+    test('Full Audit 4: Mains 750 covers all topic seeds and Mystery/Officer Cases avoid 100% Option-B bias', () => {
+      assert.equal(mod.MAINS_QUESTIONS_750.length, 750);
+      const uniqueTopics = new Set(mod.MAINS_QUESTIONS_750.map((q) => q.topicFocus));
+      assert.equal(uniqueTopics.size, 26);
+      assert.equal(mod.MYSTERY_CASES_350.length, 350);
+      const mysteryIndices = new Set(mod.MYSTERY_CASES_350.map((c) => c.optimalOptionIndex));
+      assert.equal(mysteryIndices.size >= 3, true);
+      const goldCase = mod.getCaseStudyForLevel(1, { primarySubject: 'Indian Polity', gsPaper: 'GS-II', topicFocus: 'Preamble' });
+      assert.equal(goldCase.difficultyTier, 'Gold · Foundational');
+      const bestIndices = new Set([181, 182, 183, 184].map((lvl) => mod.getCaseStudyForLevel(lvl).options.findIndex((o) => o.isBest)));
+      assert.equal(bestIndices.size >= 3, true);
+    });
+
+    await testAsync('Full Audit 5: External target=_blank anchors specify noopener and API handlers harden redirects & model fallback', async () => {
+      const scanDir = async (dir) => {
+        const entries = await fs.readdir(dir, { withFileTypes: true });
+        const files = [];
+        for (const e of entries) {
+          const full = path.join(dir, e.name);
+          if (e.isDirectory()) files.push(...(await scanDir(full)));
+          else if (full.endsWith('.tsx')) files.push(full);
+        }
+        return files;
+      };
+      const tsxFiles = await scanDir(path.join(ROOT, 'src'));
+      for (const f of tsxFiles) {
+        const content = await fs.readFile(f, 'utf8');
+        const tags = content.match(/<a\b[\s\S]*?>/g) || [];
+        for (const t of tags) {
+          if (/target\s*=\s*["']_blank["']/.test(t)) {
+            assert.equal(/rel\s*=\s*["'][^"']*noopener/.test(t), true, `Missing noopener in ${f}: ${t}`);
+          }
+        }
+      }
+      const geminiSrc = await fs.readFile(path.join(ROOT, 'api', 'gemini.ts'), 'utf8');
+      assert.equal(geminiSrc.includes('balancedPlan.slice(0, MAX_ATTEMPTS)'), true);
+      const caApiSrc = await fs.readFile(path.join(ROOT, 'api', 'current-affairs.ts'), 'utf8');
+      assert.equal(caApiSrc.includes("redirect: 'manual'"), true);
     });
 
     console.log(`\nALL ${passedTests} STAGE 1–6 & CURRENT AFFAIRS INTELLIGENCE TESTS PASSED.`);

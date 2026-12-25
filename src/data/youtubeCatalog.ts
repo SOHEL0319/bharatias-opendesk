@@ -6,22 +6,25 @@ export interface DirectYouTubeLink {
   youtubeEmbedUrl: string;
 }
 
+const VALID_YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
 export function buildSingleVideoLinks(
   videoId: string,
   startSeconds = 0,
   endSeconds = 1200
 ): DirectYouTubeLink {
+  const safeId = VALID_YOUTUBE_ID_RE.test(videoId) ? videoId : '0U9KDQnIsNk';
   const safeStart = Math.max(0, Math.floor(startSeconds));
   const safeEnd = Math.max(safeStart + 30, Math.floor(endSeconds));
   return {
-    youtubeVideoId: videoId,
+    youtubeVideoId: safeId,
     startSeconds: safeStart,
     endSeconds: safeEnd,
     youtubeUrl:
       safeStart > 0
-        ? `https://www.youtube.com/watch?v=${videoId}&t=${safeStart}s`
-        : `https://www.youtube.com/watch?v=${videoId}`,
-    youtubeEmbedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&start=${safeStart}&end=${safeEnd}`,
+        ? `https://www.youtube.com/watch?v=${safeId}&t=${safeStart}s`
+        : `https://www.youtube.com/watch?v=${safeId}`,
+    youtubeEmbedUrl: `https://www.youtube-nocookie.com/embed/${safeId}?rel=0&start=${safeStart}&end=${safeEnd}`,
   };
 }
 
@@ -170,6 +173,22 @@ export function resolveDirectYouTubeLink(channelOrTitle: string): DirectYouTubeL
   }
   if (s.includes('harvard') || s.includes('sandel') || s.includes('justice') || s.includes('ethics')) {
     return buildSingleVideoLinks('kBdfcR-8hEY', 807, 3010);
+  }
+
+  if (s.includes('geography') || s.includes('climate') || s.includes('soil') || s.includes('landform')) {
+    return buildSingleVideoLinks('OWTWXRbf0w4', 40, 740);
+  }
+  if (s.includes('ecology') || s.includes('biodiversity') || s.includes('conservation')) {
+    return buildSingleVideoLinks('hPKwHMdnJz4', 180, 2600);
+  }
+  if (s.includes('fiscal') || s.includes('bank') || s.includes('trade') || s.includes('agri')) {
+    return buildSingleVideoLinks('W-fi-w7FADo', 193, 916);
+  }
+  if (s.includes('ethics') || s.includes('integrity') || s.includes('society')) {
+    return buildSingleVideoLinks('kBdfcR-8hEY', 807, 3010);
+  }
+  if (s.includes('tech') || s.includes('cyber') || s.includes('security') || s.includes('defense')) {
+    return buildSingleVideoLinks('_IcgGYZTXQw', 1900, 3100);
   }
 
   return buildSingleVideoLinks('0U9KDQnIsNk', 120, 2820);

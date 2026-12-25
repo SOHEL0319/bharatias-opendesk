@@ -64,7 +64,11 @@ export function evaluateWeeklyPrelims250(
 
   const rawScore = correctCount * marksPerQuestion - wrongCount * negativePenalty;
   const netScoreOutOf250 = Math.max(0, Number(rawScore.toFixed(2)));
-  const percentage = Number(((netScoreOutOf250 / 250) * 100).toFixed(2));
+  const exactPercent = (netScoreOutOf250 / 250) * 100;
+  const passed = exactPercent >= 65;
+  const percentage = passed
+    ? Number(exactPercent.toFixed(2))
+    : Math.min(64.99, Number(exactPercent.toFixed(2)));
 
   const subjectBreakdown: SubjectScoreBreakdown[] = Array.from(subjectMap.entries()).map(
     ([subject, stats]) => ({
@@ -89,7 +93,7 @@ export function evaluateWeeklyPrelims250(
     negativePenalty,
     netScoreOutOf250,
     percentage,
-    passed: percentage >= 65,
+    passed,
     subjectBreakdown,
   };
 }

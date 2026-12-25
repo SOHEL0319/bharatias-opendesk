@@ -107,10 +107,14 @@ function parseAiEvaluationJson(
   rawText: string,
   study: OfficerCaseStudy,
 ): OfficerCaseEvaluation {
-  const cleaned = rawText
+  const withoutFences = rawText
     .replace(/^```(?:json)?/i, '')
     .replace(/```$/i, '')
     .trim();
+  const start = withoutFences.indexOf('{');
+  const end = withoutFences.lastIndexOf('}');
+  const cleaned =
+    start !== -1 && end > start ? withoutFences.slice(start, end + 1) : withoutFences;
   const parsed = JSON.parse(cleaned) as Partial<{
     strengths: string[];
     risks: string[];

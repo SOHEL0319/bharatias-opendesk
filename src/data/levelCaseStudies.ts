@@ -25,6 +25,7 @@ export interface OfficerCaseOption {
 export type CaseDifficulty = 'Easy' | 'Moderate' | 'Challenging' | 'Hard';
 
 export type CaseDifficultyTierLabel =
+  | 'Gold · Foundational'
   | 'Platinum I · Foundational'
   | 'Platinum II · Moderate'
   | 'Diamond · Challenging'
@@ -1702,6 +1703,14 @@ function getTierScalingMeta(levelNumber: number): {
   difficultyTier: CaseDifficultyTierLabel;
   tierComplexityBrief: string;
 } {
+  if (levelNumber <= 180) {
+    return {
+      difficulty: 'Easy',
+      difficultyTier: 'Gold · Foundational',
+      tierComplexityBrief:
+        'Gold Foundation Case (Lv 1–180): Clear single-dilemma ground scenarios introducing constitutional SOPs & civil-service basics.',
+    };
+  }
   if (levelNumber <= 300) {
     return {
       difficulty: 'Easy',
@@ -1807,6 +1816,16 @@ export function getCaseStudyForLevel(
     ? `${options.primarySubject ?? 'UPSC Governance'} (${options.gsPaper ?? 'GS'}) — ${options.topicFocus}`
     : `Level ${clamped} Integrated Governance & Ethics Drill`;
 
+  const shift = clamped % seed.options.length;
+  const optionLabels = ['A', 'B', 'C', 'D'] as const;
+  const rotatedOptions = seed.options.map((_, oi) => {
+    const src = seed.options[(oi + shift) % seed.options.length];
+    return {
+      ...src,
+      id: optionLabels[oi],
+    };
+  });
+
   return {
     caseId: `lvl-${clamped}-${seed.slug}`,
     caseCode: `CADRE CASE • LVL ${String(clamped).padStart(3, '0')}`,
@@ -1824,7 +1843,7 @@ export function getCaseStudyForLevel(
     stakeholderPressures: intel.stakeholderPressures,
     stakeholdersAndConstraints: [...seed.stakeholdersAndConstraints],
     howToSolve: buildStepByStepHowToSolve(seed, intel, tierMeta),
-    options: seed.options,
+    options: rotatedOptions,
     modelDebrief: seed.modelDebrief,
   };
 }

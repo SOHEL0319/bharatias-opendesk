@@ -19,6 +19,7 @@ import {
 
 interface ProxyRequest {
   method?: string;
+  headers?: Record<string, string | string[] | undefined>;
   query?: Record<string, string | string[] | undefined>;
   url?: string;
 }
@@ -147,7 +148,8 @@ function cleanXmlText(raw: string, maxLength = 280): string {
 function extractXmlTag(block: string, tagNames: string[]): { value: string; matchedTag: string | null } {
   for (const tag of tagNames) {
     const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, 'i');
+    // Require '>' immediately on non-self-closing start tag (avoid matching <tag ... />)
+    const regex = new RegExp(`<${escaped}(?:\\s+[^>]*(?<!/))?>([\\s\\S]*?)<\\/${escaped}>`, 'i');
     const match = block.match(regex);
     if (match?.[1]) {
       return { value: match[1].trim(), matchedTag: tag };
@@ -395,6 +397,30 @@ function extractHeadMetadata(html: string): {
   };
 }
 
+const caIpRateLog = new Map<string, number[]>();
+const CA_LIMIT_WINDOW_MS = 60_000;
+const CA_REFRESH_VERIFY_LIMIT = 15;
+
+function checkCaRateLimit(req: ProxyRequest): boolean {
+  const fwd = req.headers?.['x-forwarded-for'];
+  const rawIp = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
+  const key = (rawIp || 'global').trim();
+  const now = Date.now();
+  const recent = (caIpRateLog.get(key) ?? []).filter((ts) => now - ts < CA_LIMIT_WINDOW_MS);
+  if (caIpRateLog.size > 1000) {
+    for (const [k, list] of caIpRateLog.entries()) {
+      if (list.every((ts) => now - ts >= CA_LIMIT_WINDOW_MS)) caIpRateLog.delete(k);
+    }
+  }
+  if (recent.length >= CA_REFRESH_VERIFY_LIMIT) {
+    caIpRateLog.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  caIpRateLog.set(key, recent);
+  return true;
+}
+
 async function verifyPublisherPageMetadata(rawUrl: string): Promise<PageMetadataProbeResult> {
   const safeUrl = isSafeVerificationUrl(rawUrl);
   if (!safeUrl) {
@@ -408,16 +434,39 @@ async function verifyPublisherPageMetadata(rawUrl: string): Promise<PageMetadata
   const timer = setTimeout(() => controller.abort(), METADATA_PROBE_TIMEOUT_MS);
 
   try {
-    const res = await fetch(safeUrl.toString(), {
-      method: 'GET',
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: {
-        'User-Agent': 'BharatIAS-OpenDesk-Verifier/1.0 (+https://bharatias-opendesk.vercel.app)',
-        Accept: 'text/html,application/xhtml+xml;q=0.9',
-        Range: 'bytes=0-65535',
-      },
-    });
+    let targetUrl = safeUrl;
+    let res: Response | null = null;
+    for (let hop = 0; hop < 3; hop += 1) {
+      res = await fetch(targetUrl.toString(), {
+        method: 'GET',
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'BharatIAS-OpenDesk-Verifier/1.0 (+https://bharatias-opendesk.vercel.app)',
+          Accept: 'text/html,application/xhtml+xml;q=0.9',
+          Range: 'bytes=0-65535',
+        },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location');
+        if (!loc) break;
+        const resolvedRedirect = new URL(loc, targetUrl).toString();
+        const safeNext = isSafeVerificationUrl(resolvedRedirect);
+        if (!safeNext) {
+          return {
+            reachable: false,
+            error: 'Redirect target rejected by trusted publisher allowlist.',
+          };
+        }
+        targetUrl = safeNext;
+        continue;
+      }
+      break;
+    }
+
+    if (!res) {
+      return { reachable: false, error: 'Empty response from publisher.' };
+    }
 
     if (!res.ok) {
       return {
@@ -548,6 +597,10 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
 
   const action = getQueryParam(req, 'action');
   if (action === 'verify') {
+    if (!checkCaRateLimit(req)) {
+      res.status(429).json({ verified: false, error: 'Rate limit exceeded. Try again shortly.' });
+      return;
+    }
     const targetUrl = getQueryParam(req, 'url');
     res.setHeader('Cache-Control', 'no-store');
     const probe = await verifyPublisherPageMetadata(targetUrl);
@@ -560,6 +613,14 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
   }
 
   const isManualRefresh = getQueryParam(req, 'refresh') === '1';
+  if (isManualRefresh && !checkCaRateLimit(req)) {
+    res.status(429).json({
+      items: [],
+      fallback: true,
+      error: 'Refresh rate limit exceeded. Wait 60 seconds before refreshing live feeds.',
+    });
+    return;
+  }
   res.setHeader(
     'Cache-Control',
     isManualRefresh ? 'no-store' : 's-maxage=900, stale-while-revalidate=1800',

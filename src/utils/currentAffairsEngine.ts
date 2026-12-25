@@ -302,6 +302,9 @@ export function canonicalizeArticleUrl(rawUrl: string): string {
     const url = new URL(trimmed);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
     if (!url.hostname || url.username || url.password) return '';
+    if (url.protocol === 'http:') {
+      url.protocol = 'https:';
+    }
 
     url.hash = '';
     for (const key of [...url.searchParams.keys()]) {

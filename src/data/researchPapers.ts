@@ -217,7 +217,7 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
     title: 'Malimath Committee (Criminal Justice) & Justice B.N. Srikrishna Committee (Data Protection)',
     shortTitle: 'Malimath & Srikrishna Reports (BNS & DPDP)',
     gsTags: ['GS-II', 'GS-III'],
-    issuingBody: 'MHA & MeitY Expert Committees',
+    issuingBody: 'MHA Expert Committees (with MeitY DPDP Act Framework)',
     officialPortal: 'https://www.mha.gov.in',
     coreFocus: 'Modernizing criminal justice from colonial retributive policing toward victim-centric, forensic-backed justice (BNS, BNSS, BSA 2023) and building India\'s DPDP Act 2023 privacy architecture.',
     keyRecommendations: [
@@ -262,7 +262,7 @@ export const RESEARCH_PAPERS: ResearchPaperDigest[] = [
     shortTitle: 'Swaminathan Report (Farmers & MSP)',
     gsTags: ['GS-III'],
     issuingBody: 'National Commission on Farmers (Ministry of Agriculture)',
-    officialPortal: 'https://agricoop.gov.in',
+    officialPortal: 'https://agriwelfare.gov.in/',
     coreFocus: 'Transforming Indian agriculture from mere food-grain self-sufficiency to farmer income security, ecological sustainability, and evergreen revolution.',
     keyRecommendations: [
       'Fix Minimum Support Price (MSP) at least 50% above comprehensive weighted average cost of production (C2 + 50% formula).',

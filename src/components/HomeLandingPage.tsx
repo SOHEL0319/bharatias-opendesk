@@ -129,6 +129,8 @@ export function HomeLandingPage({
   onToggleDarkMode,
 }: HomeLandingPageProps) {
   const [dailyHours, setDailyHours] = useState<DailyStudyHoursOption>(() => getSavedDailyStudyHours());
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [mobileMatrixTab, setMobileMatrixTab] = useState<'odd' | 'even'>('odd');
   const mainRef = useRef<HTMLElement | null>(null);
   const metricsRef = useRef<HTMLElement | null>(null);
   const [metricsVisible, setMetricsVisible] = useState<boolean>(() => prefersReducedMotion());
@@ -215,7 +217,12 @@ export function HomeLandingPage({
         }`}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="Go to BharatIAS Home"
+            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-0.5 pr-1.5 text-left transition active:scale-[0.98]"
+          >
             <img
               src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
               alt="BharatIAS OpenDesk"
@@ -225,14 +232,17 @@ export function HomeLandingPage({
               }}
             />
             <div className="min-w-0">
-              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                BharatIAS <span className="text-indigo-600 dark:text-indigo-400">OpenDesk</span>
+              <h1 className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                BharatIAS{' '}
+                <span className="hidden text-indigo-600 sm:inline dark:text-indigo-400">
+                  OpenDesk
+                </span>
               </h1>
               <p className="hidden truncate text-[11px] font-medium text-slate-500 sm:block dark:text-slate-400">
                 M.R.S. — Minds Reimagining Society
               </p>
             </div>
-          </div>
+          </button>
 
           <div className="flex shrink-0 flex-col items-end gap-2">
             <div className="flex items-center gap-2">
@@ -294,16 +304,16 @@ export function HomeLandingPage({
               Your 730-Level Civil Services Command Center
             </h2>
 
-            <p className="hero-choreo-180 mt-3 max-w-xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Complete 15–20 calibrated micro-pages per level across all GS papers, drill interactive GIS maps, and clear proctored 30Q Gates &amp; 250Q Prelims Mocks.
+            <p className="hero-choreo-180 mt-2.5 max-w-xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Structured 730-level UPSC preparation. Completely free.
             </p>
 
-            <div className="hero-choreo-260 mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="hero-choreo-260 mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
               <button
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('hero')}
-                className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -315,21 +325,34 @@ export function HomeLandingPage({
                     ? 'Signing in...'
                     : authLoading
                       ? 'Verifying Session...'
-                      : 'Sign in with Google'}
+                      : 'Continue with Google'}
                 </span>
                 {!isSigningIn && <ArrowRight className="h-4 w-4" strokeWidth={1.75} />}
               </button>
               <span className="text-center text-xs text-slate-500 sm:text-left dark:text-slate-400">
-                Free forever · Cloud resume across devices
+                Free forever · Private cloud sync — resume seamlessly on any device.
               </span>
             </div>
             {authError && authErrorSource === 'hero' && (
               <GoogleAuthAlert message={authError} onDismiss={onDismissAuthError} />
             )}
 
-            {/* Inline Study Pace Estimator Pill Group */}
+            {/* Mobile-only subtle toggle to reveal Roadmap Pace & Dossier Preview */}
+            <div className="mt-3 flex justify-center sm:justify-start lg:hidden">
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview((prev) => !prev)}
+                aria-expanded={showMobilePreview}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
+              >
+                <CalendarClock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                <span>{showMobilePreview ? 'Hide Roadmap Preview' : 'Preview Roadmap'}</span>
+              </button>
+            </div>
+
+            {/* Inline Study Pace Estimator Pill Group (Collapsed on mobile until toggled; always shown lg+) */}
             <div
-              className={`hero-choreo-260 mt-5 rounded-xl border p-3.5 ${
+              className={`${showMobilePreview ? 'block' : 'hidden'} hero-choreo-260 mt-4 rounded-xl border p-3.5 lg:mt-5 lg:block ${
                 darkMode
                   ? 'border-slate-800 bg-slate-800/60'
                   : 'border-slate-200/80 bg-slate-50/80'
@@ -363,15 +386,13 @@ export function HomeLandingPage({
 
             {!isFirebaseConfigured && (
               <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs leading-relaxed text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                <strong>Firebase Configuration Notice:</strong> Add{' '}
-                <code className="font-mono-code">VITE_FIREBASE_*</code> credentials in{' '}
-                <code className="font-mono-code">.env</code> and enable Google Sign-In.
+                <strong>Configuration Notice:</strong> Sign-in setup is currently incomplete for this environment.
               </div>
             )}
           </div>
 
-          {/* Right Column: Clean Cadre Dossier Preview Card */}
-          <div className="hero-choreo-260 relative z-10 lg:col-span-5">
+          {/* Right Column: Clean Cadre Dossier Preview Card (Collapsed on mobile until toggled; always shown lg+) */}
+          <div className={`${showMobilePreview ? 'block' : 'hidden'} hero-choreo-260 relative z-10 lg:col-span-5 lg:block`}>
             <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-5 text-white shadow-xl">
               <span
                 aria-hidden="true"
@@ -379,7 +400,7 @@ export function HomeLandingPage({
               />
               <div className="relative z-10 flex items-center justify-between border-b border-slate-800 pb-3">
                 <span className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-indigo-400">
-                  CADRE DOSSIER PREVIEW
+                  ASPIRANT DOSSIER PREVIEW
                 </span>
                 <Landmark className="h-4 w-4 text-indigo-400" strokeWidth={1.75} />
               </div>
@@ -410,7 +431,7 @@ export function HomeLandingPage({
                 </div>
 
                 <p className="border-t border-slate-800 pt-3 text-[11px] leading-relaxed text-slate-300">
-                  Isolated cloud profile storing unlocked levels, 1-page micro-notes, Mains evaluations, and proctored scorecards.
+                  Private cloud profile saving your unlocked levels, revision notes, Mains evaluations, and scorecards.
                 </p>
               </div>
             </div>
@@ -472,21 +493,76 @@ export function HomeLandingPage({
             darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3.5 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3.5 sm:px-5 dark:border-slate-800">
             <div>
               <p className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                LEVEL PROGRESSION ARCHITECTURE • 180 MINUTES PER LEVEL
+                DAILY STUDY SCHEDULE
               </p>
               <h3 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
-                Structured 730-Level Civil Services Syllabus Matrix
+                Structured 730-Level Syllabus Rotation
               </h3>
             </div>
-            <span className="font-mono-code rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              15–20 Pages / Level Cap
+            <span className="hidden font-mono-code rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 sm:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              15–20 Pages / Level
             </span>
           </div>
 
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
+          {/* Mobile (< lg): Crisp 2-Tab Odd/Even Switcher with 3 Compact 1-Line Rows */}
+          <div className="space-y-3 p-4 lg:hidden">
+            <div
+              role="tablist"
+              aria-label="Odd and Even Day Subject Rotation"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileMatrixTab === 'odd'}
+                onClick={() => setMobileMatrixTab('odd')}
+                className={`rounded-lg px-2.5 py-2 text-xs font-semibold leading-tight transition ${
+                  mobileMatrixTab === 'odd'
+                    ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+              >
+                Odd Days (Polity, History, Geo)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileMatrixTab === 'even'}
+                onClick={() => setMobileMatrixTab('even')}
+                className={`rounded-lg px-2.5 py-2 text-xs font-semibold leading-tight transition ${
+                  mobileMatrixTab === 'even'
+                    ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+              >
+                Even Days (Economy, Env, Ethics)
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-200/80 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/70 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/40">
+              {SYLLABUS_ROTATION_MATRIX[mobileMatrixTab === 'odd' ? 0 : 1].subjects.map((sub) => (
+                <div key={sub.title} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      {sub.gs}
+                    </span>
+                    <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                      {sub.title}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                    {sub.pages}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop (lg+): Full 3-Row Progression Matrix */}
+          <div className="hidden divide-y divide-slate-200/80 lg:block dark:divide-slate-800">
             {SYLLABUS_ROTATION_MATRIX.map((row) => (
               <div
                 key={row.schedule}
@@ -530,8 +606,39 @@ export function HomeLandingPage({
           </div>
         </section>
 
-        {/* 4 Academy Modules */}
-        <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Mobile (< lg): Compact 2x2 Academy Feature Grid */}
+        <section
+          aria-label="Core Preparation Features"
+          className="mt-5 grid grid-cols-2 gap-3 lg:hidden"
+        >
+          {[
+            { icon: BookMarked, title: '730-Level Roadmap', sub: 'Daily structured study' },
+            { icon: Compass, title: 'Interactive Maps', sub: 'Rivers, parks & pins' },
+            { icon: FileText, title: 'Mains & Notes', sub: '150-word practice pad' },
+            { icon: Trophy, title: 'Proctored Mocks', sub: '30Q & 250Q exams' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className={`rounded-2xl border p-3.5 shadow-xs ${
+                  darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+                }`}
+              >
+                <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  <Icon className="h-4 w-4" strokeWidth={1.75} />
+                </div>
+                <h3 className="mt-2.5 text-xs font-bold text-slate-900 dark:text-white">
+                  {item.title}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{item.sub}</p>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Desktop (lg+): 4 Academy Modules */}
+        <section className="mt-6 hidden gap-4 lg:grid lg:grid-cols-4">
           {[
             {
               icon: BookMarked,
@@ -546,7 +653,7 @@ export function HomeLandingPage({
             {
               icon: FileText,
               title: 'Micro-Note & Mains Desk',
-              desc: 'Built-in offline/Firestore 1-page micro-note editor and timed 150-word Mains practice pad with structure prompts.',
+              desc: 'Built-in 1-page note sheet and timed 150-word Mains practice pad with structured answer prompts.',
             },
             {
               icon: Trophy,
@@ -581,25 +688,23 @@ export function HomeLandingPage({
           })}
         </section>
 
-        {/* Footer Integrity & Parent Organization Strip */}
+        {/* Compact M.R.S. Brand Footer */}
         <footer
           data-reveal
-          className={`reveal-on-scroll mt-6 flex flex-col gap-3 rounded-2xl border p-4 text-xs shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
+          className={`reveal-on-scroll mt-5 flex flex-col gap-3 rounded-2xl border px-4 py-5 text-xs shadow-xs sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
             darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
           }`}
         >
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <p className="font-semibold text-slate-900 dark:text-white">
-              Open-access preparation • Meritocratic digital study resources
+              Open-access preparation · Meritocratic study resources
             </p>
             <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-              <span>
-                Verified Firebase Google Auth isolation — each candidate resumes at their exact cloud progress state.
-              </span>
+              <span>Private cloud sync — resume seamlessly on any device.</span>
             </div>
           </div>
-          <div className="flex items-center gap-3 sm:justify-end">
+          <div className="flex min-w-0 items-center gap-3 sm:shrink-0 sm:justify-end">
             <img
               src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
               alt="M.R.S. — Minds Reimagining Society"
@@ -608,7 +713,7 @@ export function HomeLandingPage({
                 event.currentTarget.style.display = 'none';
               }}
             />
-            <div className="border-l border-slate-200 pl-3 text-left sm:text-right dark:border-slate-800">
+            <div className="min-w-0 border-l border-slate-200 pl-3 text-left sm:text-right dark:border-slate-800">
               <p className="text-[11px] font-bold tracking-wide text-slate-900 dark:text-white">
                 M.R.S. — Minds Reimagining Society
               </p>

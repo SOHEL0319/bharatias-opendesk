@@ -186,26 +186,20 @@ export function Sidebar({
         onClick={item.onClick}
         title={collapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
-        className={`group relative flex min-h-[42px] w-full items-center rounded-xl text-left text-[13px] transition-all duration-200 active:scale-[0.98] ${
+        className={`group relative flex min-h-[42px] w-full items-center rounded-xl text-left text-[13px] transition-colors duration-200 active:scale-[0.98] ${
           collapsed ? 'justify-center px-2' : 'gap-3 px-3'
         } ${
           isActive
-            ? 'bg-indigo-50/90 font-semibold text-indigo-700 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.18)] dark:bg-indigo-500/15 dark:text-indigo-300 dark:shadow-[inset_0_0_0_1px_rgba(129,140,248,0.22)]'
-            : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white'
+            ? 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
+            : 'font-medium text-slate-600 hover:bg-indigo-50/60 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300'
         }`}
       >
-        {isActive && !collapsed && (
-          <span
-            aria-hidden="true"
-            className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400"
-          />
-        )}
         <span className="relative flex shrink-0 items-center justify-center">
           <Icon
             className={`h-4 w-4 transition-colors ${
               isActive
                 ? 'text-indigo-600 dark:text-indigo-300'
-                : 'text-slate-400 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'
+                : 'text-slate-400 group-hover:text-indigo-600 dark:text-slate-400 dark:group-hover:text-indigo-300'
             }`}
             strokeWidth={1.75}
           />

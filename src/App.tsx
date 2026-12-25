@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   BRAND_PHILOSOPHY,
   BRAND_TAGLINE,
@@ -25,6 +25,11 @@ import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
 import { StudyReminderToast } from './components/StudyReminderToast';
 import type { SupportTicketPrefill } from './components/SupportAiChatbot';
+import {
+  clearPersistedModalState,
+  loadActiveRouteState,
+  saveActiveRouteState,
+} from './utils/sessionResumeStore';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -345,6 +350,8 @@ export function App() {
     },
   });
 
+  const restoredRouteUidRef = useRef<string | null>(null);
+
   const configuredAdminEmail = (
     import.meta.env.VITE_ADMIN_EMAIL || 'sohelpersonal319@gmail.com'
   )
@@ -362,6 +369,77 @@ export function App() {
       signedInCandidateEmail === configuredAdminEmail &&
       (auth?.currentUser ? auth.currentUser.emailVerified !== false : true),
   );
+
+  // Restore exact active view, open modal, and active level after auth resolves (unless explicit ?view= URL override)
+  useEffect(() => {
+    const uid = studentProfile?.uid;
+    if (authLoading || !uid) return;
+    if (restoredRouteUidRef.current === uid) return;
+    restoredRouteUidRef.current = uid;
+
+    const urlViewParam =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('view')
+        : null;
+    if (urlViewParam) return;
+
+    const saved = loadActiveRouteState(uid);
+    if (!saved) return;
+
+    const validViews: AppView[] = [
+      'daily',
+      'maps',
+      'library',
+      'research',
+      'progress',
+      'roadmap',
+      'interview',
+      'mains',
+      'cases',
+      'refer',
+      'support',
+      'about',
+      'privacy',
+    ];
+    if (validViews.includes(saved.view as AppView)) {
+      setActiveView(saved.view as AppView);
+    }
+    if (typeof saved.activeMasterLevel === 'number') {
+      selectMasterLevel(saved.activeMasterLevel, isFounderAdmin);
+    } else if (typeof saved.currentDay === 'number' && saved.currentDay >= 1) {
+      setCurrentDay(saved.currentDay, isFounderAdmin);
+    }
+
+    if (saved.modal) {
+      setShowMarksCard(saved.modal === 'marks_card');
+      setShowCertificates(saved.modal === 'certificates');
+      setShowLiveNews(saved.modal === 'live_news');
+      setShowSavedModal(saved.modal === 'saved');
+      setShowFullMock(saved.modal === 'full_mock');
+      setShowProfile(saved.modal === 'profile');
+      setShowStudentMailbox(saved.modal === 'mailbox');
+      setShowAdminDesk(saved.modal === 'admin' && isFounderAdmin);
+    }
+  }, [authLoading, studentProfile?.uid, isFounderAdmin, selectMasterLevel, setCurrentDay]);
+
+  // Continuously persist active route, modal, and level cleanly once restored
+  useEffect(() => {
+    const uid = studentProfile?.uid;
+    if (authLoading || !uid || restoredRouteUidRef.current !== uid) return;
+    saveActiveRouteState(uid, {
+      view: activeView,
+      modal: activeTopModal,
+      currentDay: state.currentDay,
+      activeMasterLevel: state.activeMasterLevel ?? null,
+    });
+  }, [
+    authLoading,
+    studentProfile?.uid,
+    activeView,
+    activeTopModal,
+    state.currentDay,
+    state.activeMasterLevel,
+  ]);
 
   useEffect(() => {
     if (!studentProfile?.uid || !auth?.currentUser || auth.currentUser.uid !== studentProfile.uid) return;
@@ -582,7 +660,11 @@ export function App() {
             setShowStudentMailbox(true);
             appHistory.openModal('mailbox');
           }}
-          onSignOut={handleSignOut}
+          onSignOut={() => {
+            clearPersistedModalState(studentProfile.uid);
+            restoredRouteUidRef.current = null;
+            void handleSignOut();
+          }}
           onToggleTheme={toggleDarkMode}
         />
       )}

@@ -7,6 +7,11 @@ import { MalpracticeLogEntry, QuizQuestion, RotationSubjectUnit } from '../types
 import { recordStudyActivity } from '../utils/studyStreak';
 import { evaluateDayQuiz, normalizeScoreOutOf30, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
 import {
+  clearLevelCbtDraft,
+  loadLevelCbtDraft,
+  saveLevelCbtDraft,
+} from '../utils/sessionResumeStore';
+import {
   CbtScorecardData,
   enterBrowserFullscreen,
   exitBrowserFullscreen,
@@ -93,23 +98,119 @@ export function QuizGateSection({
     [examSpec, dailyQuestions]
   );
 
-  const [launched, setLaunched] = useState(false);
+  const draftScope = uid || aspirantRollId || 'local';
+  const initialDraft = useMemo(
+    () => loadLevelCbtDraft(draftScope, dayNumber, masterLevel),
+    [draftScope, dayNumber, masterLevel],
+  );
+
+  const [launched, setLaunched] = useState(() => Boolean(initialDraft?.launched));
   const [launchingCurtain, setLaunchingCurtain] = useState(false);
   const launchTimerRef = useRef<number | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(examSpec.durationSeconds);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [markedForReview, setMarkedForReview] = useState<Record<number, boolean>>({});
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    initialDraft?.secondsLeft && initialDraft.secondsLeft > 0
+      ? initialDraft.secondsLeft
+      : examSpec.durationSeconds,
+  );
+  const [answers, setAnswers] = useState<Record<number, number>>(
+    () => initialDraft?.answers ?? {},
+  );
+  const [markedForReview, setMarkedForReview] = useState<Record<number, boolean>>(
+    () => initialDraft?.markedForReview ?? {},
+  );
   const [scorecard, setScorecard] = useState<CbtScorecardData | null>(null);
+  const [restoredNotice, setRestoredNotice] = useState<string | null>(() =>
+    initialDraft?.launched ? `Session restored from Question ${initialDraft.currentIdx + 1}` : null,
+  );
+  const navStateRef = useRef<{
+    currentIdx: number;
+    activeSubjectTab: string;
+    visitedQuestions: Record<number, boolean>;
+  }>({
+    currentIdx: initialDraft?.currentIdx ?? 0,
+    activeSubjectTab: initialDraft?.activeSubjectTab ?? 'ALL',
+    visitedQuestions: initialDraft?.visitedQuestions ?? { 0: true },
+  });
 
   const answersRef = useRef(answers);
   answersRef.current = answers;
 
+  const markedRef = useRef(markedForReview);
+  markedRef.current = markedForReview;
+
   const secondsLeftRef = useRef(secondsLeft);
   secondsLeftRef.current = secondsLeft;
 
+  // Restore saved quiz draft when switching back to a level with an in-progress draft
   useEffect(() => {
-    setSecondsLeft(examSpec.durationSeconds);
-  }, [examSpec.durationSeconds]);
+    const draft = loadLevelCbtDraft(draftScope, dayNumber, masterLevel);
+    if (draft?.launched) {
+      navStateRef.current = {
+        currentIdx: draft.currentIdx,
+        activeSubjectTab: draft.activeSubjectTab || 'ALL',
+        visitedQuestions: draft.visitedQuestions ?? { 0: true },
+      };
+      setAnswers(draft.answers ?? {});
+      setMarkedForReview(draft.markedForReview ?? {});
+      setSecondsLeft(draft.secondsLeft > 0 ? draft.secondsLeft : examSpec.durationSeconds);
+      setScorecard(null);
+      setRestoredNotice(`Session restored from Question ${draft.currentIdx + 1}`);
+      setLaunched(true);
+    } else {
+      navStateRef.current = {
+        currentIdx: 0,
+        activeSubjectTab: 'ALL',
+        visitedQuestions: { 0: true },
+      };
+      setAnswers({});
+      setMarkedForReview({});
+      setSecondsLeft(examSpec.durationSeconds);
+      setScorecard(null);
+      setRestoredNotice(null);
+      setLaunched(false);
+    }
+  }, [draftScope, dayNumber, masterLevel, examSpec.durationSeconds]);
+
+  // Persist immediately on answers or mark-for-review change while exam is live
+  useEffect(() => {
+    if (!launched || scorecard) return;
+    saveLevelCbtDraft(draftScope, {
+      dayNumber,
+      masterLevel,
+      launched: true,
+      currentIdx: navStateRef.current.currentIdx,
+      activeSubjectTab: navStateRef.current.activeSubjectTab,
+      visitedQuestions: navStateRef.current.visitedQuestions,
+      answers,
+      markedForReview,
+      secondsLeft: secondsLeftRef.current,
+    });
+  }, [launched, scorecard, draftScope, dayNumber, masterLevel, answers, markedForReview]);
+
+  // Debounced ~1s timer persistence
+  useEffect(() => {
+    if (!launched || scorecard) return;
+    const t = window.setTimeout(() => {
+      saveLevelCbtDraft(draftScope, {
+        dayNumber,
+        masterLevel,
+        launched: true,
+        currentIdx: navStateRef.current.currentIdx,
+        activeSubjectTab: navStateRef.current.activeSubjectTab,
+        visitedQuestions: navStateRef.current.visitedQuestions,
+        answers: answersRef.current,
+        markedForReview: markedRef.current,
+        secondsLeft,
+      });
+    }, 950);
+    return () => window.clearTimeout(t);
+  }, [launched, scorecard, draftScope, dayNumber, masterLevel, secondsLeft]);
+
+  useEffect(() => {
+    if (!restoredNotice) return;
+    const t = window.setTimeout(() => setRestoredNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [restoredNotice]);
 
   useEffect(() => {
     onExamOpenChange?.(launched);
@@ -146,6 +247,8 @@ export function QuizGateSection({
 
   const submitEvaluation = useCallback(
     (proctoring?: ProctoringTelemetry) => {
+      clearLevelCbtDraft(draftScope, dayNumber, masterLevel);
+      setRestoredNotice(null);
       const currentAnswers = answersRef.current;
       let correctCount = 0;
       let wrongCount = 0;
@@ -338,9 +441,12 @@ export function QuizGateSection({
 
   const handleLaunch = useCallback(() => {
     enterBrowserFullscreen();
+    clearLevelCbtDraft(draftScope, dayNumber, masterLevel);
+    navStateRef.current = { currentIdx: 0, activeSubjectTab: 'ALL', visitedQuestions: { 0: true } };
     setAnswers({});
     setMarkedForReview({});
     setScorecard(null);
+    setRestoredNotice(null);
     setSecondsLeft(examSpec.durationSeconds);
 
     const reduced =
@@ -516,16 +622,39 @@ export function QuizGateSection({
       }
       onSubmitExam={submitEvaluation}
       onRetakeExam={handleLaunch}
+      initialQuestionIndex={navStateRef.current.currentIdx}
+      initialSubjectTab={navStateRef.current.activeSubjectTab}
+      initialVisitedQuestions={navStateRef.current.visitedQuestions}
+      restoredNotice={restoredNotice}
+      onNavigationStateChange={(nav) => {
+        navStateRef.current = nav;
+        if (!scorecard) {
+          saveLevelCbtDraft(draftScope, {
+            dayNumber,
+            masterLevel,
+            launched: true,
+            currentIdx: nav.currentIdx,
+            activeSubjectTab: nav.activeSubjectTab,
+            visitedQuestions: nav.visitedQuestions,
+            answers: answersRef.current,
+            markedForReview: markedRef.current,
+            secondsLeft: secondsLeftRef.current,
+          });
+        }
+      }}
       onBackToWorkspace={() => {
+        clearLevelCbtDraft(draftScope, dayNumber, masterLevel);
         exitBrowserFullscreen();
         setLaunched(false);
       }}
       onAdvanceToNextDay={() => {
+        clearLevelCbtDraft(draftScope, dayNumber, masterLevel);
         exitBrowserFullscreen();
         setLaunched(false);
         (onProceedToNextLevel ?? onAdvanceToDay)(dayNumber + 1);
       }}
       onProceedToNextLevel={(nextLevel) => {
+        clearLevelCbtDraft(draftScope, dayNumber, masterLevel);
         exitBrowserFullscreen();
         setLaunched(false);
         (onProceedToNextLevel ?? onAdvanceToDay)(nextLevel);

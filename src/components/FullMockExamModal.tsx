@@ -18,6 +18,11 @@ import { buildFullLength100QPrelimsMock } from '../data/quizzes/questionSelector
 import { QuizQuestion } from '../types/curriculum';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 import { recordStudyActivity } from '../utils/studyStreak';
+import {
+  clearFullMockDraft,
+  loadFullMockDraft,
+  saveFullMockDraft,
+} from '../utils/sessionResumeStore';
 
 interface FullMockExamModalProps {
   open: boolean;
@@ -92,29 +97,89 @@ export function FullMockExamModal({
   darkMode = false,
   onClose,
 }: FullMockExamModalProps) {
-  const [attemptSeed, setAttemptSeed] = useState(0);
+  const initialDraft = useMemo(() => (open ? loadFullMockDraft(scope) : null), [open, scope]);
+  const [attemptSeed, setAttemptSeed] = useState(() => initialDraft?.attemptSeed ?? 0);
   const questions = useMemo<QuizQuestion[]>(
     () => buildFullLength100QPrelimsMock(attemptSeed),
     [attemptSeed],
   );
 
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [marked, setMarked] = useState<Record<number, boolean>>({});
-  const [secondsLeft, setSecondsLeft] = useState(TOTAL_SECONDS_120M);
-  const [isPaused, setIsPaused] = useState(false);
+  const [currentIdx, setCurrentIdx] = useState(() =>
+    initialDraft ? Math.max(0, Math.min(99, initialDraft.currentIdx)) : 0,
+  );
+  const [answers, setAnswers] = useState<Record<number, number>>(
+    () => initialDraft?.answers ?? {},
+  );
+  const [marked, setMarked] = useState<Record<number, boolean>>(
+    () => initialDraft?.marked ?? {},
+  );
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    initialDraft?.secondsLeft && initialDraft.secondsLeft > 0
+      ? initialDraft.secondsLeft
+      : TOTAL_SECONDS_120M,
+  );
+  const [isPaused, setIsPaused] = useState(() => Boolean(initialDraft?.isPaused));
   const [submitted, setSubmitted] = useState(false);
   const [showReviewAnswers, setShowReviewAnswers] = useState(false);
   const [savedMcqTick, setSavedMcqTick] = useState(0);
+  const [restoredNotice, setRestoredNotice] = useState<string | null>(() =>
+    initialDraft ? `Session restored from Question ${initialDraft.currentIdx + 1}` : null,
+  );
 
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  const secondsLeftRef = useRef(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
 
   const handleSubmit = useCallback(() => {
     setIsPaused(false);
     setSubmitted(true);
+    clearFullMockDraft(scope);
     recordStudyActivity(scope, 'quiz');
   }, [scope]);
+
+  const handleIntentionalExit = useCallback(() => {
+    clearFullMockDraft(scope);
+    onClose();
+  }, [scope, onClose]);
+
+  // Persist immediately on answer/question/mark/pause changes
+  useEffect(() => {
+    if (!open || submitted) return;
+    saveFullMockDraft(scope, {
+      attemptSeed,
+      currentIdx,
+      answers,
+      marked,
+      secondsLeft: secondsLeftRef.current,
+      isPaused,
+      questionIds: [],
+    });
+  }, [open, submitted, scope, attemptSeed, currentIdx, answers, marked, isPaused]);
+
+  // Debounced ~1s timer persistence while countdown runs
+  useEffect(() => {
+    if (!open || submitted) return;
+    const t = window.setTimeout(() => {
+      saveFullMockDraft(scope, {
+        attemptSeed,
+        currentIdx,
+        answers,
+        marked,
+        secondsLeft,
+        isPaused,
+        questionIds: [],
+      });
+    }, 950);
+    return () => window.clearTimeout(t);
+  }, [open, submitted, scope, attemptSeed, currentIdx, answers, marked, secondsLeft, isPaused]);
+
+  // Auto-dismiss restored notice toast after 5s
+  useEffect(() => {
+    if (!restoredNotice) return;
+    const t = window.setTimeout(() => setRestoredNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [restoredNotice]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +188,7 @@ export function FullMockExamModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && submitted) {
-        onClose();
+        handleIntentionalExit();
         return;
       }
 
@@ -176,7 +241,7 @@ export function FullMockExamModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, submitted, isPaused, currentIdx, questions, onClose]);
+  }, [open, submitted, isPaused, currentIdx, questions, handleIntentionalExit]);
 
   useEffect(() => {
     if (!open || submitted || isPaused) return;
@@ -279,6 +344,7 @@ export function FullMockExamModal({
       : 'text-indigo-600 dark:text-indigo-400';
 
   const handleRestartMock = () => {
+    clearFullMockDraft(scope);
     setAttemptSeed((s) => s + 1);
     setCurrentIdx(0);
     setAnswers({});
@@ -287,6 +353,7 @@ export function FullMockExamModal({
     setIsPaused(false);
     setSubmitted(false);
     setShowReviewAnswers(false);
+    setRestoredNotice(null);
   };
 
   const handleBookmarkMcq = (q: QuizQuestion) => {
@@ -330,6 +397,11 @@ export function FullMockExamModal({
               <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 +2.0 / -0.66 · 200 Marks
               </span>
+              {restoredNotice && (
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  {restoredNotice}
+                </span>
+              )}
             </div>
             <h2 className="mt-1 truncate text-base font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Practice 100-Question GS Paper-I Simulation
@@ -377,7 +449,7 @@ export function FullMockExamModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleIntentionalExit}
               aria-label="Exit Full Mock Exam"
               className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >

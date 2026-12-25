@@ -48,6 +48,10 @@ import {
 import { loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 import { recordStudyActivity } from '../utils/studyStreak';
+import {
+  loadReaderDraft,
+  saveReaderDraft,
+} from '../utils/sessionResumeStore';
 import { QuizGateSection } from './QuizGateSection';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
@@ -229,7 +233,15 @@ export function DailyWorkspace({
   const [focusReader, setFocusReader] = useState<{
     unitIndex: number;
     mode: AcademyReadingTab | 'summary' | 'textbook';
-  } | null>(null);
+  } | null>(() => {
+    const saved = loadReaderDraft(uid, dayData.day);
+    return saved
+      ? {
+          unitIndex: saved.unitIndex,
+          mode: saved.mode as AcademyReadingTab | 'summary' | 'textbook',
+        }
+      : null;
+  });
   const [readUnits, setReadUnits] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem(readUnitsStorageKey);
@@ -346,7 +358,15 @@ export function DailyWorkspace({
     mode: AcademyReadingTab | 'summary' | 'textbook';
   }) => {
     setFocusReader(next);
-    appHistory?.openModal('focus_reader', () => setFocusReader(null));
+    saveReaderDraft(uid, {
+      dayNumber: dayData.day,
+      unitIndex: next.unitIndex,
+      mode: next.mode,
+    });
+    appHistory?.openModal('focus_reader', () => {
+      setFocusReader(null);
+      saveReaderDraft(uid, null);
+    });
   };
 
   const openUnitMentor = (unit: RotationSubjectUnit, sectionTitle?: string) => {
@@ -379,7 +399,15 @@ export function DailyWorkspace({
   useEffect(() => {
     setUnitReaderModes({});
     setExpandedUnitKey(null);
-    setFocusReader(null);
+    const savedReader = loadReaderDraft(uid, dayData.day);
+    setFocusReader(
+      savedReader
+        ? {
+            unitIndex: savedReader.unitIndex,
+            mode: savedReader.mode as AcademyReadingTab | 'summary' | 'textbook',
+          }
+        : null,
+    );
     const saved = readJustClearedCelebration();
     const activeLvlKey = userState.activeMasterLevel
       ? 730 + userState.activeMasterLevel
@@ -1900,6 +1928,7 @@ export function DailyWorkspace({
           }}
           onClose={() => {
             setFocusReader(null);
+            saveReaderDraft(uid, null);
             appHistory?.closeModal('focus_reader');
           }}
           isSchoolFoundationMode={isSchoolFoundationMode}

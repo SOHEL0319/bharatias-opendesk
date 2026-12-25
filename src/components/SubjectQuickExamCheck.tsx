@@ -14,6 +14,7 @@ export interface SubjectQuickExamCheckProps {
 interface StoredSubjectMainsPractice {
   draft: string;
   checks: [boolean, boolean, boolean, boolean, boolean];
+  selectedAnswers?: Record<string, number>;
 }
 
 const DEFAULT_RUBRIC_CHECKS: [boolean, boolean, boolean, boolean, boolean] = [
@@ -38,11 +39,20 @@ export function SubjectQuickExamCheck({
   aspirantRollId,
   darkMode,
 }: SubjectQuickExamCheckProps) {
-  const [open, setOpen] = useState(false);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
-
   const unitKey = `${dayNumber}-${unit.subject}`;
   const storageKey = `bharatias_qec_mains_v1_${aspirantRollId || 'local'}`;
+
+  const [open, setOpen] = useState(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return {};
+      const all = JSON.parse(raw) as Record<string, StoredSubjectMainsPractice>;
+      return all?.[unitKey]?.selectedAnswers ?? {};
+    } catch {
+      return {};
+    }
+  });
 
   const [practiceState, setPracticeState] = useState<StoredSubjectMainsPractice>(() => {
     try {
@@ -62,17 +72,20 @@ export function SubjectQuickExamCheck({
     return { draft: '', checks: [...DEFAULT_RUBRIC_CHECKS] as [boolean, boolean, boolean, boolean, boolean] };
   });
 
-  // Persist Mains draft & 5-point rubric locally
+  // Persist Mains draft, 5-point rubric & MCQ selections locally
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
       const all = raw ? (JSON.parse(raw) as Record<string, StoredSubjectMainsPractice>) : {};
-      all[unitKey] = practiceState;
+      all[unitKey] = {
+        ...practiceState,
+        selectedAnswers,
+      };
       localStorage.setItem(storageKey, JSON.stringify(all));
     } catch {
       // Ignore storage quota issues
     }
-  }, [storageKey, unitKey, practiceState]);
+  }, [storageKey, unitKey, practiceState, selectedAnswers]);
 
   const mcqs = useMemo(
     () => buildQuickPrelimsStatementMcqs(dayNumber, unit),

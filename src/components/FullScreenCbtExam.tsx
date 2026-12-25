@@ -105,6 +105,15 @@ interface FullScreenCbtExamProps {
   onBackToWorkspace: () => void;
   onAdvanceToNextDay: () => void;
   onProceedToNextLevel?: (nextLevel: number) => void;
+  initialQuestionIndex?: number;
+  initialSubjectTab?: string;
+  initialVisitedQuestions?: Record<number, boolean>;
+  restoredNotice?: string | null;
+  onNavigationStateChange?: (state: {
+    currentIdx: number;
+    activeSubjectTab: string;
+    visitedQuestions: Record<number, boolean>;
+  }) => void;
 }
 
 function formatExamClock(totalSeconds: number): string {
@@ -150,10 +159,21 @@ export function FullScreenCbtExam({
   onBackToWorkspace,
   onAdvanceToNextDay,
   onProceedToNextLevel,
+  initialQuestionIndex = 0,
+  initialSubjectTab = 'ALL',
+  initialVisitedQuestions,
+  restoredNotice = null,
+  onNavigationStateChange,
 }: FullScreenCbtExamProps) {
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [activeSubjectTab, setActiveSubjectTab] = useState<'ALL' | string>('ALL');
-  const [visitedQuestions, setVisitedQuestions] = useState<Record<number, boolean>>({ 0: true });
+  const [currentIdx, setCurrentIdx] = useState(() =>
+    Math.max(0, Math.min(Math.max(0, questions.length - 1), initialQuestionIndex)),
+  );
+  const [activeSubjectTab, setActiveSubjectTab] = useState<'ALL' | string>(
+    initialSubjectTab || 'ALL',
+  );
+  const [visitedQuestions, setVisitedQuestions] = useState<Record<number, boolean>>(
+    () => initialVisitedQuestions ?? { 0: true },
+  );
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const safeStudentPhotoUrl =
     sanitizeAssetUrl(studentPhotoUrl) ?? sanitizeHttpsUrl(studentPhotoUrl);
@@ -217,10 +237,18 @@ export function FullScreenCbtExam({
     };
   }, []);
 
-  // Track visited questions as candidate navigates
+  // Track visited questions as candidate navigates & notify draft persistence
   useEffect(() => {
     setVisitedQuestions((prev) => (prev[currentIdx] ? prev : { ...prev, [currentIdx]: true }));
   }, [currentIdx]);
+
+  useEffect(() => {
+    onNavigationStateChange?.({
+      currentIdx,
+      activeSubjectTab,
+      visitedQuestions,
+    });
+  }, [currentIdx, activeSubjectTab, visitedQuestions, onNavigationStateChange]);
 
   // Open Evaluation Dossier Modal when submission completes
   useEffect(() => {
@@ -724,6 +752,12 @@ export function FullScreenCbtExam({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           {/* Left: Back + Exam Title + Rules Tooltip */}
           <div className="relative flex items-center gap-2">
+            {restoredNotice && !scorecard && (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                {restoredNotice}
+              </span>
+            )}
+
             <button
               type="button"
               onClick={handleEndPractice}
@@ -818,6 +852,12 @@ export function FullScreenCbtExam({
             <span className="hidden rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 sm:inline-block">
               {aspirantRollId}
             </span>
+
+            {restoredNotice && !scorecard && (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                {restoredNotice}
+              </span>
+            )}
 
             <button
               type="button"
@@ -1235,46 +1275,65 @@ export function FullScreenCbtExam({
       </main>
       </div>
 
-      {/* Blocking Red Proctoring Violation Modal Overlay (hides question until fullscreen re-entered) */}
+      {/* Modern Exam Integrity Alert Overlay (hides question until fullscreen re-entered) */}
       {blockingViolation && !scorecard && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-rose-950/90 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
           role="alertdialog"
           aria-modal="true"
-          aria-label="Proctoring Warning Alert"
+          aria-label="Exam Integrity Alert"
         >
-          <div className="w-full max-w-md rounded-xl border-2 border-rose-500 bg-white p-6 text-slate-900 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
-                <AlertTriangle className="h-6 w-6" />
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+            <div
+              aria-hidden="true"
+              className="h-1 w-full bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500"
+            />
+            <div className="p-6">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600 ring-4 ring-rose-50/70 dark:bg-rose-500/15 dark:text-rose-400 dark:ring-rose-500/10">
+                  <ShieldAlert className="h-6 w-6" strokeWidth={1.75} />
+                </div>
+                <div>
+                  <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+                    Strike {blockingViolation.count} of 3
+                  </span>
+                  <h3 className="mt-1 text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                    Exam Integrity Alert
+                  </h3>
+                </div>
               </div>
-              <div>
-                <span className="inline-flex rounded-md bg-rose-100 px-2.5 py-0.5 font-mono-code text-[11px] font-extrabold uppercase tracking-wide text-rose-700">
-                  Malpractice Strike {blockingViolation.count} / 3
-                </span>
-                <h3 className="font-editorial mt-1 text-base font-bold text-rose-900">
-                  Proctoring Violation Detected
-                </h3>
+
+              {/* 3-Segment Visual Strike Meter */}
+              <div className="mt-4 grid grid-cols-3 gap-2" aria-label={`Proctoring strike ${blockingViolation.count} of 3`}>
+                {[1, 2, 3].map((strikeStep) => (
+                  <div
+                    key={strikeStep}
+                    className={`h-1.5 rounded-full transition-colors ${
+                      strikeStep <= blockingViolation.count
+                        ? 'bg-rose-500'
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  />
+                ))}
               </div>
+
+              <p className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                {blockingViolation.message}
+              </p>
+
+              <p className="mt-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Warning <strong>{blockingViolation.count} of 3</strong> recorded. Exceeding 3 strikes (&gt; 3 warnings) immediately terminates and submits your attempt.
+              </p>
+
+              <button
+                type="button"
+                onClick={handleResumeAfterViolation}
+                className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99]"
+              >
+                <Maximize2 className="h-4 w-4" strokeWidth={1.75} />
+                <span>Re-Enter Fullscreen &amp; Resume Exam</span>
+              </button>
             </div>
-
-            <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-sm font-medium leading-relaxed text-rose-900">
-              {blockingViolation.message}
-            </p>
-
-            <p className="mt-3 text-xs text-slate-600">
-              Warning <strong>{blockingViolation.count} of 3</strong> logged. Exceeding 3 warnings
-              (&gt; 3 strikes) immediately terminates and fails this assessment.
-            </p>
-
-            <button
-              type="button"
-              onClick={handleResumeAfterViolation}
-              className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:bg-rose-700"
-            >
-              <Maximize2 className="h-4 w-4" />
-              <span>Re-Enter Fullscreen to Resume Exam</span>
-            </button>
           </div>
         </div>
       )}
@@ -1282,23 +1341,32 @@ export function FullScreenCbtExam({
       {/* UPSC Evaluation Dossier Result Modal (Displayed immediately on Submit / Auto-Submit) */}
       {scorecard && showScorecardModal && (
         <div
-          className="anim-backdrop-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/85 p-4 backdrop-blur-sm"
+          className="anim-backdrop-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="UPSC Evaluation Dossier Result"
         >
-          <div className="anim-fade-up my-auto max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white text-[#0F172A] shadow-2xl">
-            <div className="border-b-2 border-[#B45309] bg-[#0F172A] px-5 py-3.5 text-white">
+          <div className="anim-fade-up my-auto max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+            <div
+              aria-hidden="true"
+              className={`h-1.5 w-full ${
+                scorecard.passed
+                  ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600'
+                  : 'bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500'
+              }`}
+            />
+            <div className="border-b border-slate-200/80 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono-code text-[11px] font-bold uppercase tracking-widest text-amber-300">
-                  UPSC EVALUATION DOSSIER RESULT • ATTEMPT{' '}
-                  {String(Math.max(1, attemptNumber)).padStart(2, '0')}
-                </p>
-                <span className="font-mono-code text-[11px] font-semibold text-slate-300">
+                <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  Attempt {String(Math.max(1, attemptNumber)).padStart(2, '0')} · Assessment Verdict
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono-code text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   {aspirantRollId}
                 </span>
               </div>
-              <p className="font-editorial mt-0.5 text-sm font-bold text-white">{examTitle}</p>
+              <p className="font-editorial mt-1.5 text-base font-bold text-slate-900 dark:text-white">
+                {examTitle}
+              </p>
             </div>
 
             <div className="p-5">
@@ -1486,27 +1554,30 @@ export function FullScreenCbtExam({
               </div>
 
               {showGateReviewPrompt && (
-                <section className="mt-3.5 rounded-xl border border-amber-300 bg-amber-50/80 p-4" aria-live="polite">
-                  <h3 className="font-editorial text-sm font-bold text-[#0F172A]">
+                <section
+                  className="mt-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-5 dark:border-indigo-500/30 dark:bg-indigo-500/10"
+                  aria-live="polite"
+                >
+                  <h3 className="font-editorial text-sm font-bold text-slate-900 dark:text-white">
                     Review Micro-Notes &amp; Retake Gate
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     Use Review Solutions, then revisit these concepts in today&apos;s three reading units before trying again:
                   </p>
                   {reviewConcepts.length > 0 ? (
-                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs font-semibold text-amber-950">
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs font-semibold text-indigo-900 dark:text-indigo-200">
                       {reviewConcepts.map((concept) => <li key={concept}>{concept}</li>)}
                     </ul>
                   ) : reviewSubjects.length > 0 ? (
-                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs font-semibold text-amber-950">
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs font-semibold text-indigo-900 dark:text-indigo-200">
                       {reviewSubjects.map((subject) => <li key={subject}>{subject}</li>)}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-xs font-semibold text-amber-950">
+                    <p className="mt-2 text-xs font-semibold text-indigo-900 dark:text-indigo-200">
                       Review all three unit summaries, everyday analogies, and the quiz explanations.
                     </p>
                   )}
-                  <p className="mt-2 text-[11px] font-medium text-slate-600">
+                  <p className="mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Take your time—review is part of learning, and you can retake this gate when you feel ready.
                   </p>
                 </section>
@@ -1514,89 +1585,94 @@ export function FullScreenCbtExam({
 
               {((scorecard.warningCount ?? warningCount) > 0 ||
                 (scorecard.malpracticeLogs?.length ?? malpracticeLogs.length) > 0) && (
-                <p className="mt-2.5 text-center font-mono-code text-[11px] font-semibold text-rose-600">
+                <p className="mt-2.5 text-center font-mono-code text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                   Proctoring Warnings Logged: {scorecard.warningCount ?? warningCount} / 3
                 </p>
               )}
 
-              {/* 4. Primary Navigation & Collapsed Solution Inspection Toggle */}
-              <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-4">
+              {/* 4. Primary Navigation & Solution Inspection Row */}
+              <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
                 {scorecard.passed ? (
-                  masterLevel && masterLevel >= 1 ? (
-                    masterLevel < 5 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    {masterLevel && masterLevel >= 1 ? (
+                      masterLevel < 5 ? (
+                        <button
+                          type="button"
+                          onClick={handleProceedNextDay}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                        >
+                          <span>Proceed to Master Level {masterLevel + 1} →</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleExitToWorkspace}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                        >
+                          <span>Apex Master Rank Achieved — Return to Level Desk</span>
+                        </button>
+                      )
+                    ) : dayNumber < 730 ? (
                       <button
                         type="button"
                         onClick={handleProceedNextDay}
-                        className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#1E293B]"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                       >
-                        <span>Proceed to Master Level {masterLevel + 1} →</span>
+                        <span>Proceed to Level {dayNumber + 1} →</span>
                       </button>
                     ) : (
                       <button
                         type="button"
-                        onClick={handleExitToWorkspace}
-                        className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#1E293B]"
+                        onClick={handleProceedNextDay}
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                       >
-                        <span>Apex Master Rank Achieved — Return to Level Desk</span>
+                        <span>Unlock &amp; Proceed to Master Level 1 →</span>
                       </button>
-                    )
-                  ) : dayNumber < 730 ? (
+                    )}
+
                     <button
                       type="button"
-                      onClick={handleProceedNextDay}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#1E293B]"
+                      onClick={() => setShowScorecardModal(false)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      <span>Proceed to Level {dayNumber + 1} →</span>
+                      <span>Review Solutions</span>
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleProceedNextDay}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-extrabold text-amber-300 shadow-sm transition hover:bg-[#1E293B]"
-                    >
-                      <span>Unlock &amp; Proceed to Master Level 1 →</span>
-                    </button>
-                  )
-                ) : (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+
                     <button
                       type="button"
                       onClick={handleRetake}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#1E293B]"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>Reattempt Quiz</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    <button
+                      type="button"
+                      onClick={handleRetake}
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
                       <span>Reattempt Level {dayNumber} Quiz</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleExitToWorkspace}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0F172A] transition hover:bg-slate-100"
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       Return to Level {dayNumber} Briefing
                     </button>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowScorecardModal(false)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 hover:text-[#0F172A]"
-                  >
-                    <span>Review Solutions</span>
-                  </button>
-
-                  {scorecard.passed && (
                     <button
                       type="button"
-                      onClick={handleRetake}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-[#0F172A]"
+                      onClick={() => setShowScorecardModal(false)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>Reattempt Quiz</span>
+                      <span>Review Solutions</span>
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

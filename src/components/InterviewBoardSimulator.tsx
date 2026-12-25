@@ -11,7 +11,6 @@ import {
   Crown,
   Download,
   Edit3,
-  FileText,
   GraduationCap,
   History,
   Landmark,
@@ -166,18 +165,6 @@ async function generateInterviewAiJson(prompt: string): Promise<{ text: string; 
       window.clearTimeout(timer);
     }
   }
-}
-
-function triggerTxtDownload(filename: string, content: string): void {
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export function getScopedInterviewReportsKey(uid?: string | null): string {
@@ -2210,44 +2197,6 @@ Return ONLY valid JSON:
     return `${mins}:${rem}`;
   };
 
-  const handleDownloadTranscriptTxt = () => {
-    if (!finalReport) return;
-    const lines = [
-      'BHARATIAS OPENDESK — UPSC PERSONALITY TEST TRANSCRIPT & CORRECTION REPORT',
-      `Candidate: ${linkedDafProfile.aspirantName} (${linkedDafProfile.rollId})`,
-      `State: ${linkedDafProfile.homeState || 'India'} | Optional: ${linkedDafProfile.optionalSubject || 'General Studies'}`,
-      `Track: ${activeDifficulty.title} | Session Time: ${formatClock(sessionSeconds)}`,
-      `Overall Score: ${finalReport.overallScore100}/100 (${finalReport.upscScale10}/10 UPSC · Est. ${finalReport.upscScore275}/275)`,
-      '',
-      '4-PILLAR BREAKDOWN:',
-      `- Clarity & Delivery: ${finalReport.pillars.pronunciationClarity}/25`,
-      `- Content Depth: ${finalReport.pillars.contentDepth}/25`,
-      `- Administrative Maturity: ${finalReport.pillars.dafAlignment}/25`,
-      `- Communication Pace (${finalReport.avgWpm} WPM): ${finalReport.pillars.confidenceStructure}/25`,
-      '',
-      `CHAIRPERSON SUMMARY: ${finalReport.executiveSummary}`,
-      '',
-      'TOP 3 ACTION STEPS FOR NEXT ATTEMPT:',
-      ...finalReport.topActionSteps.map((step, i) => `${i + 1}. ${step}`),
-      '',
-      'TURN-BY-TURN SPOKEN TRANSCRIPT & CORRECTION:',
-      ...finalReport.turnBreakdowns.flatMap((tb) => [
-        '------------------------------------------------------------------------',
-        `Turn ${tb.turnNumber} (${tb.questioner}) [Pace: ${tb.wpm} WPM | Clarity: ${tb.clarityScore}%]`,
-        `Question: ${tb.question}`,
-        `Your Spoken Answer: ${tb.whatYouSaid}`,
-        `What Went Well: ${tb.whatWentWell}`,
-        `Specific Mistake / Gap: ${tb.whatWentWrong}`,
-        `Actionable Tip: ${tb.howToImproveNextTime}`,
-        `Model Improved Answer: ${tb.modelAnswer}`,
-      ]),
-    ];
-    triggerTxtDownload(
-      `bharatias-interview-transcript-${linkedDafProfile.rollId || 'report'}.txt`,
-      lines.join('\n'),
-    );
-  };
-
   const handleSaveAiKeys = () => {
     try {
       const cleanGemini = userGeminiKey.trim();
@@ -2930,37 +2879,38 @@ Return ONLY valid JSON:
                   <button
                     type="button"
                     onClick={() => setShowAiSettings((s) => !s)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <Settings2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                    <span className="hidden sm:inline">AI Settings</span>
+                    <span>AI Settings</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       void toggleBrowserFullscreen();
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     title={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
                   >
                     {isFullscreen ? (
                       <>
                         <Minimize2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                        <span className="hidden sm:inline">Exit Full Screen</span>
+                        <span>Exit Full Screen</span>
                       </>
                     ) : (
                       <>
                         <Maximize2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                        <span className="hidden sm:inline">Full Screen</span>
+                        <span>Full Screen</span>
                       </>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={resetBoardroom}
-                    className="inline-flex h-9 items-center rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:min-h-[36px] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
                   >
-                    End Session
+                    <span className="sm:hidden">End</span>
+                    <span className="hidden sm:inline">End Session</span>
                   </button>
                 </div>
               </div>
@@ -3034,27 +2984,21 @@ Return ONLY valid JSON:
                       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                         {reportSaveStatus === 'saved_cloud' && (
                           <span className="inline-flex h-10 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Saved to Cloud
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Saved
                           </span>
                         )}
                         {reportSaveStatus === 'saved_local' && (
                           <span className="inline-flex h-10 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Saved Offline
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Offline mode
                           </span>
                         )}
                         <button
                           type="button"
-                          onClick={handleDownloadTranscriptTxt}
-                          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700 sm:flex-none"
-                        >
-                          <FileText className="h-3.5 w-3.5" /> Download Transcript &amp; Feedback (.txt)
-                        </button>
-                        <button
-                          type="button"
                           onClick={handleDownloadCoachingReport}
-                          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:flex-none"
                         >
-                          <Download className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" /> Printable (.html)
+                          <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                          <span>Download</span>
                         </button>
                         <button
                           type="button"
@@ -3491,7 +3435,7 @@ Return ONLY valid JSON:
                                   }`}
                               />
                               <Mic className="h-3 w-3" />
-                              {isListening ? 'DSP MIC LIVE' : 'MIC STANDBY'}
+                              {isListening ? 'Mic Live' : 'Mic Ready'}
                             </span>
                           </div>
                         </div>

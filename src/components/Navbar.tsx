@@ -444,6 +444,29 @@ export function Navbar({
             {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
 
+          {/* Mobile Far-Right Student Profile Avatar Button */}
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label="Open Student Profile"
+            title="Student Profile"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-indigo-500/20 transition active:scale-[0.96] md:hidden"
+          >
+            {showAvatarImage ? (
+              <img
+                src={safePhotoUrl ?? undefined}
+                alt={resolvedDisplayName}
+                referrerPolicy="no-referrer"
+                onError={() => setFailedPhotoUrl(safePhotoUrl)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="inline-flex h-full w-full items-center justify-center bg-indigo-600 font-mono-code text-[11px] font-bold text-white">
+                {initials}
+              </span>
+            )}
+          </button>
+
           <div className="hidden shrink-0 md:flex">{userDropdown}</div>
         </div>
       </div>
@@ -498,44 +521,21 @@ export function Navbar({
                   </button>
                 </div>
 
-                {/* Compact Student Profile Card */}
-                <div className="mt-3 space-y-2 rounded-xl border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenProfile();
-                      setDrawerOpen(false);
-                    }}
-                    title="Edit your cadre profile"
-                    className="flex w-full items-center gap-2.5 rounded-lg text-left"
-                  >
-                    {renderAvatarCircle('h-9 w-9')}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                        {resolvedDisplayName}
-                      </p>
-                      <p className="font-mono-code truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                        {studentProfile.aspirantRollId}
-                        {cloudSyncing ? ' · Sync' : ''}
-                      </p>
-                    </div>
-                  </button>
-
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-                      <Flame className="h-3 w-3 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      {rankLabel} · {levelLabel}
+                {/* Compact Rank & Status Strip (Profile opens from top-right avatar) */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-200/70 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    <Flame className="h-3 w-3 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                    {rankLabel} · {levelLabel}
+                  </span>
+                  <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                    {ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]}
+                  </span>
+                  {!isOnline && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold uppercase text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                      <WifiOff className="h-3 w-3" strokeWidth={1.75} />
+                      Offline
                     </span>
-                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                      {ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]}
-                    </span>
-                    {!isOnline && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold uppercase text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
-                        <WifiOff className="h-3 w-3" strokeWidth={1.75} />
-                        Offline
-                      </span>
-                    )}
-                  </div>
+                  )}
                 </div>
 
                 {admin && (

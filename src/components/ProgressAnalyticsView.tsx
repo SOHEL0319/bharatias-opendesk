@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   BellOff,
+  ChevronDown,
   Download,
   FileSpreadsheet,
   Flame,
@@ -72,6 +73,7 @@ export function ProgressAnalyticsView({
   const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
+  const [openMobileSection, setOpenMobileSection] = useState<'subjects' | 'consistency' | 'summary' | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
   );
@@ -333,7 +335,7 @@ export function ProgressAnalyticsView({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       setReportDownloaded(true);
-      setReportFeedback({ ok: true, msg: 'Downloaded BharatIAS-Weekly-Report.txt.' });
+      setReportFeedback({ ok: true, msg: 'Weekly Study Report downloaded.' });
       setTimeout(() => setReportDownloaded(false), 2400);
     } catch {
       setReportFeedback({ ok: false, msg: 'Unable to download weekly report in this browser.' });
@@ -341,27 +343,27 @@ export function ProgressAnalyticsView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header & Academic Telemetry Summary + Quick Actions */}
+    <div className="space-y-4 lg:space-y-6">
+      {/* Header & Academic Summary + 2x2 KPIs */}
       <section
-        className={`rounded-2xl border p-5 shadow-xs transition-all hover:shadow-md sm:p-6 ${
+        className={`rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md sm:p-6 ${
           darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
         }`}
       >
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 sm:h-11 sm:w-11 dark:bg-indigo-500/15 dark:text-indigo-300">
               <BarChart3 className="h-5 w-5" strokeWidth={1.75} />
             </div>
-            <div>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="min-w-0">
+              <p className="font-mono-code truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {displayName} · {rollId}
               </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
-                Progress &amp; Analytics
+              <h2 className="font-editorial truncate text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-white">
+                My Progress
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-                Track syllabus mastery across all 730 levels, review your 12-week study consistency heatmap, schedule study reminders, and manage backups or certificates.
+              <p className="mt-0.5 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-300">
+                Track syllabus mastery across all 730 levels, review your 12-week study consistency heatmap, schedule study reminders, and download your official Marks Card.
               </p>
             </div>
           </div>
@@ -374,102 +376,122 @@ export function ProgressAnalyticsView({
             }`}
           >
             {isOnline ? <Wifi className="h-3.5 w-3.5" strokeWidth={1.75} /> : <WifiOff className="h-3.5 w-3.5" strokeWidth={1.75} />}
-            <span>{isOnline ? 'Online · Cloud Ready' : 'Offline · Local Cache'}</span>
+            <span>{isOnline ? 'Updated today' : 'Offline mode'}</span>
           </span>
         </div>
 
-        {/* 4 Telemetry KPIs */}
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <Award className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
-              <span>Current Rank Tier</span>
-            </div>
-            <p className="mt-1.5 font-mono-code text-base font-extrabold text-amber-700 dark:text-amber-300">
-              {rankName}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              {telemetry.completedCount} levels cleared
-            </p>
+        {/* Slim Overall Progress Bar */}
+        <div className="mt-4 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-slate-600 dark:text-slate-300">
+              Overall Syllabus Mastery
+            </span>
+            <span className="font-mono-code font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+              {weeklySummary.overallPct} · {weeklySummary.clearedLevels}/730
+            </span>
           </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
+              style={{
+                width: `${Math.max(3, Math.round((weeklySummary.clearedLevels / Math.max(1, weeklySummary.totalLevels)) * 100))}%`,
+              }}
+            />
+          </div>
+        </div>
 
+        {/* 4 Compact 2x2 KPI Tiles */}
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <TrendingUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>Unlocked Level</span>
+              <span>Levels</span>
             </div>
             <p className="mt-1.5 font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
-              Level {levelNumber} / 730
+              {telemetry.completedCount} / 730
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              {telemetry.masterStatus}
+              Unlocked: Level {levelNumber}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <Target className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-              <span>30-Q Gate Accuracy</span>
+              <span>Accuracy</span>
             </div>
             <p className="mt-1.5 font-mono-code text-base font-extrabold text-emerald-700 dark:text-emerald-300">
               {telemetry.gateAccuracyPercent !== null ? `${telemetry.gateAccuracyPercent}%` : '--%'}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              {telemetry.attemptedCount} gate{telemetry.attemptedCount === 1 ? '' : 's'} attempted
+              {telemetry.attemptedCount} attempt{telemetry.attemptedCount === 1 ? '' : 's'}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <Flame className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" strokeWidth={1.75} />
-              <span>Study Consistency</span>
+              <span>Streak</span>
             </div>
             <p className="mt-1.5 font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
               {userState.studyStreakDays} Day{userState.studyStreakDays === 1 ? '' : 's'}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              {telemetry.timeLabel} logged total
+              {telemetry.timeLabel} logged
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <Award className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
+              <span>Rank</span>
+            </div>
+            <p className="mt-1.5 truncate font-mono-code text-base font-extrabold text-amber-700 dark:text-amber-300">
+              {rankName}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {telemetry.masterStatus}
             </p>
           </div>
         </div>
 
-        {/* 5. Quick Actions Row */}
+        {/* Single Marks Card Action + Quick Tools */}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-4 dark:border-slate-800">
           <button
             type="button"
             onClick={onOpenMarksCard}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:flex-none"
           >
-            <FileSpreadsheet className="h-4 w-4 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
-            <span>Open Official Marks Card</span>
+            <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>Marks Card · Download</span>
           </button>
 
           {onOpenCertificates && (
             <button
               type="button"
               onClick={onOpenCertificates}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 text-xs font-semibold text-[#B45309] transition hover:bg-amber-100 active:scale-[0.98] dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              <Award className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>Rank &amp; Grand Certificates</span>
+              <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <span>Rank Certificates</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={handleExportBackup}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] lg:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <Download className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-            <span>{backupDownloaded ? 'Backup Downloaded!' : 'Export .bharatias Backup'}</span>
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+            <span>{backupDownloaded ? 'Backup Saved!' : 'Save Offline Backup'}</span>
           </button>
 
           <button
             type="button"
             disabled={clearingCache}
             onClick={() => void handleClearAppCache()}
-            title="Clears cached shell/assets without erasing your study progress"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            title="Refreshes cached app assets without erasing your study progress"
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-60 lg:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <RefreshCw
               className={`h-4 w-4 text-sky-600 dark:text-sky-400 ${clearingCache ? 'animate-spin' : ''}`}
@@ -480,12 +502,59 @@ export function ProgressAnalyticsView({
         </div>
       </section>
 
-      {/* 1. Subject Syllabus Completion Tracker (2,190 Units Donut Chart & Breakdown) */}
-      <SubjectSyllabusPieTracker
-        userState={userState}
-        onJumpToLevel={onJumpToLevel}
-      />
+      {/* Mobile Collapsible Accordion 1: Subject-Wise Breakdown */}
+      <div className="lg:hidden">
+        <button
+          type="button"
+          onClick={() =>
+            setOpenMobileSection((prev) => (prev === 'subjects' ? null : 'subjects'))
+          }
+          aria-expanded={openMobileSection === 'subjects'}
+          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <span className="text-sm font-bold text-slate-900 dark:text-white">
+            Subject-Wise Breakdown
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-slate-500 transition-transform ${
+              openMobileSection === 'subjects' ? 'rotate-180' : ''
+            }`}
+            strokeWidth={2}
+          />
+        </button>
+      </div>
 
+      <div className={openMobileSection === 'subjects' ? 'block' : 'hidden lg:block'}>
+        {/* 1. Subject Syllabus Completion Tracker (2,190 Units Donut Chart & Breakdown) */}
+        <SubjectSyllabusPieTracker
+          userState={userState}
+          onJumpToLevel={onJumpToLevel}
+        />
+      </div>
+
+      {/* Mobile Collapsible Accordion 2: Streak Heatmap & Reminders */}
+      <div className="lg:hidden">
+        <button
+          type="button"
+          onClick={() =>
+            setOpenMobileSection((prev) => (prev === 'consistency' ? null : 'consistency'))
+          }
+          aria-expanded={openMobileSection === 'consistency'}
+          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <span className="text-sm font-bold text-slate-900 dark:text-white">
+            Study Consistency &amp; Reminders
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-slate-500 transition-transform ${
+              openMobileSection === 'consistency' ? 'rotate-180' : ''
+            }`}
+            strokeWidth={2}
+          />
+        </button>
+      </div>
+
+      <div className={openMobileSection === 'consistency' ? 'space-y-4' : 'hidden space-y-6 lg:block'}>
       {/* 2. Daily Streak & Consistency Heatmap */}
       <StudyHeatmapCard scope={activityScope} />
 
@@ -499,13 +568,13 @@ export function ProgressAnalyticsView({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-400">
-              OPTIONAL PWA NUDGE · OFF BY DEFAULT
+              OPTIONAL DEVICE REMINDER
             </p>
             <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
               Daily Study Reminder
             </h3>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Receive a quiet local device reminder during your chosen study window whenever you open or install the app.
+              Receive a quiet local device reminder during your chosen study window whenever you open the app.
             </p>
           </div>
 
@@ -514,7 +583,7 @@ export function ProgressAnalyticsView({
             role="switch"
             aria-checked={reminderPrefs.enabled}
             onClick={handleToggleReminder}
-            className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] ${
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] ${
               reminderPrefs.enabled
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -554,16 +623,32 @@ export function ProgressAnalyticsView({
             type="button"
             onClick={handleSendTestReminder}
             disabled={testingReminder}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-[#0F172A] transition hover:bg-slate-100 active:scale-[0.98] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
             <Bell className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
             <span>{testingReminder ? 'Sending…' : 'Send Test Reminder'}</span>
           </button>
         </div>
 
-        <p className="mt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
-          If no Windows popup appears, check Windows Settings -&gt; System -&gt; Notifications -&gt; Google Chrome.
-        </p>
+        <div className="mt-3 flex flex-wrap gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" strokeWidth={1.75} />
+            <span>{backupDownloaded ? 'Backup Saved!' : 'Save Offline Backup'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={clearingCache}
+            onClick={() => void handleClearAppCache()}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <RefreshCw className={`h-4 w-4 text-sky-600 ${clearingCache ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+            <span>{cacheCleared ? 'Cleared!' : 'Clear App Cache'}</span>
+          </button>
+        </div>
 
         {reminderStatus && (
           <p
@@ -580,7 +665,31 @@ export function ProgressAnalyticsView({
           </p>
         )}
       </section>
+      </div>
 
+      {/* Mobile Collapsible Accordion 3: Weekly Study Report */}
+      <div className="lg:hidden">
+        <button
+          type="button"
+          onClick={() =>
+            setOpenMobileSection((prev) => (prev === 'summary' ? null : 'summary'))
+          }
+          aria-expanded={openMobileSection === 'summary'}
+          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <span className="text-sm font-bold text-slate-900 dark:text-white">
+            Weekly Study Report
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-slate-500 transition-transform ${
+              openMobileSection === 'summary' ? 'rotate-180' : ''
+            }`}
+            strokeWidth={2}
+          />
+        </button>
+      </div>
+
+      <div className={openMobileSection === 'summary' ? 'block' : 'hidden lg:block'}>
       {/* 4. Weekly Study Report */}
       <section
         aria-label="Weekly Study Report"
@@ -604,10 +713,10 @@ export function ProgressAnalyticsView({
           <button
             type="button"
             onClick={handleDownloadWeeklyReport}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto"
           >
             <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span>{reportDownloaded ? 'Report Downloaded!' : 'Download Weekly Report'}</span>
+            <span>{reportDownloaded ? 'Downloaded' : 'Download'}</span>
           </button>
         </div>
 
@@ -679,6 +788,7 @@ export function ProgressAnalyticsView({
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

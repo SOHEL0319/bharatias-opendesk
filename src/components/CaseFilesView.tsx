@@ -6,7 +6,9 @@ import {
   Award,
   Briefcase,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  Download,
   Lightbulb,
   ShieldAlert,
   Users,
@@ -65,6 +67,7 @@ export function CaseFilesView({
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [officerNote, setOfficerNote] = useState('');
   const [showClue, setShowClue] = useState(false);
+  const [activeMobileStep, setActiveMobileStep] = useState<'scenario' | 'dilemma' | 'decision' | 'model'>('scenario');
   const [lastSolvedDebrief, setLastSolvedDebrief] = useState<{
     caseItem: MysteryCaseItem;
     chosenIndex: number;
@@ -143,7 +146,49 @@ export function CaseFilesView({
     setSelectedOption(null);
     setOfficerNote('');
     setShowClue(false);
+    setActiveMobileStep('model');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDownloadCaseBrief = () => {
+    const existing = casesProgress.answersById[activeCase.id];
+    const lines = [
+      `BHARATIAS OPENDESK — CASE FILE #${activeCase.index}`,
+      '==================================================',
+      `Title: ${activeCase.title}`,
+      `Role & Context: ${activeCase.roleAssigned} · ${activeCase.districtContext}`,
+      `Domain: ${activeCase.domain} · Difficulty: ${activeCase.difficulty}`,
+      '',
+      'SCENARIO',
+      activeCase.mysteryBrief,
+      '',
+      'KEY STAKEHOLDERS',
+      activeCase.stakeholders.join(', '),
+      '',
+      'CONSTRAINTS & MANDATE',
+      ...activeCase.constraints.map((c) => `- ${c}`),
+      '',
+      'OPTIONS',
+      ...activeCase.options.map((opt, idx) => `${String.fromCharCode(65 + idx)}. ${opt}`),
+      ...(existing
+        ? [
+            '',
+            `YOUR SELECTION: Option ${String.fromCharCode(65 + existing.optionIndex)}`,
+            existing.note ? `YOUR MEMO: ${existing.note}` : '',
+            `RECOMMENDED VERDICT: Option ${String.fromCharCode(65 + activeCase.optimalOptionIndex)} — ${activeCase.resolutionVerdict}`,
+            `ETHICAL PRINCIPLE: ${activeCase.upscEthicalPrinciple}`,
+          ]
+        : []),
+    ].filter(Boolean);
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `BharatIAS-Case-${activeCase.index}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const difficultyChipClass = (diff: 'Easy' | 'Moderate' | 'Hard') => {
@@ -170,25 +215,35 @@ export function CaseFilesView({
               <Briefcase className="h-5 w-5" strokeWidth={1.75} />
             </div>
             <div>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="hidden font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:block dark:text-slate-400">
                 Open-Access Administrative Simulation Bank
               </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
-                Case Files · 350 Real-World Mystery Cases
+              <h2 className="font-editorial text-lg font-bold tracking-tight text-[#0F172A] sm:mt-1 sm:text-2xl dark:text-white">
+                Case Files · {TOTAL_MYSTERY_CASES} Real-World Cases
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
+              <p className="mt-1 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-400">
                 Solve graded real-world governance, ethics, law-and-order, disaster, and policy mystery cases sequentially from Easy to Hard with zero level locking.
               </p>
             </div>
           </div>
 
-          <div className="shrink-0 rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-2 text-center dark:border-slate-800 dark:bg-slate-950">
-            <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-              Cases Solved
-            </p>
-            <p className="font-mono-code text-lg font-bold text-[#0F172A] dark:text-white">
-              {casesProgress.solvedIds.length} / {TOTAL_MYSTERY_CASES}
-            </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2 text-center dark:border-slate-800 dark:bg-slate-950">
+              <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                Solved
+              </p>
+              <p className="font-mono-code text-base font-bold text-[#0F172A] sm:text-lg dark:text-white">
+                {casesProgress.solvedIds.length} / {TOTAL_MYSTERY_CASES}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadCaseBrief}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+            >
+              <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>Download</span>
+            </button>
           </div>
         </div>
       </section>
@@ -216,7 +271,7 @@ export function CaseFilesView({
                 {activeCase.domain}
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="hidden text-xs text-slate-500 lg:block dark:text-slate-400">
               Ordered Easy (1–115) · Moderate (116–235) · Hard (236–350). Solve each administrative mystery to automatically unlock the next field case.
             </p>
           </div>
@@ -308,9 +363,210 @@ export function CaseFilesView({
         </section>
       )}
 
-      {/* Active Mystery Case Workspace Card */}
+      {/* Mobile (< lg): 4 Step Coursera Case Cards (One Open at a Time) */}
+      <div className="space-y-2.5 lg:hidden">
+        {(
+          [
+            { id: 'scenario', stepNum: '01', title: 'Scenario' },
+            { id: 'dilemma', stepNum: '02', title: 'Key Dilemma' },
+            { id: 'decision', stepNum: '03', title: 'Your Decision' },
+            { id: 'model', stepNum: '04', title: 'Model Answer' },
+          ] as const
+        ).map((step) => {
+          const isOpen = activeMobileStep === step.id;
+          const isSolved = casesProgress.solvedIds.includes(activeCase.id);
+          return (
+            <section
+              key={step.id}
+              className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveMobileStep(step.id)}
+                aria-expanded={isOpen}
+                className="flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`rounded-lg px-2 py-0.5 font-mono-code text-[11px] font-bold ${
+                      isOpen
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {step.stepNum}
+                  </span>
+                  <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    {step.title}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${
+                    isOpen ? 'rotate-180' : ''
+                  }`}
+                  strokeWidth={2}
+                />
+              </button>
+
+              {isOpen && (
+                <div className="space-y-3 border-t border-slate-100 px-4 py-3.5 dark:border-slate-800">
+                  {step.id === 'scenario' && (
+                    <>
+                      <p className="font-mono-code text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                        {activeCase.roleAssigned} · {activeCase.districtContext}
+                      </p>
+                      <h3 className="font-editorial text-base font-bold text-slate-900 dark:text-white">
+                        {activeCase.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                        {activeCase.mysteryBrief}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowClue((v) => !v)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300"
+                      >
+                        <Lightbulb className="h-4 w-4 text-indigo-600 dark:text-amber-400" strokeWidth={1.75} />
+                        <span>{showClue ? 'Hide Clue' : 'Inspect Clue'}</span>
+                      </button>
+                      {showClue && (
+                        <p className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-slate-800 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-slate-200">
+                          {activeCase.hiddenClue}
+                        </p>
+                      )}
+                    </>
+                  )}
+
+                  {step.id === 'dilemma' && (
+                    <div className="space-y-3">
+                      <div>
+                        <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500">
+                          Key Stakeholders
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {activeCase.stakeholders.map((st) => (
+                            <span
+                              key={st}
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              {st}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500">
+                          Constraints &amp; Mandate
+                        </p>
+                        <ul className="mt-1.5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                          {activeCase.constraints.map((c) => (
+                            <li key={c}>• {c}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  {step.id === 'decision' && (
+                    <div className="space-y-2.5">
+                      {activeCase.options.map((opt, idx) => {
+                        const chosen = selectedOption === idx;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setSelectedOption(idx)}
+                            className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-xl border p-3 text-left text-xs transition ${
+                              chosen
+                                ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-950/35'
+                                : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/50'
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono-code text-[11px] font-bold ${
+                                chosen
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                              }`}
+                            >
+                              {String.fromCharCode(65 + idx)}
+                            </span>
+                            <span className="leading-relaxed text-slate-800 dark:text-slate-100">
+                              {opt}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      <textarea
+                        value={officerNote}
+                        onChange={(e) => setOfficerNote(e.target.value)}
+                        rows={3}
+                        placeholder="Optional officer memo..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                      />
+                      <button
+                        type="button"
+                        disabled={selectedOption === null}
+                        onClick={handleSubmitMysteryCase}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-45"
+                      >
+                        <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
+                        <span>Submit Decision</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {step.id === 'model' && (
+                    <div className="space-y-2.5 text-xs">
+                      {lastSolvedDebrief ? (
+                        <>
+                          <p className="font-bold text-slate-900 dark:text-white">
+                            Case {lastSolvedDebrief.caseItem.index}: Option {String.fromCharCode(65 + lastSolvedDebrief.caseItem.optimalOptionIndex)} Recommended
+                          </p>
+                          <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+                            {lastSolvedDebrief.caseItem.resolutionVerdict}
+                          </p>
+                          <p className="font-semibold text-indigo-700 dark:text-indigo-300">
+                            {lastSolvedDebrief.caseItem.upscEthicalPrinciple}
+                          </p>
+                        </>
+                      ) : isSolved ? (
+                        <>
+                          <p className="font-bold text-slate-900 dark:text-white">
+                            Recommended: Option {String.fromCharCode(65 + activeCase.optimalOptionIndex)}
+                          </p>
+                          <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+                            {activeCase.resolutionVerdict}
+                          </p>
+                          <p className="font-semibold text-indigo-700 dark:text-indigo-300">
+                            {activeCase.upscEthicalPrinciple}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-slate-600 dark:text-slate-400">
+                          Select your course of action in Step 03 first to unlock the official Officer Model Answer and ethical reasoning.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleDownloadCaseBrief}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white"
+                      >
+                        <Download className="h-4 w-4" strokeWidth={1.75} />
+                        <span>Download</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      {/* Desktop (lg+): Active Mystery Case Workspace Card */}
       <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+        className={`hidden rounded-2xl border p-5 shadow-sm sm:p-6 lg:block ${
           darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
         }`}
       >

@@ -148,8 +148,11 @@ export function DailyMainsExamDesk({
   const [fileError, setFileError] = useState<string | null>(null);
 
   const [showRubricHints, setShowRubricHints] = useState(false);
-  const [showTypedFallback, setShowTypedFallback] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const typedWordCount = useMemo(() => {
+    const t = typedAnswer.trim();
+    return t ? t.split(/\s+/).length : 0;
+  }, [typedAnswer]);
 
   const [userKeyDraft, setUserKeyDraft] = useState<string>(() => getSavedUserGeminiKey());
   const [keyPoolVersion, setKeyPoolVersion] = useState(0);
@@ -478,10 +481,26 @@ export function DailyMainsExamDesk({
 <p><strong>Way Forward:</strong> ${esc(report.evaluation.modelTopperFramework.wayForward)}</p>
 </article></body></html>`;
     triggerHtmlDownload(filename, html);
-    setDownloadToast(`Saved ${filename}`);
+    setDownloadToast(`Downloaded`);
     window.setTimeout(() => {
-      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
-    }, 3500);
+      setDownloadToast((curr) => (curr === `Downloaded` ? null : curr));
+    }, 3000);
+  };
+
+  const handlePrimaryDownload = () => {
+    if (activeReport) {
+      handleDownloadEvalReport(activeReport);
+      return;
+    }
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const filename = `BharatIAS-Level-${String(dayData.day).padStart(3, '0')}-Mains-Answer.html`;
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><title>${esc(filename)}</title><style>body{font-family:Georgia,serif;max-width:780px;margin:24px auto;padding:20px;line-height:1.65;color:#0f172a}</style></head><body><p style="font-family:monospace;font-size:12px;color:#4f46e5;font-weight:700">BHARATIAS OPENDESK · LEVEL ${dayData.day} · ${esc(activeSpec.gsPaper)}</p><h1>${esc(activeSpec.questionPrompt)}</h1><p><strong>Word Count:</strong> ${typedWordCount} / ${activeSpec.wordLimit}</p><hr/><div style="white-space:pre-wrap">${esc(typedAnswer.trim() || 'Written on physical A4 UPSC answer sheet.')}</div></body></html>`;
+    triggerHtmlDownload(filename, html);
+    setDownloadToast('Downloaded');
+    window.setTimeout(() => {
+      setDownloadToast((curr) => (curr === 'Downloaded' ? null : curr));
+    }, 3000);
   };
 
   return (
@@ -510,13 +529,13 @@ export function DailyMainsExamDesk({
           <h2 className="font-editorial mt-2 text-lg font-bold text-[#0F172A] sm:text-xl dark:text-white">
             {headerTitle ?? 'UPSC Mains Exam & Handwritten Paper Evaluator'}
           </h2>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-1 hidden text-xs text-slate-600 lg:block dark:text-slate-300">
             Write strictly on A4 UPSC-margin paper against the live bell timer, scan up to 4 handwritten sheets, and receive instant Vision-AI Examiner scoring.
           </p>
         </div>
 
-        {/* Free API Pool Status & Drawer Trigger */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Free Examiner Status & Drawer Trigger (Hidden clutter on mobile < lg) */}
+        <div className="hidden flex-wrap items-center gap-2 lg:flex">
           <button
             type="button"
             onClick={() => setShowKeyConfig((v) => !v)}
@@ -529,10 +548,10 @@ export function DailyMainsExamDesk({
             <KeyRound className="h-3.5 w-3.5" />
             <span>
               {keyPool.length > 0
-                ? `Live AI Mentor Ready (${keyPool.length} Key${keyPool.length === 1 ? '' : 's'})`
+                ? `Live Examiner Ready (${keyPool.length})`
                 : liveAiReady
-                  ? 'Live AI Mentor Ready (Proxy)'
-                  : 'Offline Rubric Mode (Setup AI Key)'}
+                  ? 'Live Examiner Ready'
+                  : 'Standard Rubric Mode'}
             </span>
           </button>
         </div>
@@ -673,21 +692,17 @@ export function DailyMainsExamDesk({
               <button
                 type="button"
                 onClick={() => setShowRubricHints((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>
-                  {showRubricHints ? 'Hide Topper Structure & Rubric Keywords' : 'Show Topper Structure & Keywords'}
+                  {showRubricHints ? 'Hide Structure & Hints' : 'Structure & Hints'}
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setShowTypedFallback((v) => !v)}
-                className="font-mono-code text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              >
-                {showTypedFallback ? 'Hide Typed Practice Fallback' : '+ Optional Typed Draft Fallback'}
-              </button>
+              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                {typedWordCount} / {activeSpec.wordLimit} words · {formatMmSs(secondsLeft)}
+              </span>
             </div>
 
             {showRubricHints && (
@@ -718,23 +733,21 @@ export function DailyMainsExamDesk({
               </div>
             )}
 
-            {showTypedFallback && (
-              <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-slate-700/60">
-                <textarea
-                  value={typedAnswer}
-                  onChange={(e) =>
-                    onUpdateTypedAnswer(dayData.day, e.target.value, dayData.subject)
-                  }
-                  rows={6}
-                  placeholder={`Optional typed answer draft (${activeSpec.wordLimit} words) — useful for quick text evaluation or alongside handwritten sheets...`}
-                  className={`w-full rounded-xl border p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                    darkMode
-                      ? 'border-slate-700 bg-slate-900 text-slate-100'
-                      : 'border-slate-200 bg-white text-slate-900'
-                  }`}
-                />
-              </div>
-            )}
+            <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-slate-700/60">
+              <textarea
+                value={typedAnswer}
+                onChange={(e) =>
+                  onUpdateTypedAnswer(dayData.day, e.target.value, dayData.subject)
+                }
+                rows={6}
+                placeholder={`Write your answer draft here (${activeSpec.wordLimit} words), or scan handwritten sheets below...`}
+                className={`w-full rounded-xl border p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  darkMode
+                    ? 'border-slate-700 bg-slate-900 text-slate-100'
+                    : 'border-slate-200 bg-white text-slate-900'
+                }`}
+              />
+            </div>
           </div>
         </div>
 
@@ -962,25 +975,36 @@ export function DailyMainsExamDesk({
               </div>
             )}
 
-            <button
-              type="button"
-              disabled={evaluating || preparingFiles}
-              onClick={handleEvaluateSubmission}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {evaluating ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{evalStatus || 'Evaluating Handwritten Answer...'}</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-                  <span>Evaluate Handwritten Answer Sheet</span>
-                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-                </>
-              )}
-            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={evaluating || preparingFiles}
+                onClick={handleEvaluateSubmission}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {evaluating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{evalStatus || 'Reviewing…'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Submit for Review</span>
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrimaryDownload}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Download className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                <span>{downloadToast ? 'Downloaded' : 'Download'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1091,10 +1115,10 @@ export function DailyMainsExamDesk({
               <button
                 type="button"
                 onClick={() => handleDownloadEvalReport(activeReport)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 font-sans text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 font-sans text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
               >
                 <Download className="h-4 w-4" strokeWidth={1.75} />
-                <span>{downloadToast ? 'Saved' : 'Download Notes'}</span>
+                <span>{downloadToast ? 'Downloaded' : 'Download'}</span>
               </button>
             </div>
           </div>

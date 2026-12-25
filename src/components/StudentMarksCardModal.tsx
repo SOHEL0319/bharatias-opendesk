@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
-import { Award, CheckCircle2, Download, FileText, X } from 'lucide-react';
+import { Award, CheckCircle2, Download, X } from 'lucide-react';
 import {
   BRAND_PHILOSOPHY,
   BRAND_TAGLINE,
@@ -20,7 +20,6 @@ import {
   buildMarksCardTranscriptData,
   downloadMarksCardPng,
   StoredMainsSubmission,
-  triggerMarksCardHtmlDownload,
 } from '../utils/marksCardGenerator';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 
@@ -54,7 +53,6 @@ export function StudentMarksCardModal({
 }: StudentMarksCardModalProps) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
-  const [downloadingHtml, setDownloadingHtml] = useState(false);
   const { isClosing, requestClose } = useAnimatedPresence(true, 190);
   const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
 
@@ -142,15 +140,6 @@ export function StudentMarksCardModal({
     }
   };
 
-  const handleDownloadHtml = async () => {
-    setDownloadingHtml(true);
-    try {
-      await triggerMarksCardHtmlDownload(transcript);
-    } finally {
-      setDownloadingHtml(false);
-    }
-  };
-
   return createPortal(
     <div
       className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
@@ -193,29 +182,17 @@ export function StudentMarksCardModal({
               onClick={() => {
                 void handleDownloadPng();
               }}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60 sm:flex-none"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60 sm:flex-none"
             >
               <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>{downloadingPng ? 'Rendering PNG…' : 'Download Marks Card (PNG)'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={downloadingHtml}
-              onClick={() => {
-                void handleDownloadHtml();
-              }}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:flex-none"
-            >
-              <FileText className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>{downloadingHtml ? 'Preparing…' : 'Download Transcript (HTML)'}</span>
+              <span>{downloadingPng ? 'Preparing…' : 'Download'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleClose}
               aria-label="Close marks card"
-              className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <X className="h-4 w-4" strokeWidth={1.75} />
             </button>

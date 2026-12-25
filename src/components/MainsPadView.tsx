@@ -147,22 +147,22 @@ export function MainsPadView({
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="hidden font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:block dark:text-slate-400">
               Open-Access UPSC Mains Answer Writing Desk
             </p>
-            <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
-              Mains Pad · Evaluator &amp; 750 Questions Bank
+            <h2 className="font-editorial text-lg font-bold tracking-tight text-[#0F172A] sm:mt-1 sm:text-2xl dark:text-white">
+              Mains Pad
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-400">
               Zero level-locking: practice structured A4 UPSC Mains answer sheets against a live bell timer and work sequentially through 750 graded Mains questions.
             </p>
           </div>
 
-          <div className="shrink-0 rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-2 text-center dark:border-slate-800 dark:bg-slate-950">
+          <div className="shrink-0 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2 text-center dark:border-slate-800 dark:bg-slate-950">
             <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-              750 Bank Completed
+              750 Bank
             </p>
-            <p className="font-mono-code text-lg font-bold text-[#0F172A] dark:text-white">
+            <p className="font-mono-code text-base font-bold text-[#0F172A] sm:text-lg dark:text-white">
               {bankProgress.completedIds.length} / {TOTAL_MAINS_BANK_QUESTIONS}
             </p>
           </div>
@@ -262,7 +262,7 @@ export function MainsPadView({
                     {activeBankQuestion.gsPaper} · {activeBankQuestion.subject}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="hidden text-xs text-slate-500 lg:block dark:text-slate-400">
                   Ordered Easy (1–250) · Moderate (251–500) · Hard (501–750). Evaluate or mark complete to unlock the next question.
                 </p>
               </div>

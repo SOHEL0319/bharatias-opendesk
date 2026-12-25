@@ -219,11 +219,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Investigations across Jharkhand and rural PDS belts exposed how rigid "No Biometric, No Ration" rules masked two distinct failures: genuine poor households excluded by connectivity/Aadhaar glitches, and dealers exploiting failed authentication logs to practice quantity fraud and siphon grain illegally.',
       newsArticle: {
-        headline: 'The poor are left to themselves',
-        source: 'The Hindu',
-        date: 'November 2017',
-        url: 'https://www.thehindu.com/opinion/lead/the-poor-are-left-to-themselves/article62111033.ece',
-        excerpt: 'Investigations into Aadhaar-linked PDS audits revealed widespread exclusion of vulnerable families alongside unchecked dealer-level quantity skimming and grain diversion.',
+        headline: 'Balancing corruption and exclusion: Incorporating Aadhaar into PDS',
+        source: 'Ideas for India (I4I)',
+        date: 'Policy Research Dossier',
+        url: 'https://www.ideasforindia.in/topics/poverty-inequality/balancing-corruption-and-exclusion-a-response',
+        excerpt: 'Empirical evaluation of Aadhaar-based biometric authentication in Jharkhand PDS highlighting both beneficiary exclusion risks and persistent quantity skimming by dealers.',
       },
     },
     options: [
@@ -338,11 +338,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Hours before handing over charge in Oct 2012, Ashok Khemka passed a reasoned order setting aside the Shikohpur land mutation for lack of statutory competence and ordered a multi-district probe. Despite facing 57 career transfers, courts upheld his empanelment rights before his 2025 retirement.',
       newsArticle: {
-        headline: 'Haryana IAS officer cancels mutation of Vadra land',
-        source: 'Hindustan Times',
-        date: 'October 15, 2012',
-        url: 'https://www.hindustantimes.com/chandigarh/haryana-ias-officer-cancels-mutation-of-vadra-land/story-q6Ie8PzkzZxjJD4HozrwVL.html',
-        excerpt: 'Haryana IAS officer Ashok Khemka cancelled the mutation of a high-profile commercial land deal citing statutory incompetence by the subordinate official.',
+        headline: 'Ashok Khemka — Haryana Land Consolidation & Mutation Cancellation Case',
+        source: 'Wikipedia · Public Administration Dossier',
+        date: '2012–2025 Case Archive',
+        url: 'https://en.wikipedia.org/wiki/Ashok_Khemka',
+        excerpt: 'Documented archive of Haryana IAS officer Ashok Khemka setting aside the Shikohpur land-deal mutation on grounds of statutory incompetence prior to charge handover.',
       },
     },
     options: [
@@ -457,11 +457,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Resigning from the IAS, Aruna Roy and MKSS conducted rural Jan Sunwais starting in Kot Kirana (1994) and a 44-day dharna in Beawar (1996) reading muster rolls publicly—"Hamara Paisa, Hamara Hisab"—exposing forged wages and catalyzing India\'s Right to Information Act, 2005.',
       newsArticle: {
-        headline: 'Candlelight before codification',
-        source: 'The Hindu',
-        date: 'October 2025',
-        url: 'https://www.thehindu.com/news/national/rajasthan/candlelight-before-codification/article70164354.ece',
-        excerpt: 'Grassroots Jan Sunwai public hearings in Rajasthan exposed fake muster-roll payouts and laid the direct ethical and legal foundation for India\'s RTI Act.',
+        headline: 'Right to Information Act, 2005 & MKSS Jan Sunwai Origins',
+        source: 'Wikipedia · Legislative & Governance Archive',
+        date: '1994–2005 Transparency Record',
+        url: 'https://en.wikipedia.org/wiki/Right_to_Information_Act,_2005',
+        excerpt: 'Open public-interest overview of how rural Rajasthan Jan Sunwai hearings against muster-roll forgery catalyzed India\'s Right to Information Act, 2005.',
       },
     },
     options: [
@@ -576,11 +576,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'NHAI Project Director Satyendra Dubey exposed illegal sub-contracting and sub-standard highway loot on the Golden Quadrilateral in a letter requesting strict confidentiality. His identity tragically leaked down official channels leading to his 2003 murder; CBI later confirmed his allegations completely, catalyzing India\'s PIDPI whistleblower protection regime.',
       newsArticle: {
-        headline: 'Whistleblower was right: CBI',
-        source: 'The Times of India',
-        date: 'March 15, 2005',
-        url: 'https://timesofindia.indiatimes.com/india/whistleblower-was-right-cbi/articleshow/1051546.cms',
-        excerpt: 'CBI investigations verified Satyendra Dubey\'s exact exposure of unauthorized sub-contracting and procurement fraud on Golden Quadrilateral contracts.',
+        headline: 'Satyendra Dubey — NHAI Golden Quadrilateral Whistleblower Case',
+        source: 'Wikipedia · Anti-Corruption Public Archive',
+        date: '2002–2010 Judicial Record',
+        url: 'https://en.wikipedia.org/wiki/Satyendra_Dubey',
+        excerpt: 'Comprehensive record of IES officer Satyendra Dubey\'s Golden Quadrilateral procurement-fraud disclosure, CBI corroboration, and PIDPI whistleblower reforms.',
       },
     },
     options: [
@@ -695,11 +695,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Using NCRP/Samanvay digital trails and multi-state raids, police and the ED dismantled major Jamtara-belt vishing, malicious APK, and mule-account laundering syndicates—attaching proceeds under PMLA and winning landmark court convictions for cyber-fraud money laundering.',
       newsArticle: {
-        headline: 'Five from Jamtara convicted of money laundering',
-        source: 'The Hindu',
-        date: 'July 20, 2024',
-        url: 'https://www.thehindu.com/news/national/five-from-jamtara-convicted-of-money-laundering/article68426550.ece',
-        excerpt: 'Federal ED probes under PMLA paired with NCRP cybercrime tracing secured rare money-laundering convictions and asset seizures against Jamtara cyber syndicates.',
+        headline: 'MHA I4C Joint Cyber Coordination Teams (JCCT Jamtara) & Pratibimb Crackdown',
+        source: 'Press Information Bureau (PIB · Govt. of India)',
+        date: 'Official MHA Release',
+        url: 'https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=1992949',
+        excerpt: 'Official Government of India briefing on I4C Joint Cyber Coordination Teams (Jamtara), geospatial Pratibimb tracking, NCRP 1930 freezes, and mule-account enforcement.',
       },
     },
     options: [
@@ -814,11 +814,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Using charred question-paper serial fragments matched against specific examination-centre trunks and cyber forensics on seized phones, CBI mapped how mid-transit breaks and solver safe-houses leaked papers pre-exam—driving enforcement of the Public Examinations (Prevention of Unfair Means) Act, 2024.',
       newsArticle: {
-        headline: 'NEET-UG paper leak case & CBI cyber-forensic mapping of compromised questions',
-        source: 'The Indian Express',
-        date: 'July 2024',
-        url: 'https://indianexpress.com/article/india/neet-ug-2026-paper-leak-45-chemistry-questions-cbi-10933202/',
-        excerpt: 'Forensic recovery of digital chat trails and centre-matched booklet fragments enabled CBI investigators to trace exact transit nodes where exam secrecy broke down.',
+        headline: 'The Public Examinations (Prevention of Unfair Means) Act, 2024',
+        source: 'PRS Legislative Research (Official Parliamentary Act)',
+        date: 'Enacted Statute · 2024',
+        url: 'https://prsindia.org/files/bills_acts/bills_parliament/2024/The_Public_Examinations_(Prevention_of_Unfair_Means)_Act,_2024.pdf',
+        excerpt: 'Full parliamentary statute targeting organized exam paper-leak syndicates, custody breaches, solver rings, and service-provider complicity across public examinations.',
       },
     },
     options: [
@@ -933,11 +933,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Following over 110 deaths in Tarn Taran, Amritsar, and Gurdaspur (July 2020), police SITs traced the lethal batches upstream past village sellers to an urban Ludhiana paint-store supplier who diverted drums of industrial methanol—resulting in dozens of arrests and suspension of culpable excise & police officers.',
       newsArticle: {
-        headline: 'Punjab hooch tragedy: key player supplying industrial methanol held',
-        source: 'The Hindu',
-        date: 'August 2020',
-        url: 'https://www.thehindu.com/news/national/other-states/hooch-tragedy-key-player-held/article32271969.ece',
-        excerpt: 'Investigators cracked the inter-district Punjab spurious-liquor ring by tracing toxic methanol drums back to a commercial paint-store supplier.',
+        headline: '2020 Punjab Illicit Liquor (Methanol) Poisoning & SIT Supply Inquiry',
+        source: 'Wikipedia · Public Safety Incident Dossier',
+        date: 'July–August 2020 Archive',
+        url: 'https://en.wikipedia.org/wiki/2020_Punjab_alcohol_poisoning',
+        excerpt: 'Factual documentation of the 2020 Tarn Taran–Amritsar–Gurdaspur methanol hooch tragedy, SIT arrests tracing industrial solvent supply, and administrative action.',
       },
     },
     options: [
@@ -1052,11 +1052,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Amid tragic WhatsApp child-lifting mob panics across multiple Indian states driven by recycled overseas videos, progressive police commands launched dedicated citizen WhatsApp verification helplines, partnered with fact-checking labs, and used public-address vans & village committees to stop rumours fast.',
       newsArticle: {
-        headline: 'To stop lynchings, police provide WhatsApp helplines, rope in fact-checking sites',
-        source: 'The Indian Express',
-        date: 'July 2018',
-        url: 'https://indianexpress.com/article/india/web/to-stop-lynchings-police-provide-whatsapp-helplines-rope-in-fact-checking-sites-5247342/',
-        excerpt: 'State police forces paired fast WhatsApp verification helplines, fact-check partnerships, and local loudspeaker counter-campaigns to dismantle viral mob rumours.',
+        headline: 'Indian WhatsApp Rumour Lynchings & Police Counter-Misinformation Response',
+        source: 'Wikipedia · Public Order & Digital Policy Archive',
+        date: '2017–2018 Case Archive',
+        url: 'https://en.wikipedia.org/wiki/Indian_WhatsApp_lynchings',
+        excerpt: 'Documented overview of viral manipulated child-lifting videos on WhatsApp, mob violence outbreaks, police fact-check helplines, and Tehseen Poonawalla guidelines.',
       },
     },
     options: [
@@ -1171,11 +1171,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'IIM-L alumnus and IOCL officer Manjunath Shanmugam exposed massive petrol/diesel adulteration at a Lakhimpur Kheri pump and ordered it sealed. During a follow-up visit in Nov 2005, he was tragically murdered; quick highway police interception caught the killers, leading the Trial Court, High Court, and Supreme Court (2015) to uphold life sentences.',
       newsArticle: {
-        headline: 'SC upholds life term in Manjunath murder case',
-        source: 'The Hindu',
-        date: 'March 11, 2015',
-        url: 'https://www.thehindu.com/news/national/SC-upholds-life-term-in-Manjunath-murder-case/article60318673.ece',
-        excerpt: 'The Supreme Court upheld life sentences in the murder of upright IOCL officer Manjunath Shanmugam, condemning attacks on honest public-sector whistleblowers.',
+        headline: 'Shanmugam Manjunath — IOCL Fuel Adulteration Probe & Supreme Court Verdict',
+        source: 'Wikipedia · Public Enterprise Integrity Archive',
+        date: '2005–2015 Judicial Record',
+        url: 'https://en.wikipedia.org/wiki/Shanmugam_Manjunath',
+        excerpt: 'Open public record of IOCL officer Manjunath Shanmugam\'s anti-adulteration crackdown in Lakhimpur Kheri, trial convictions, and Supreme Court affirmation.',
       },
     },
     options: [
@@ -1290,11 +1290,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Following thousands of crore lost to "digital arrest" extortion scams, the Supreme Court backed CBI\'s pan-India mandate and standardized bank freeze SOPs. CBI and I4C conducted sweeping searches across 80+ locations dismantling shell mule companies, illegal VoIP SIM boxes, and crypto-hawala laundering nodes.',
       newsArticle: {
-        headline: 'Digital arrest scams: CBI conducts searches at over 80 locations across India',
-        source: 'The Hindu',
-        date: '2025 / Operation Chakra Reports',
-        url: 'https://www.thehindu.com/news/national/digital-arrest-scams-cbi-conducts-searches-at-over-80-locations-across-india/article71144963.ece',
-        excerpt: 'CBI investigators joined I4C and financial watchdogs in coordinated multi-state raids targeting shell accounts, illegal telecom gateways, and mule handlers powering digital-arrest extortion.',
+        headline: 'MHA & I4C Multi-Agency Crackdown on "Digital Arrest" Cyber Extortion & Mule Accounts',
+        source: 'Press Information Bureau (PIB · Govt. of India)',
+        date: 'Official MHA Release',
+        url: 'https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2114750',
+        excerpt: 'Official Government of India dossier detailing MHA/I4C action against video-call "digital arrest" scams, NCRP 1930 account freezes, and illegal VoIP/mule dismantling.',
       },
     },
     options: [
@@ -1409,11 +1409,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'After the 2013 Saradha Group Ponzi collapse cheated lakhs of rural depositors across eastern states, the Supreme Court transferred the multi-state probe to the CBI alongside ED PMLA asset attachments and judicial scrutiny over tampered SIT electronic records—directly spurring passage of the Banning of Unregulated Deposit Schemes (BUDS) Act, 2019.',
       newsArticle: {
-        headline: 'Saradha chit fund scam: Supreme Court proceedings on CBI electronic evidence & probe',
-        source: 'The Hindu',
-        date: 'February 2021',
-        url: 'https://www.thehindu.com/news/cities/kolkata/saradha-chit-fund-scam-sc-defers-hearing-on-cbi-plea-to-quiz-wb-ex-police-commissioner-rajeev-kumar/article33912334.ece',
-        excerpt: 'The Supreme Court examined CBI and ED investigations into Saradha\'s multi-state Ponzi network and disputes over preserved electronic call records.',
+        headline: 'Saradha Group Financial Scandal — SEBI, CBI & Supreme Court Proceedings',
+        source: 'Wikipedia · Economic & Regulatory Dossier',
+        date: '2013–2021 Case Archive',
+        url: 'https://en.wikipedia.org/wiki/Saradha_Group_financial_scandal',
+        excerpt: 'Open regulatory and judicial summary of the 200-entity Saradha Ponzi collapse, SEBI CIS enforcement, Supreme Court CBI transfer, ED PMLA seizures, and BUDS reforms.',
       },
     },
     options: [
@@ -1528,11 +1528,11 @@ const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
       whatActuallyHappened:
         'Following the May 2020 Venkatpuram styrene leak killing 11+ citizens and hospitalizing hundreds, district authorities & NDRF evacuated villages and stabilized the boiling tank with airlifted TBC inhibitor. The NGT took suo motu cognisance imposing Rs 50 crore interim damages while probes exposed missing statutory Environmental Clearances and ignited national debate upholding India\'s strict Absolute Liability rule.',
       newsArticle: {
-        headline: 'Visakhapatnam gas leak: NGT directs LG Polymers India to deposit Rs 50 crore',
-        source: 'The Hindu',
-        date: 'May 8, 2020',
-        url: 'https://www.thehindu.com/news/national/andhra-pradesh/visakhapatnam-gas-leak-ngt-directs-lg-polymers-india-to-deposit-50-crore/article61659677.ece',
-        excerpt: 'Taking suo motu cognisance of the Visakhapatnam styrene tragedy, the NGT imposed a Rs 50 crore interim penalty and launched an expert fact-finding inquiry.',
+        headline: 'Visakhapatnam LG Polymers Styrene Gas Leak & NGT Absolute Liability Action',
+        source: 'Wikipedia · Industrial & Environmental Disaster Dossier',
+        date: 'May 2020 Case Archive',
+        url: 'https://en.wikipedia.org/wiki/Visakhapatnam_gas_leak',
+        excerpt: 'Detailed open dossier on the May 2020 Venkatpuram styrene leak, TBC tank stabilization, NGT Rs 50 Cr interim damages order, and Absolute Liability proceedings.',
       },
     },
     options: [

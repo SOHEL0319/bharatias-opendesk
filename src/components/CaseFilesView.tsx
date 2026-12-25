@@ -1063,16 +1063,21 @@ export function CaseFilesView({
               </p>
             </div>
 
-            {/* Verified News Article Reference */}
+            {/* Open-Access Dossier Reference */}
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-3.5 dark:border-slate-800 dark:bg-slate-950/70">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  <Newspaper className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                  <span>
-                    {caseItem.realWorldReveal.newsArticle.source} ·{' '}
-                    {caseItem.realWorldReveal.newsArticle.date}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <Newspaper className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                    <span>
+                      {caseItem.realWorldReveal.newsArticle.source} ·{' '}
+                      {caseItem.realWorldReveal.newsArticle.date}
+                    </span>
                   </span>
-                </span>
+                  <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+                    Ad-Free · Open Access
+                  </span>
+                </div>
                 {safeNewsUrl && (
                   <a
                     href={safeNewsUrl}
@@ -1080,7 +1085,7 @@ export function CaseFilesView({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
                   >
-                    <span>Read Verified Article</span>
+                    <span>Read Open-Access Dossier</span>
                     <ExternalLink className="h-3 w-3" strokeWidth={2} />
                   </a>
                 )}

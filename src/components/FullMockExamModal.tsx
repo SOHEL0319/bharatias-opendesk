@@ -9,12 +9,16 @@ import {
   ClipboardCheck,
   Clock,
   Flag,
+  LayoutGrid,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
+  ShieldAlert,
   X,
 } from 'lucide-react';
 import { buildFullLength100QPrelimsMock } from '../data/quizzes/questionSelector';
+import { enterBrowserFullscreen, exitBrowserFullscreen } from './FullScreenCbtExam';
 import { QuizQuestion } from '../types/curriculum';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 import { recordStudyActivity } from '../utils/studyStreak';
@@ -122,6 +126,14 @@ export function FullMockExamModal({
   const [submitted, setSubmitted] = useState(false);
   const [showReviewAnswers, setShowReviewAnswers] = useState(false);
   const [savedMcqTick, setSavedMcqTick] = useState(0);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const [warningCount, setWarningCount] = useState(0);
+  const [terminatedByMalpractice, setTerminatedByMalpractice] = useState(false);
+  const [blockingViolation, setBlockingViolation] = useState<{
+    count: number;
+    type: string;
+    message: string;
+  } | null>(null);
   const [restoredNotice, setRestoredNotice] = useState<string | null>(() =>
     initialDraft ? `Session restored from Question ${initialDraft.currentIdx + 1}` : null,
   );
@@ -130,18 +142,131 @@ export function FullMockExamModal({
   answersRef.current = answers;
   const secondsLeftRef = useRef(secondsLeft);
   secondsLeftRef.current = secondsLeft;
+  const warningCountRef = useRef(warningCount);
+  warningCountRef.current = warningCount;
+  const isPausedRef = useRef(isPaused);
+  isPausedRef.current = isPaused;
+  const submittedRef = useRef(submitted);
+  submittedRef.current = submitted;
+  const terminatedRef = useRef(false);
+  const lastStrikeAtRef = useRef<Record<string, number>>({});
 
   const handleSubmit = useCallback(() => {
     setIsPaused(false);
     setSubmitted(true);
+    setMobilePaletteOpen(false);
+    setBlockingViolation(null);
+    exitBrowserFullscreen();
     clearFullMockDraft(scope);
     recordStudyActivity(scope, 'quiz');
   }, [scope]);
 
   const handleIntentionalExit = useCallback(() => {
+    setMobilePaletteOpen(false);
+    setBlockingViolation(null);
+    exitBrowserFullscreen();
     clearFullMockDraft(scope);
     onClose();
   }, [scope, onClose]);
+
+  const recordMockViolation = useCallback(
+    (type: string, message: string, debounceKey: string, debounceMs = 800) => {
+      if (submittedRef.current || isPausedRef.current || terminatedRef.current) return;
+
+      const now = Date.now();
+      const last = lastStrikeAtRef.current[debounceKey] ?? 0;
+      if (now - last < debounceMs) return;
+      lastStrikeAtRef.current[debounceKey] = now;
+
+      const nextCount = warningCountRef.current + 1;
+      warningCountRef.current = nextCount;
+      setWarningCount(nextCount);
+
+      if (nextCount > 3) {
+        terminatedRef.current = true;
+        setTerminatedByMalpractice(true);
+        setBlockingViolation(null);
+        handleSubmit();
+        return;
+      }
+
+      setBlockingViolation({
+        count: nextCount,
+        type,
+        message,
+      });
+    },
+    [handleSubmit],
+  );
+
+  // 3-Strike Proctoring Listeners (ignored when Closed, Submitted, or Paused)
+  useEffect(() => {
+    if (!open || submitted || isPaused) return;
+
+    const handleFullscreenChange = () => {
+      if (submittedRef.current || isPausedRef.current || terminatedRef.current) return;
+      if (!document.fullscreenElement) {
+        recordMockViolation(
+          'FULLSCREEN_EXIT',
+          'You exited fullscreen mode during an active 100Q Prelims mock test.',
+          'fullscreen',
+          800,
+        );
+      } else {
+        setBlockingViolation((prev) => (prev?.type === 'FULLSCREEN_EXIT' ? null : prev));
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        recordMockViolation(
+          'TAB_SWITCH',
+          'Tab switch or browser minimization detected during the mock exam.',
+          'focus_loss',
+          900,
+        );
+      }
+    };
+
+    const handleWindowBlur = () => {
+      const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 1024;
+      if (isCompactViewport) {
+        window.setTimeout(() => {
+          if (document.visibilityState === 'hidden') {
+            recordMockViolation(
+              'WINDOW_BLUR',
+              'App switched or minimized during the mock exam.',
+              'focus_loss',
+              900,
+            );
+          }
+        }, 1200);
+        return;
+      }
+
+      recordMockViolation(
+        'WINDOW_BLUR',
+        'Window focus lost (tab switch, OS overlay, or external window detected).',
+        'focus_loss',
+        900,
+      );
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [open, submitted, isPaused, recordMockViolation]);
+
+  const handleResumeAfterViolation = () => {
+    enterBrowserFullscreen();
+    setBlockingViolation(null);
+  };
 
   // Persist immediately on answer/question/mark/pause changes
   useEffect(() => {
@@ -345,6 +470,8 @@ export function FullMockExamModal({
 
   const handleRestartMock = () => {
     clearFullMockDraft(scope);
+    terminatedRef.current = false;
+    warningCountRef.current = 0;
     setAttemptSeed((s) => s + 1);
     setCurrentIdx(0);
     setAnswers({});
@@ -353,6 +480,10 @@ export function FullMockExamModal({
     setIsPaused(false);
     setSubmitted(false);
     setShowReviewAnswers(false);
+    setMobilePaletteOpen(false);
+    setWarningCount(0);
+    setTerminatedByMalpractice(false);
+    setBlockingViolation(null);
     setRestoredNotice(null);
   };
 
@@ -381,20 +512,20 @@ export function FullMockExamModal({
       role="dialog"
       aria-modal="true"
       aria-label="Full-Length 100Q Prelims Mock Examination"
-      className={`fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden transition-colors ${
+      className={`fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden transition-colors ${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
       {/* Top Exam Bar */}
-      <header className="shrink-0 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-5">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
+      <header className="shrink-0 border-b border-slate-200/80 bg-white/95 px-3 py-2.5 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-5 sm:py-3">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-                <ClipboardCheck className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <ClipboardCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                 <span>Full GS Prelims Mock · {questions.length} Qs</span>
               </span>
-              <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span className="hidden font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:inline">
                 +2.0 / -0.66 · 200 Marks
               </span>
               {restoredNotice && (
@@ -403,7 +534,7 @@ export function FullMockExamModal({
                 </span>
               )}
             </div>
-            <h2 className="mt-1 truncate text-base font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+            <h2 className="mt-1 truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Practice 100-Question GS Paper-I Simulation
             </h2>
           </div>
@@ -412,7 +543,21 @@ export function FullMockExamModal({
             {!submitted && (
               <>
                 <div
-                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 py-1.5 font-mono-code text-xs font-bold tabular-nums transition-colors ${timerPillClass}`}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-code text-xs font-bold tabular-nums transition-colors sm:min-h-[40px] sm:px-3 ${
+                    warningCount === 0
+                      ? 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      : warningCount >= 3
+                        ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                        : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}
+                  title="Proctoring Integrity Strikes"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                  <span>{warningCount}/3</span>
+                </div>
+
+                <div
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-code text-xs font-bold tabular-nums transition-colors sm:min-h-[40px] sm:gap-2 sm:px-3 ${timerPillClass}`}
                 >
                   <Clock className={`h-4 w-4 shrink-0 ${timerIconClass}`} strokeWidth={1.75} />
                   <span>{formatExamClock(secondsLeft)}</span>
@@ -462,10 +607,10 @@ export function FullMockExamModal({
 
       {/* Main Content Area */}
       {!submitted && activeQ ? (
-        <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
-          <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <div className="mx-auto grid h-full min-h-0 w-full max-w-7xl grid-cols-1 gap-4 p-2.5 sm:p-4 lg:grid-cols-[minmax(0,1fr)_340px]">
             {/* Left Column: Active Question Card */}
-            <section className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <section className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
               {/* Slim Top Progress Bar (1% -> 100%) */}
               <div className="h-1 w-full shrink-0 bg-slate-100 dark:bg-slate-800">
                 <div
@@ -475,7 +620,7 @@ export function FullMockExamModal({
               </div>
 
               {/* Card Metadata Header */}
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3 dark:border-slate-800 sm:px-6">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2.5 dark:border-slate-800 sm:px-6 sm:py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-indigo-600 px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-white">
                     QUESTION {currentIdx + 1} / {questions.length}
@@ -497,7 +642,7 @@ export function FullMockExamModal({
                         [currentIdx]: !prev[currentIdx],
                       }))
                     }
-                    className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition sm:px-3 ${
                       marked[currentIdx]
                         ? 'border-amber-500 bg-amber-500 text-white shadow-xs'
                         : 'border-slate-200 bg-white text-slate-600 hover:border-amber-400 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -509,13 +654,16 @@ export function FullMockExamModal({
                       }`}
                       strokeWidth={1.75}
                     />
-                    <span>{marked[currentIdx] ? 'Marked for Review' : 'Mark for Review'}</span>
+                    <span className="hidden sm:inline">
+                      {marked[currentIdx] ? 'Marked for Review' : 'Mark for Review'}
+                    </span>
+                    <span className="sm:hidden">{marked[currentIdx] ? 'Marked' : 'Mark'}</span>
                   </button>
                 </div>
               </div>
 
-              {/* Scrollable Question Stem + Interactive Options */}
-              <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+              {/* Scrollable Question Stem + Interactive Options (Never clipped on mobile) */}
+              <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5">
                 {isPaused && (
                   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-50/95 p-6 text-center backdrop-blur-xs dark:bg-slate-950/95">
                     <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-md dark:border-slate-800 dark:bg-slate-900">
@@ -609,7 +757,7 @@ export function FullMockExamModal({
               </div>
 
               {/* Pinned Bottom Action Bar */}
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/80 sm:px-6">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/80 px-3 py-3 dark:border-slate-800 dark:bg-slate-900/80 sm:px-6 sm:py-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -618,7 +766,8 @@ export function FullMockExamModal({
                     className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
-                    <span>Previous</span>
+                    <span className="hidden sm:inline">Previous</span>
+                    <span className="sm:hidden">Prev</span>
                   </button>
                   <button
                     type="button"
@@ -632,7 +781,17 @@ export function FullMockExamModal({
                     }
                     className="inline-flex min-h-[40px] items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-rose-300 hover:text-rose-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
-                    Clear Response
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobilePaletteOpen(true)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 lg:hidden"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>
+                      Palette ({answeredCount}/{questions.length})
+                    </span>
                   </button>
                 </div>
 
@@ -643,20 +802,21 @@ export function FullMockExamModal({
                       setMarked((prev) => ({ ...prev, [currentIdx]: true }));
                       advanceToNextOrSubmit();
                     }}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-600/50 dark:bg-amber-500/15 dark:text-amber-300"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-600/50 dark:bg-amber-500/15 dark:text-amber-300 sm:px-3.5"
                   >
                     <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
-                    <span>Mark &amp; Next</span>
+                    <span className="hidden sm:inline">Mark &amp; Next</span>
+                    <span className="sm:hidden">Mark</span>
                   </button>
                   <button
                     type="button"
                     onClick={advanceToNextOrSubmit}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:px-4"
                   >
                     <span>
                       {currentIdx < questions.length - 1
                         ? 'Save & Next'
-                        : 'Finish & Submit Paper'}
+                        : 'Finish & Submit'}
                     </span>
                     <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
                   </button>
@@ -664,8 +824,8 @@ export function FullMockExamModal({
               </div>
             </section>
 
-            {/* Right Column: OMR Question Palette Sidebar */}
-            <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {/* Right Column: Desktop OMR Question Palette Sidebar (lg+ only) */}
+            <aside className="hidden min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:flex">
               {/* Pinned Top Summary Bar */}
               <div className="shrink-0 border-b border-slate-200/80 px-4 pt-3.5 pb-3 dark:border-slate-800">
                 <div className="flex items-center justify-between gap-2">
@@ -789,6 +949,11 @@ export function FullMockExamModal({
         /* Post-Submit Scorecard Breakdown */
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6">
           <div className="mx-auto w-full max-w-4xl space-y-5 pb-8">
+            {terminatedByMalpractice && (
+              <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-center text-xs font-bold text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-300">
+                Exam Auto-Submitted — Proctoring Malpractice Limit Exceeded (&gt; 3 Warnings)
+              </div>
+            )}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -922,6 +1087,151 @@ export function FullMockExamModal({
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Slide-Up OMR Question Palette Drawer (< lg only) */}
+      {!submitted && mobilePaletteOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-slate-950/55 backdrop-blur-xs lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile OMR Question Palette"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setMobilePaletteOpen(false);
+          }}
+        >
+          <div className="flex max-h-[65dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex justify-center pt-2">
+              <span className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
+            </div>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
+              <div>
+                <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+                  OMR Question Palette
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {answeredCount} Answered · {markedCount} Marked · {unattemptedCount} Unattempted
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobilePaletteOpen(false)}
+                aria-label="Close OMR palette"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+              <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">
+                {questions.map((_, qIdx) => {
+                  const isAns = answers[qIdx] !== undefined;
+                  const isRev = Boolean(marked[qIdx]);
+                  const isCurr = qIdx === currentIdx;
+
+                  let pillStyle =
+                    'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                  if (isAns && isRev) {
+                    pillStyle =
+                      'border-emerald-600 bg-emerald-500 font-bold text-white ring-1 ring-amber-400';
+                  } else if (isRev) {
+                    pillStyle = 'border-amber-600 bg-amber-500 font-bold text-white';
+                  } else if (isAns) {
+                    pillStyle = 'border-emerald-600 bg-emerald-500 font-bold text-white';
+                  }
+
+                  return (
+                    <button
+                      key={qIdx}
+                      type="button"
+                      onClick={() => {
+                        setCurrentIdx(qIdx);
+                        setMobilePaletteOpen(false);
+                      }}
+                      aria-label={`Jump to Question ${qIdx + 1}`}
+                      className={`relative flex aspect-[1.15/1] w-full items-center justify-center rounded-lg border font-mono-code text-xs transition ${pillStyle} ${
+                        isCurr
+                          ? 'border-indigo-600 font-semibold ring-2 ring-indigo-600 ring-offset-1 ring-offset-white dark:ring-indigo-400 dark:ring-offset-slate-900'
+                          : ''
+                      }`}
+                    >
+                      <span>{qIdx + 1}</span>
+                      {isAns && isRev && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1 right-1 h-2 w-2 rounded-full border border-white bg-amber-400"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modern Exam Integrity Alert Overlay (3-Strike Proctoring) */}
+      {blockingViolation && !submitted && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Exam Integrity Alert"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+            <div
+              aria-hidden="true"
+              className="h-1 w-full bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500"
+            />
+            <div className="p-6">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600 ring-4 ring-rose-50/70 dark:bg-rose-500/15 dark:text-rose-400 dark:ring-rose-500/10">
+                  <ShieldAlert className="h-6 w-6" strokeWidth={1.75} />
+                </div>
+                <div>
+                  <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+                    Strike {blockingViolation.count} of 3
+                  </span>
+                  <h3 className="mt-1 text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                    Exam Integrity Alert
+                  </h3>
+                </div>
+              </div>
+
+              {/* 3-Segment Visual Strike Meter */}
+              <div className="mt-4 grid grid-cols-3 gap-2" aria-label={`Proctoring strike ${blockingViolation.count} of 3`}>
+                {[1, 2, 3].map((strikeStep) => (
+                  <div
+                    key={strikeStep}
+                    className={`h-1.5 rounded-full transition-colors ${
+                      strikeStep <= blockingViolation.count
+                        ? 'bg-rose-500'
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <p className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                {blockingViolation.message}
+              </p>
+
+              <p className="mt-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Warning <strong>{blockingViolation.count} of 3</strong> recorded. Exceeding 3 strikes (&gt; 3 warnings) immediately terminates and submits your mock test.
+              </p>
+
+              <button
+                type="button"
+                onClick={handleResumeAfterViolation}
+                className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99]"
+              >
+                <Maximize2 className="h-4 w-4" strokeWidth={1.75} />
+                <span>Re-Enter Fullscreen &amp; Resume Exam</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

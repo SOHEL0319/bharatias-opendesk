@@ -56,8 +56,8 @@
       "url": "/?view=daily",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192",
+          "src": "/shortcut-workspace.png",
+          "sizes": "96x96",
           "type": "image/png"
         }
       ]
@@ -69,8 +69,8 @@
       "url": "/?view=maps",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192",
+          "src": "/shortcut-maps.png",
+          "sizes": "96x96",
           "type": "image/png"
         }
       ]
@@ -82,8 +82,8 @@
       "url": "/?view=roadmap",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192",
+          "src": "/shortcut-roadmap.png",
+          "sizes": "96x96",
           "type": "image/png"
         }
       ]

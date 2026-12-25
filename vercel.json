@@ -2,12 +2,6 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "crons": [
-    {
-      "path": "/api/send-study-reminders",
-      "schedule": "30 0,2,13,15 * * *"
-    }
-  ],
   "rewrites": [
     {
       "source": "/__/auth/(.*)",

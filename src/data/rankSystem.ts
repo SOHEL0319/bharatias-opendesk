@@ -286,7 +286,7 @@ export function getLevelExamSpec(
     passThresholdPercent: 65,
     scopeStartLevel: lvl,
     scopeEndLevel: lvl,
-    topicScopeSummary: `Strictly locked to Level ${lvl}'s exact 3 micro-reading units (10 + 10 + 10 MCQs • levelNumber === ${lvl}).`,
+    topicScopeSummary: `Covers all 3 reading units from Level ${lvl} across ${rankTier.name}.`,
     negativeMarking: false,
     rankTier,
   };

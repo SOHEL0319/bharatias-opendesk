@@ -65,6 +65,31 @@ interface QuizGateSectionProps {
   darkMode: boolean;
 }
 
+function formatCompactSubjectLabel(raw: string): string {
+  switch (raw) {
+    case 'Indian Polity':
+    case 'Indian Polity & Constitution':
+      return 'Polity';
+    case 'History & Culture':
+    case 'History, Heritage & Culture':
+      return 'History';
+    case 'Geography':
+    case 'Physical & Indian Geography':
+      return 'Geography';
+    case 'Indian Economy':
+    case 'Indian Economy & Fiscal Policy':
+      return 'Economy';
+    case 'Environment & Ecology':
+    case 'Environment, Ecology & Climate':
+      return 'Environment';
+    case 'Science, IR & Ethics':
+    case 'Science, IR & Administrative Ethics':
+      return 'Sci, IR & Ethics';
+    default:
+      return raw;
+  }
+}
+
 export function QuizGateSection({
   dayNumber,
   masterLevel = null,
@@ -225,19 +250,53 @@ export function QuizGateSection({
     };
   }, [onExamOpenChange]);
 
-  const subjectNames = useMemo(() => {
-    if (examSpec.kind === 'DAILY_30Q') {
-      const names = rotationSubjects.map((u) => u.subject);
-      if (names.length > 0) return names;
+  const subjectBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const q of examQuestions) {
+      const cat = q.subjectCategory ?? 'General Studies';
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
     }
-    return Array.from(
-      new Set(
-        examQuestions
-          .map((q) => q.subjectCategory)
-          .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      )
-    );
+
+    const orderedKeys: string[] = [];
+    if (examSpec.kind === 'DAILY_30Q') {
+      for (const u of rotationSubjects) {
+        if (counts.has(u.subject) && !orderedKeys.includes(u.subject)) {
+          orderedKeys.push(u.subject);
+        }
+      }
+    }
+    for (const key of counts.keys()) {
+      if (!orderedKeys.includes(key)) {
+        orderedKeys.push(key);
+      }
+    }
+
+    return orderedKeys.map((subject) => ({
+      subject,
+      shortLabel: formatCompactSubjectLabel(subject),
+      count: counts.get(subject) ?? 0,
+    }));
   }, [examSpec.kind, rotationSubjects, examQuestions]);
+
+  const subjectNames = useMemo(
+    () => subjectBreakdown.map((item) => item.subject),
+    [subjectBreakdown],
+  );
+
+  const gateHeadline = useMemo(() => {
+    switch (examSpec.kind) {
+      case 'DAILY_30Q':
+        return `Level ${dayNumber} Prelims Gate`;
+      case 'RECAP_10_50Q':
+        return `Level ${dayNumber} · 10-Level Cumulative Recap`;
+      case 'RECAP_50_100Q':
+        return `Level ${dayNumber} · 50-Level Grand Recap`;
+      case 'TIER_PRELIMS_250Q':
+        return `Level ${dayNumber} · ${examSpec.rankTier.name} Graduation Mock`;
+      case 'MASTER_EXAM':
+        return examSpec.title.replace(/\s*\([^)]*MCQs?[^)]*\)/gi, '').trim();
+    }
+  }, [dayNumber, examSpec]);
 
   const requiredMarksDisplay = examSpec.negativeMarking
     ? `${Number(((examQuestions.length * PASS_THRESHOLD_PERCENT) / 100).toFixed(1))}/${examQuestions.length}`
@@ -485,25 +544,28 @@ export function QuizGateSection({
       <div
         role="status"
         aria-live="polite"
-        className="anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-[#090A0E]/95 p-4 text-[#F5F2EB] backdrop-blur-md"
+        className={`${
+          darkMode ? 'dark ' : ''
+        }anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md`}
       >
-        <div className="anim-modal-in relative flex w-full max-w-md flex-col items-center rounded-2xl border border-[#C9A962]/45 bg-[#0D1017] px-6 py-8 text-center shadow-2xl">
+        <div className="anim-modal-in relative flex w-full max-w-md flex-col items-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white px-6 py-8 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="absolute inset-x-0 top-0 h-1 bg-indigo-600 dark:bg-indigo-500" />
           <div className="relative flex h-16 w-16 items-center justify-center">
             <span
               aria-hidden="true"
-              className="anim-launch-ring absolute inset-0 rounded-full border border-[#C9A962]/70"
+              className="anim-launch-ring absolute inset-0 rounded-full border border-indigo-400/60"
             />
-            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C9A962]/60 bg-[#090A0E] text-[#C9A962]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400">
               <ShieldCheck className="h-5 w-5" />
             </span>
           </div>
-          <p className="mt-4 font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A962]">
-            {examSpec.rankTier.shortLabel} · {examQuestions.length}Q · ≥{PASS_THRESHOLD_PERCENT}% GATE
+          <p className="mt-4 font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            {examSpec.rankTier.name} · {examQuestions.length} Questions · Pass {PASS_THRESHOLD_PERCENT}%
           </p>
-          <h3 className="font-editorial mt-2 text-lg font-bold text-white sm:text-xl">
-            Preparing {masterLevel ? `Master ${masterLevel}` : `Level ${dayNumber}`} Proctored CBT Session…
+          <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
+            Preparing {masterLevel ? `Master Level ${masterLevel}` : `Level ${dayNumber}`} Exam…
           </h3>
-          <p className="mt-1.5 font-mono-code text-[11px] text-slate-400">
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
             {durationMins} Mins · Locking Question Bank &amp; 3-Strike Proctoring
           </p>
         </div>
@@ -517,69 +579,68 @@ export function QuizGateSection({
     const isBossOrMaster = examSpec.kind !== 'DAILY_30Q';
 
     return (
-      <section
-        className={`rounded-xl border border-l-4 ${rank.panelBorderClass} p-5 sm:p-6 ${
-          darkMode
-            ? 'border-slate-700 bg-slate-900'
-            : 'border-slate-200 bg-white shadow-xs'
-        }`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono-code text-[11px] font-extrabold ${
-                  darkMode ? rank.darkBadgeClass : rank.badgeClass
-                }`}
-              >
-                {rank.id === 'master' || isBossOrMaster ? (
-                  <Trophy className="h-3.5 w-3.5" />
-                ) : (
-                  <Award className="h-3.5 w-3.5" />
-                )}
-                <span>{rank.name.toUpperCase()}</span>
-              </span>
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div aria-hidden="true" className="h-1 w-full bg-indigo-600 dark:bg-indigo-500" />
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+              {rank.id === 'master' || isBossOrMaster ? (
+                <Trophy className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Award className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{rank.name}</span>
+            </span>
 
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>
-                  {examSpec.examTypeLabel.toUpperCase()} • ≥{PASS_THRESHOLD_PERCENT}% ({requiredMarksDisplay})
-                </span>
-              </span>
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              {examQuestions.length} Questions · {durationMins} Mins
+              {examSpec.negativeMarking ? ' · −0.33 Negative' : ''}
+            </span>
 
-              {alreadyCompleted && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  CLEARED ★ (BEST: {bestScorePercent}%)
-                </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Pass: {PASS_THRESHOLD_PERCENT}% ({requiredMarksDisplay})
+              </span>
+            </span>
+
+            {alreadyCompleted && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Cleared · Best {bestScorePercent}%</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-2.5">
+              <h3 className="text-lg font-bold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                {gateHeadline}
+              </h3>
+
+              {subjectBreakdown.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {subjectBreakdown.map((item) => (
+                    <span
+                      key={item.subject}
+                      className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-slate-200"
+                    >
+                      {item.shortLabel} · {item.count}Q
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
 
-            <h3 className="font-editorial mt-2.5 text-xl font-bold text-[#0F172A] dark:text-white sm:text-2xl">
-              {examSpec.title} ({durationMins} Mins)
-            </h3>
-
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
-              <strong>Topic Scope:</strong> {examSpec.topicScopeSummary}{' '}
-              {examSpec.kind === 'DAILY_30Q' && subjectNames.length > 0 && (
-                <>
-                  ({subjectNames.map((s, idx) => `10 Qs ${s}${idx < subjectNames.length - 1 ? ' + ' : ''}`).join('')})
-                </>
-              )}
-            </p>
-
+            <button
+              type="button"
+              onClick={handleLaunch}
+              className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            >
+              <Play className="h-4 w-4 shrink-0 fill-current" />
+              <span>Start Prelims Gate →</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={handleLaunch}
-            className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-5 py-3 text-center text-sm font-bold text-white shadow-xs hover:bg-[#1E293B] sm:w-auto dark:bg-[#B45309] dark:hover:bg-amber-700"
-          >
-            <Play className="h-4 w-4 shrink-0 text-amber-400 dark:text-white" />
-            <span>
-              Launch Proctored CBT Exam <span className="btn-arrow inline-block">→</span>
-            </span>
-          </button>
         </div>
       </section>
     );
@@ -592,8 +653,8 @@ export function QuizGateSection({
 
   return (
     <FullScreenCbtExam
-      examTitle={examSpec.title}
-      infoTooltip={`${examSpec.rankTier.name} • ${examSpec.examTypeLabel} (${examQuestions.length} MCQs • ${durationMins} Mins). ${examSpec.topicScopeSummary} Score ≥ ${PASS_THRESHOLD_PERCENT}% (${requiredMarksDisplay}) to pass.`}
+      examTitle={gateHeadline}
+      infoTooltip={`${examSpec.rankTier.name} · ${examQuestions.length} Questions · ${durationMins} Mins. ${examSpec.topicScopeSummary} Score ≥ ${PASS_THRESHOLD_PERCENT}% (${requiredMarksDisplay}) to pass.`}
       aspirantRollId={aspirantRollId}
       studentName={studentName}
       studentPhotoUrl={studentPhotoUrl}

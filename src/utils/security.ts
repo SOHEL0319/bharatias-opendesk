@@ -31,12 +31,13 @@ export function sanitizeYouTubeEmbedUrl(value: unknown): string | null {
       return null;
     }
 
-    const allowedParams = new Set(['rel', 'start', 'end', 'autoplay']);
+    const allowedParams = new Set(['rel', 'start', 'end', 'autoplay', 'modestbranding', 'playsinline']);
     const seenParams = new Set<string>();
     for (const [key, paramValue] of url.searchParams) {
       if (!allowedParams.has(key) || seenParams.has(key) || !/^\d{1,8}$/.test(paramValue)) return null;
-      if (key === 'rel' && !['0', '1'].includes(paramValue)) return null;
-      if (key === 'autoplay' && !['0', '1'].includes(paramValue)) return null;
+      if (['rel', 'autoplay', 'modestbranding', 'playsinline'].includes(key) && !['0', '1'].includes(paramValue)) {
+        return null;
+      }
       seenParams.add(key);
     }
     return url.href;
@@ -47,10 +48,20 @@ export function sanitizeYouTubeEmbedUrl(value: unknown): string | null {
 
 export function buildYouTubeEmbedUrl(
   videoId: unknown,
-  options: { start?: number; end?: number; autoplay?: boolean } = {},
+  options: {
+    start?: number;
+    end?: number;
+    autoplay?: boolean;
+    modestbranding?: boolean;
+    playsinline?: boolean;
+    noRelated?: boolean;
+  } = {},
 ): string | null {
   if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID.test(videoId)) return null;
   const url = new URL(`https://www.youtube-nocookie.com/embed/${videoId}`);
+  if (options.noRelated) url.searchParams.set('rel', '0');
+  if (options.modestbranding) url.searchParams.set('modestbranding', '1');
+  if (options.playsinline) url.searchParams.set('playsinline', '1');
   if (Number.isSafeInteger(options.start) && (options.start ?? -1) >= 0) {
     url.searchParams.set('start', String(options.start));
   }

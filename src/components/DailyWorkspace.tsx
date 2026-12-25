@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   ArrowRight,
   Award,
@@ -92,6 +94,7 @@ import {
 } from '../utils/spacedRevision';
 import {
   buildYouTubeEmbedUrl,
+  buildYouTubeWatchUrl,
   resolveDirectYouTubeWatchUrl,
   sanitizeHttpsUrl,
 } from '../utils/security';
@@ -223,6 +226,30 @@ export function DailyWorkspace({
   const spacedRevisionStorageKey = getSpacedRevisionStorageKey(aspirantRollId || 'local');
 
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
+  const [expandedPodcastId, setExpandedPodcastId] = useState<string | null>(null);
+  const {
+    shouldRender: renderPodcastModal,
+    isClosing: podcastModalClosing,
+    requestClose: requestClosePodcastModal,
+  } = useAnimatedPresence(Boolean(expandedPodcastId), 180);
+
+  const expandedPodcast = useMemo(
+    () => activePodcasts.find((p) => p.id === expandedPodcastId) ?? null,
+    [activePodcasts, expandedPodcastId],
+  );
+
+  const closePodcastModal = useCallback(() => {
+    requestClosePodcastModal(() => setExpandedPodcastId(null));
+  }, [requestClosePodcastModal]);
+
+  useEffect(() => {
+    if (!expandedPodcastId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closePodcastModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expandedPodcastId, closePodcastModal]);
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
   const [viewedVideos, setViewedVideos] = useState<Record<string, boolean>>({});
   const [examActive, setExamActive] = useState(false);
@@ -523,32 +550,186 @@ export function DailyWorkspace({
   return (
     <div className="space-y-5">
       {activePodcasts.length > 0 && (
-        <section aria-label="IAS Officer podcast broadcasts" className="space-y-3">
-          {activePodcasts.map((podcast) => (
-            <article key={podcast.id} className="overflow-hidden rounded-xl border border-[#B45309]/40 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                <div className="min-w-0">
-                  <p className="font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-[#B45309]">IAS Officer Podcast</p>
-                  <h2 className="mt-0.5 truncate text-sm font-bold text-[#0F172A] dark:text-white">{podcast.title}</h2>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400">With {podcast.speaker}</p>
+        <section aria-label="IAS Officer podcast broadcasts" className="space-y-4">
+          {activePodcasts.map((podcast) => {
+            const embedSrc = buildYouTubeEmbedUrl(podcast.videoId, {
+              noRelated: true,
+              modestbranding: true,
+              playsinline: true,
+            });
+            const watchHref = buildYouTubeWatchUrl(podcast.videoId);
+
+            return (
+              <article
+                key={podcast.id}
+                className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                {/* Top Royal-Indigo-to-Rose Accent Bar */}
+                <div
+                  aria-hidden="true"
+                  className="h-1 w-full bg-gradient-to-r from-indigo-600 via-violet-500 to-rose-500"
+                />
+
+                {/* Clean Executive Header Bar */}
+                <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      IAS Officer Podcast
+                    </span>
+                    <h2 className="mt-0.5 truncate text-base font-bold leading-tight text-slate-900 dark:text-white sm:text-lg">
+                      {podcast.title}
+                    </h2>
+                    <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      With {podcast.speaker}
+                    </p>
+                  </div>
+
+                  {podcast.isLive && (
+                    <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-400">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 rounded-full bg-rose-500 motion-safe:animate-pulse"
+                      />
+                      <span>LIVE</span>
+                    </span>
+                  )}
                 </div>
-                {podcast.isLive && <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-700 px-2.5 py-1 font-mono-code text-[9px] font-extrabold uppercase text-white"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />Live now</span>}
-              </div>
-              <div className="aspect-video bg-[#0F172A] sm:aspect-[16/7] lg:aspect-[16/6]">
+
+                {/* Responsive 16:9 Theater Video Frame (Zero Cropping) */}
+                <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+                  <iframe
+                    title={`${podcast.title} — ${podcast.speaker}`}
+                    src={embedSrc ?? undefined}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
+                    allowFullScreen
+                  />
+                </div>
+
+                {/* Slim Mobile & Desktop Action Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 bg-slate-50/70 px-4 py-3 sm:px-5 dark:border-slate-800 dark:bg-slate-800/40">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Tap fullscreen for best mobile view.
+                  </p>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedPodcastId(podcast.id)}
+                      className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                      <span>Expand</span>
+                    </button>
+
+                    {watchHref && (
+                      <a
+                        href={watchHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500/50"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                        <span>Open on YouTube</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Full-Screen Podcast Theater Modal */}
+      {renderPodcastModal &&
+        expandedPodcast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${expandedPodcast.title} Theater View`}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closePodcastModal();
+            }}
+            className={`${darkMode ? 'dark ' : ''}${
+              podcastModalClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'
+            } fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/90 p-2 backdrop-blur-sm sm:p-6`}
+          >
+            <div
+              className={`${
+                podcastModalClosing ? 'animate-modal-exit' : 'animate-modal-enter'
+              } flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-white shadow-2xl`}
+            >
+              <div
+                aria-hidden="true"
+                className="h-1 w-full bg-gradient-to-r from-indigo-600 via-violet-500 to-rose-500"
+              />
+              <header className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">
+                      IAS Officer Podcast
+                    </span>
+                    {expandedPodcast.isLive && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-rose-500 motion-safe:animate-pulse" />
+                        <span>LIVE</span>
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-0.5 truncate text-sm font-bold text-white sm:text-base">
+                    {expandedPodcast.title} · With {expandedPodcast.speaker}
+                  </h3>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {buildYouTubeWatchUrl(expandedPodcast.videoId) && (
+                    <a
+                      href={buildYouTubeWatchUrl(expandedPodcast.videoId)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-press hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-700 sm:inline-flex"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>Open on YouTube</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={closePodcastModal}
+                    aria-label="Close podcast theater"
+                    className="btn-press inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-700"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+              </header>
+
+              <div className="relative aspect-video w-full bg-black">
                 <iframe
-                  title={`${podcast.title} — ${podcast.speaker}`}
-                  src={buildYouTubeEmbedUrl(podcast.videoId) ?? undefined}
-                  className="h-full w-full"
+                  title={`${expandedPodcast.title} — ${expandedPodcast.speaker} Theater`}
+                  src={
+                    buildYouTubeEmbedUrl(expandedPodcast.videoId, {
+                      noRelated: true,
+                      modestbranding: true,
+                      playsinline: true,
+                    }) ?? undefined
+                  }
+                  className="h-full w-full border-0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
                   sandbox="allow-scripts allow-same-origin allow-presentation"
                   allowFullScreen
                 />
               </div>
-            </article>
-          ))}
-        </section>
-      )}
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Compact Due for Revision Strip (Collapsible on mobile < lg, visible on lg+) */}
       {!examActive && dueRevisions.length > 0 && (

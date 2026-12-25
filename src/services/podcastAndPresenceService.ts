@@ -508,3 +508,116 @@ export function subscribeToAllPodcasts(
     (error) => onError?.(error),
   );
 }
+
+const ANNOUNCEMENT_COLLECTION = 'podcasts';
+const ANNOUNCEMENT_DOC_ID = 'live_announcement';
+const ANNOUNCEMENT_LOCAL_KEY = 'bharatias_live_announcement_v1';
+
+export interface LiveAnnouncement {
+  text: string;
+  active: boolean;
+  updatedBy: string;
+  updatedAtIso: string;
+}
+
+export function subscribeToLiveAnnouncement(
+  onChange: (announcement: LiveAnnouncement | null) => void,
+): Unsubscribe {
+  if (typeof window !== 'undefined') {
+    try {
+      const cachedRaw = window.localStorage.getItem(ANNOUNCEMENT_LOCAL_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as LiveAnnouncement;
+        if (parsed.active && parsed.text) onChange(parsed);
+      }
+    } catch {
+      // ignore invalid local announcement
+    }
+  }
+
+  if (!db || !auth?.currentUser) return () => {};
+  return onSnapshot(
+    doc(db, ANNOUNCEMENT_COLLECTION, ANNOUNCEMENT_DOC_ID),
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      const data = snap.data() as Partial<LiveAnnouncement>;
+      if (!data.active || !data.text?.trim()) {
+        onChange(null);
+        return;
+      }
+      const item: LiveAnnouncement = {
+        text: data.text.trim(),
+        active: true,
+        updatedBy: data.updatedBy || 'Founder',
+        updatedAtIso: data.updatedAtIso || new Date().toISOString(),
+      };
+      onChange(item);
+    },
+    () => {
+      // preserve offline/local state if listener denied
+    },
+  );
+}
+
+export async function publishLiveAnnouncement(
+  text: string,
+  updatedBy: string,
+): Promise<{ syncedToFirestore: boolean }> {
+  const clean = text.trim().slice(0, 280);
+  if (!clean) throw new Error('Enter an announcement message before publishing.');
+  const payload: LiveAnnouncement = {
+    text: clean,
+    active: true,
+    updatedBy,
+    updatedAtIso: new Date().toISOString(),
+  };
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ANNOUNCEMENT_LOCAL_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore quota error
+    }
+  }
+
+  if (db && auth?.currentUser) {
+    try {
+      await setDoc(doc(db, ANNOUNCEMENT_COLLECTION, ANNOUNCEMENT_DOC_ID), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+      return { syncedToFirestore: true };
+    } catch {
+      return { syncedToFirestore: false };
+    }
+  }
+
+  return { syncedToFirestore: false };
+}
+
+export async function clearLiveAnnouncement(updatedBy: string): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(ANNOUNCEMENT_LOCAL_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  if (db && auth?.currentUser) {
+    try {
+      await setDoc(doc(db, ANNOUNCEMENT_COLLECTION, ANNOUNCEMENT_DOC_ID), {
+        text: '',
+        active: false,
+        updatedBy,
+        updatedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // ignore offline clear errors
+    }
+  }
+}

@@ -117,44 +117,53 @@ export function FlashcardsReviewModal({
       role="dialog"
       aria-modal="true"
       aria-label="Spaced Repetition Flashcards Review"
-      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#090A0E] text-[#F5F2EB]"
+      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
     >
       {/* Top Bar */}
-      <header className="shrink-0 border-b border-[#C9A962]/30 bg-[#0D1017] px-4 py-3 sm:px-6">
+      <header className="shrink-0 border-b border-slate-200/80 bg-white/95 px-4 py-3.5 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A962]/50 bg-[#141720] px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-[#C9A962]">
-                <Layers className="h-3 w-3 shrink-0" />
-                <span>SM-2 Active Recall · Level {levelNumber}</span>
-              </span>
-              <span className="rounded-full bg-[#C9A962] px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold text-[#090A0E]">
-                {dueCount} Due Now
-              </span>
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400">
+              <Layers className="h-5 w-5" strokeWidth={1.75} />
             </div>
-            <h2 className="font-editorial mt-1 truncate text-base font-bold text-white sm:text-xl">
-              Spaced Repetition Flashcards
-            </h2>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  SM-2 Active Recall · Level {levelNumber}
+                </span>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  {dueCount} Due Now
+                </span>
+              </div>
+              <h2 className="mt-0.5 truncate text-base font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Spaced Repetition Flashcards
+              </h2>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Flashcards modal"
-            className="btn-luxury inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#C9A962]/60 bg-[#141720] px-3 py-2 text-xs font-bold text-[#C9A962] hover:bg-[#C9A962] hover:text-[#090A0E]"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Close</span>
           </button>
         </div>
       </header>
 
       {/* Scrollable Deck Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6">
-        <div className="mx-auto w-full max-w-2xl space-y-5 pb-8">
-          {/* Deck Filter Chips */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Flashcard deck filter">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6">
+        <div className="mx-auto w-full max-w-2xl space-y-5 pb-10">
+          {/* Segmented Deck Tabs & Session Counter */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+              role="tablist"
+              aria-label="Flashcard deck filter"
+            >
               {(
                 [
                   { id: 'due', label: `Due Queue (${dueCount})` },
@@ -167,47 +176,50 @@ export function FlashcardsReviewModal({
                     label: `Short Notes (${fullDeck.filter((c) => c.source === 'short_notes').length})`,
                   },
                 ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === t.id}
-                  onClick={() => {
-                    setFilter(t.id);
-                    setCardIndex(0);
-                    setFlipped(false);
-                  }}
-                  className={`btn-luxury min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                    filter === t.id
-                      ? 'border border-[#C9A962] bg-[#C9A962] text-[#090A0E]'
-                      : 'border border-[#23262E] bg-[#101219] text-slate-200 hover:border-[#C9A962]/60'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+              ).map((t) => {
+                const active = filter === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setFilter(t.id);
+                      setCardIndex(0);
+                      setFlipped(false);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <span className="font-mono-code text-[11px] text-slate-300">
+            <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
               Reviewed: {reviewedThisSession}
             </span>
           </div>
 
           {!activeCard ? (
-            <div className="rounded-2xl border border-[#C9A962]/40 bg-[#101219] p-8 text-center">
-              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-400" />
-              <h3 className="font-editorial mt-3 text-lg font-bold text-white">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+              <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" />
+              <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
                 No Cards in This View Yet
               </h3>
-              <p className="mt-1 text-sm text-slate-300">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 Switch to Short Notes or Due Queue to review key articles, acts, and memory hooks.
               </p>
             </div>
           ) : (
             <>
               {dueCount === 0 && filter === 'due' && (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/25 px-4 py-2.5 text-xs text-emerald-200">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
                   All scheduled cards are caught up! Showing practice deck for extra active recall.
                 </div>
               )}
@@ -222,21 +234,21 @@ export function FlashcardsReviewModal({
                   data-flipped={flipped ? 'true' : 'false'}
                 >
                   {/* Front Face */}
-                  <div className="flashcard-face flex min-h-[270px] flex-col justify-between rounded-2xl border border-[#C9A962]/55 bg-[#101219] p-5 shadow-2xl sm:p-7">
+                  <div className="flashcard-face flex min-h-[280px] flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900 sm:p-8">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-md bg-[#090A0E] px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase text-[#C9A962]">
+                      <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                         {activeCard.badge}
                       </span>
-                      <span className="font-mono-code text-[11px] text-slate-300">
+                      <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Card {safeIndex + 1} / {activeDeck.length}
                       </span>
                     </div>
 
-                    <p className="font-editorial my-6 text-base font-bold leading-[1.65] text-white sm:text-xl">
+                    <p className="my-6 text-base font-bold leading-relaxed text-slate-900 dark:text-white sm:text-xl">
                       {activeCard.front}
                     </p>
 
-                    <div className="flex items-center justify-between border-t border-white/10 pt-3 font-mono-code text-[11px] text-[#C9A962]">
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 font-mono-code text-[11px] font-medium text-indigo-600 dark:border-slate-800 dark:text-indigo-400">
                       <span className="inline-flex items-center gap-1.5">
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Tap card to flip &amp; verify answer</span>
@@ -246,29 +258,32 @@ export function FlashcardsReviewModal({
                   </div>
 
                   {/* Back Face */}
-                  <div className="flashcard-face flashcard-back flex min-h-[270px] flex-col justify-between rounded-2xl border border-emerald-500/60 bg-[#141720] p-5 shadow-2xl sm:p-7">
+                  <div className="flashcard-face flashcard-back flex min-h-[280px] flex-col justify-between rounded-2xl border border-slate-200/80 border-l-4 border-l-emerald-500 bg-white p-6 shadow-xl dark:border-slate-800 dark:border-l-emerald-500 dark:bg-slate-900 sm:p-8">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-md bg-emerald-500/20 px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-300">
+                      <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold uppercase text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                         Answer &amp; Explanation
                       </span>
-                      <span className="font-mono-code text-[10px] text-slate-300">
+                      <span className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
                         Tap card to flip back
                       </span>
                     </div>
 
                     <div className="my-4 space-y-2.5">
-                      <p className="font-editorial text-base font-bold leading-snug text-emerald-200 sm:text-lg">
+                      <p className="text-base font-bold leading-snug text-emerald-700 dark:text-emerald-300 sm:text-lg">
                         {activeCard.backTitle}
                       </p>
-                      <p className="text-sm leading-[1.7] text-[#F5F2EB]">
+                      <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                         {activeCard.backDetail}
                       </p>
                     </div>
 
                     {activeCard.memoryHook && (
-                      <div className="rounded-xl border border-[#C9A962]/45 bg-[#090A0E] px-3.5 py-2.5 text-xs text-[#C9A962]">
-                        <Sparkles className="mr-1.5 inline h-3.5 w-3.5" />
-                        <strong>Hook:</strong> {activeCard.memoryHook}
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200">
+                        <span className="mr-1.5 inline-flex items-center gap-1 font-bold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Concept Lock:
+                        </span>
+                        {activeCard.memoryHook}
                       </div>
                     )}
                   </div>
@@ -276,15 +291,15 @@ export function FlashcardsReviewModal({
               </div>
 
               {/* SM-2-Lite 3-Button Rating Loop */}
-              <div className="rounded-2xl border border-[#23262E] bg-[#101219] p-4">
-                <p className="font-mono-code text-center text-[10px] font-bold uppercase tracking-wider text-slate-300">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <p className="font-mono-code text-center text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Rate Recall Confidence (SM-2 Interval)
                 </p>
-                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                <div className="mt-3 grid grid-cols-3 gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => handleRate('again')}
-                    className="btn-luxury flex min-h-[48px] flex-col items-center justify-center rounded-xl border border-rose-500/60 bg-rose-950/35 px-2 py-2 text-rose-200 hover:bg-rose-900/50"
+                    className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
                   >
                     <span className="text-xs font-extrabold">Again</span>
                     <span className="font-mono-code text-[10px] opacity-85">10 mins</span>
@@ -293,7 +308,7 @@ export function FlashcardsReviewModal({
                   <button
                     type="button"
                     onClick={() => handleRate('good')}
-                    className="btn-luxury flex min-h-[48px] flex-col items-center justify-center rounded-xl border border-[#C9A962] bg-[#141720] px-2 py-2 text-[#C9A962] hover:bg-[#C9A962] hover:text-[#090A0E]"
+                    className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-2 py-2 text-amber-700 transition hover:bg-amber-100 active:scale-[0.98] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20"
                   >
                     <span className="text-xs font-extrabold">Good</span>
                     <span className="font-mono-code text-[10px] opacity-85">1–3 days</span>
@@ -302,7 +317,7 @@ export function FlashcardsReviewModal({
                   <button
                     type="button"
                     onClick={() => handleRate('easy')}
-                    className="btn-luxury flex min-h-[48px] flex-col items-center justify-center rounded-xl border border-emerald-500/70 bg-emerald-950/35 px-2 py-2 text-emerald-200 hover:bg-emerald-900/50"
+                    className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98] dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
                   >
                     <span className="text-xs font-extrabold">Easy</span>
                     <span className="font-mono-code text-[10px] opacity-85">7 days</span>

@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { getLevelExamSpec, getRankForLevel, RANK_TIERS, MASTER_RANK_META } from '../data/rankSystem';
 import {
-  AcademyUnitEnrichment,
   AppUserState,
   DayCurriculum,
   MalpracticeLogEntry,
@@ -42,13 +41,11 @@ import {
 import { getDefaultDayProgress, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
 import { useOptionalAppHistory } from '../hooks/useAppHistory';
 import {
-  buildCompleteLevelPackHtml,
   buildLevelUnitNotesHtml,
   NotesExportTab,
   triggerHtmlDownload,
 } from '../utils/downloadNotes';
 import { loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
-import { countDueFlashcards } from '../utils/flashcardsStore';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 import { recordStudyActivity } from '../utils/studyStreak';
 import { QuizGateSection } from './QuizGateSection';
@@ -60,12 +57,6 @@ import { LevelNavigatorBar } from './LevelNavigatorBar';
 const SubjectFocusReaderModal = lazy(() =>
   import('./SubjectFocusReaderModal').then((m) => ({
     default: m.SubjectFocusReaderModal,
-  })),
-);
-
-const CurrentAffairsDigestModal = lazy(() =>
-  import('./CurrentAffairsDigestModal').then((m) => ({
-    default: m.CurrentAffairsDigestModal,
   })),
 );
 
@@ -81,7 +72,12 @@ const SocraticDoubtTutor = lazy(() =>
   })),
 );
 import { WeaknessRepairQueue } from './WeaknessRepairQueue';
-import { IasPodcast, subscribeToPodcasts } from '../services/podcastAndPresenceService';
+import {
+  IasPodcast,
+  LiveAnnouncement,
+  subscribeToLiveAnnouncement,
+  subscribeToPodcasts,
+} from '../services/podcastAndPresenceService';
 import { getTopicOverrideKey, subscribeTopicOverrides, TopicOverride } from '../services/topicOverrideService';
 import {
   advanceRevisionInterval,
@@ -214,7 +210,7 @@ export function DailyWorkspace({
   onQuizEvaluated,
   onOpenMapLayer,
   onOpenResearchPaper,
-  onOpenCertificates,
+  onOpenCertificates: _onOpenCertificates,
   onExamOpenChange,
   isSchoolFoundationMode = false,
   academicStage,
@@ -265,12 +261,19 @@ export function DailyWorkspace({
   );
   const [showAllDueRevisions, setShowAllDueRevisions] = useState(false);
   const [welcomeCelebration, setWelcomeCelebration] = useState<JustClearedCelebration | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState<LiveAnnouncement | null>(null);
+  const [dismissedAnnouncementIso, setDismissedAnnouncementIso] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = subscribeToPodcasts(
       setActivePodcasts,
       (error) => console.warn('[BharatIAS podcasts] Live feed subscription failed.', error),
     );
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToLiveAnnouncement(setLiveAnnouncement);
     return unsubscribe;
   }, []);
 
@@ -316,26 +319,22 @@ export function DailyWorkspace({
   );
 
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
-  const [showCurrentAffairs, setShowCurrentAffairs] = useState(false);
   const [showFlashcards, setShowFlashcards] = useState(false);
   const [mentorTarget, setMentorTarget] = useState<{
     unit: RotationSubjectUnit;
     sectionTitle?: string | null;
   } | null>(null);
   const [showLevelInfo, setShowLevelInfo] = useState(false);
-  const [downloadingPack, setDownloadingPack] = useState(false);
   const [bookmarkTick, setBookmarkTick] = useState(0);
   const bookmarkScope = uid || aspirantRollId || 'local';
   const appHistory = useOptionalAppHistory();
 
   useEffect(() => {
     if (!appHistory) return;
-    const u1 = appHistory.registerModalHandler('daily_news', () => setShowCurrentAffairs(false));
     const u2 = appHistory.registerModalHandler('flashcards', () => setShowFlashcards(false));
     const u3 = appHistory.registerModalHandler('focus_reader', () => setFocusReader(null));
     const u4 = appHistory.registerModalHandler('unit_mentor', () => setMentorTarget(null));
     return () => {
-      u1();
       u2();
       u3();
       u4();
@@ -367,44 +366,6 @@ export function DailyWorkspace({
     window.setTimeout(() => {
       setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
     }, 3500);
-  };
-
-  const handleDownloadLevelPack = async () => {
-    if (downloadingPack) return;
-    setDownloadingPack(true);
-    try {
-      const enrichmentMap: Record<string, AcademyUnitEnrichment> = {};
-      await Promise.all(
-        effectiveRotationSubjects.map(async (u) => {
-          const loaded = await loadAcademyEnrichmentForUnit(u.unitId);
-          if (loaded) {
-            enrichmentMap[u.unitId] = loaded;
-          }
-        }),
-      );
-      let officerCase = null;
-      if (dayData.day >= 181 && effectiveRotationSubjects[0]) {
-        const mod = await import('../data/levelCaseStudies');
-        officerCase = mod.getCaseStudyForLevel(dayData.day, {
-          primarySubject: effectiveRotationSubjects[0].subject,
-          gsPaper: effectiveRotationSubjects[0].gsPaper,
-          topicFocus: effectiveRotationSubjects[0].topicFocus,
-        });
-      }
-      const { filename, html } = buildCompleteLevelPackHtml(
-        dayData.day,
-        effectiveRotationSubjects,
-        enrichmentMap,
-        officerCase,
-      );
-      triggerHtmlDownload(filename, html);
-      setDownloadToast(`Saved ${filename}`);
-      window.setTimeout(() => {
-        setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
-      }, 3800);
-    } finally {
-      setDownloadingPack(false);
-    }
   };
 
   const handleExamOpenChange = useCallback(
@@ -478,16 +439,6 @@ export function DailyWorkspace({
     : dayData.day < effectiveUnlockedDay;
   const completedDaysCount = Object.values(userState.dayProgress).filter((d) => d.completed).length;
   const totalCompletionPercent = ((completedDaysCount / 730) * 100).toFixed(1);
-  const dueFlashcardsCount = useMemo(
-    () =>
-      countDueFlashcards(
-        dayData.day,
-        effectiveRotationSubjects,
-        uid,
-        aspirantRollId,
-      ),
-    [dayData.day, effectiveRotationSubjects, uid, aspirantRollId, showFlashcards],
-  );
 
   const slot3YoutubeHref = resolveDirectYouTubeWatchUrl(
     dayData.slots.visualVideoAndMap30m.youtubeUrl,
@@ -802,16 +753,12 @@ export function DailyWorkspace({
                     );
                   }
                 }}
-                className={`btn-luxury inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono-code text-[10px] font-extrabold transition-transform active:scale-[0.97] ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono-code text-[11px] font-bold transition-all active:scale-[0.98] ${
                   isActiveTier
-                    ? darkMode
-                      ? `${tier.darkBadgeClass} ring-2 ring-amber-400/50`
-                      : `${tier.badgeClass} ring-2 ring-[#0F172A]/25`
+                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                     : isTierUnlocked
-                      ? darkMode
-                        ? 'border-slate-700 bg-slate-800/70 text-slate-300 hover:border-amber-500'
-                        : 'border-slate-200 bg-[#FAF9F6] text-slate-700 hover:border-slate-400'
-                      : 'cursor-not-allowed border-slate-200/70 bg-slate-100/70 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-600'
+                      ? 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/60'
+                      : 'cursor-not-allowed border-slate-200/70 bg-slate-100/80 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-600'
                 }`}
               >
                 {isMasterLocked && <Lock className="h-3 w-3" />}
@@ -821,58 +768,31 @@ export function DailyWorkspace({
             );
           })}
         </div>
+      </section>
 
-        {/* Secondary Study Tools Strip */}
-        <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap">
-          <button
-            type="button"
-            onClick={() => {
-              setShowCurrentAffairs(true);
-              appHistory?.openModal('daily_news', () => setShowCurrentAffairs(false));
-            }}
-            className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] transition-transform hover:border-[#C9A962] hover:bg-amber-50/50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+      {/* Live Founder Broadcast Banner (when active & not dismissed) */}
+      {liveAnnouncement?.active &&
+        liveAnnouncement.updatedAtIso !== dismissedAnnouncementIso && (
+          <div
+            role="status"
+            className="flex items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs text-indigo-950 shadow-xs dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100"
           >
-            <Newspaper className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
-            <span>Current Affairs Digest</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowFlashcards(true);
-              appHistory?.openModal('flashcards', () => setShowFlashcards(false));
-            }}
-            className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] transition-transform hover:border-[#C9A962] hover:bg-amber-50/50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
-            <span>Flashcards</span>
-            <span className="rounded-full bg-[#C9A962] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0F172A]">
-              {dueFlashcardsCount} Due
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleDownloadLevelPack()}
-            disabled={downloadingPack}
-            className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E0D5] bg-white px-3 py-1 font-mono-code text-[10px] font-bold text-[#0F172A] transition-transform hover:border-[#C9A962] hover:bg-amber-50/50 active:scale-[0.97] disabled:opacity-55 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <Download className="h-3.5 w-3.5 shrink-0 text-[#B48A3E] dark:text-[#C9A962]" />
-            <span>{downloadingPack ? 'Bundling Pack…' : 'Download Level Pack'}</span>
-          </button>
-
-          {onOpenCertificates && (
+            <div className="min-w-0">
+              <span className="mr-2 inline-flex items-center rounded-md bg-indigo-600 px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase text-white">
+                LIVE NOTICE
+              </span>
+              <span className="font-medium leading-relaxed">{liveAnnouncement.text}</span>
+            </div>
             <button
               type="button"
-              onClick={onOpenCertificates}
-              className="btn-luxury inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-1 font-mono-code text-[10px] font-extrabold text-[#B45309] transition-transform hover:bg-amber-100 active:scale-[0.97] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+              onClick={() => setDismissedAnnouncementIso(liveAnnouncement.updatedAtIso)}
+              aria-label="Dismiss announcement"
+              className="shrink-0 rounded-lg p-1 text-indigo-600 hover:bg-indigo-100 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
             >
-              <Award className="h-3.5 w-3.5 shrink-0" />
-              <span>Rank &amp; Grand Certificates</span>
+              <X className="h-3.5 w-3.5" />
             </button>
-          )}
-        </div>
-      </section>
+          </div>
+        )}
 
       {/* Dismissible Welcome-to-Next-Level Momentum Strip after clearing previous Level */}
       {!examActive &&
@@ -1903,22 +1823,6 @@ export function DailyWorkspace({
             dropUp
           />
         </div>
-      )}
-
-      {showCurrentAffairs && (
-        <Suspense fallback={null}>
-          <CurrentAffairsDigestModal
-            open={showCurrentAffairs}
-            levelNumber={dayData.day}
-            uid={uid}
-            aspirantRollId={aspirantRollId}
-            darkMode={userState.darkMode}
-            onClose={() => {
-              setShowCurrentAffairs(false);
-              appHistory?.closeModal('daily_news');
-            }}
-          />
-        </Suspense>
       )}
 
       {showFlashcards && (

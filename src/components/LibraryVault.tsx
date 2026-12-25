@@ -41,19 +41,23 @@ type LibraryTierId = 'all' | 'gold' | 'platinum' | 'diamond' | 'heroic';
 const LAYER_BADGE_MAP: Record<LibraryLayerCategory, { label: string; badgeClass: string }> = {
   pillar: {
     label: 'Core Exam Pillar',
-    badgeClass: 'border border-[#C9A962]/60 bg-[#090A0E] text-[#C9A962]',
+    badgeClass:
+      'border border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300',
   },
   ncert: {
     label: 'NCERT 6–12',
-    badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+    badgeClass:
+      'border border-sky-200/70 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300',
   },
   standard: {
     label: 'Standard + Open Univ.',
-    badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300',
+    badgeClass:
+      'border border-violet-200/70 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300',
   },
   compendium: {
     label: 'Official Compendium',
-    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+    badgeClass:
+      'border border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
   },
 };
 
@@ -298,44 +302,54 @@ export function LibraryVault({
     }
   };
 
+  const completedPercent =
+    allChaptersCount > 0 ? Math.round((completedChaptersCount / allChaptersCount) * 100) : 0;
+
   return (
     <div className="min-w-0 space-y-5 overflow-x-hidden">
       {/* Header + 100% Free Access Guarantee + Quick-Select Controls */}
-      <section
-        className={`min-w-0 rounded-2xl border p-4 sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white shadow-sm'
-        }`}
-      >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <section className="relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500"
+        />
+
+        <div className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex max-w-full items-start gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold leading-snug break-words text-emerald-800 sm:items-center sm:rounded-full dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <BookMarked className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0" />
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-semibold leading-snug break-words text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <BookMarked className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 break-words">
                 100% Free Open-Access UPSC Curriculum — Zero Paid Books or Subscriptions Required
               </span>
             </span>
-            <h2 className="font-editorial mt-2.5 break-words text-xl font-bold sm:text-2xl">
+            <h2 className="font-editorial mt-3 break-words text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
               NCERT Foundation (Classes 6–12) + Standard UPSC References
             </h2>
-            <p className="mt-1 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Jump straight to any UPSC paper, NCERT module, or government archive below—every resource includes built-in revision notes and free official links.
             </p>
           </div>
 
-          <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-center dark:border-emerald-900 dark:bg-emerald-950/30">
-            <p className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
+          <div className="min-w-[180px] shrink-0 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-3 text-center dark:border-indigo-500/30 dark:bg-indigo-500/10">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Modules Completed
             </p>
-            <p className="font-mono-code text-xl font-bold">
+            <p className="font-mono-code mt-0.5 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
               {completedChaptersCount} / {allChaptersCount}
             </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-indigo-600 transition-all duration-300 dark:bg-indigo-400"
+                style={{ width: `${completedPercent}%` }}
+              />
+            </div>
           </div>
         </div>
 
         {/* 1. Prominent Part / Category Quick-Selector Bar */}
-        <div className="mt-5 space-y-3 border-t border-slate-200/80 pt-4 dark:border-slate-800">
+        <div className="mt-5 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-amber-300">
+            <span className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Quick-Jump by Part / Category
             </span>
             <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -351,18 +365,18 @@ export function LibraryVault({
                   key={part.id}
                   type="button"
                   onClick={() => handleSelectPart(part.id)}
-                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-bold break-words transition ${
+                  className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold break-words transition ${
                     active
-                      ? 'border-[#0F172A] bg-[#0F172A] text-white shadow-xs dark:border-[#B45309] dark:bg-[#B45309] dark:text-white'
-                      : 'border-slate-200 bg-[#FAF9F6] text-slate-800 hover:border-[#B45309]/60 hover:bg-amber-50/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
                   }`}
                 >
                   <span className="break-words">{part.label}</span>
                   <span
-                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold ${
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono-code text-[10px] font-bold tabular-nums ${
                       active
-                        ? 'bg-amber-400/20 text-amber-200 dark:bg-black/25 dark:text-white'
-                        : 'bg-slate-200/80 text-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     {partCounts[part.id]}
@@ -385,10 +399,10 @@ export function LibraryVault({
                     key={tier.id}
                     type="button"
                     onClick={() => setTierFilter(tier.id)}
-                    className={`inline-flex min-h-[44px] items-center rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex min-h-[42px] items-center rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                       active
-                        ? 'border-[#B45309] bg-[#B45309] text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
                     }`}
                   >
                     {tier.label}
@@ -397,19 +411,15 @@ export function LibraryVault({
               })}
             </div>
 
-            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
-              <div className="relative min-w-0 flex-1 sm:w-72">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto lg:min-w-[300px]">
+              <div className="relative min-w-[220px] flex-1 sm:min-w-[260px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" strokeWidth={1.75} />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by Book, Topic, or Level (e.g. 45)..."
-                  className={`min-h-[44px] w-full rounded-xl border pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#B45309] ${
-                    darkMode
-                      ? 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
-                      : 'border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-500'
-                  }`}
+                  placeholder="Search Book, Topic, or Level (e.g. 45)..."
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
 
@@ -417,9 +427,9 @@ export function LibraryVault({
                 <button
                   type="button"
                   onClick={handleClearFilters}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
                 >
-                  <FilterX className="h-4 w-4 shrink-0" />
+                  <FilterX className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   <span>Clear Filters</span>
                 </button>
               )}
@@ -429,21 +439,17 @@ export function LibraryVault({
       </section>
 
       {overridesWithBooks.length > 0 && (
-        <section
-          className={`min-w-0 rounded-xl border p-4 sm:p-5 ${
-            darkMode ? 'border-[#B45309]/50 bg-slate-900' : 'border-[#B45309]/40 bg-white shadow-xs'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2 dark:border-slate-700">
+        <section className="min-w-0 rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-xs dark:border-indigo-500/30 dark:bg-slate-900 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
             <div className="min-w-0">
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#B45309]">
+              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Live Curriculum Updates
               </p>
-              <h2 className="mt-0.5 text-sm font-extrabold text-[#0F172A] dark:text-white">
+              <h2 className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
                 Admin-Prescribed Topic References
               </h2>
             </div>
-            <span className="font-mono-code text-[10px] font-bold text-slate-500">
+            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
               {overridesWithBooks.length} topics
             </span>
           </div>
@@ -453,12 +459,12 @@ export function LibraryVault({
               return (
                 <article
                   key={override.overrideKey}
-                  className="min-w-0 rounded-lg border border-slate-200 bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-slate-950"
+                  className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950"
                 >
-                  <p className="break-words text-sm font-bold text-[#0F172A] dark:text-white">
+                  <p className="break-words text-sm font-bold text-slate-900 dark:text-white">
                     {override.topicTitle}
                   </p>
-                  <p className="mt-0.5 font-mono-code text-[10px] uppercase text-[#B45309]">
+                  <p className="mt-0.5 font-mono-code text-[10px] uppercase text-indigo-600 dark:text-indigo-400">
                     {override.levelId.replace('-', ' ')} · {override.topicId}
                   </p>
                   {override.bookTitle && (
@@ -481,9 +487,9 @@ export function LibraryVault({
                       href={safeOverrideUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-[#B45309] underline underline-offset-2"
+                      className="mt-2 inline-flex min-h-[40px] items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                     >
-                      Open reference <ExternalLink className="h-3.5 w-3.5" />
+                      Open reference <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </a>
                   )}
                 </article>
@@ -496,14 +502,8 @@ export function LibraryVault({
       {/* Results Container */}
       <div id="library-results" ref={resultsRef} className="min-w-0 scroll-mt-4">
         {filteredBooks.length === 0 ? (
-          <div
-            className={`rounded-2xl border p-8 text-center ${
-              darkMode
-                ? 'border-slate-700 bg-slate-900 text-slate-300'
-                : 'border-slate-200 bg-white text-slate-600'
-            }`}
-          >
-            <p className="text-sm font-semibold">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
               No Open Library volumes match your active filters.
             </p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -513,9 +513,9 @@ export function LibraryVault({
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 dark:bg-[#B45309]"
+                className="mt-4 inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
               >
-                <FilterX className="h-4 w-4" />
+                <FilterX className="h-4 w-4" strokeWidth={1.75} />
                 <span>Clear Filters &amp; Show All ({LIBRARY_BOOKS.length})</span>
               </button>
             )}
@@ -532,11 +532,7 @@ export function LibraryVault({
               return (
                 <article
                   key={book.id}
-                  className={`flex min-w-0 flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
-                    darkMode
-                      ? 'border-slate-800 bg-slate-900'
-                      : 'border-slate-200/70 bg-white'
-                  }`}
+                  className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                 >
                   <div className="min-w-0 space-y-3">
                     {/* Stacked Card Badges above Book Title */}
@@ -547,16 +543,16 @@ export function LibraryVault({
                         >
                           {layerMeta.label}
                         </span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                           {book.gsPaper} • {book.examRelevanceTag}
                         </span>
-                        <span className="font-mono-code rounded-md border border-amber-300/70 bg-amber-50/70 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                        <span className="font-mono-code rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {book.levelRange}
                         </span>
                       </div>
 
                       <div className="min-w-0">
-                        <h3 className="font-editorial break-words text-base font-bold leading-snug sm:text-lg">
+                        <h3 className="font-editorial break-words text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-lg">
                           {book.bookTitle}
                         </h3>
                         <p className="mt-0.5 break-words text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -566,15 +562,16 @@ export function LibraryVault({
                     </div>
 
                     {/* UPSC Relevance & Free Access Box */}
-                    <div className="rounded-xl border border-amber-200/70 bg-[#FAF9F6] p-3 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                    <div className="rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
                       <p className="break-words">
-                        <strong className="text-[#B45309] dark:text-amber-400">
+                        <strong className="text-indigo-700 dark:text-indigo-300">
                           UPSC Relevance:
                         </strong>{' '}
                         {book.upscRelevance}
                       </p>
-                      <p className="mt-1.5 break-words text-xs text-slate-600 dark:text-slate-400">
-                        <strong>Free Access:</strong> {book.freeAlternative}
+                      <p className="mt-1.5 break-words text-slate-500 dark:text-slate-400">
+                        <strong className="text-slate-700 dark:text-slate-200">Free Access:</strong>{' '}
+                        {book.freeAlternative}
                       </p>
                     </div>
 
@@ -593,23 +590,21 @@ export function LibraryVault({
                             key={ch.id}
                             type="button"
                             onClick={() => onToggleChapter(ch.id)}
-                            className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                            className={`flex min-h-[42px] w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
                               checked
-                                ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
-                                : darkMode
-                                  ? 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
-                                  : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100'
+                                ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30'
+                                : 'border-slate-200/80 bg-slate-50/50 hover:border-indigo-200 hover:bg-indigo-50/30 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-indigo-500/40'
                             }`}
                           >
                             {checked ? (
-                              <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                              <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
                             ) : (
-                              <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                              <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.75} />
                             )}
                             <div className="min-w-0 flex-1">
                               <p
-                                className={`break-words text-sm font-bold leading-snug ${
-                                  checked ? 'line-through opacity-75' : ''
+                                className={`break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100 ${
+                                  checked ? 'line-through opacity-70' : ''
                                 }`}
                               >
                                 {ch.title}
@@ -624,26 +619,26 @@ export function LibraryVault({
                     </div>
                   </div>
 
-                  {/* Card Footer Action Buttons (Full-width stacked on Mobile, Wrap on Desktop) */}
-                  <div className="mt-4 flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:flex-wrap dark:border-slate-800">
+                  {/* Card Footer Action Buttons */}
+                  <div className="mt-auto flex flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => {
                         setReaderTab('full-textbook');
                         setReaderBook(book);
                       }}
-                      className="btn-luxury inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto dark:border dark:border-[#C9A962] dark:bg-[#090A0E] dark:text-[#C9A962]"
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:w-auto"
                     >
-                      <BookOpen className="h-4 w-4 shrink-0 text-[#C9A962]" />
+                      <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                       <span>Read Free Notes</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => void handleDownloadBookNotes(book, 'full-textbook')}
-                      className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#C9A962] bg-[#090A0E] px-3.5 py-2 text-xs font-bold text-[#C9A962] transition hover:bg-[#141720] sm:w-auto"
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
-                      <Download className="h-4 w-4 shrink-0" />
+                      <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                       <span>Download Notes</span>
                     </button>
 
@@ -652,23 +647,23 @@ export function LibraryVault({
                         href={primaryUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B45309]/50 bg-amber-50/80 px-3.5 py-2 text-xs font-bold text-[#B45309] transition hover:bg-amber-100 sm:w-auto dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <span className="truncate">Official Resource</span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />
                       </a>
                     )}
 
                     <button
                       type="button"
                       onClick={() => handleToggleWholeBook(book)}
-                      className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:w-auto ${
+                      className={`inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:w-auto ${
                         isAllDone
-                          ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                       <span>{isAllDone ? 'Completed ✓' : 'Mark Completed'}</span>
                     </button>
 
@@ -677,10 +672,10 @@ export function LibraryVault({
                         href={secondaryUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:w-auto dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <span>{book.secondaryPortalLabel}</span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />
                       </a>
                     )}
                   </div>
@@ -698,27 +693,27 @@ export function LibraryVault({
             role="dialog"
             aria-modal="true"
             aria-label={`${readerBook.bookTitle} Free Chapter Notes`}
-            className={`fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/75 p-3 ${
+            className={`fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm ${
               darkMode ? 'dark' : ''
             }`}
             onClick={() => setReaderBook(null)}
           >
             <div
-              className="relative max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-300 bg-[#FAF9F6] text-[#0F172A] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="relative max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Sticky Modal Header */}
-              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3.5 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-amber-300 dark:bg-[#B45309] dark:text-white">
+                    <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                       {readerBook.gsPaper} · {readerBook.levelRange}
                     </span>
-                    <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                       100% Free Open Notes
                     </span>
                   </div>
-                  <h3 className="font-editorial mt-1.5 break-words text-base font-bold leading-snug sm:text-xl">
+                  <h3 className="font-editorial mt-1.5 break-words text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-xl">
                     {readerBook.bookTitle}
                   </h3>
                   <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400">
@@ -730,9 +725,9 @@ export function LibraryVault({
                   type="button"
                   aria-label="Close reader modal"
                   onClick={() => setReaderBook(null)}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex min-h-[42px] min-w-[42px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" strokeWidth={1.75} />
                 </button>
               </div>
 
@@ -743,7 +738,7 @@ export function LibraryVault({
                   <div
                     role="tablist"
                     aria-label="Book study tier tabs"
-                    className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900"
                   >
                     {(
                       [
@@ -758,10 +753,10 @@ export function LibraryVault({
                         role="tab"
                         aria-selected={readerTab === tab.id}
                         onClick={() => setReaderTab(tab.id)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                           readerTab === tab.id
-                            ? 'bg-[#090A0E] text-[#C9A962] shadow-xs'
-                            : 'text-slate-600 hover:text-[#0F172A] dark:text-slate-300'
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                         }`}
                       >
                         {tab.label}
@@ -772,17 +767,17 @@ export function LibraryVault({
                   <button
                     type="button"
                     onClick={() => void handleDownloadBookNotes(readerBook, readerTab)}
-                    className="btn-luxury btn-gold-sweep inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#C9A962] bg-[#090A0E] px-3.5 py-1.5 text-xs font-bold text-[#C9A962]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                     <span>Print / Download Active Tab</span>
                   </button>
                 </div>
 
                 {readerTab === 'short-notes' ? (
                   <div key={`${readerBook.id}-short`} className="anim-fade-up space-y-4">
-                    <div className="rounded-xl border border-[#C9A962]/50 bg-[#090A0E] p-4 text-[#F5F2EB]">
-                      <p className="font-mono-code text-[10px] font-extrabold uppercase tracking-widest text-[#C9A962]">
+                    <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 text-white shadow-sm">
+                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-widest text-indigo-300">
                         {pillarPackage ? '1-Line Memory Hook' : '1-Minute Rapid Revision Hook'}
                       </p>
                       <p className="font-editorial mt-1.5 text-base font-bold leading-relaxed text-white">
@@ -792,15 +787,15 @@ export function LibraryVault({
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-                      <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                      <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                         High-Yield Takeaways ({pillarPackage ? pillarPackage.shortNotes.keyTakeaways.length : readerBook.chapters.length})
                       </p>
                       {pillarPackage ? (
                         <ul className="mt-3 space-y-2 text-sm leading-[1.75]">
                           {pillarPackage.shortNotes.keyTakeaways.map((t, idx) => (
-                            <li key={idx} className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-[#FAF9F6] px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-                              <span className="font-mono-code text-[11px] font-bold text-[#B45309] dark:text-[#C9A962]">
+                            <li key={idx} className="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                              <span className="font-mono-code text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                                 0{idx + 1}.
                               </span>
                               <span>{t}</span>
@@ -810,8 +805,8 @@ export function LibraryVault({
                       ) : (
                         <ul className="mt-3 space-y-2 text-sm leading-[1.75]">
                           {readerBook.chapters.map((ch, idx) => (
-                            <li key={ch.id} className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-[#FAF9F6] px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-                              <span className="font-mono-code text-[11px] font-bold text-[#B45309] dark:text-[#C9A962]">
+                            <li key={ch.id} className="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                              <span className="font-mono-code text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                                 0{idx + 1}.
                               </span>
                               <span>
@@ -826,21 +821,21 @@ export function LibraryVault({
 
                     {pillarPackage && (
                       <>
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-                          <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-[#C9A962]">
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-indigo-300">
                             Must-Remember Articles, Statutes &amp; Facts
                           </p>
                           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {pillarPackage.shortNotes.mustRememberArticlesOrFacts.map((fact) => (
-                              <div key={fact} className="rounded-lg border border-slate-200 bg-[#FAF9F6] px-3 py-2 font-mono-code text-xs dark:border-slate-800 dark:bg-slate-900">
+                              <div key={fact} className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 font-mono-code text-xs dark:border-slate-800 dark:bg-slate-950">
                                 {fact}
                               </div>
                             ))}
                           </div>
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-                          <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                             Quick Self-Check Question
                           </p>
                           <p className="font-editorial mt-2 text-sm font-bold leading-relaxed sm:text-base">
@@ -856,14 +851,14 @@ export function LibraryVault({
                                   key={idx}
                                   type="button"
                                   onClick={() => setShortCheckSelection(idx)}
-                                  className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-xs leading-relaxed sm:text-sm ${
+                                  className={`flex min-h-[44px] w-full items-start gap-2 rounded-xl border px-3 py-2 text-left text-xs leading-relaxed sm:text-sm ${
                                     answered
                                       ? isRight
                                         ? 'border-emerald-500 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-200'
                                         : isPicked
                                           ? 'border-rose-500 bg-rose-50 text-rose-950 dark:bg-rose-950/40 dark:text-rose-200'
-                                          : 'border-slate-200 bg-[#FAF9F6] dark:border-slate-800 dark:bg-slate-900'
-                                      : 'border-slate-200 bg-[#FAF9F6] hover:border-[#C9A962] dark:border-slate-800 dark:bg-slate-900'
+                                          : 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950'
+                                      : 'border-slate-200 bg-slate-50 hover:border-indigo-400 dark:border-slate-800 dark:bg-slate-950'
                                   }`}
                                 >
                                   <span className="font-mono-code font-bold">{String.fromCharCode(65 + idx)}.</span>
@@ -873,7 +868,7 @@ export function LibraryVault({
                             })}
                           </div>
                           {shortCheckSelection !== null && (
-                            <p className="mt-2.5 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
+                            <p className="mt-2.5 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
                               <strong>Explanation: </strong>
                               {pillarPackage.shortNotes.quickSelfCheck.explanation}
                             </p>
@@ -884,8 +879,8 @@ export function LibraryVault({
                   </div>
                 ) : (
                   <div key={`${readerBook.id}-${readerTab}`} className="anim-fade-up space-y-4">
-                    <div className="rounded-xl border border-l-4 border-l-[#C9A962] border-slate-200 bg-white p-4 text-sm leading-[1.75] sm:text-base dark:border-slate-800 dark:bg-slate-950">
-                      <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                    <div className="rounded-2xl border border-l-4 border-l-indigo-600 border-slate-200/80 bg-white p-4 text-sm leading-[1.75] sm:text-base dark:border-slate-800 dark:bg-slate-900">
+                      <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                         {readerTab === 'full-textbook'
                           ? 'Core Examination Context & Real-World Utility'
                           : 'Detailed Syllabus Mapping & Exam Hierarchy'}
@@ -902,21 +897,21 @@ export function LibraryVault({
 
                     {pillarPackage && readerTab === 'full-textbook' && (
                       <>
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-                          <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-[#C9A962]">
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-indigo-300">
                             Constitutional &amp; Statutory Anchors
                           </p>
                           <ul className="mt-2 space-y-1.5 text-sm leading-[1.7]">
                             {pillarPackage.fullTextbook.constitutionalOrLegalAnchors.map((anc) => (
-                              <li key={anc} className="rounded-lg border border-slate-200/80 bg-[#FAF9F6] px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                              <li key={anc} className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
                                 {anc}
                               </li>
                             ))}
                           </ul>
                         </div>
 
-                        <div className="rounded-xl border border-l-4 border-l-teal-600 border-slate-200 bg-teal-50/50 p-4 text-sm leading-[1.75] dark:border-slate-800 dark:bg-teal-950/20">
-                          <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                        <div className="rounded-2xl border border-l-4 border-l-teal-600 border-slate-200/80 bg-teal-50/50 p-4 text-sm leading-[1.75] dark:border-slate-800 dark:bg-teal-950/20">
+                          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
                             Real-World Indian Case Study
                           </p>
                           <p className="mt-1.5">{pillarPackage.fullTextbook.realWorldIndianCase}</p>
@@ -924,7 +919,7 @@ export function LibraryVault({
 
                         <div className="space-y-3">
                           {pillarPackage.fullTextbook.structuredModules.map((mod, mIdx) => (
-                            <div key={mIdx} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+                            <div key={mIdx} className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                               <h5 className="font-editorial text-base font-bold">
                                 {mIdx + 1}. {mod.heading}
                               </h5>
@@ -934,7 +929,7 @@ export function LibraryVault({
                               <ul className="mt-2 space-y-1.5 text-sm leading-[1.7]">
                                 {mod.keyPoints.map((kp, kIdx) => (
                                   <li key={kIdx} className="flex items-start gap-2">
-                                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C9A962]" />
+                                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
                                     <span>{kp}</span>
                                   </li>
                                 ))}
@@ -955,8 +950,8 @@ export function LibraryVault({
                             ['04 · Challenges & Way Forward', pillarPackage.detailedNotes.challengesAndWayForward],
                           ] as const
                         ).map(([heading, items]) => (
-                          <div key={heading} className="rounded-xl border border-l-4 border-l-[#C9A962] border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-                            <p className="font-mono-code text-[11px] font-extrabold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+                          <div key={heading} className="rounded-2xl border border-l-4 border-l-indigo-600 border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                            <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                               {heading}
                             </p>
                             <ul className="mt-2 space-y-1.5 text-sm leading-[1.7]">
@@ -971,7 +966,7 @@ export function LibraryVault({
 
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-mono-code text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-[#C9A962]">
+                        <h4 className="font-mono-code text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-indigo-300">
                           {readerTab === 'full-textbook'
                             ? `Structured Chapters (${readerBook.chapters.length} Units)`
                             : `Detailed Revision Hierarchy (${readerBook.chapters.length} Units)`}
@@ -979,9 +974,9 @@ export function LibraryVault({
                         <button
                           type="button"
                           onClick={() => handleToggleWholeBook(readerBook)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
                         >
-                          <CheckCircle2 className="h-4 w-4" />
+                          <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
                           <span>
                             {readerBook.chapters.every((c) => bookChecklist[c.id])
                               ? 'Completed ✓ (Unmark All)'
@@ -995,18 +990,18 @@ export function LibraryVault({
                         return (
                           <article
                             key={ch.id}
-                            className={`rounded-xl border p-4 transition ${
+                            className={`rounded-2xl border p-4 transition ${
                               checked
-                                ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30'
-                                : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950'
+                                ? 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30'
+                                : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
                             }`}
                           >
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div className="min-w-0 flex-1">
-                                <p className="font-mono-code text-[10px] font-bold uppercase text-[#B45309] dark:text-[#C9A962]">
+                                <p className="font-mono-code text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
                                   Unit 0{idx + 1} · {readerBook.gsPaper}
                                 </p>
-                                <h5 className="font-editorial mt-0.5 break-words text-base font-bold text-[#0F172A] dark:text-white">
+                                <h5 className="font-editorial mt-0.5 break-words text-base font-bold text-slate-900 dark:text-white">
                                   {ch.title}
                                 </h5>
                                 <p className="mt-1.5 break-words text-sm leading-[1.75] text-slate-700 sm:text-[15px] dark:text-slate-300">
@@ -1017,16 +1012,16 @@ export function LibraryVault({
                               <button
                                 type="button"
                                 onClick={() => onToggleChapter(ch.id)}
-                                className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                                className={`inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                                   checked
-                                    ? 'border-emerald-400 bg-emerald-600 text-white'
-                                    : 'border-slate-300 bg-[#FAF9F6] text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                                 }`}
                               >
                                 {checked ? (
-                                  <CheckSquare className="h-4 w-4" />
+                                  <CheckSquare className="h-4 w-4" strokeWidth={1.75} />
                                 ) : (
-                                  <Square className="h-4 w-4" />
+                                  <Square className="h-4 w-4" strokeWidth={1.75} />
                                 )}
                                 <span>{checked ? 'Done' : 'Mark Done'}</span>
                               </button>
@@ -1039,13 +1034,13 @@ export function LibraryVault({
                 )}
 
                 {/* Official Source Links & Download Notes Footer */}
-                <div className="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
+                <div className="flex flex-col gap-2 border-t border-slate-200/80 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => void handleDownloadBookNotes(readerBook, readerTab)}
-                    className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#C9A962] bg-[#090A0E] px-4 py-2 text-xs font-bold text-[#C9A962] transition hover:bg-[#141720] sm:w-auto"
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
-                    <Download className="h-4 w-4" />
+                    <Download className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                     <span>Print / Download Notes</span>
                   </button>
                   {sanitizeHttpsUrl(readerBook.officialUrl) && (
@@ -1053,10 +1048,10 @@ export function LibraryVault({
                       href={sanitizeHttpsUrl(readerBook.officialUrl)!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto dark:bg-[#B45309]"
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:w-auto"
                     >
                       <span>Open Official Resource</span>
-                      <ExternalLink className="h-4 w-4" />
+                      <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
                     </a>
                   )}
                   {sanitizeHttpsUrl(readerBook.secondaryPortalUrl) &&
@@ -1065,10 +1060,10 @@ export function LibraryVault({
                         href={sanitizeHttpsUrl(readerBook.secondaryPortalUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-50 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
                         <span>Open {readerBook.secondaryPortalLabel}</span>
-                        <ExternalLink className="h-4 w-4" />
+                        <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
                       </a>
                     )}
                 </div>
@@ -1081,9 +1076,9 @@ export function LibraryVault({
       {downloadToast && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-[9999] inline-flex items-center gap-2 rounded-xl border border-emerald-400 bg-[#0F172A] px-4 py-2.5 font-mono-code text-xs font-bold text-emerald-300 shadow-lg"
+          className="fixed bottom-4 right-4 z-[9999] inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 font-mono-code text-xs font-semibold text-emerald-700 shadow-lg dark:border-emerald-500/30 dark:bg-slate-900 dark:text-emerald-300"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
           <span className="max-w-[calc(100vw-5rem)] truncate">{downloadToast}</span>
         </div>
       )}

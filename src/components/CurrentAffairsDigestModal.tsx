@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Activity,
+  AlertTriangle,
   Bookmark,
+  BookOpen,
+  CalendarClock,
   CheckCircle2,
   Compass,
   ExternalLink,
+  Filter,
+  HelpCircle,
   Loader2,
   Newspaper,
   RefreshCw,
   Scale,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   WifiOff,
   X,
@@ -19,7 +28,32 @@ import {
   getDailyCurrentAffairsDigest,
 } from '../data/dailyCurrentAffairs';
 import { generateGeminiText } from '../services/geminiFreeTier';
+import {
+  fetchVerifiedCurrentAffairs,
+  reclassifyArticlesForNow,
+  verifySingleArticleSource,
+} from '../services/liveCurrentAffairsService';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
+import {
+  ALL_CURRENT_AFFAIRS_CATEGORIES,
+  ALL_TARGET_EXAMS,
+  buildCollectionCounts,
+  buildEditionNumber,
+  DATE_CLASSIFICATION_LABELS,
+  formatIstDateTime,
+  type CurrentAffairsCategory,
+  type CurrentAffairsSyncReport,
+  type DateClassification,
+  type SourceVerificationStatus,
+  type TargetExamName,
+  type VerifiedCurrentAffairsArticle,
+} from '../utils/currentAffairsEngine';
+import {
+  buildDeterministicExamAngle,
+  buildGroundedExamAnglePrompt,
+  parseGroundedExamAngleResponse,
+  type StructuredExamAngle,
+} from '../utils/examAngleEngine';
 import { sanitizeHttpsUrl } from '../utils/security';
 import { recordStudyActivity } from '../utils/studyStreak';
 
@@ -34,38 +68,15 @@ export interface CurrentAffairsDigestModalProps {
 }
 
 type ModalTab = 'live' | 'curated';
+type DateSectionFilter = 'ALL' | DateClassification;
 
-type LiveFilterChip =
-  | 'All'
-  | 'GS II · Polity'
-  | 'GS III · Economy/Sci'
-  | 'Police / SI / State PSC'
-  | 'International';
-
-interface LiveHeadlineItem {
-  id: string;
-  title: string;
-  source: string;
-  link: string;
-  publishedAt: string;
-  summary: string;
-  tag: CurrentAffairsTag;
-  isInternational?: boolean;
-}
-
-interface AiExamAngleBreakdown {
-  whyInNews: string;
-  prelimsFact: string;
-  mainsInterviewAngle: string;
-  sourceLabel: string;
-}
-
-const LIVE_FILTER_CHIPS: LiveFilterChip[] = [
-  'All',
-  'GS II · Polity',
-  'GS III · Economy/Sci',
-  'Police / SI / State PSC',
-  'International',
+const DATE_FILTER_TABS: Array<{ id: DateSectionFilter; label: string }> = [
+  { id: 'ALL', label: 'All Sections' },
+  { id: 'TODAY_NEWS', label: "Today's News" },
+  { id: 'PREVIOUS_DAY_NEWS', label: "Previous Day's News" },
+  { id: 'UPDATED_REPORT', label: 'Updated Reports' },
+  { id: 'DATE_UNVERIFIED', label: 'Date Unverified' },
+  { id: 'ARCHIVE', label: 'Archive' },
 ];
 
 const CURATED_FILTER_TAGS: Array<'All' | CurrentAffairsTag> = [
@@ -77,76 +88,92 @@ const CURATED_FILTER_TAGS: Array<'All' | CurrentAffairsTag> = [
   'Police / SI / State PSC',
 ];
 
-function isHeadlineInternational(title: string, summary: string, flagged?: boolean): boolean {
-  if (flagged) return true;
-  return /\b(un|unsc|imf|world bank|wto|g20|brics|quad|asean|sco|bilateral|diplomacy|treaty|foreign|china|usa|russia|ukraine|israel|gaza|bangladesh|sri lanka|nepal|maldives|indo-pacific|summit)\b/i.test(
-    `${title} ${summary}`,
-  );
-}
-
-function matchesLiveFilter(item: LiveHeadlineItem, filter: LiveFilterChip): boolean {
-  if (filter === 'All') return true;
-  if (filter === 'GS II · Polity') return item.tag === 'GS II';
-  if (filter === 'GS III · Economy/Sci') return item.tag === 'GS III';
-  if (filter === 'Police / SI / State PSC') return item.tag === 'Police / SI / State PSC';
-  return isHeadlineInternational(item.title, item.summary, item.isInternational);
-}
-
-function mapCuratedToHeadlineItem(brief: CurrentAffairsBrief): LiveHeadlineItem {
+function mapCuratedBriefToArticle(brief: CurrentAffairsBrief): VerifiedCurrentAffairsArticle {
+  const nowIso = new Date().toISOString();
   return {
     id: `curated_${brief.id}`,
+    headline: brief.headline,
     title: brief.headline,
+    canonicalUrl: brief.sourceUrl,
+    link: brief.sourceUrl,
+    publisher: brief.sourcePortal,
     source: brief.sourcePortal,
-    link: '',
-    publishedAt: new Date().toISOString(),
-    summary: brief.summary,
+    originalPublishedAt: null,
+    publishedAt: null,
+    originalTimezone: null,
+    lastUpdatedAt: null,
+    collectionTimestamp: nowIso,
+    dateClassification: 'ARCHIVE',
+    verificationStatus: 'RSS_VERIFIED',
+    sourceMetadata: {
+      publisherVerified: true,
+      canonicalUrlValid: Boolean(brief.sourceUrl),
+      timestampSource: 'curated_reference',
+      contentAvailable: true,
+      isSyndicated: false,
+      syndicationAgency: null,
+      timestampConflictReason: null,
+      checkedAt: nowIso,
+    },
+    primaryCategory: brief.category,
+    categories: [brief.category],
+    targetExams: brief.targetExams,
+    upscPapers: brief.upscPapers,
     tag: brief.tag,
-    isInternational: isHeadlineInternational(brief.headline, brief.summary),
+    isInternational: brief.category === 'International Relations',
+    summary: brief.summary,
   };
 }
 
-function formatUpdatedClock(isoOrDate: string | null): string {
-  if (!isoOrDate) return 'Just now';
-  const parsed = Date.parse(isoOrDate);
-  if (!Number.isFinite(parsed)) return 'Just now';
-  return new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(parsed));
-}
-
-function parseAiAngleJson(rawText: string, modelLabel: string): AiExamAngleBreakdown {
-  const cleaned = rawText
-    .replace(/^```(?:json)?/i, '')
-    .replace(/```$/i, '')
-    .trim();
-  const parsed = JSON.parse(cleaned) as Partial<{
-    whyInNews: string;
-    prelimsFact: string;
-    mainsInterviewAngle: string;
-  }>;
-
-  if (!parsed.whyInNews || !parsed.prelimsFact || !parsed.mainsInterviewAngle) {
-    throw new Error('Incomplete exam angle fields');
+function getDateBadgeClasses(cls: DateClassification): string {
+  switch (cls) {
+    case 'TODAY_NEWS':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300';
+    case 'PREVIOUS_DAY_NEWS':
+      return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300';
+    case 'UPDATED_REPORT':
+      return 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300';
+    case 'DATE_UNVERIFIED':
+      return 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300';
+    case 'ARCHIVE':
+    default:
+      return 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300';
   }
-
-  return {
-    whyInNews: String(parsed.whyInNews).trim(),
-    prelimsFact: String(parsed.prelimsFact).trim(),
-    mainsInterviewAngle: String(parsed.mainsInterviewAngle).trim(),
-    sourceLabel: `Live AI Mentor (${modelLabel})`,
-  };
 }
 
-function buildOfflineExamAngle(headline: LiveHeadlineItem): AiExamAngleBreakdown {
-  return {
-    whyInNews: `${headline.source} flagged this under ${headline.tag}: ${headline.title}.`,
-    prelimsFact: `Map statutory provisions, nodal ministry, constitutional articles, or institutional indices associated with "${headline.title.slice(0, 72)}".`,
-    mainsInterviewAngle: `Frame this under ${headline.tag} governance balance: statutory mandate, execution capacity at district level, and ethical accountability.`,
-    sourceLabel: 'Deterministic Exam Rubric (AI Proxy Offline)',
-  };
+function getVerificationBadge(status: SourceVerificationStatus): {
+  label: string;
+  classes: string;
+  isWarning: boolean;
+} {
+  switch (status) {
+    case 'VERIFIED_METADATA':
+      return {
+        label: 'Verified Metadata',
+        classes: 'border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
+        isWarning: false,
+      };
+    case 'RSS_VERIFIED':
+      return {
+        label: 'RSS Verified',
+        classes: 'border-indigo-200 bg-indigo-50/70 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300',
+        isWarning: false,
+      };
+    case 'CONFLICTING_TIMESTAMPS':
+      return {
+        label: 'Timestamp Conflict',
+        classes: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300',
+        isWarning: true,
+      };
+    case 'PARTIAL_UNVERIFIED_DATE':
+    case 'UNVERIFIED':
+    default:
+      return {
+        label: 'Date Unverified',
+        classes: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
+        isWarning: true,
+      };
+  }
 }
 
 function getTagBadgeClasses(tag: CurrentAffairsTag): string {
@@ -176,18 +203,28 @@ export function CurrentAffairsDigestModal({
   onClose,
 }: CurrentAffairsDigestModalProps) {
   const [modalTab, setModalTab] = useState<ModalTab>('live');
-  const [liveFilter, setLiveFilter] = useState<LiveFilterChip>('All');
+  const [dateFilter, setDateFilter] = useState<DateSectionFilter>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<'All' | CurrentAffairsCategory>('All');
+  const [examFilter, setExamFilter] = useState<'All' | TargetExamName>('All');
+  const [publisherFilter, setPublisherFilter] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showTelemetryPanel, setShowTelemetryPanel] = useState(false);
+
   const [curatedTag, setCuratedTag] = useState<'All' | CurrentAffairsTag>('All');
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
 
-  const [liveItems, setLiveItems] = useState<LiveHeadlineItem[]>([]);
+  const [liveItems, setLiveItems] = useState<VerifiedCurrentAffairsArticle[]>([]);
+  const [syncReport, setSyncReport] = useState<CurrentAffairsSyncReport | null>(null);
   const [loadingLive, setLoadingLive] = useState(false);
-  const [isFallbackMode, setIsFallbackMode] = useState(false);
-  const [lastUpdatedIso, setLastUpdatedIso] = useState<string | null>(null);
+  const [isOfflineFallback, setIsOfflineFallback] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
-  const [aiAngles, setAiAngles] = useState<Record<string, AiExamAngleBreakdown>>({});
+  const [aiAngles, setAiAngles] = useState<Record<string, StructuredExamAngle>>({});
   const [loadingAiId, setLoadingAiId] = useState<string | null>(null);
   const [bookmarkTick, setBookmarkTick] = useState(0);
+  const [istClockNow, setIstClockNow] = useState(() => new Date());
+
   const bookmarkScope = uid || aspirantRollId || 'local';
 
   const digest = useMemo(
@@ -195,44 +232,26 @@ export function CurrentAffairsDigestModal({
     [levelNumber],
   );
 
-  const fallbackCuratedItems = useMemo(
-    () => digest.briefs.map(mapCuratedToHeadlineItem),
+  const fallbackCuratedArticles = useMemo(
+    () => digest.briefs.map(mapCuratedBriefToArticle),
     [digest.briefs],
   );
 
-  const fetchLiveHeadlines = useCallback(async () => {
+  const loadFeed = useCallback(async (manualRefresh = false) => {
     setLoadingLive(true);
+    setRefreshNote(null);
     try {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 7000);
-      try {
-        const res = await fetch('/api/current-affairs', {
-          method: 'GET',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok || !contentType.includes('application/json')) {
-          throw new Error('Live RSS proxy unavailable');
-        }
-        const data = (await res.json()) as {
-          items?: LiveHeadlineItem[];
-          fallback?: boolean;
-          fetchedAt?: string;
-        };
-        if (data.fallback || !Array.isArray(data.items) || data.items.length === 0) {
-          throw new Error('No live RSS items available');
-        }
-        setLiveItems(data.items);
-        setIsFallbackMode(false);
-        setLastUpdatedIso(data.fetchedAt ?? new Date().toISOString());
-      } finally {
-        window.clearTimeout(timeout);
+      const result = await fetchVerifiedCurrentAffairs({ manualRefresh });
+      setLiveItems(result.items);
+      setSyncReport(result.syncReport);
+      setIsOfflineFallback(result.isOfflineFallback && result.items.length === 0);
+      if (result.cooldownRemainingSec) {
+        setRefreshNote(
+          `Refresh rate-limited: please wait ${result.cooldownRemainingSec}s before requesting another upstream scrape.`,
+        );
+      } else if (result.isOfflineFallback && result.items.length > 0) {
+        setRefreshNote('Showing cached verified edition (live proxy temporarily unreachable).');
       }
-    } catch {
-      setLiveItems([]);
-      setIsFallbackMode(true);
-      setLastUpdatedIso(new Date().toISOString());
     } finally {
       setLoadingLive(false);
     }
@@ -242,7 +261,13 @@ export function CurrentAffairsDigestModal({
     if (!open) return;
     setModalTab('live');
     recordStudyActivity(uid || aspirantRollId || 'local', 'current_affairs');
-    void fetchLiveHeadlines();
+    void loadFeed(false);
+
+    const clockTimer = window.setInterval(() => {
+      const now = new Date();
+      setIstClockNow(now);
+      setLiveItems((prev) => (prev.length > 0 ? reclassifyArticlesForNow(prev, now) : prev));
+    }, 30_000);
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -250,11 +275,13 @@ export function CurrentAffairsDigestModal({
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
+
     return () => {
+      window.clearInterval(clockTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, uid, aspirantRollId, onClose, fetchLiveHeadlines]);
+  }, [open, uid, aspirantRollId, onClose, loadFeed]);
 
   useEffect(() => {
     if (!open || !highlightHeadlineId || modalTab !== 'live') return;
@@ -265,46 +292,131 @@ export function CurrentAffairsDigestModal({
     return () => window.clearTimeout(timer);
   }, [open, highlightHeadlineId, modalTab, liveItems.length]);
 
-  const handleGetExamAngle = async (item: LiveHeadlineItem) => {
-    if (aiAngles[item.id] || loadingAiId === item.id) return;
-    setLoadingAiId(item.id);
-    const prompt = [
-      'You are an authoritative UPSC Civil Services & State PSC academic mentor.',
-      `Headline (${item.tag} · ${item.source}): "${item.title}"`,
-      `Summary: "${item.summary}"`,
-      'Return strictly valid JSON with exactly these three concise string keys (max 35 words each, English only):',
-      '{"whyInNews": "...", "prelimsFact": "...", "mainsInterviewAngle": "..."}',
-    ].join('\n');
+  const handleGetExamAngle = async (article: VerifiedCurrentAffairsArticle) => {
+    if (aiAngles[article.id] || loadingAiId === article.id) return;
+    setLoadingAiId(article.id);
+    const prompt = buildGroundedExamAnglePrompt(article);
 
     try {
       const res = await generateGeminiText(prompt, { jsonResponse: true });
-      const parsed = parseAiAngleJson(res.text, res.model);
-      setAiAngles((prev) => ({ ...prev, [item.id]: parsed }));
+      const parsed = parseGroundedExamAngleResponse(res.text, article, res.model);
+      setAiAngles((prev) => ({ ...prev, [article.id]: parsed }));
     } catch {
-      const offline = buildOfflineExamAngle(item);
-      setAiAngles((prev) => ({ ...prev, [item.id]: offline }));
+      const offline = buildDeterministicExamAngle(article);
+      setAiAngles((prev) => ({ ...prev, [article.id]: offline }));
     } finally {
       setLoadingAiId(null);
     }
   };
 
+  const handleVerifyArticle = async (article: VerifiedCurrentAffairsArticle) => {
+    if (verifyingId === article.id) return;
+    setVerifyingId(article.id);
+    try {
+      const updated = await verifySingleArticleSource(article);
+      setLiveItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    } catch {
+      setRefreshNote(`Could not reach ${article.publisher} metadata endpoint from serverless verifier.`);
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
   if (!open || typeof document === 'undefined') return null;
 
-  const activeHeadlinePool = isFallbackMode ? fallbackCuratedItems : liveItems;
-  const filteredLiveItems = activeHeadlinePool.filter((item) =>
-    matchesLiveFilter(item, liveFilter),
-  );
+  const activePool =
+    liveItems.length > 0 ? liveItems : isOfflineFallback ? fallbackCuratedArticles : [];
+
+  const availablePublishers = Array.from(
+    new Set(activePool.map((item) => item.publisher)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const counts = syncReport?.counts ?? buildCollectionCounts(activePool, {
+    collectedRaw: activePool.length,
+    rejectedDuplicates: 0,
+    rejectedInvalid: 0,
+    independentEventClusters: 0,
+  });
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredArticles = activePool.filter((item) => {
+    if (dateFilter !== 'ALL' && item.dateClassification !== dateFilter) return false;
+    if (
+      categoryFilter !== 'All' &&
+      item.primaryCategory !== categoryFilter &&
+      !item.categories.includes(categoryFilter)
+    ) {
+      return false;
+    }
+    if (examFilter !== 'All' && !item.targetExams.includes(examFilter)) return false;
+    if (publisherFilter !== 'All' && item.publisher !== publisherFilter) return false;
+    if (normalizedSearch) {
+      const hay = `${item.headline} ${item.summary} ${item.publisher} ${item.primaryCategory} ${item.targetExams.join(' ')}`.toLowerCase();
+      if (!hay.includes(normalizedSearch)) return false;
+    }
+    return true;
+  });
+
+  const sectionOrder: DateClassification[] = [
+    'TODAY_NEWS',
+    'UPDATED_REPORT',
+    'PREVIOUS_DAY_NEWS',
+    'DATE_UNVERIFIED',
+    'ARCHIVE',
+  ];
+
+  const groupedSections: Array<{ cls: DateClassification; items: VerifiedCurrentAffairsArticle[] }> =
+    dateFilter === 'ALL'
+      ? sectionOrder
+          .map((cls) => ({
+            cls,
+            items: filteredArticles.filter((a) => a.dateClassification === cls),
+          }))
+          .filter((g) => g.items.length > 0)
+      : filteredArticles.length > 0
+        ? [{ cls: dateFilter, items: filteredArticles }]
+        : [];
 
   const filteredBriefs =
     curatedTag === 'All'
       ? digest.briefs
       : digest.briefs.filter((b) => b.tag === curatedTag);
 
+  const currentIstDisplay = formatIstDateTime(istClockNow.toISOString());
+  const editionDisplay = syncReport?.editionNumber ?? buildEditionNumber(istClockNow);
+  const lastSyncDisplay = syncReport?.lastSuccessfulCollectionAt
+    ? formatIstDateTime(syncReport.lastSuccessfulCollectionAt)
+    : 'Not yet synced live';
+
+  const syncStatusBadge =
+    syncReport?.syncStatus === 'LIVE'
+      ? {
+          label: `LIVE FEED · ${syncReport.successfulSources.length} SOURCES`,
+          classes:
+            'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
+          dot: true,
+        }
+      : syncReport?.syncStatus === 'PARTIAL_LIVE'
+        ? {
+            label: `PARTIAL LIVE · ${syncReport.successfulSources.length}/${
+              syncReport.successfulSources.length + syncReport.failedSources.length
+            } SOURCES`,
+            classes:
+              'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
+            dot: true,
+          }
+        : {
+            label: liveItems.length > 0 ? 'CACHED EDITION (OFFLINE)' : 'OFFLINE CURATED DIGEST',
+            classes:
+              'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
+            dot: false,
+          };
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Daily Current Affairs and Live Headlines"
+      aria-label="Daily Current Affairs Editorial Intelligence Engine"
       className={`fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden transition-colors ${
         darkMode
           ? 'dark bg-slate-950 text-slate-100'
@@ -312,30 +424,40 @@ export function CurrentAffairsDigestModal({
       }`}
     >
       <div className="modal-fade-slide-in flex min-h-0 flex-1 flex-col overflow-hidden">
-        {/* Executive PW-Style Top Header */}
-        <header className="sticky top-0 z-10 shrink-0 border-b border-slate-200/80 bg-white/95 px-4 py-3.5 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
+        {/* Institutional Newsroom Header */}
+        <header className="sticky top-0 z-10 shrink-0 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  {!isFallbackMode ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
-                      <span className="live-beacon h-2 w-2 rounded-full bg-emerald-500" />
-                      <span>LIVE FEED</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider ${syncStatusBadge.classes}`}
+                  >
+                    {syncStatusBadge.dot ? (
+                      <span className="live-beacon h-2 w-2 rounded-full bg-current" />
+                    ) : (
                       <WifiOff className="h-3 w-3 shrink-0" strokeWidth={1.75} />
-                      <span>Offline Curated</span>
-                    </span>
-                  )}
+                    )}
+                    <span>{syncStatusBadge.label}</span>
+                  </span>
+
+                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    Edition {editionDisplay}
+                  </span>
+
                   <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {digest.editionLabel} · Updated {formatUpdatedClock(lastUpdatedIso)}
+                    {currentIstDisplay}
                   </span>
                 </div>
-                <h2 className="mt-1 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
-                  Daily Current Affairs
-                </h2>
+
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                    Daily Current Affairs · Verification &amp; Exam Desk
+                  </h2>
+                  <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                    Last Sync: {lastSyncDisplay}
+                  </span>
+                </div>
               </div>
 
               <button
@@ -348,7 +470,7 @@ export function CurrentAffairsDigestModal({
               </button>
             </div>
 
-            {/* Right Controls: Segmented Toggle + Refresh + Desktop Close */}
+            {/* Right Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
               <div
                 role="tablist"
@@ -372,7 +494,7 @@ export function CurrentAffairsDigestModal({
                       modalTab === 'live' ? 'bg-emerald-500' : 'bg-slate-400'
                     }`}
                   />
-                  <span>Live Headlines</span>
+                  <span>Live Verified Feed</span>
                 </button>
                 <button
                   type="button"
@@ -392,21 +514,33 @@ export function CurrentAffairsDigestModal({
 
               <div className="flex items-center gap-2">
                 {modalTab === 'live' && (
-                  <button
-                    type="button"
-                    onClick={() => void fetchLiveHeadlines()}
-                    disabled={loadingLive}
-                    aria-label="Refresh live current affairs headlines"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 ${
-                        loadingLive ? 'animate-spin' : ''
-                      }`}
-                      strokeWidth={1.75}
-                    />
-                    <span>{loadingLive ? 'Refreshing…' : 'Refresh'}</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowTelemetryPanel((v) => !v)}
+                      aria-expanded={showTelemetryPanel}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <Activity className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                      <span className="hidden sm:inline">Source Health</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void loadFeed(true)}
+                      disabled={loadingLive}
+                      aria-label="Manual refresh live current affairs headlines"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 ${
+                          loadingLive ? 'animate-spin' : ''
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <span>{loadingLive ? 'Syncing…' : 'Refresh'}</span>
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -425,217 +559,514 @@ export function CurrentAffairsDigestModal({
 
         {/* Scrollable Executive Newsroom Body */}
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6">
-          <div className="mx-auto w-full max-w-6xl space-y-5 pb-10">
+          <div className="mx-auto w-full max-w-6xl space-y-5 pb-12">
             {modalTab === 'live' ? (
               <>
-                {/* Horizontally Scrollable Category Filter Strip */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div
-                    role="tablist"
-                    aria-label="Filter live headlines by exam category"
-                    className="flex w-full items-center gap-2 overflow-x-auto pb-1 lg:w-auto lg:pb-0"
-                  >
-                    {LIVE_FILTER_CHIPS.map((chip) => {
-                      const active = liveFilter === chip;
-                      return (
-                        <button
-                          key={chip}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setLiveFilter(chip)}
-                          className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+                {refreshNote && (
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>{refreshNote}</span>
+                  </div>
+                )}
+
+                {/* Expandable Source Collection & Audit Telemetry Panel */}
+                {showTelemetryPanel && syncReport && (
+                  <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                        <ShieldCheck className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                        <span>Collection &amp; Verification Telemetry</span>
+                      </h3>
+                      <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                        Collected: {counts.collectedRaw} · Accepted: {counts.accepted} · Duplicates Filtered: {counts.rejectedDuplicates} · Unverified Date: {counts.awaitingVerification} · Event Clusters: {counts.independentEventClusters}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>
+                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          Successful Sources ({syncReport.successfulSources.length})
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                          {syncReport.successfulSources.length === 0 ? (
+                            <li className="italic text-slate-400">No live RSS source succeeded in this cycle.</li>
+                          ) : (
+                            syncReport.successfulSources.map((s) => (
+                              <li key={s.sourceName} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/60">
+                                <span className="font-medium">{s.sourceName}</span>
+                                <span className="font-mono-code text-[10px] text-slate-500">
+                                  {s.itemsParsed} items · {s.latencyMs}ms
+                                </span>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </div>
+
+                      <div>
+                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                          Failed / Unreachable Sources ({syncReport.failedSources.length})
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                          {syncReport.failedSources.length === 0 ? (
+                            <li className="text-emerald-700 dark:text-emerald-400">All configured sources responded cleanly.</li>
+                          ) : (
+                            syncReport.failedSources.map((f) => (
+                              <li key={f.sourceName} className="flex items-center justify-between gap-2 rounded-lg border border-rose-200/70 bg-rose-50/70 px-2.5 py-1.5 dark:border-rose-900/50 dark:bg-rose-950/30">
+                                <span className="font-medium text-rose-900 dark:text-rose-200">{f.sourceName}</span>
+                                <span className="font-mono-code text-[10px] text-rose-700 dark:text-rose-300">
+                                  {f.error || `HTTP ${f.httpStatus ?? 'ERR'}`}
+                                </span>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                {/* Editorial Date Classification Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Filter articles by IST editorial date classification"
+                  className="flex items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:pb-0"
+                >
+                  {DATE_FILTER_TABS.map((tab) => {
+                    const active = dateFilter === tab.id;
+                    const count =
+                      tab.id === 'ALL'
+                        ? activePool.length
+                        : tab.id === 'TODAY_NEWS'
+                          ? counts.todaysNews
+                          : tab.id === 'PREVIOUS_DAY_NEWS'
+                            ? counts.previousDayNews
+                            : tab.id === 'UPDATED_REPORT'
+                              ? counts.updatedReports
+                              : tab.id === 'DATE_UNVERIFIED'
+                                ? counts.dateUnverified
+                                : counts.archive;
+
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setDateFilter(tab.id)}
+                        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+                          active
+                            ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500'
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 font-mono-code text-[10px] ${
                             active
-                              ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                              : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                           }`}
                         >
-                          {chip}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {isFallbackMode
-                      ? 'Showing offline curated digest'
-                      : 'Sources: PIB · The Hindu · Indian Express'}
-                  </span>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Live Headlines 2-Column Executive Card Grid */}
-                {loadingLive && activeHeadlinePool.length === 0 ? (
+                {/* Search + Category + Exam + Publisher Filters */}
+                <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search headline, issue, publisher…"
+                      aria-label="Search current affairs headlines"
+                      className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <select
+                      aria-label="Filter by Current Affairs Category"
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value as 'All' | CurrentAffairsCategory)}
+                      className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    >
+                      <option value="All">All 17 Categories</option>
+                      {ALL_CURRENT_AFFAIRS_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <select
+                    aria-label="Filter by Target Examination"
+                    value={examFilter}
+                    onChange={(e) => setExamFilter(e.target.value as 'All' | TargetExamName)}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <option value="All">All Examinations</option>
+                    {ALL_TARGET_EXAMS.map((exam) => (
+                      <option key={exam} value={exam}>
+                        {exam}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by News Publisher"
+                    value={publisherFilter}
+                    onChange={(e) => setPublisherFilter(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <option value="All">All Publishers ({availablePublishers.length})</option>
+                    {availablePublishers.map((pub) => (
+                      <option key={pub} value={pub}>
+                        {pub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Live Sectioned Feed */}
+                {loadingLive && activePool.length === 0 ? (
                   <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-10 text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                     <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
-                    <span>Fetching live PIB, The Hindu &amp; Indian Express headlines…</span>
+                    <span>Verifying PIB, The Hindu, Indian Express, RBI, Down To Earth &amp; International RSS feeds…</span>
                   </div>
-                ) : filteredLiveItems.length === 0 ? (
+                ) : groupedSections.length === 0 ? (
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                    No headlines matched <strong>{liveFilter}</strong> in this cycle. Switch to{' '}
-                    <strong>All</strong> or click <strong>Refresh</strong>.
+                    No articles matched your active date, category, examination, or publisher filters. Reset filters or click <strong>Refresh</strong>.
                   </div>
                 ) : (
-                  <div
-                    key={`${lastUpdatedIso ?? 'init'}-${liveFilter}`}
-                    className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2"
-                  >
-                    {filteredLiveItems.map((item, idx) => {
-                      const safeHref = item.link ? sanitizeHttpsUrl(item.link) : null;
-                      const angle = aiAngles[item.id];
-                      const isLoadingAi = loadingAiId === item.id;
-                      const isHighlighted = Boolean(
-                        highlightHeadlineId && highlightHeadlineId === item.id,
-                      );
-                      const saved = isBookmarked(bookmarkScope, `headline_${item.id}`);
-
-                      return (
-                        <article
-                          id={`ca-item-${item.id}`}
-                          key={item.id}
-                          style={{ animationDelay: `${Math.min(idx, 12) * 35}ms` }}
-                          className={`card-cascade-in flex flex-col justify-between gap-4 rounded-2xl border bg-white p-5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-md dark:bg-slate-900 dark:hover:border-indigo-500/40 ${
-                            isHighlighted
-                              ? 'border-indigo-500 ring-2 ring-indigo-500/30 dark:border-indigo-400'
-                              : 'border-slate-200/80 dark:border-slate-800'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase ${getTagBadgeClasses(
-                                    item.tag,
-                                  )}`}
-                                >
-                                  {item.tag}
-                                </span>
-                                {isHeadlineInternational(
-                                  item.title,
-                                  item.summary,
-                                  item.isInternational,
-                                ) && (
-                                  <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
-                                    International
-                                  </span>
-                                )}
-                              </div>
-
-                              <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                {item.source} · {formatUpdatedClock(item.publishedAt)}
-                              </span>
-                            </div>
-
-                            <h3 className="mt-3 text-base font-semibold leading-snug text-slate-900 dark:text-white sm:text-lg">
-                              {safeHref ? (
-                                <a
-                                  href={safeHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-start gap-1.5 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400"
-                                >
-                                  <span>{item.title}</span>
-                                  <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />
-                                </a>
-                              ) : (
-                                item.title
-                              )}
-                            </h3>
-
-                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                              {item.summary}
-                            </p>
-
-                            {angle && (
-                              <div className="mt-3.5 space-y-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-xs leading-relaxed dark:border-slate-700/70 dark:bg-slate-800/60">
-                                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                                  {angle.sourceLabel}
-                                </p>
-                                <ul className="space-y-1.5 text-slate-600 dark:text-slate-300">
-                                  <li>
-                                    <strong className="text-slate-900 dark:text-white">• Why in News:</strong>{' '}
-                                    {angle.whyInNews}
-                                  </li>
-                                  <li>
-                                    <strong className="text-emerald-700 dark:text-emerald-300">• Prelims Fact:</strong>{' '}
-                                    {angle.prelimsFact}
-                                  </li>
-                                  <li>
-                                    <strong className="text-indigo-700 dark:text-indigo-300">• Mains / Interview Angle:</strong>{' '}
-                                    {angle.mainsInterviewAngle}
-                                  </li>
-                                </ul>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                            <button
-                              type="button"
-                              onClick={() => void handleGetExamAngle(item)}
-                              disabled={isLoadingAi}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
+                  <div className="space-y-7">
+                    {groupedSections.map((group) => (
+                      <section key={group.cls} className="space-y-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2 dark:border-slate-800">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`rounded-md border px-2.5 py-0.5 font-mono-code text-[11px] font-bold uppercase ${getDateBadgeClasses(
+                                group.cls,
+                              )}`}
                             >
-                              {isLoadingAi ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-                              ) : (
-                                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              )}
-                              <span>
-                                {isLoadingAi
-                                  ? 'Analyzing…'
-                                  : angle
-                                    ? 'Exam Angle Ready ✓'
-                                    : 'Exam Angle (AI)'}
-                              </span>
-                            </button>
+                              {DATE_CLASSIFICATION_LABELS[group.cls]}
+                            </span>
+                            <span className="font-mono-code text-xs text-slate-500 dark:text-slate-400">
+                              {group.items.length} verified {group.items.length === 1 ? 'report' : 'reports'}
+                            </span>
+                          </div>
+                          {group.cls === 'DATE_UNVERIFIED' && (
+                            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                              Original publication timestamp missing or conflicting — never labelled as Today&apos;s News.
+                            </span>
+                          )}
+                        </div>
 
-                            {safeHref && (
-                              <a
-                                href={safeHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                          {group.items.map((item, idx) => {
+                            const safeHref = item.canonicalUrl
+                              ? sanitizeHttpsUrl(item.canonicalUrl)
+                              : null;
+                            const angle = aiAngles[item.id];
+                            const isLoadingAi = loadingAiId === item.id;
+                            const isHighlighted = Boolean(
+                              highlightHeadlineId && highlightHeadlineId === item.id,
+                            );
+                            const saved = isBookmarked(bookmarkScope, `headline_${item.id}`);
+                            const verBadge = getVerificationBadge(item.verificationStatus);
+                            const needsVerifyAction =
+                              item.verificationStatus === 'PARTIAL_UNVERIFIED_DATE' ||
+                              item.verificationStatus === 'CONFLICTING_TIMESTAMPS' ||
+                              item.verificationStatus === 'UNVERIFIED';
+
+                            return (
+                              <article
+                                id={`ca-item-${item.id}`}
+                                key={item.id}
+                                style={{ animationDelay: `${Math.min(idx, 12) * 35}ms` }}
+                                className={`card-cascade-in flex flex-col justify-between gap-4 rounded-2xl border bg-white p-5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-md dark:bg-slate-900 dark:hover:border-indigo-500/40 ${
+                                  isHighlighted
+                                    ? 'border-indigo-500 ring-2 ring-indigo-500/30 dark:border-indigo-400'
+                                    : 'border-slate-200/80 dark:border-slate-800'
+                                }`}
                               >
-                                <span>Read Source</span>
-                                <ExternalLink className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                              </a>
-                            )}
+                                <div>
+                                  {/* Top Row: Classification + Verification + Category */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase ${getDateBadgeClasses(
+                                          item.dateClassification,
+                                        )}`}
+                                      >
+                                        {DATE_CLASSIFICATION_LABELS[item.dateClassification]}
+                                      </span>
+                                      <span
+                                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-semibold ${verBadge.classes}`}
+                                      >
+                                        {verBadge.isWarning ? (
+                                          <ShieldAlert className="h-3 w-3" />
+                                        ) : (
+                                          <ShieldCheck className="h-3 w-3" />
+                                        )}
+                                        <span>{verBadge.label}</span>
+                                      </span>
+                                      <span
+                                        className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold ${getTagBadgeClasses(
+                                          item.tag,
+                                        )}`}
+                                      >
+                                        {item.primaryCategory}
+                                      </span>
+                                    </div>
+                                  </div>
 
-                            <button
-                              type="button"
-                              data-bt={bookmarkTick}
-                              onClick={() => {
-                                toggleBookmark(bookmarkScope, {
-                                  id: `headline_${item.id}`,
-                                  kind: 'headline',
-                                  title: item.title,
-                                  subtitle: `${item.source} · ${item.tag}`,
-                                  detail: item.summary,
-                                  tag: item.tag,
-                                  link: item.link,
-                                });
-                                setBookmarkTick((t) => t + 1);
-                              }}
-                              aria-pressed={saved}
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] sm:ml-auto ${
-                                saved
-                                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                              }`}
-                            >
-                              <Bookmark className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              <span>{saved ? 'Saved' : 'Bookmark'}</span>
-                            </button>
-                          </div>
-                        </article>
-                      );
-                    })}
+                                  {/* Headline */}
+                                  <h3 className="mt-3 text-base font-semibold leading-snug text-slate-900 dark:text-white sm:text-lg">
+                                    {safeHref ? (
+                                      <a
+                                        href={safeHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-start gap-1.5 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400"
+                                      >
+                                        <span>{item.headline}</span>
+                                        <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />
+                                      </a>
+                                    ) : (
+                                      item.headline
+                                    )}
+                                  </h3>
+
+                                  {/* Publisher + Three Independent Timestamps */}
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 font-mono-code text-[10px] text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+                                    <span className="font-bold text-slate-800 dark:text-slate-100">
+                                      {item.publisher}
+                                    </span>
+                                    <span className="flex items-center gap-1">
+                                      <CalendarClock className="h-3 w-3 text-indigo-500" />
+                                      <strong>Published:</strong>{' '}
+                                      {item.originalPublishedAt
+                                        ? formatIstDateTime(item.originalPublishedAt)
+                                        : 'Unverified'}
+                                      {item.originalTimezone ? ` (${item.originalTimezone})` : ''}
+                                    </span>
+                                    {item.lastUpdatedAt && (
+                                      <span>
+                                        <strong>Updated:</strong> {formatIstDateTime(item.lastUpdatedAt)}
+                                      </span>
+                                    )}
+                                    <span className="text-slate-400 dark:text-slate-400">
+                                      <strong>Collected:</strong> {formatIstDateTime(item.collectionTimestamp)}
+                                    </span>
+                                  </div>
+
+                                  {/* Timestamp conflict warning if flagged */}
+                                  {item.sourceMetadata?.timestampConflictReason && (
+                                    <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+                                      Verification Alert: {item.sourceMetadata.timestampConflictReason}
+                                    </p>
+                                  )}
+
+                                  {/* Multi-Exam Relevance Pills */}
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                    {item.upscPapers.map((p) => (
+                                      <span
+                                        key={p}
+                                        className="rounded border border-indigo-200/80 bg-indigo-50/60 px-1.5 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
+                                      >
+                                        {p}
+                                      </span>
+                                    ))}
+                                    {item.targetExams.map((ex) => (
+                                      <span
+                                        key={ex}
+                                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono-code text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                      >
+                                        {ex}
+                                      </span>
+                                    ))}
+                                  </div>
+
+                                  {/* Grounded Short Summary */}
+                                  <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                                    {item.summary}
+                                  </p>
+
+                                  {/* Duplicate / Multi-Source Event Link Note */}
+                                  {item.duplicateRelationship &&
+                                    (item.duplicateRelationship.relatedPublishers.length > 0 ||
+                                      item.duplicateRelationship.mergedSources.length > 0) && (
+                                      <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                        {item.duplicateRelationship.relatedPublishers.length > 0 && (
+                                          <span>
+                                            Independent event coverage also preserved from:{' '}
+                                            <strong className="text-slate-700 dark:text-slate-200">
+                                              {item.duplicateRelationship.relatedPublishers.join(', ')}
+                                            </strong>
+                                            .{' '}
+                                          </span>
+                                        )}
+                                        {item.duplicateRelationship.mergedSources.length > 0 && (
+                                          <span>
+                                            Syndicated copies filtered: {item.duplicateRelationship.mergedSources.join(', ')}.
+                                          </span>
+                                        )}
+                                      </p>
+                                    )}
+
+                                  {/* Grounded 7-Part Exam Angle Output */}
+                                  {angle && (
+                                    <div className="mt-3.5 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-xs leading-relaxed dark:border-slate-700/70 dark:bg-slate-800/60">
+                                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-1.5 dark:border-slate-700/60">
+                                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                          {angle.sourceLabel}
+                                        </p>
+                                      </div>
+
+                                      <div className="space-y-2 text-slate-700 dark:text-slate-300">
+                                        <p>
+                                          <strong className="text-slate-900 dark:text-white">A. What Happened (Confirmed):</strong>{' '}
+                                          {angle.whatHappened}
+                                        </p>
+                                        <p>
+                                          <strong className="text-slate-900 dark:text-white">B. Why It Is Important:</strong>{' '}
+                                          {angle.whyImportant}
+                                        </p>
+                                        <p>
+                                          <strong className="text-indigo-700 dark:text-indigo-300">C. UPSC Syllabus Mapping:</strong>{' '}
+                                          [{angle.upscSyllabusMapping.gsPapers.join(', ')}] ·{' '}
+                                          {angle.upscSyllabusMapping.prelimsSubjects.join(', ')} —{' '}
+                                          {angle.upscSyllabusMapping.essayRelevance}
+                                        </p>
+                                        <p>
+                                          <strong className="text-blue-700 dark:text-blue-300">D. Other Exams ({angle.otherExamRelevance.exams.join(', ')}):</strong>{' '}
+                                          {angle.otherExamRelevance.specificAngle}
+                                        </p>
+                                        <p>
+                                          <strong className="text-emerald-700 dark:text-emerald-300">E. Static Subject Connection:</strong>{' '}
+                                          Provisions: {angle.staticSubjectConnection.provisionsAndActs.join('; ')} | Institutions:{' '}
+                                          {angle.staticSubjectConnection.institutions.join(', ')} |{' '}
+                                          {angle.staticSubjectConnection.foundationalConcepts}
+                                        </p>
+                                        <div className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                                          <p className="font-semibold text-slate-900 dark:text-white">
+                                            F. Possible Exam Questions:
+                                          </p>
+                                          <p className="mt-1">
+                                            <strong>Prelims:</strong> {angle.possibleQuestions.prelimsPossibility}
+                                          </p>
+                                          <p className="mt-1">
+                                            <strong>Mains:</strong> {angle.possibleQuestions.mainsPossibility}
+                                          </p>
+                                        </div>
+                                        <p>
+                                          <strong className="text-slate-900 dark:text-white">G. Administrative Perspective:</strong>{' '}
+                                          {angle.administrativePerspective}
+                                        </p>
+                                        <p className="font-mono-code text-[10px] text-slate-500 dark:text-slate-400">
+                                          {angle.confirmedFactsNote}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Footer Actions */}
+                                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleGetExamAngle(item)}
+                                    disabled={isLoadingAi}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
+                                  >
+                                    {isLoadingAi ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                                    ) : (
+                                      <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                    )}
+                                    <span>
+                                      {isLoadingAi
+                                        ? 'Analyzing…'
+                                        : angle
+                                          ? 'Exam Angle Ready ✓'
+                                          : 'Exam Angle (AI)'}
+                                    </span>
+                                  </button>
+
+                                  {safeHref && (
+                                    <a
+                                      href={safeHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                                    >
+                                      <span>Read Source</span>
+                                      <ExternalLink className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
+                                    </a>
+                                  )}
+
+                                  {needsVerifyAction && safeHref && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleVerifyArticle(item)}
+                                      disabled={verifyingId === item.id}
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+                                    >
+                                      {verifyingId === item.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <ShieldCheck className="h-3.5 w-3.5" />
+                                      )}
+                                      <span>Verify Source</span>
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    data-bt={bookmarkTick}
+                                    onClick={() => {
+                                      toggleBookmark(bookmarkScope, {
+                                        id: `headline_${item.id}`,
+                                        kind: 'headline',
+                                        title: item.headline,
+                                        subtitle: `${item.publisher} · ${item.primaryCategory}`,
+                                        detail: item.summary,
+                                        tag: item.tag,
+                                        link: item.canonicalUrl,
+                                      });
+                                      setBookmarkTick((t) => t + 1);
+                                    }}
+                                    aria-pressed={saved}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] sm:ml-auto ${
+                                      saved
+                                        ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
+                                        : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                    }`}
+                                  >
+                                    <Bookmark className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                    <span>{saved ? 'Saved' : 'Bookmark'}</span>
+                                  </button>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ))}
                   </div>
                 )}
               </>
             ) : (
               <>
-                {/* Curated Editorial Category Filter Chips */}
+                {/* Curated Editorial Briefs & 3Q Check */}
                 <div
                   role="tablist"
                   aria-label="Filter curated current affairs by paper or service"
@@ -662,7 +1093,6 @@ export function CurrentAffairsDigestModal({
                   })}
                 </div>
 
-                {/* Brief Cards */}
                 {filteredBriefs.length === 0 ? (
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                     No briefs match the selected filter today. Switch to <strong>All</strong> to view all{' '}
@@ -670,70 +1100,141 @@ export function CurrentAffairsDigestModal({
                   </div>
                 ) : (
                   <div key={curatedTag} className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
-                    {filteredBriefs.map((brief, idx) => (
-                      <article
-                        key={brief.id}
-                        style={{ animationDelay: `${Math.min(idx, 12) * 35}ms` }}
-                        className="card-cascade-in flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
-                      >
-                        <div>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span
-                              className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase ${getTagBadgeClasses(
-                                brief.tag,
-                              )}`}
-                            >
-                              {brief.tag}
-                            </span>
-                            <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                              Source: {brief.sourcePortal}
-                            </span>
-                          </div>
-
-                          <h3 className="mt-3 text-base font-semibold leading-snug text-slate-900 dark:text-white sm:text-lg">
-                            {brief.headline}
-                          </h3>
-
-                          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                            {brief.summary}
-                          </p>
-                        </div>
-
-                        <div className="space-y-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
-                              <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
-                                <Compass className="h-3 w-3 shrink-0" strokeWidth={1.75} />
-                                <span>Exam Relevance</span>
-                              </p>
-                              <p className="mt-1 text-slate-600 dark:text-slate-300">{brief.examRelevance}</p>
+                    {filteredBriefs.map((brief, idx) => {
+                      const safeBriefUrl = sanitizeHttpsUrl(brief.sourceUrl);
+                      return (
+                        <article
+                          key={brief.id}
+                          style={{ animationDelay: `${Math.min(idx, 12) * 35}ms` }}
+                          className="card-cascade-in flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase ${getTagBadgeClasses(
+                                    brief.tag,
+                                  )}`}
+                                >
+                                  {brief.tag}
+                                </span>
+                                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  {brief.category}
+                                </span>
+                              </div>
+                              <span className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                {brief.editorialReviewedIst}
+                              </span>
                             </div>
-                            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 text-xs leading-relaxed dark:border-emerald-800/50 dark:bg-emerald-950/30">
-                              <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                                <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.75} />
-                                <span>Prelims Fact</span>
-                              </p>
-                              <p className="mt-1 text-emerald-900 dark:text-emerald-200">{brief.prelimsFact}</p>
-                            </div>
-                          </div>
 
-                          <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
-                            <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200">
-                              <Scale className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                              <span>Mains &amp; Interview Angle</span>
+                            <h3 className="mt-3 text-base font-semibold leading-snug text-slate-900 dark:text-white sm:text-lg">
+                              {brief.headline}
+                            </h3>
+
+                            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                              {brief.summary}
                             </p>
-                            <p className="mt-1 text-slate-600 dark:text-slate-300">{brief.mainsInterviewAngle}</p>
+
+                            {/* Background & Context */}
+                            <div className="mt-3 rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
+                              <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200">
+                                <BookOpen className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
+                                <span>Background &amp; Context</span>
+                              </p>
+                              <p className="mt-1 text-slate-600 dark:text-slate-300">
+                                {brief.backgroundContext}
+                              </p>
+                            </div>
+
+                            {/* Verified Key Facts */}
+                            <div className="mt-2.5 rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
+                              <p className="font-mono-code text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                                Key Verified Facts
+                              </p>
+                              <ul className="mt-1 list-disc space-y-1 pl-4 text-slate-600 dark:text-slate-300">
+                                {brief.keyFacts.map((fact) => (
+                                  <li key={fact}>{fact}</li>
+                                ))}
+                              </ul>
+                            </div>
+
+                            {/* Provisions & Terminology */}
+                            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
+                                <p className="font-mono-code text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200">
+                                  Constitutional / Legal Basis
+                                </p>
+                                <ul className="mt-1 space-y-1 text-slate-600 dark:text-slate-300">
+                                  {brief.constitutionalOrLegalProvisions.map((prov) => (
+                                    <li key={prov}>• {prov}</li>
+                                  ))}
+                                </ul>
+                              </div>
+
+                              <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
+                                <p className="font-mono-code text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200">
+                                  Important Terminology
+                                </p>
+                                <ul className="mt-1 space-y-1 text-slate-600 dark:text-slate-300">
+                                  {brief.importantTerminology.map((item) => (
+                                    <li key={item.term}>
+                                      <strong>{item.term}:</strong> {item.meaning}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </article>
-                    ))}
+
+                          <div className="space-y-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
+                                <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                                  <Compass className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                                  <span>Exam Relevance ({brief.targetExams.join(', ')})</span>
+                                </p>
+                                <p className="mt-1 text-slate-600 dark:text-slate-300">{brief.examRelevance}</p>
+                              </div>
+                              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 text-xs leading-relaxed dark:border-emerald-800/50 dark:bg-emerald-950/30">
+                                <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                                  <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                                  <span>Prelims Fact</span>
+                                </p>
+                                <p className="mt-1 text-emerald-900 dark:text-emerald-200">{brief.prelimsFact}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs leading-relaxed dark:border-slate-700/60 dark:bg-slate-800/50">
+                              <div>
+                                <p className="font-mono-code flex items-center gap-1 text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200">
+                                  <Scale className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                                  <span>Mains &amp; Interview Angle</span>
+                                </p>
+                                <p className="mt-1 text-slate-600 dark:text-slate-300">{brief.mainsInterviewAngle}</p>
+                              </div>
+                              {safeBriefUrl && (
+                                <a
+                                  href={safeBriefUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-indigo-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-300"
+                                >
+                                  <span>{brief.sourcePortal}</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 )}
 
-                {/* 3-Question Quick Practice Check */}
+                {/* 3-Question Quick Practice Check (Factual + Conceptual + Analytical) */}
                 <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                   <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    Quick 3-Question Editorial Check (Practice Mode)
+                    3-Question Editorial Check (Factual · Conceptual · Analytical)
                   </p>
                   <div className="mt-3 space-y-4">
                     {digest.quickCheckMcqs.map((q, qIdx) => {
@@ -747,6 +1248,10 @@ export function CurrentAffairsDigestModal({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono-code text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
                               Q{qIdx + 1} / {digest.quickCheckMcqs.length} · {q.tag}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                              <HelpCircle className="h-3 w-3" />
+                              <span>{q.questionType}</span>
                             </span>
                           </div>
                           <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-900 dark:text-white sm:text-base">
@@ -785,10 +1290,25 @@ export function CurrentAffairsDigestModal({
                             })}
                           </div>
                           {answered && (
-                            <p className="mt-2.5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs leading-relaxed text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-                              <span>{q.explanation}</span>
-                            </p>
+                            <div className="mt-3 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                              <p className="flex items-start gap-2 font-medium">
+                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+                                <span>{q.explanation}</span>
+                              </p>
+                              <div className="border-t border-emerald-200/70 pt-2 text-[11px] dark:border-emerald-800/70">
+                                <p className="font-bold uppercase tracking-wider">Option Elimination Breakdown:</p>
+                                <ul className="mt-1 space-y-0.5">
+                                  {q.incorrectOptionReasons.map((reason, idx) => (
+                                    <li key={idx}>
+                                      <strong>{String.fromCharCode(65 + idx)}:</strong> {reason}
+                                    </li>
+                                  ))}
+                                </ul>
+                                <p className="mt-1.5 font-mono-code text-[10px] opacity-80">
+                                  Source: {q.sourceReference}
+                                </p>
+                              </div>
+                            </div>
                           )}
                         </div>
                       );
@@ -799,7 +1319,7 @@ export function CurrentAffairsDigestModal({
             )}
 
             <p className="text-center font-mono-code text-[11px] text-slate-400 dark:text-slate-500">
-              Public RSS news attribution: PIB, The Hindu &amp; Indian Express.
+              Verified sources: PIB, The Hindu, Indian Express, RBI, Down To Earth &amp; BBC World News · Official timestamps preserved in IST (Asia/Kolkata).
             </p>
           </div>
         </div>

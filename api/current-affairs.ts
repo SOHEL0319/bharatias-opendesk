@@ -1,5 +1,26 @@
+import {
+  buildCollectionCounts,
+  buildEditionNumber,
+  canonicalizeArticleUrl,
+  classifyArticleDate,
+  classifyCategories,
+  classifyExamRelevance,
+  createDeterministicArticleId,
+  deduplicateAndClusterArticles,
+  detectSyndicationHint,
+  detectTimestampConflict,
+  isTrustedPublisherDomain,
+  parsePublisherTimestamp,
+  type CurrentAffairsSyncReport,
+  type SourceCollectionTelemetry,
+  type TimestampSourceKind,
+  type VerifiedCurrentAffairsArticle,
+} from '../src/utils/currentAffairsEngine';
+
 interface ProxyRequest {
   method?: string;
+  query?: Record<string, string | string[] | undefined>;
+  url?: string;
 }
 
 interface ProxyResponse {
@@ -8,26 +29,9 @@ interface ProxyResponse {
   json: (payload: Record<string, unknown>) => void;
 }
 
-export type ExamNewsTag =
-  | 'GS I'
-  | 'GS II'
-  | 'GS III'
-  | 'GS IV'
-  | 'Police / SI / State PSC';
-
-export interface LiveCurrentAffairsItem {
-  id: string;
-  title: string;
-  source: string;
-  link: string;
-  publishedAt: string;
-  summary: string;
-  tag: ExamNewsTag;
-  isInternational?: boolean;
-}
-
-interface RssFeedSource {
+export interface RssFeedSource {
   sourceName: string;
+  publisher: string;
   url: string;
   defaultInternational?: boolean;
 }
@@ -35,29 +39,63 @@ interface RssFeedSource {
 const RSS_FEEDS: RssFeedSource[] = [
   {
     sourceName: 'PIB Press Releases',
+    publisher: 'Press Information Bureau (GoI)',
     url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3',
   },
   {
     sourceName: 'The Hindu · National',
+    publisher: 'The Hindu',
     url: 'https://www.thehindu.com/news/national/feeder/default.rss',
   },
   {
     sourceName: 'Indian Express · Explained',
+    publisher: 'The Indian Express',
     url: 'https://indianexpress.com/section/explained/feed/',
   },
   {
     sourceName: 'Indian Express · India',
+    publisher: 'The Indian Express',
     url: 'https://indianexpress.com/section/india/feed/',
   },
   {
+    sourceName: 'The Hindu · Economy',
+    publisher: 'The Hindu',
+    url: 'https://www.thehindu.com/business/Economy/feeder/default.rss',
+  },
+  {
+    sourceName: 'RBI Press Releases',
+    publisher: 'Reserve Bank of India',
+    url: 'https://www.rbi.org.in/pressreleases_rss.xml',
+  },
+  {
+    sourceName: 'Down To Earth · Environment',
+    publisher: 'Down To Earth',
+    url: 'https://www.downtoearth.org.in/rss/all',
+  },
+  {
     sourceName: 'The Hindu · International',
+    publisher: 'The Hindu',
     url: 'https://www.thehindu.com/news/international/feeder/default.rss',
+    defaultInternational: true,
+  },
+  {
+    sourceName: 'Indian Express · World',
+    publisher: 'The Indian Express',
+    url: 'https://indianexpress.com/section/world/feed/',
+    defaultInternational: true,
+  },
+  {
+    sourceName: 'BBC World News',
+    publisher: 'BBC News',
+    url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
     defaultInternational: true,
   },
 ];
 
-const FEED_TIMEOUT_MS = 5000;
-const MAX_HEADLINES = 15;
+const FEED_TIMEOUT_MS = 4500;
+const METADATA_PROBE_TIMEOUT_MS = 2400;
+const MAX_RETURNED_ARTICLES = 36;
+const MAX_AUTO_METADATA_PROBES = 4;
 
 const ENTITIES: Record<string, string> = {
   amp: '&',
@@ -93,7 +131,7 @@ function decodeXmlEntities(raw: string): string {
     .replace(/&([a-zA-Z]+);/g, (full, name: string) => ENTITIES[name.toLowerCase()] ?? full);
 }
 
-function cleanXmlText(raw: string, maxLength = 260): string {
+function cleanXmlText(raw: string, maxLength = 280): string {
   const decoded = decodeXmlEntities(raw);
   const stripped = decoded
     .replace(/<[^>]*>/g, ' ')
@@ -106,16 +144,16 @@ function cleanXmlText(raw: string, maxLength = 260): string {
   return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
-function extractXmlTag(block: string, tagNames: string[]): string {
+function extractXmlTag(block: string, tagNames: string[]): { value: string; matchedTag: string | null } {
   for (const tag of tagNames) {
     const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, 'i');
     const match = block.match(regex);
     if (match?.[1]) {
-      return match[1].trim();
+      return { value: match[1].trim(), matchedTag: tag };
     }
   }
-  return '';
+  return { value: '', matchedTag: null };
 }
 
 function extractAtomHref(block: string): string {
@@ -125,162 +163,378 @@ function extractAtomHref(block: string): string {
   return m?.[1]?.trim() ?? '';
 }
 
-function sanitizeHttpLink(rawLink: string): string {
-  const cleaned = decodeXmlEntities(rawLink).trim();
-  if (!cleaned) return '';
-  try {
-    const parsed = new URL(cleaned);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.toString();
-    }
-  } catch {
-    // invalid link
-  }
-  return '';
+function extractGuidPermalink(block: string): string {
+  const guidMatch = block.match(/<guid\b([^>]*)>([\s\S]*?)<\/guid>/i);
+  if (!guidMatch) return '';
+  const attrs = guidMatch[1] ?? '';
+  const val = cleanXmlText(guidMatch[2] ?? '', 500);
+  if (/isPermaLink\s*=\s*["']false["']/i.test(attrs)) return '';
+  return val;
 }
 
-function classifyExamTag(title: string, summary: string): {
-  tag: ExamNewsTag;
-  isInternational: boolean;
-} {
-  const text = `${title} ${summary}`.toLowerCase();
+export interface ParsedFeedBatch {
+  articles: VerifiedCurrentAffairsArticle[];
+  rejectedInvalid: number;
+}
 
-  const isInternational =
-    /\b(united nations|unsc|unesco|imf|world bank|wto|g20|g7|brics|quad|asean|sco|nato|bilateral|diplomacy|embassy|treaty|foreign minister|external affairs|ukraine|russia|china|united states|usa|indo-pacific|israel|gaza|iran|bangladesh|sri lanka|nepal|maldives|pakistan|european union|cop\d+|summit)\b/i.test(
-      text,
+export function parseFeedXmlToArticles(
+  xml: string,
+  feed: RssFeedSource,
+  collectionTimestamp: string,
+  referenceNow: Date = new Date(),
+): ParsedFeedBatch {
+  const articles: VerifiedCurrentAffairsArticle[] = [];
+  let rejectedInvalid = 0;
+
+  const itemMatches = xml.match(/<(item|entry)\b[^>]*>[\s\S]*?<\/\1>/gi) ?? [];
+
+  for (const block of itemMatches.slice(0, 14)) {
+    const { value: rawTitle } = extractXmlTag(block, ['title']);
+    const headline = cleanXmlText(rawTitle, 200);
+    if (!headline || headline.length < 10) {
+      rejectedInvalid += 1;
+      continue;
+    }
+
+    const { value: rawLinkTag } = extractXmlTag(block, ['link']);
+    const rawLink = rawLinkTag || extractAtomHref(block) || extractGuidPermalink(block);
+    const canonicalUrl = canonicalizeArticleUrl(decodeXmlEntities(rawLink));
+    if (!canonicalUrl) {
+      rejectedInvalid += 1;
+      continue;
+    }
+
+    const { value: rawDesc } = extractXmlTag(block, ['description', 'summary', 'content:encoded', 'content']);
+    const summary =
+      cleanXmlText(rawDesc, 280) ||
+      `Summary unavailable in ${feed.publisher} feed. Open Read Source to inspect the original report.`;
+
+    // Strictly separate original publication tags from modification/update tags
+    const pubTag = extractXmlTag(block, ['pubDate', 'published', 'dc:date']);
+    const updTag = extractXmlTag(block, ['atom:updated', 'updated', 'dcterms:modified']);
+
+    const parsedPub = parsePublisherTimestamp(cleanXmlText(pubTag.value, 90));
+    const parsedUpd = parsePublisherTimestamp(cleanXmlText(updTag.value, 90));
+
+    // If an Atom entry has only <updated> and zero <published>/<pubDate>, treat <updated> cautiously
+    // as originalPublishedAt only if valid, otherwise null (never fabricate!)
+    let originalPublishedAt = parsedPub.utcIso;
+    let originalTimezone = parsedPub.originalTimezone;
+    let lastUpdatedAt: string | null = null;
+    let timestampSource: TimestampSourceKind = 'missing';
+
+    if (originalPublishedAt) {
+      timestampSource = pubTag.matchedTag === 'published' ? 'atom_published' : 'rss_pubdate';
+      if (parsedUpd.utcIso) {
+        const pubMs = Date.parse(originalPublishedAt);
+        const updMs = Date.parse(parsedUpd.utcIso);
+        if (Number.isFinite(pubMs) && Number.isFinite(updMs) && updMs - pubMs >= 15 * 60 * 1000) {
+          lastUpdatedAt = parsedUpd.utcIso;
+        }
+      }
+    } else if (parsedUpd.utcIso && updTag.matchedTag === 'updated') {
+      originalPublishedAt = parsedUpd.utcIso;
+      originalTimezone = parsedUpd.originalTimezone;
+      timestampSource = 'atom_published';
+    }
+
+    const { value: creatorRaw } = extractXmlTag(block, ['dc:creator', 'author', 'source']);
+    const syndication = detectSyndicationHint(
+      headline,
+      summary,
+      cleanXmlText(creatorRaw, 100),
     );
 
-  if (
-    /\b(police|dgp|ips|bns|bnss|bsa|bharatiya nyaya|cyber crime|cybercrime|cctns|forensic|narcotics|ndps|state psc|traffic|constable|encounter|arrest|investigation|fsl|jail|prison|law enforcement)\b/i.test(
-      text,
-    )
-  ) {
-    return { tag: 'Police / SI / State PSC', isInternational };
+    const conflictReason = detectTimestampConflict({
+      rssPublishedAt: originalPublishedAt,
+      collectionTimestamp,
+    });
+
+    const dateClassification = classifyArticleDate({
+      originalPublishedAt,
+      lastUpdatedAt,
+      collectionTimestamp,
+      referenceNow,
+      timestampConflictReason: conflictReason,
+    });
+
+    const { primaryCategory, categories, isInternational } = classifyCategories(
+      headline,
+      summary,
+      Boolean(feed.defaultInternational),
+    );
+
+    const examRel = classifyExamRelevance(headline, summary, categories);
+
+    const id = createDeterministicArticleId(feed.publisher, canonicalUrl, headline);
+
+    const verificationStatus = conflictReason
+      ? 'CONFLICTING_TIMESTAMPS'
+      : originalPublishedAt
+        ? 'RSS_VERIFIED'
+        : 'PARTIAL_UNVERIFIED_DATE';
+
+    articles.push({
+      id,
+      headline,
+      title: headline,
+      canonicalUrl,
+      link: canonicalUrl,
+      publisher: feed.publisher,
+      source: feed.sourceName,
+      originalPublishedAt,
+      publishedAt: originalPublishedAt,
+      originalTimezone,
+      lastUpdatedAt,
+      collectionTimestamp,
+      dateClassification,
+      verificationStatus,
+      sourceMetadata: {
+        publisherVerified: true,
+        canonicalUrlValid: Boolean(canonicalUrl),
+        timestampSource,
+        contentAvailable: Boolean(summary && !summary.startsWith('Summary unavailable')),
+        isSyndicated: syndication.isSyndicated,
+        syndicationAgency: syndication.syndicationAgency,
+        timestampConflictReason: conflictReason,
+        checkedAt: collectionTimestamp,
+      },
+      primaryCategory,
+      categories,
+      targetExams: examRel.targetExams,
+      upscPapers: examRel.upscPapers,
+      tag: examRel.legacyTag,
+      isInternational,
+      summary,
+    });
   }
 
-  if (
-    /\b(ethics|integrity|lokpal|vigilance|cvc|probity|ombudsman|compassion|moral|conflict of interest|whistleblower|ethical)\b/i.test(
-      text,
-    )
-  ) {
-    return { tag: 'GS IV', isInternational };
+  return { articles, rejectedInvalid };
+}
+
+interface PageMetadataProbeResult {
+  reachable: boolean;
+  httpStatus?: number;
+  canonicalUrl?: string | null;
+  pagePublishedAt?: string | null;
+  pagePublishedTz?: string | null;
+  pageUpdatedAt?: string | null;
+  timestampSource?: TimestampSourceKind;
+  error?: string;
+}
+
+function isSafeVerificationUrl(rawUrl: string): URL | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase();
+    // Reject localhost, IPs, internal hostnames
+    if (
+      host === 'localhost' ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+      host.includes(':') ||
+      !isTrustedPublisherDomain(host)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractHeadMetadata(html: string): {
+  canonicalUrl: string | null;
+  rawPublished: string | null;
+  rawUpdated: string | null;
+  sourceKind: TimestampSourceKind | null;
+} {
+  const headChunk = html.slice(0, 65_536);
+
+  const canonicalMatch =
+    headChunk.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["'][^>]*\/?>/i) ||
+    headChunk.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["'][^>]*\/?>/i);
+  const canonicalUrl = canonicalMatch?.[1] ? canonicalizeArticleUrl(decodeXmlEntities(canonicalMatch[1])) : null;
+
+  // 1. Inspect JSON-LD datePublished / dateModified first
+  let jsonLdPub: string | null = null;
+  let jsonLdMod: string | null = null;
+  const jsonLdScripts = headChunk.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) ?? [];
+  for (const scriptTag of jsonLdScripts.slice(0, 5)) {
+    const pubMatch = scriptTag.match(/"datePublished"\s*:\s*"([^"]+)"/i);
+    if (pubMatch?.[1] && !jsonLdPub) jsonLdPub = pubMatch[1].trim();
+    const modMatch = scriptTag.match(/"dateModified"\s*:\s*"([^"]+)"/i);
+    if (modMatch?.[1] && !jsonLdMod) jsonLdMod = modMatch[1].trim();
   }
 
-  if (
-    /\b(supreme court|high court|parliament|lok sabha|rajya sabha|cabinet|bill|ordinance|constitution|article \d+|governor|election commission|eci|panchayat|municipality|federal|treaty|diplomacy|bilateral|foreign|unsc|quad|brics|asean|imf|world bank|wto|scheme|welfare|judiciary|tribunal|writ|reservation)\b/i.test(
-      text,
-    )
-  ) {
-    return { tag: 'GS II', isInternational };
+  if (jsonLdPub) {
+    return {
+      canonicalUrl,
+      rawPublished: jsonLdPub,
+      rawUpdated: jsonLdMod,
+      sourceKind: 'json_ld',
+    };
   }
 
-  if (
-    /\b(rbi|repo rate|inflation|gdp|budget|gst|tax|export|import|rupee|sebi|stock|bank|upi|digital|isro|satellite|rocket|space|quantum|ai|artificial intelligence|semiconductor|solar|renewable|climate|biodiversity|tiger|wetland|ramsar|wildlife|forest|pollution|aqi|monsoon|cyclone|agriculture|msp|defence|missile|drdo|border security)\b/i.test(
-      text,
-    )
-  ) {
-    return { tag: 'GS III', isInternational };
-  }
+  // 2. OpenGraph / article meta properties
+  const metaPub =
+    headChunk.match(/<meta\b[^>]*property=["']article:published_time["'][^>]*content=["']([^"']+)["']/i)?.[1] ||
+    headChunk.match(/<meta\b[^>]*name=["'](?:publishdate|pubdate|DC\.date\.issued|date)["'][^>]*content=["']([^"']+)["']/i)?.[1] ||
+    null;
 
-  if (
-    /\b(heritage|archaeolog|temple|inscription|unesco|festival|museum|history|freedom fighter|tribal|census|urbanization|society|women|river|glacier|earthquake|himalaya|geography|rainfall)\b/i.test(
-      text,
-    )
-  ) {
-    return { tag: 'GS I', isInternational };
-  }
+  const metaMod =
+    headChunk.match(/<meta\b[^>]*property=["'](?:article:modified_time|og:updated_time)["'][^>]*content=["']([^"']+)["']/i)?.[1] ||
+    null;
 
   return {
-    tag: isInternational ? 'GS II' : 'GS III',
-    isInternational,
+    canonicalUrl,
+    rawPublished: metaPub ? metaPub.trim() : null,
+    rawUpdated: metaMod ? metaMod.trim() : null,
+    sourceKind: metaPub ? 'meta_tag' : null,
   };
 }
 
-function normalizeDateIso(rawDate: string): string {
-  const cleaned = cleanXmlText(rawDate, 80);
-  if (!cleaned) return new Date().toISOString();
-  const parsed = Date.parse(cleaned);
-  if (!Number.isFinite(parsed)) return new Date().toISOString();
-  return new Date(parsed).toISOString();
-}
-
-function createHeadlineId(source: string, title: string, link: string): string {
-  const base = `${source}|${title}|${link}`.toLowerCase().replace(/[^a-z0-9]/g, '');
-  let hash = 2166136261;
-  for (let i = 0; i < base.length; i += 1) {
-    hash ^= base.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `ca_${(hash >>> 0).toString(36)}`;
-}
-
-function parseRssItems(xml: string, feed: RssFeedSource): LiveCurrentAffairsItem[] {
-  const items: LiveCurrentAffairsItem[] = [];
-  const itemMatches = xml.match(/<(item|entry)\b[^>]*>[\s\S]*?<\/\1>/gi) ?? [];
-
-  for (const block of itemMatches.slice(0, 12)) {
-    const rawTitle = extractXmlTag(block, ['title']);
-    const title = cleanXmlText(rawTitle, 180);
-    if (!title || title.length < 10) continue;
-
-    const rawLink = extractXmlTag(block, ['link', 'guid']) || extractAtomHref(block);
-    const link = sanitizeHttpLink(rawLink);
-    if (!link) continue;
-
-    const rawDesc = extractXmlTag(block, ['description', 'summary', 'content:encoded', 'content']);
-    const summary = cleanXmlText(rawDesc, 260) || `${title} — Reported via ${feed.sourceName}.`;
-    const rawDate = extractXmlTag(block, ['pubDate', 'published', 'updated', 'dc:date']);
-    const publishedAt = normalizeDateIso(rawDate);
-
-    const { tag, isInternational } = classifyExamTag(title, summary);
-
-    items.push({
-      id: createHeadlineId(feed.sourceName, title, link),
-      title,
-      source: feed.sourceName,
-      link,
-      publishedAt,
-      summary,
-      tag,
-      isInternational: Boolean(feed.defaultInternational || isInternational),
-    });
+async function verifyPublisherPageMetadata(rawUrl: string): Promise<PageMetadataProbeResult> {
+  const safeUrl = isSafeVerificationUrl(rawUrl);
+  if (!safeUrl) {
+    return {
+      reachable: false,
+      error: 'URL rejected by trusted publisher & HTTPS verification allowlist.',
+    };
   }
 
-  return items;
-}
-
-async function fetchFeedWithTimeout(feed: RssFeedSource): Promise<LiveCurrentAffairsItem[]> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), METADATA_PROBE_TIMEOUT_MS);
 
   try {
-    const response = await fetch(feed.url, {
+    const res = await fetch(safeUrl.toString(), {
       method: 'GET',
       signal: controller.signal,
+      redirect: 'follow',
       headers: {
-        'User-Agent': 'BharatIAS-OpenDesk/1.0 (UPSC Educational Aggregator)',
-        Accept: 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+        'User-Agent': 'BharatIAS-OpenDesk-Verifier/1.0 (+https://bharatias-opendesk.vercel.app)',
+        Accept: 'text/html,application/xhtml+xml;q=0.9',
+        Range: 'bytes=0-65535',
       },
     });
 
-    if (!response.ok) {
-      throw new Error(`Feed HTTP ${response.status}`);
+    if (!res.ok) {
+      return {
+        reachable: false,
+        httpStatus: res.status,
+        error: `HTTP ${res.status} returned by publisher`,
+      };
     }
 
-    const xml = await response.text();
-    return parseRssItems(xml, feed);
+    const html = (await res.text()).slice(0, 65_536);
+    const extracted = extractHeadMetadata(html);
+    const pubParsed = parsePublisherTimestamp(extracted.rawPublished);
+    const updParsed = parsePublisherTimestamp(extracted.rawUpdated);
+
+    return {
+      reachable: true,
+      httpStatus: res.status,
+      canonicalUrl: extracted.canonicalUrl || canonicalizeArticleUrl(res.url || safeUrl.toString()),
+      pagePublishedAt: pubParsed.utcIso,
+      pagePublishedTz: pubParsed.originalTimezone,
+      pageUpdatedAt: updParsed.utcIso,
+      timestampSource: extracted.sourceKind ?? undefined,
+    };
+  } catch (err) {
+    return {
+      reachable: false,
+      error: err instanceof Error ? err.message : 'Metadata probe failed',
+    };
   } finally {
     clearTimeout(timer);
   }
 }
 
-function normalizeTitleKey(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 72);
+async function fetchSingleFeedWithRetry(
+  feed: RssFeedSource,
+  collectionTimestamp: string,
+): Promise<{
+  telemetry: SourceCollectionTelemetry;
+  batch: ParsedFeedBatch;
+}> {
+  const startedAt = Date.now();
+  let lastError = 'Unknown feed error';
+  let lastStatus: number | undefined;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+    try {
+      const response = await fetch(feed.url, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'BharatIAS-OpenDesk/2.0 (Educational News Aggregator)',
+          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+        },
+      });
+      lastStatus = response.status;
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const xml = await response.text();
+      const batch = parseFeedXmlToArticles(xml, feed, collectionTimestamp);
+      return {
+        telemetry: {
+          sourceName: feed.sourceName,
+          publisher: feed.publisher,
+          ok: batch.articles.length > 0,
+          itemsParsed: batch.articles.length,
+          latencyMs: Date.now() - startedAt,
+          httpStatus: response.status,
+          ...(batch.articles.length === 0 ? { error: '0 valid items in XML feed' } : {}),
+        },
+        batch,
+      };
+    } catch (err) {
+      lastError =
+        err instanceof Error && err.name === 'AbortError'
+          ? `Timeout after ${FEED_TIMEOUT_MS}ms`
+          : err instanceof Error
+            ? err.message
+            : 'Feed fetch error';
+      // Small pause before retry
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    telemetry: {
+      sourceName: feed.sourceName,
+      publisher: feed.publisher,
+      ok: false,
+      itemsParsed: 0,
+      latencyMs: Date.now() - startedAt,
+      httpStatus: lastStatus,
+      error: lastError,
+    },
+    batch: { articles: [], rejectedInvalid: 0 },
+  };
+}
+
+function getQueryParam(req: ProxyRequest, name: string): string {
+  const fromQuery = req.query?.[name];
+  if (typeof fromQuery === 'string') return fromQuery;
+  if (Array.isArray(fromQuery) && fromQuery[0]) return fromQuery[0];
+  if (req.url) {
+    try {
+      const parsed = new URL(req.url, 'https://bharatias.invalid');
+      return parsed.searchParams.get(name) ?? '';
+    } catch {
+      return '';
+    }
+  }
+  return '';
 }
 
 export default async function handler(req: ProxyRequest, res: ProxyResponse): Promise<void> {
@@ -291,58 +545,192 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
   }
 
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+
+  const action = getQueryParam(req, 'action');
+  if (action === 'verify') {
+    const targetUrl = getQueryParam(req, 'url');
+    res.setHeader('Cache-Control', 'no-store');
+    const probe = await verifyPublisherPageMetadata(targetUrl);
+    res.status(probe.reachable ? 200 : 422).json({
+      verified: probe.reachable,
+      checkedAt: new Date().toISOString(),
+      ...probe,
+    });
+    return;
+  }
+
+  const isManualRefresh = getQueryParam(req, 'refresh') === '1';
+  res.setHeader(
+    'Cache-Control',
+    isManualRefresh ? 'no-store' : 's-maxage=900, stale-while-revalidate=1800',
+  );
+
+  const collectionDate = new Date();
+  const collectionTimestamp = collectionDate.toISOString();
 
   try {
-    const results = await Promise.allSettled(RSS_FEEDS.map((feed) => fetchFeedWithTimeout(feed)));
+    const feedRuns = await Promise.all(
+      RSS_FEEDS.map((feed) => fetchSingleFeedWithRetry(feed, collectionTimestamp)),
+    );
 
-    const collected: LiveCurrentAffairsItem[] = [];
-    let sourcesOkCount = 0;
+    const successfulSources: SourceCollectionTelemetry[] = [];
+    const failedSources: SourceCollectionTelemetry[] = [];
+    const rawArticles: VerifiedCurrentAffairsArticle[] = [];
+    let rejectedInvalid = 0;
 
-    for (const r of results) {
-      if (r.status === 'fulfilled' && r.value.length > 0) {
-        sourcesOkCount += 1;
-        collected.push(...r.value);
+    for (const run of feedRuns) {
+      rejectedInvalid += run.batch.rejectedInvalid;
+      if (run.telemetry.ok) {
+        successfulSources.push(run.telemetry);
+        rawArticles.push(...run.batch.articles);
+      } else {
+        failedSources.push(run.telemetry);
       }
     }
 
-    const deduped: LiveCurrentAffairsItem[] = [];
-    const seenTitleKeys = new Set<string>();
-    const seenLinks = new Set<string>();
+    const { articles: deduped, rejectedDuplicatesCount, independentEventClustersCount } =
+      deduplicateAndClusterArticles(rawArticles);
 
-    for (const item of collected) {
-      const titleKey = normalizeTitleKey(item.title);
-      if (!titleKey || seenTitleKeys.has(titleKey) || seenLinks.has(item.link)) {
-        continue;
-      }
-      seenTitleKeys.add(titleKey);
-      seenLinks.add(item.link);
-      deduped.push(item);
-    }
+    // Sort verified dated items newest-first; keep unverified at bottom instead of pushing them to top!
+    deduped.sort((a, b) => {
+      const aMs = a.originalPublishedAt ? Date.parse(a.originalPublishedAt) : 0;
+      const bMs = b.originalPublishedAt ? Date.parse(b.originalPublishedAt) : 0;
+      return bMs - aMs;
+    });
 
-    deduped.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
-    const topItems = deduped.slice(0, MAX_HEADLINES);
+    const selected = deduped.slice(0, MAX_RETURNED_ARTICLES);
 
-    if (topItems.length === 0) {
+    // Cross-check up to 4 unverified-date or top articles against publisher page <head> metadata
+    const probeTargets = selected
+      .filter((a) => !a.originalPublishedAt || a.dateClassification === 'TODAY_NEWS')
+      .slice(0, MAX_AUTO_METADATA_PROBES);
+
+    await Promise.all(
+      probeTargets.map(async (article) => {
+        const probe = await verifyPublisherPageMetadata(article.canonicalUrl);
+        if (!probe.reachable) return;
+
+        const nowChecked = new Date().toISOString();
+        const conflict = detectTimestampConflict({
+          rssPublishedAt: article.originalPublishedAt,
+          pagePublishedAt: probe.pagePublishedAt,
+          collectionTimestamp,
+        });
+
+        let resolvedPub = article.originalPublishedAt;
+        let resolvedTz = article.originalTimezone;
+        let resolvedSource = article.sourceMetadata.timestampSource;
+
+        if (!resolvedPub && probe.pagePublishedAt) {
+          resolvedPub = probe.pagePublishedAt;
+          resolvedTz = probe.pagePublishedTz ?? 'Publisher Metadata';
+          resolvedSource = probe.timestampSource ?? 'meta_tag';
+        }
+
+        let resolvedUpd = article.lastUpdatedAt;
+        if (!resolvedUpd && probe.pageUpdatedAt && resolvedPub) {
+          const pubMs = Date.parse(resolvedPub);
+          const updMs = Date.parse(probe.pageUpdatedAt);
+          if (Number.isFinite(pubMs) && Number.isFinite(updMs) && updMs - pubMs >= 15 * 60 * 1000) {
+            resolvedUpd = probe.pageUpdatedAt;
+          }
+        }
+
+        article.originalPublishedAt = resolvedPub;
+        article.publishedAt = resolvedPub;
+        article.originalTimezone = resolvedTz;
+        article.lastUpdatedAt = resolvedUpd;
+        article.sourceMetadata = {
+          ...article.sourceMetadata,
+          httpStatus: probe.httpStatus,
+          timestampSource: resolvedSource,
+          pagePublishedAt: probe.pagePublishedAt ?? null,
+          pageUpdatedAt: probe.pageUpdatedAt ?? null,
+          timestampConflictReason: conflict,
+          checkedAt: nowChecked,
+        };
+        article.dateClassification = classifyArticleDate({
+          originalPublishedAt: resolvedPub,
+          lastUpdatedAt: resolvedUpd,
+          collectionTimestamp,
+          referenceNow: collectionDate,
+          timestampConflictReason: conflict,
+        });
+        article.verificationStatus = conflict
+          ? 'CONFLICTING_TIMESTAMPS'
+          : resolvedPub && (probe.pagePublishedAt || resolvedSource !== 'missing')
+            ? 'VERIFIED_METADATA'
+            : 'PARTIAL_UNVERIFIED_DATE';
+      }),
+    );
+
+    const counts = buildCollectionCounts(selected, {
+      collectedRaw: rawArticles.length,
+      rejectedDuplicates: rejectedDuplicatesCount,
+      rejectedInvalid,
+      independentEventClusters: independentEventClustersCount,
+    });
+
+    const syncStatus: CurrentAffairsSyncReport['syncStatus'] =
+      successfulSources.length === 0
+        ? 'OFFLINE_FALLBACK'
+        : failedSources.length > 0
+          ? 'PARTIAL_LIVE'
+          : 'LIVE';
+
+    const syncReport: CurrentAffairsSyncReport = {
+      editionNumber: buildEditionNumber(collectionDate),
+      collectionTimestamp,
+      lastSuccessfulCollectionAt: successfulSources.length > 0 ? collectionTimestamp : null,
+      syncStatus,
+      successfulSources,
+      failedSources,
+      counts,
+    };
+
+    if (selected.length === 0) {
       res.status(503).json({
         items: [],
         fallback: true,
-        fetchedAt: new Date().toISOString(),
+        fetchedAt: collectionTimestamp,
+        syncReport,
       });
       return;
     }
 
     res.status(200).json({
-      items: topItems,
+      items: selected,
       fallback: false,
-      sourcesOkCount,
-      fetchedAt: new Date().toISOString(),
+      sourcesOkCount: successfulSources.length,
+      fetchedAt: collectionTimestamp,
+      syncReport,
     });
   } catch {
     res.status(503).json({
       items: [],
       fallback: true,
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: collectionTimestamp,
+      syncReport: {
+        editionNumber: buildEditionNumber(collectionDate),
+        collectionTimestamp,
+        lastSuccessfulCollectionAt: null,
+        syncStatus: 'OFFLINE_FALLBACK',
+        successfulSources: [],
+        failedSources: RSS_FEEDS.map((f) => ({
+          sourceName: f.sourceName,
+          publisher: f.publisher,
+          ok: false,
+          itemsParsed: 0,
+          latencyMs: 0,
+          error: 'Collector unhandled error',
+        })),
+        counts: buildCollectionCounts([], {
+          collectedRaw: 0,
+          rejectedDuplicates: 0,
+          rejectedInvalid: 0,
+          independentEventClusters: 0,
+        }),
+      },
     });
   }
 }

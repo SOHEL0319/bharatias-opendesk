@@ -39,6 +39,27 @@ async function loadTestBundle() {
       migrateLegacyMistakeVaultIfNeeded,
       markMistakeMastered,
     } from './src/services/mistakeVaultService.ts';
+    export {
+      canonicalizeArticleUrl,
+      parsePublisherTimestamp,
+      getIstDateKey,
+      formatIstDateTime,
+      classifyArticleDate,
+      detectTimestampConflict,
+      classifyCategories,
+      classifyExamRelevance,
+      deduplicateAndClusterArticles,
+    } from './src/utils/currentAffairsEngine.ts';
+    export {
+      buildGroundedExamAnglePrompt,
+      parseGroundedExamAngleResponse,
+      buildDeterministicExamAngle,
+    } from './src/utils/examAngleEngine.ts';
+    export { getDailyCurrentAffairsDigest } from './src/data/dailyCurrentAffairs.ts';
+    export {
+      default as currentAffairsHandler,
+      parseFeedXmlToArticles,
+    } from './api/current-affairs.ts';
   `;
 
   await esbuild.build({
@@ -495,7 +516,306 @@ async function runTests() {
       assert.equal(/Clear App Cache/.test(progressViewSrc) && /handleClearAppCache/.test(progressViewSrc), true);
     });
 
-    console.log(`\nALL ${passedTests} STAGE 1–6 TESTS PASSED.`);
+    const asyncTest = async (name, fn) => {
+      await fn();
+      passedTests += 1;
+      console.log(`PASS: ${name}`);
+    };
+
+    // 10. Daily Current Affairs Editorial Intelligence & Verification Engine (12 Scenarios)
+    const refNowIstDec25 = new Date('2026-12-25T05:30:00.000Z'); // 11:00 AM IST on 25 Dec 2026
+
+    test('CA Scenario 1 & 2: Published today vs yesterday both collected today classify accurately in IST', () => {
+      const clsToday = mod.classifyArticleDate({
+        originalPublishedAt: '2026-12-25T01:30:00.000Z', // 07:00 IST Dec 25
+        lastUpdatedAt: null,
+        collectionTimestamp: '2026-12-25T05:30:00.000Z',
+        referenceNow: refNowIstDec25,
+      });
+      assert.equal(clsToday, 'TODAY_NEWS');
+
+      const clsYesterday = mod.classifyArticleDate({
+        originalPublishedAt: '2026-12-24T10:00:00.000Z', // 15:30 IST Dec 24
+        lastUpdatedAt: null,
+        collectionTimestamp: '2026-12-25T05:30:00.000Z',
+        referenceNow: refNowIstDec25,
+      });
+      assert.equal(clsYesterday, 'PREVIOUS_DAY_NEWS');
+    });
+
+    test('CA Scenario 3: Article published yesterday and updated today classifies as UPDATED_REPORT', () => {
+      const clsUpdated = mod.classifyArticleDate({
+        originalPublishedAt: '2026-12-24T09:00:00.000Z', // Dec 24 IST
+        lastUpdatedAt: '2026-12-25T03:00:00.000Z', // Updated Dec 25 IST
+        collectionTimestamp: '2026-12-25T05:30:00.000Z',
+        referenceNow: refNowIstDec25,
+      });
+      assert.equal(clsUpdated, 'UPDATED_REPORT');
+    });
+
+    test('CA Scenario 4: Missing publication date never fabricates today date & classifies DATE_UNVERIFIED', () => {
+      const parsedMissing = mod.parsePublisherTimestamp('');
+      assert.equal(parsedMissing.utcIso, null);
+      assert.equal(parsedMissing.originalTimezone, null);
+
+      const xmlMissingDate = `
+        <rss><channel><item>
+          <title>Union Cabinet approves new urban wetland mission framework</title>
+          <link>https://pib.gov.in/PressReleasePage.aspx?PRID=999999</link>
+          <description>Official press note without pubDate field.</description>
+        </item></channel></rss>
+      `;
+      const batch = mod.parseFeedXmlToArticles(
+        xmlMissingDate,
+        { sourceName: 'PIB Press Releases', publisher: 'Press Information Bureau (GoI)', url: 'https://pib.gov.in/rss' },
+        '2026-12-25T05:30:00.000Z',
+        refNowIstDec25,
+      );
+      assert.equal(batch.articles.length, 1);
+      assert.equal(batch.articles[0].originalPublishedAt, null);
+      assert.equal(batch.articles[0].dateClassification, 'DATE_UNVERIFIED');
+      assert.equal(batch.articles[0].verificationStatus, 'PARTIAL_UNVERIFIED_DATE');
+      assert.equal(mod.formatIstDateTime(batch.articles[0].originalPublishedAt), 'Date Unverified');
+    });
+
+    test('CA Scenario 5: Conflicting source timestamps trigger CONFLICTING_TIMESTAMPS & DATE_UNVERIFIED', () => {
+      const conflict = mod.detectTimestampConflict({
+        rssPublishedAt: '2026-12-25T04:00:00.000Z',
+        pagePublishedAt: '2026-12-20T10:00:00.000Z',
+        collectionTimestamp: '2026-12-25T05:30:00.000Z',
+      });
+      assert.equal(typeof conflict, 'string');
+      assert.equal(conflict.includes('Conflicting dates'), true);
+
+      const cls = mod.classifyArticleDate({
+        originalPublishedAt: '2026-12-25T04:00:00.000Z',
+        lastUpdatedAt: null,
+        collectionTimestamp: '2026-12-25T05:30:00.000Z',
+        referenceNow: refNowIstDec25,
+        timestampConflictReason: conflict,
+      });
+      assert.equal(cls, 'DATE_UNVERIFIED');
+    });
+
+    test('CA Scenario 6: IST midnight boundary & explicit IST string parsing work accurately', () => {
+      // 2026-12-24 23:55 IST === 2026-12-24T18:25:00.000Z (still 24 Dec in IST, even though past 18:00 UTC)
+      const parsedIstBeforeMidnight = mod.parsePublisherTimestamp('24 Dec 2026 23:55:00 IST');
+      assert.equal(parsedIstBeforeMidnight.utcIso, '2026-12-24T18:25:00.000Z');
+      assert.equal(parsedIstBeforeMidnight.originalTimezone, 'IST (+05:30)');
+      assert.equal(mod.getIstDateKey(parsedIstBeforeMidnight.utcIso), '2026-12-24');
+
+      // 2026-12-25 00:05 IST === 2026-12-24T18:35:00.000Z (already 25 Dec in IST despite 24 Dec UTC!)
+      const parsedIstAfterMidnight = mod.parsePublisherTimestamp('25 Dec 2026 00:05:00 IST');
+      assert.equal(parsedIstAfterMidnight.utcIso, '2026-12-24T18:35:00.000Z');
+      assert.equal(mod.getIstDateKey(parsedIstAfterMidnight.utcIso), '2026-12-25');
+
+      assert.equal(
+        mod.classifyArticleDate({
+          originalPublishedAt: parsedIstBeforeMidnight.utcIso,
+          lastUpdatedAt: null,
+          collectionTimestamp: '2026-12-25T05:30:00.000Z',
+          referenceNow: refNowIstDec25,
+        }),
+        'PREVIOUS_DAY_NEWS',
+      );
+      assert.equal(
+        mod.classifyArticleDate({
+          originalPublishedAt: parsedIstAfterMidnight.utcIso,
+          lastUpdatedAt: null,
+          collectionTimestamp: '2026-12-25T05:30:00.000Z',
+          referenceNow: refNowIstDec25,
+        }),
+        'TODAY_NEWS',
+      );
+    });
+
+    test('CA Scenario 7 & 8: Canonical URL duplicate removal preserves independent multi-source reports of same event', () => {
+      assert.equal(
+        mod.canonicalizeArticleUrl('https://www.thehindu.com/news/national/test-story/?utm_source=rss&fbclid=abc#top'),
+        'https://thehindu.com/news/national/test-story',
+      );
+
+      const batch = mod.parseFeedXmlToArticles(
+        `<rss><channel>
+          <item>
+            <title>Delhi Air Quality Plunges to Severe Plus as GRAP Stage IV Curbs Triggered</title>
+            <link>https://www.thehindu.com/news/national/delhi-air-quality-grap-iv/?utm_source=feed</link>
+            <pubDate>Fri, 25 Dec 2026 08:00:00 +0530</pubDate>
+            <description>CAQM invokes GRAP Stage IV restrictions across NCR banning non-essential diesel trucks.</description>
+          </item>
+          <item>
+            <title>Delhi Air Quality Plunges to Severe Plus as GRAP Stage IV Curbs Triggered</title>
+            <link>https://thehindu.com/news/national/delhi-air-quality-grap-iv</link>
+            <pubDate>Fri, 25 Dec 2026 08:05:00 +0530</pubDate>
+            <description>Duplicate canonical URL copy with identical title.</description>
+          </item>
+        </channel></rss>`,
+        { sourceName: 'The Hindu · National', publisher: 'The Hindu', url: 'https://www.thehindu.com/rss' },
+        '2026-12-25T05:30:00.000Z',
+        refNowIstDec25,
+      );
+
+      const independentReport = mod.parseFeedXmlToArticles(
+        `<rss><channel>
+          <item>
+            <title>Supreme Court questions Delhi government delay on winter pollution compliance and stubble fines</title>
+            <link>https://indianexpress.com/article/india/delhi-pollution-supreme-court-compliance-99911/</link>
+            <pubDate>Fri, 25 Dec 2026 09:30:00 +0530</pubDate>
+            <description>Environment bench seeks enforcement audit report from CPCB on industrial violations and Delhi air quality.</description>
+          </item>
+        </channel></rss>`,
+        { sourceName: 'Indian Express · India', publisher: 'The Indian Express', url: 'https://indianexpress.com/rss' },
+        '2026-12-25T05:30:00.000Z',
+        refNowIstDec25,
+      );
+
+      const deduped = mod.deduplicateAndClusterArticles([
+        ...batch.articles,
+        ...independentReport.articles,
+      ]);
+
+      // Canonical URL duplicate dropped (count 1), independent report preserved (2 articles remain!)
+      assert.equal(deduped.rejectedDuplicatesCount, 1);
+      assert.equal(deduped.articles.length, 2);
+      assert.equal(
+        deduped.articles[0].duplicateRelationship?.relatedPublishers.includes('The Indian Express') ||
+          deduped.articles[1].duplicateRelationship?.relatedPublishers.includes('The Hindu'),
+        true,
+      );
+    });
+
+    await asyncTest('CA Scenario 9 & 10: Failed source monitoring reports honest PARTIAL_LIVE / OFFLINE_FALLBACK & manual refresh bypasses cache', async () => {
+      const originalFetch = globalThis.fetch;
+      try {
+        let callIndex = 0;
+        globalThis.fetch = async (url) => {
+          callIndex += 1;
+          const u = String(url);
+          if (u.includes('pib.gov.in')) {
+            return new Response(
+              `<rss><channel><item>
+                <title>Union Cabinet approves Digital Agriculture Stack mission expansion</title>
+                <link>https://pib.gov.in/PressReleasePage.aspx?PRID=202601</link>
+                <pubDate>25 Dec 2026 09:00:00 IST</pubDate>
+                <description>Cabinet clears AgriStack digital registry with state land record integration.</description>
+              </item></channel></rss>`,
+              { status: 200, headers: { 'Content-Type': 'application/xml' } },
+            );
+          }
+          // Simulate other feeds failing cleanly
+          return new Response('Upstream error', { status: 503 });
+        };
+
+        const createMockRes = () => {
+          const resState = { statusCode: 200, headers: {}, payload: null };
+          const resObj = {
+            setHeader(k, v) {
+              resState.headers[k] = v;
+            },
+            status(code) {
+              resState.statusCode = code;
+              return resObj;
+            },
+            json(body) {
+              resState.payload = body;
+            },
+          };
+          return { resState, resObj };
+        };
+
+        const manualMock = createMockRes();
+        await mod.currentAffairsHandler(
+          { method: 'GET', query: { refresh: '1' }, url: '/api/current-affairs?refresh=1' },
+          manualMock.resObj,
+        );
+
+        assert.equal(callIndex > 0, true);
+        assert.equal(manualMock.resState.statusCode, 200);
+        assert.equal(manualMock.resState.headers['Cache-Control'], 'no-store');
+        assert.equal(manualMock.resState.payload.syncReport.syncStatus, 'PARTIAL_LIVE');
+        assert.equal(manualMock.resState.payload.syncReport.successfulSources.length, 1);
+        assert.equal(manualMock.resState.payload.syncReport.failedSources.length >= 1, true);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    test('CA Scenario 11 & 12: Grounded Exam Angle prohibits fabrication & Examination Relevance avoids over-tagging', () => {
+      const scCats = mod.classifyCategories(
+        'Supreme Court Constitution Bench upholds federal fiscal powers under Article 246A',
+        'Judiciary clarifies GST Council recommendation boundaries.',
+      );
+      assert.equal(scCats.primaryCategory, 'Judiciary and Legal Affairs');
+      const scRel = mod.classifyExamRelevance(
+        'Supreme Court Constitution Bench upholds federal fiscal powers under Article 246A',
+        'Judiciary clarifies GST Council recommendation boundaries.',
+        scCats.categories,
+      );
+      assert.equal(scRel.upscPapers.includes('GS II'), true);
+      assert.equal(scRel.targetExams.includes('UPSC CSE'), true);
+
+      const sportsCats = mod.classifyCategories(
+        'India wins Chess Olympiad gold medal in Budapest tournament',
+        'Indian team clinches championship title.',
+      );
+      assert.equal(sportsCats.primaryCategory, 'Sports and Miscellaneous');
+      const sportsRel = mod.classifyExamRelevance(
+        'India wins Chess Olympiad gold medal in Budapest tournament',
+        'Indian team clinches championship title.',
+        sportsCats.categories,
+      );
+      // Should NOT spam GS II / GS III / GS IV / Banking & SSC onto a sports brief
+      assert.equal(sportsRel.upscPapers.includes('GS IV'), false);
+      assert.equal(sportsRel.targetExams.includes('Banking & SSC'), false);
+
+      const dummyUnverifiedArticle = {
+        id: 'ca_test_ai',
+        headline: 'Parliament panel reviews coastal buffer notification',
+        title: 'Parliament panel reviews coastal buffer notification',
+        canonicalUrl: 'https://prsindia.org/billtrack/sample',
+        link: 'https://prsindia.org/billtrack/sample',
+        publisher: 'PRS Legislative Research',
+        source: 'PRS Legislative Research',
+        originalPublishedAt: null,
+        publishedAt: null,
+        originalTimezone: null,
+        lastUpdatedAt: null,
+        collectionTimestamp: '2026-12-25T05:30:00.000Z',
+        dateClassification: 'DATE_UNVERIFIED',
+        verificationStatus: 'PARTIAL_UNVERIFIED_DATE',
+        sourceMetadata: {
+          publisherVerified: true,
+          canonicalUrlValid: true,
+          timestampSource: 'missing',
+          contentAvailable: false,
+          isSyndicated: false,
+        },
+        primaryCategory: 'Environment and Ecology',
+        categories: ['Environment and Ecology'],
+        targetExams: ['UPSC CSE', 'IAS', 'State PSC'],
+        upscPapers: ['Prelims', 'GS III'],
+        tag: 'GS III',
+        isInternational: false,
+        summary: 'Short notice only.',
+      };
+
+      const prompt = mod.buildGroundedExamAnglePrompt(dummyUnverifiedArticle);
+      assert.equal(/NEVER invent statistics/i.test(prompt), true);
+      const detAngle = mod.buildDeterministicExamAngle(dummyUnverifiedArticle);
+      assert.equal(detAngle.aiGrounded, false);
+      assert.equal(/Not specified in verified source/i.test(detAngle.staticSubjectConnection.provisionsAndActs[0]), true);
+
+      // Verify Editorial Briefs & 3Q Check delivers all 3 question types with option explanations
+      const digest = mod.getDailyCurrentAffairsDigest(1);
+      assert.equal(digest.quickCheckMcqs.length, 3);
+      assert.deepEqual(
+        digest.quickCheckMcqs.map((q) => q.questionType),
+        ['Factual Understanding', 'Conceptual Understanding', 'Analytical / Application'],
+      );
+      assert.equal(digest.quickCheckMcqs.every((q) => q.incorrectOptionReasons.length === 4 && Boolean(q.sourceReference)), true);
+    });
+
+    console.log(`\nALL ${passedTests} STAGE 1–6 & CURRENT AFFAIRS INTELLIGENCE TESTS PASSED.`);
   } finally {
     await fs.unlink(TEMP_OUT).catch(() => {});
   }

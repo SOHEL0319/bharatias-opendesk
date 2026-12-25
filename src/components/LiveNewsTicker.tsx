@@ -4,12 +4,20 @@ import {
   CurrentAffairsTag,
   getDailyCurrentAffairsDigest,
 } from '../data/dailyCurrentAffairs';
+import { fetchVerifiedCurrentAffairs } from '../services/liveCurrentAffairsService';
+import {
+  DATE_CLASSIFICATION_LABELS,
+  formatIstDateTime,
+  type DateClassification,
+} from '../utils/currentAffairsEngine';
 
 export interface TickerHeadline {
   id: string;
   title: string;
   source: string;
   tag: CurrentAffairsTag;
+  dateClassification: DateClassification;
+  originalPublishedAt: string | null;
 }
 
 interface LiveNewsTickerProps {
@@ -22,9 +30,12 @@ const FLIP_INTERVAL_MS = 5500;
 
 function formatSourceShortBadge(source: string): string {
   const lower = source.toLowerCase();
-  if (lower.includes('pib')) return 'PIB';
+  if (lower.includes('pib') || lower.includes('press information')) return 'PIB';
   if (lower.includes('hindu')) return 'The Hindu';
-  if (lower.includes('indian express') || lower === 'ie') return 'IE';
+  if (lower.includes('indian express')) return 'IE';
+  if (lower.includes('rbi') || lower.includes('reserve bank')) return 'RBI';
+  if (lower.includes('down to earth')) return 'DTE';
+  if (lower.includes('bbc')) return 'BBC';
   return source.length > 16 ? `${source.slice(0, 14)}…` : source;
 }
 
@@ -44,6 +55,8 @@ export function LiveNewsTicker({
       title: b.headline,
       source: b.sourcePortal,
       tag: b.tag,
+      dateClassification: 'ARCHIVE',
+      originalPublishedAt: b.publishedAt,
     }));
   }, [levelNumber]);
 
@@ -63,55 +76,30 @@ export function LiveNewsTicker({
         return;
       }
 
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 5500);
-      try {
-        const res = await fetch('/api/current-affairs', {
-          method: 'GET',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok || !contentType.includes('application/json')) {
-          throw new Error('Live news proxy unavailable');
-        }
-        const data = (await res.json()) as {
-          items?: Array<{
-            id: string;
-            title: string;
-            source: string;
-            tag: CurrentAffairsTag;
-          }>;
-          fallback?: boolean;
-        };
-        if (data.fallback || !Array.isArray(data.items) || data.items.length === 0) {
-          throw new Error('No live items');
-        }
+      const res = await fetchVerifiedCurrentAffairs({ bypassClientCache: force });
+      if (res.items.length > 0 && res.syncReport.syncStatus !== 'OFFLINE_FALLBACK') {
         setHeadlines(
-          data.items.slice(0, 15).map((item) => ({
+          res.items.slice(0, 18).map((item) => ({
             id: item.id,
-            title: item.title,
-            source: item.source,
+            title: item.headline,
+            source: item.publisher,
             tag: item.tag,
+            dateClassification: item.dateClassification,
+            originalPublishedAt: item.originalPublishedAt,
           })),
         );
         setIsLiveFeed(true);
-        setActiveIndex(0);
-        setFlipNonce((n) => n + 1);
-        lastFetchedAtRef.current = Date.now();
-      } catch {
+      } else {
         setHeadlines(curatedFallback);
         setIsLiveFeed(false);
-        setFlipNonce((n) => n + 1);
-        lastFetchedAtRef.current = Date.now();
-      } finally {
-        window.clearTimeout(timeout);
       }
+      setActiveIndex(0);
+      setFlipNonce((n) => n + 1);
+      lastFetchedAtRef.current = Date.now();
     },
     [curatedFallback],
   );
 
-  // Initial fetch + 15-minute background refresh + focus refresh
   useEffect(() => {
     void loadHeadlines(true);
 
@@ -135,14 +123,12 @@ export function LiveNewsTicker({
     };
   }, [loadHeadlines]);
 
-  // Keep active index bounded if headlines list changes
   useEffect(() => {
     if (activeIndex >= headlines.length) {
       setActiveIndex(0);
     }
   }, [activeIndex, headlines.length]);
 
-  // Smooth auto-flip every 5.5s unless hovered/focused/paused
   useEffect(() => {
     if (pausedByUser || pointerSuspended || headlines.length <= 1) return;
     const timer = window.setInterval(() => {
@@ -173,48 +159,48 @@ export function LiveNewsTicker({
       onMouseLeave={() => setPointerSuspended(false)}
       onFocusCapture={() => setPointerSuspended(true)}
       onBlurCapture={() => setPointerSuspended(false)}
-      className="w-full max-w-full overflow-x-hidden border-b border-[#E5E0D5] bg-[#F8F6F1] text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.04)]"
+      className="w-full max-w-full overflow-x-hidden border-b border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-1.5 sm:px-6">
-        {/* Left Live Status & Clicking Area */}
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {isLiveFeed ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-emerald-800">
-              <span aria-hidden="true" className="live-beacon h-1.5 w-1.5 rounded-full bg-[#059669]" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <span aria-hidden="true" className="live-beacon h-1.5 w-1.5 rounded-full bg-emerald-600" />
               <span>LIVE</span>
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B48A3E] bg-[#C9A962] px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-[#0F172A]">
-              <WifiOff className="h-2.5 w-2.5 text-[#0F172A]" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+              <WifiOff className="h-2.5 w-2.5" />
               <span className="hidden sm:inline">DIGEST</span>
             </span>
           )}
 
-          {/* Animated Flipping Headline Button */}
           <div className="-my-1 min-w-0 flex-1 overflow-x-hidden py-1">
             <button
               key={`${current.id}-${flipNonce}`}
               type="button"
               onClick={() => onSelectHeadline(current)}
-              title={`${current.title} — Click to inspect Live Headlines & AI Exam Angle`}
-              className="headline-flip-in group flex min-h-[36px] w-full min-w-0 items-center gap-2 rounded-lg border border-transparent px-2 py-0.5 text-left transition-all duration-150 hover:border-[#E5E0D5] hover:bg-white active:scale-[0.99]"
+              title={`${current.title} (${formatIstDateTime(current.originalPublishedAt)})`}
+              className="headline-flip-in group flex min-h-[36px] w-full min-w-0 items-center gap-2 rounded-lg border border-transparent px-2 py-0.5 text-left transition-all duration-150 hover:border-slate-200 hover:bg-slate-50 active:scale-[0.99] dark:hover:border-slate-700 dark:hover:bg-slate-800"
             >
-              <span className="hidden shrink-0 rounded border border-[#E5E0D5] bg-white px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#64748B] sm:inline-block">
+              <span className="hidden shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-slate-600 sm:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 {formatSourceShortBadge(current.source)}
               </span>
-              <span className="shrink-0 rounded border border-[#B48A3E] bg-[#C9A962] px-1.5 py-0.5 font-mono-code text-[9px] font-semibold uppercase text-[#0F172A]">
+              <span className="hidden shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono-code text-[9px] font-semibold text-slate-700 md:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                {DATE_CLASSIFICATION_LABELS[current.dateClassification]}
+              </span>
+              <span className="shrink-0 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono-code text-[9px] font-semibold uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                 {formatTagShort(current.tag)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#0F172A] transition-colors group-hover:text-[#B48A3E]">
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-900 transition-colors group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-400">
                 {current.title}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Right Compact Controls */}
         <div className="flex shrink-0 items-center gap-1">
-          <span className="hidden font-mono-code text-[10px] font-bold text-[#64748B] md:inline-block md:px-1">
+          <span className="hidden font-mono-code text-[10px] font-bold text-slate-500 md:inline-block md:px-1">
             {activeIndex + 1} / {headlines.length}
           </span>
 
@@ -223,7 +209,7 @@ export function LiveNewsTicker({
             onClick={handlePrev}
             aria-label="Previous headline"
             title="Previous headline"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-all duration-150 hover:border-indigo-300 hover:text-slate-900 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -234,7 +220,7 @@ export function LiveNewsTicker({
             aria-label={pausedByUser ? 'Resume live headline ticker' : 'Pause live headline ticker'}
             aria-pressed={pausedByUser}
             title={pausedByUser ? 'Resume ticker' : 'Pause ticker'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#0F172A] transition-all duration-150 hover:border-[#C9A962] hover:bg-amber-50 active:scale-[0.98]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-800 transition-all duration-150 hover:border-indigo-300 hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             {pausedByUser ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           </button>
@@ -244,7 +230,7 @@ export function LiveNewsTicker({
             onClick={handleNext}
             aria-label="Next headline"
             title="Next headline"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E5E0D5] bg-white text-[#475569] transition-all duration-150 hover:border-[#C9A962] hover:text-[#0F172A] active:scale-[0.98]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-all duration-150 hover:border-indigo-300 hover:text-slate-900 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

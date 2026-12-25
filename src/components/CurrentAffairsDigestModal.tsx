@@ -461,26 +461,19 @@ export function CurrentAffairsDigestModal({
     (publisherFilter !== 'All' ? 1 : 0);
 
   const syncStatusBadge =
-    syncReport?.syncStatus === 'LIVE'
+    syncReport?.syncStatus === 'LIVE' || syncReport?.syncStatus === 'PARTIAL_LIVE'
       ? {
-          label: `Live Edition · ${syncReport.successfulSources.length} Sources`,
+          label: 'Live Feed',
           classes:
             'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
           dot: true,
         }
-      : syncReport?.syncStatus === 'PARTIAL_LIVE'
-        ? {
-            label: `Live Edition · ${syncReport.successfulSources.length} Active`,
-            classes:
-              'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
-            dot: true,
-          }
-        : {
-            label: 'Curated Edition',
-            classes:
-              'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300',
-            dot: false,
-          };
+      : {
+          label: 'Curated Edition',
+          classes:
+            'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300',
+          dot: false,
+        };
 
   return createPortal(
     <div
@@ -761,7 +754,7 @@ export function CurrentAffairsDigestModal({
                         type="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search headline, issue, or publisher..."
+                        placeholder="Search news, topic, or source..."
                         aria-label="Search current affairs headlines"
                         className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />

@@ -33,7 +33,14 @@ function loadCachedPayload(): CachedCurrentAffairsPayload | null {
     const raw = window.localStorage.getItem(CA_LOCAL_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedCurrentAffairsPayload>;
-    if (!Array.isArray(parsed.items) || !parsed.syncReport) return null;
+    if (
+      !Array.isArray(parsed.items) ||
+      parsed.items.length === 0 ||
+      !parsed.syncReport ||
+      parsed.syncReport.syncStatus === 'OFFLINE_FALLBACK'
+    ) {
+      return null;
+    }
     return {
       items: parsed.items,
       syncReport: parsed.syncReport,
@@ -90,25 +97,35 @@ export async function fetchVerifiedCurrentAffairs(options: {
 
   if (options.manualRefresh) {
     const cooldownSec = getManualRefreshCooldownRemainingSec(nowMs);
-    if (cooldownSec > 0 && cached && cached.items.length > 0) {
+    if (
+      cooldownSec > 0 &&
+      cached &&
+      cached.items.length > 0 &&
+      cached.syncReport.syncStatus !== 'OFFLINE_FALLBACK'
+    ) {
       const reclassified = reclassifyArticlesForNow(cached.items);
       return {
         items: reclassified,
         syncReport: cached.syncReport,
-        isOfflineFallback: cached.syncReport.syncStatus === 'OFFLINE_FALLBACK',
+        isOfflineFallback: false,
         fromCache: true,
         cooldownRemainingSec: cooldownSec,
       };
     }
     memoryLastManualRefreshMs = nowMs;
-  } else if (!options.bypassClientCache && cached && cached.items.length > 0) {
+  } else if (
+    !options.bypassClientCache &&
+    cached &&
+    cached.items.length > 0 &&
+    cached.syncReport.syncStatus !== 'OFFLINE_FALLBACK'
+  ) {
     const lastSyncMs = Date.parse(cached.syncReport.collectionTimestamp);
     if (Number.isFinite(lastSyncMs) && nowMs - lastSyncMs < AUTO_REFRESH_INTERVAL_MS) {
       const reclassified = reclassifyArticlesForNow(cached.items);
       return {
         items: reclassified,
         syncReport: cached.syncReport,
-        isOfflineFallback: cached.syncReport.syncStatus === 'OFFLINE_FALLBACK',
+        isOfflineFallback: false,
         fromCache: true,
       };
     }
@@ -116,14 +133,15 @@ export async function fetchVerifiedCurrentAffairs(options: {
 
   const controller = new AbortController();
   const timeout =
-    typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 8500) : null;
+    typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 10500) : null;
 
   try {
     const endpoint = options.manualRefresh
-      ? '/api/current-affairs?refresh=1'
+      ? `/api/current-affairs?refresh=1&_ts=${nowMs}`
       : '/api/current-affairs';
     const res = await fetch(endpoint, {
       method: 'GET',
+      cache: 'no-store',
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });

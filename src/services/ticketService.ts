@@ -4,7 +4,6 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   Timestamp,
@@ -102,6 +101,21 @@ function requireFirestore() {
   return db;
 }
 
+export function formatTicketError(
+  error: unknown,
+  fallback = 'Unable to complete support ticket request.',
+): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '').trim()
+      : '';
+  const message = error instanceof Error ? error.message.trim() : '';
+  if (code && message && !message.toLowerCase().includes(code.toLowerCase())) {
+    return `${message} (${code})`;
+  }
+  return message || (code ? `Firestore error (${code})` : fallback);
+}
+
 export async function submitStudentTicket(input: {
   studentName: string;
   studentEmail: string;
@@ -120,8 +134,11 @@ export async function submitStudentTicket(input: {
   const cleanEmail = (activeUser.email ?? input.studentEmail ?? '').trim().slice(0, 254);
   const cleanSubject = input.subject.trim().slice(0, 200);
   const cleanDescription = input.description.trim().slice(0, 2000);
-  if (!cleanSubject || !cleanDescription) {
-    throw new Error('Please fill in both Subject and Details before submitting.');
+  if (cleanSubject.length < 3) {
+    throw new Error('Please enter a Subject with at least 3 characters.');
+  }
+  if (cleanDescription.length < 5) {
+    throw new Error('Please add at least 5 characters in Details before submitting.');
   }
 
   const docRef = await addDoc(collection(requireFirestore(), 'student_tickets'), {
@@ -207,27 +224,30 @@ export function subscribeToAllTickets(
   onError?: (error: Error) => void,
 ): Unsubscribe {
   if (!db || !auth?.currentUser) return () => {};
-  const ticketsQuery = query(
-    collection(db, 'student_tickets'),
-    orderBy('createdAt', 'desc'),
-  );
+  // Subscribe without Firestore orderBy so pending serverTimestamp docs and rules never block reads.
+  const ticketsQuery = query(collection(db, 'student_tickets'));
   return onSnapshot(
     ticketsQuery,
     (snapshot) =>
       onChange(
-        snapshot.docs.map((ticketDoc) => ({
-          id: ticketDoc.id,
-          ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
-        })),
+        sortTicketsNewestFirst(
+          snapshot.docs.map((ticketDoc) => ({
+            id: ticketDoc.id,
+            ...(ticketDoc.data() as Omit<StudentTicket, 'id'>),
+          })),
+        ),
       ),
     (error) => onError?.(error),
   );
 }
 
 function sortTicketsNewestFirst(tickets: StudentTicket[]): StudentTicket[] {
+  const pendingFallbackMs = Date.now() + 60_000;
   return [...tickets].sort((a, b) => {
-    const msA = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : 0;
-    const msB = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+    const msA =
+      typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : pendingFallbackMs;
+    const msB =
+      typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : pendingFallbackMs;
     return msB - msA;
   });
 }

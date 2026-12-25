@@ -245,7 +245,15 @@ export function Sidebar({
         }`}
       >
         {!collapsed && (
-          <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate('daily');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            aria-label="Go to BharatIAS Home"
+            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-1 pr-1.5 text-left transition active:scale-[0.98]"
+          >
             <img
               src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
               alt="BharatIAS OpenDesk"
@@ -262,7 +270,7 @@ export function Sidebar({
                 OpenDesk
               </p>
             </div>
-          </div>
+          </button>
         )}
 
         <button

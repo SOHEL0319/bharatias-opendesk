@@ -36,61 +36,104 @@ export function EarlyStarterTrackBanner({ enabled, completedGoldLevels, onToggle
   const dateLabel = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' }).format(targetDate);
 
   return (
-    <section className={`mt-4 border p-3.5 sm:p-4 ${enabled ? 'border-[#B45309]/60 bg-[#FAF9F6]' : 'border-slate-200 bg-white'}`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#0F172A] text-amber-300"><GraduationCap className="h-4 w-4" /></span>
-          <div>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 p-2.5 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+            <GraduationCap className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-extrabold text-[#0F172A]">Class 10–12 Early Starter Track</h3>
-              {enabled && <span className="font-mono-code border border-[#B45309]/40 bg-white px-2 py-0.5 text-[9px] font-extrabold uppercase text-[#B45309]">School + IAS Foundation Pace · Levels 1–180</span>}
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Class 10–12 Early Starter Track
+              </h3>
+              {enabled && (
+                <span className="rounded-lg border border-indigo-200/70 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-semibold uppercase tracking-wider text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+                  Foundation Pace · Levels 1–180
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{enabled ? `1.5 hours on 4 study days/week · weekend-only recap tests · Gold-tier estimate: ${dateLabel} (${remaining} levels remaining).` : 'A school-aware Gold-tier schedule with shorter study sessions and weekend recap tests.'}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              {enabled
+                ? `1.5 hours on 4 study days/week · weekend-only recap tests · Gold-tier estimate: ${dateLabel} (${remaining} levels remaining).`
+                : 'A school-aware Gold-tier schedule with shorter study sessions and weekend recap tests.'}
+            </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={toggleDetails}
             aria-expanded={showScheduleDetails}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F172A] hover:border-[#B45309]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500/50"
           >
             <span>{showScheduleDetails ? 'Hide Schedule' : 'Track Schedule'}</span>
-            {showScheduleDetails ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {showScheduleDetails ? (
+              <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+            )}
           </button>
-          <label className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F172A]">
-            <CalendarClock className="h-4 w-4 text-[#B45309]" />
-            <span>{enabled ? 'Track enabled' : 'Enable foundation pace'}</span>
-            <input
-              type="checkbox"
-              checked={enabled}
-              onChange={(event) => {
-                const next = event.target.checked;
-                onToggle(next);
-                if (next && !showScheduleDetails) {
-                  setShowScheduleDetails(true);
-                  appHistory?.openPanel('early_starter', () => setShowScheduleDetails(false));
-                }
-              }}
-              className="h-4 w-4 accent-[#B45309]"
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            onClick={() => {
+              const next = !enabled;
+              onToggle(next);
+              if (next && !showScheduleDetails) {
+                setShowScheduleDetails(true);
+                appHistory?.openPanel('early_starter', () => setShowScheduleDetails(false));
+              }
+            }}
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
+              enabled
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            <CalendarClock
+              className={`h-4 w-4 ${
+                enabled
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+              strokeWidth={1.75}
             />
-          </label>
+            <span>{enabled ? 'Track enabled' : 'Enable foundation pace'}</span>
+          </button>
         </div>
       </div>
 
       {showScheduleDetails && (
-        <div className="mt-3 grid gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-700 sm:grid-cols-3">
-          <div className="rounded-md border border-slate-200 bg-white p-2.5">
-            <span className="font-mono-code text-[10px] font-bold uppercase text-[#B45309]">Mon–Thu Core</span>
-            <p className="mt-0.5">1.5 hrs/day NCERT + Polity/Geography conceptual foundation without school overload.</p>
+        <div className="mt-1 grid w-full gap-2.5 border-t border-slate-100 pt-3 text-xs text-slate-600 sm:grid-cols-3 dark:border-slate-800 dark:text-slate-300">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Mon–Thu Core
+            </span>
+            <p className="mt-1">
+              1.5 hrs/day NCERT + Polity/Geography conceptual foundation without school overload.
+            </p>
           </div>
-          <div className="rounded-md border border-slate-200 bg-white p-2.5">
-            <span className="font-mono-code text-[10px] font-bold uppercase text-[#B45309]">Weekend Recap</span>
-            <p className="mt-0.5">Consolidated 30Q recall check + short-note consolidation every Saturday/Sunday.</p>
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Weekend Recap
+            </span>
+            <p className="mt-1">
+              Consolidated 30Q recall check + short-note consolidation every Saturday/Sunday.
+            </p>
           </div>
-          <div className="rounded-md border border-slate-200 bg-white p-2.5">
-            <span className="font-mono-code text-[10px] font-bold uppercase text-[#B45309]">Gold Target</span>
-            <p className="mt-0.5">Projected Gold (1–180) completion: <strong>{dateLabel}</strong> ({remaining} levels left).</p>
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Gold Target
+            </span>
+            <p className="mt-1">
+              Projected Gold (1–180) completion:{' '}
+              <strong className="text-slate-900 dark:text-white">{dateLabel}</strong> ({remaining}{' '}
+              levels left).
+            </p>
           </div>
         </div>
       )}

@@ -16,6 +16,7 @@ import {
 import { auth, isFirebaseConfigured, StudentProfile } from '../lib/firebase';
 import {
   flushQueuedLocalTickets,
+  formatTicketError,
   getQueuedLocalTickets,
   QueuedLocalTicket,
   saveQueuedTicketLocally,
@@ -25,6 +26,9 @@ import {
   submitStudentTicket,
   subscribeToMyTickets,
 } from '../services/ticketService';
+
+const MIN_SUBJECT_LENGTH = 3;
+const MIN_DETAILS_LENGTH = 5;
 
 interface StudentMailboxModalProps {
   studentProfile: StudentProfile;
@@ -86,7 +90,7 @@ export function StudentMailboxModal({
   const [description, setDescription] = useState(initialDescription);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitToast, setSubmitToast] = useState<string | null>(null);
   const [queuedNotice, setQueuedNotice] = useState<string | null>(null);
 
   const [myTickets, setMyTickets] = useState<StudentTicket[]>([]);
@@ -152,7 +156,7 @@ export function StudentMailboxModal({
         setMyTicketsLoading(false);
       },
       (subError) => {
-        setMyTicketsError(subError.message || 'Unable to load your tickets right now.');
+        setMyTicketsError(formatTicketError(subError, 'Unable to load your tickets right now.'));
         setMyTicketsLoading(false);
       },
     );
@@ -162,10 +166,25 @@ export function StudentMailboxModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
     setError(null);
     setQueuedNotice(null);
+    setSubmitToast(null);
 
+    const trimmedSubject = subject.trim();
+    const trimmedDescription = description.trim();
+    if (trimmedSubject.length < MIN_SUBJECT_LENGTH || trimmedDescription.length < MIN_DETAILS_LENGTH) {
+      const missing: string[] = [];
+      if (trimmedSubject.length < MIN_SUBJECT_LENGTH) {
+        missing.push(`Subject (at least ${MIN_SUBJECT_LENGTH} characters)`);
+      }
+      if (trimmedDescription.length < MIN_DETAILS_LENGTH) {
+        missing.push(`Details (at least ${MIN_DETAILS_LENGTH} characters)`);
+      }
+      setError(`Please complete ${missing.join(' and ')} before submitting your report.`);
+      return;
+    }
+
+    setBusy(true);
     const fullContext = `${pageContext} · ${window.location.pathname}`;
     try {
       if (!auth?.currentUser?.uid) {
@@ -175,8 +194,8 @@ export function StudentMailboxModal({
           rollId: studentProfile.aspirantRollId,
           category,
           pageContext: fullContext,
-          subject: subject.trim(),
-          description: description.trim(),
+          subject: trimmedSubject,
+          description: trimmedDescription,
           reason: 'Google sign-in required for ticket ownership',
         });
         setQueuedTickets(getQueuedLocalTickets());
@@ -192,45 +211,45 @@ export function StudentMailboxModal({
         rollId: studentProfile.aspirantRollId,
         category,
         pageContext: fullContext,
-        subject,
-        description,
+        subject: trimmedSubject,
+        description: trimmedDescription,
       });
       setSubject('');
       setDescription('');
       setCategory('content_mistake');
-      setSubmitted(true);
+      setSubmitToast('Report submitted! Your ticket is now live in My Tickets and sent to M.R.S. Admin Desk.');
+      setActiveTab('my_tickets');
     } catch (submitError) {
-      const rawMessage =
-        submitError instanceof Error
-          ? submitError.message
-          : 'Your report could not be submitted. Please try again.';
-      const isOfflineOrPermission =
+      const exactReason = formatTicketError(
+        submitError,
+        'Your report could not be submitted. Please try again.',
+      );
+      const errorCode =
+        typeof submitError === 'object' && submitError !== null && 'code' in submitError
+          ? String((submitError as { code?: unknown }).code ?? '')
+          : '';
+      const isNetworkOrOffline =
         (typeof navigator !== 'undefined' && navigator.onLine === false) ||
-        /permission|insufficient|unavailable|network|offline/i.test(rawMessage) ||
-        (typeof submitError === 'object' &&
-          submitError !== null &&
-          'code' in submitError &&
-          ['permission-denied', 'unavailable'].includes(
-            String((submitError as { code?: unknown }).code),
-          ));
+        errorCode === 'unavailable' ||
+        /unavailable|network|offline|failed to fetch/i.test(exactReason);
 
-      if (isOfflineOrPermission) {
+      if (isNetworkOrOffline) {
         saveQueuedTicketLocally({
           studentName: studentProfile.displayName,
           studentEmail: studentProfile.email,
           rollId: studentProfile.aspirantRollId,
           category,
           pageContext: fullContext,
-          subject: subject.trim(),
-          description: description.trim(),
-          reason: rawMessage,
+          subject: trimmedSubject,
+          description: trimmedDescription,
+          reason: exactReason,
         });
         setQueuedTickets(getQueuedLocalTickets());
         setQueuedNotice(
-          'You appear offline or Firestore is temporarily unreachable, so your report was queued safely in this browser and will auto-submit when connectivity returns.',
+          `Offline or network issue (${exactReason}). Your report was queued safely in this browser and will auto-submit when connectivity returns.`,
         );
       } else {
-        setError(rawMessage);
+        setError(`Could not submit report: ${exactReason}`);
       }
     } finally {
       setBusy(false);
@@ -286,7 +305,7 @@ export function StudentMailboxModal({
               type="button"
               onClick={() => {
                 setActiveTab('submit');
-                setSubmitted(false);
+                setSubmitToast(null);
               }}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-all ${
                 activeTab === 'submit'
@@ -327,6 +346,25 @@ export function StudentMailboxModal({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {submitToast && (
+            <div
+              role="status"
+              className="mx-4 mt-4 flex items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 sm:mx-6"
+            >
+              <span className="inline-flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
+                <span>{submitToast}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setSubmitToast(null)}
+                className="shrink-0 text-[11px] font-bold underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {flushSummary && (
             <div className="mx-4 mt-4 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 sm:mx-6">
               <span>{flushSummary}</span>
@@ -489,40 +527,8 @@ export function StudentMailboxModal({
                 </div>
               )}
             </div>
-          ) : submitted ? (
-            <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
-                <CheckCircle2 className="h-7 w-7" strokeWidth={1.75} />
-              </span>
-              <h2 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
-                Report received
-              </h2>
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Thank you for helping improve BharatIAS OpenDesk. Your report is now in the M.R.S.
-                Admin Desk inbox.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubmitted(false);
-                    setActiveTab('my_tickets');
-                  }}
-                  className="inline-flex min-h-10 items-center rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
-                >
-                  Track in My Tickets
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  Close mailbox
-                </button>
-              </div>
-            </div>
           ) : (
-            <form onSubmit={handleSubmit} className="anim-fade-up space-y-4 p-4 sm:p-6">
+            <form noValidate onSubmit={handleSubmit} className="anim-fade-up space-y-4 p-4 sm:p-6">
               {!isAuthenticated && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
                   <div>
@@ -588,29 +594,54 @@ export function StudentMailboxModal({
                 Subject
                 <input
                   required
+                  minLength={MIN_SUBJECT_LENGTH}
                   maxLength={200}
                   value={subject}
-                  onChange={(event) => setSubject(event.target.value)}
+                  onChange={(event) => {
+                    setSubject(event.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="Brief summary of the issue"
                   className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
+                {subject.trim().length > 0 && subject.trim().length < MIN_SUBJECT_LENGTH && (
+                  <span className="mt-1 block text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    Add at least {MIN_SUBJECT_LENGTH} characters for the subject.
+                  </span>
+                )}
               </label>
 
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Details
                 <textarea
                   required
-                  minLength={10}
+                  minLength={MIN_DETAILS_LENGTH}
                   maxLength={2000}
                   rows={5}
                   value={description}
-                  onChange={(event) => setDescription(event.target.value)}
+                  onChange={(event) => {
+                    setDescription(event.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="What happened? Include the correct fact or steps to reproduce the bug."
                   className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal leading-relaxed text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
-                <span className="mt-1 block text-right font-mono-code text-[10px] font-normal text-slate-400">
-                  {description.length}/2000
-                </span>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <span
+                    className={`text-[11px] font-medium ${
+                      description.trim().length >= MIN_DETAILS_LENGTH
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {description.trim().length >= MIN_DETAILS_LENGTH
+                      ? 'Ready to submit'
+                      : `Add at least ${MIN_DETAILS_LENGTH} characters to submit`}
+                  </span>
+                  <span className="font-mono-code text-[10px] font-normal text-slate-400">
+                    {description.length}/2000
+                  </span>
+                </div>
               </label>
 
               {error && (
@@ -636,15 +667,15 @@ export function StudentMailboxModal({
                 </p>
                 <button
                   type="submit"
-                  disabled={busy || subject.trim().length === 0 || description.trim().length < 10}
-                  className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                  disabled={busy}
+                  className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
                   {busy ? (
                     <LoaderCircle className="h-4 w-4 animate-spin" />
                   ) : (
                     <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
                   )}
-                  <span>{busy ? 'Submitting…' : 'Submit report'}</span>
+                  <span>{busy ? 'Submitting...' : 'Submit report'}</span>
                 </button>
               </div>
             </form>

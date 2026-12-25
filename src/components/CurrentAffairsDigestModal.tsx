@@ -42,7 +42,9 @@ import {
   ALL_TARGET_EXAMS,
   buildCollectionCounts,
   DATE_CLASSIFICATION_LABELS,
+  extractKeyEntitiesAndTerms,
   formatIstDateTime,
+  isDirectEnglishArticleUrl,
   type CurrentAffairsCategory,
   type CurrentAffairsSyncReport,
   type DateClassification,
@@ -93,12 +95,14 @@ const CURATED_FILTER_TAGS: Array<'All' | CurrentAffairsTag> = [
 
 function mapCuratedBriefToArticle(brief: CurrentAffairsBrief): VerifiedCurrentAffairsArticle {
   const nowIso = new Date().toISOString();
+  const directUrl = isDirectEnglishArticleUrl(brief.sourceUrl) ? brief.sourceUrl : null;
   return {
     id: `curated_${brief.id}`,
     headline: brief.headline,
     title: brief.headline,
     canonicalUrl: brief.sourceUrl,
-    link: brief.sourceUrl,
+    articleUrl: directUrl,
+    link: directUrl ?? brief.sourceUrl,
     publisher: brief.sourcePortal,
     source: brief.sourcePortal,
     originalPublishedAt: null,
@@ -125,6 +129,30 @@ function mapCuratedBriefToArticle(brief: CurrentAffairsBrief): VerifiedCurrentAf
     tag: brief.tag,
     isInternational: brief.category === 'International Relations',
     summary: brief.summary,
+  };
+}
+
+function splitWhatHappenedBullets(summary: string, headline: string): string[] {
+  const cleaned = summary.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [headline];
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12);
+  if (sentences.length >= 2) {
+    return sentences.slice(0, 3);
+  }
+  return [cleaned];
+}
+
+function buildWhyItMattersBrief(item: VerifiedCurrentAffairsArticle): {
+  prelimsHook: string;
+  mainsAngle: string;
+} {
+  const paperList = item.upscPapers.length > 0 ? item.upscPapers.join(' / ') : item.tag;
+  return {
+    prelimsHook: `${item.primaryCategory} (${paperList}) — check statutory provisions, nodal agency, and factual updates from ${item.publisher}.`,
+    mainsAngle: `Link "${item.headline}" to ${paperList} governance framework, institutional delivery, and constitutional accountability.`,
   };
 }
 
@@ -860,9 +888,25 @@ export function CurrentAffairsDigestModal({
 
                         <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
                           {group.items.map((item, idx) => {
-                            const safeHref = item.canonicalUrl
-                              ? sanitizeHttpsUrl(item.canonicalUrl)
+                            const rawDirectUrl =
+                              item.articleUrl ??
+                              (isDirectEnglishArticleUrl(item.canonicalUrl)
+                                ? item.canonicalUrl
+                                : null);
+                            const safeHref = rawDirectUrl
+                              ? sanitizeHttpsUrl(rawDirectUrl)
                               : null;
+                            const whatHappenedBullets = splitWhatHappenedBullets(
+                              item.summary,
+                              item.headline,
+                            );
+                            const whyMatters = buildWhyItMattersBrief(item);
+                            const keyTerms = extractKeyEntitiesAndTerms(
+                              item.headline,
+                              item.summary,
+                              item.primaryCategory,
+                            );
+                            const gsPaperTag = item.upscPapers[0] ?? item.tag;
                             const angle = aiAngles[item.id];
                             const isLoadingAi = loadingAiId === item.id;
                             const isHighlighted = Boolean(
@@ -887,7 +931,7 @@ export function CurrentAffairsDigestModal({
                                 }`}
                               >
                                 <div>
-                                  {/* Top Row: 1 Category Badge + 1 Verified Report Badge (Desktop adds Date badge) */}
+                                  {/* Top Row: Category + GS Paper Pill + Verification Badge + Date Badge */}
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span
@@ -896,6 +940,9 @@ export function CurrentAffairsDigestModal({
                                         )}`}
                                       >
                                         {item.primaryCategory}
+                                      </span>
+                                      <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                        {gsPaperTag}
                                       </span>
                                       <span
                                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-semibold ${verBadge.classes}`}
@@ -917,8 +964,8 @@ export function CurrentAffairsDigestModal({
                                     </div>
                                   </div>
 
-                                  {/* Bold 2-Line Headline */}
-                                  <h3 className="mt-2.5 line-clamp-2 text-base font-semibold leading-snug text-slate-900 dark:text-white sm:text-lg">
+                                  {/* Full Crisp Headline (no premature truncation) */}
+                                  <h3 className="mt-2.5 text-base font-semibold leading-snug text-slate-900 dark:text-white sm:text-lg">
                                     {safeHref ? (
                                       <a
                                         href={safeHref}
@@ -935,73 +982,122 @@ export function CurrentAffairsDigestModal({
 
                                   {/* Expandable Details / Desktop Full View */}
                                   <div className={expandedArticleIds[item.id] ? 'block' : 'hidden sm:block'}>
-                                  {/* Publisher + Timestamps */}
-                                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 font-mono-code text-[10px] text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
-                                    <span className="font-bold text-slate-800 dark:text-slate-100">
-                                      {item.publisher}
-                                    </span>
-                                    <span className="flex items-center gap-1">
-                                      <CalendarClock className="h-3 w-3 text-indigo-500" />
-                                      <strong>Published:</strong>{' '}
-                                      {item.originalPublishedAt
-                                        ? formatIstDateTime(item.originalPublishedAt)
-                                        : 'Curated Edition'}
-                                    </span>
-                                    {item.lastUpdatedAt && (
-                                      <span>
-                                        <strong>Updated:</strong> {formatIstDateTime(item.lastUpdatedAt)}
+                                    {/* Exact English Publisher + IST Date */}
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 font-mono-code text-[10px] text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+                                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                                        {item.publisher}
                                       </span>
+                                      <span className="flex items-center gap-1">
+                                        <CalendarClock className="h-3 w-3 text-indigo-500" />
+                                        <strong>Published:</strong>{' '}
+                                        {item.originalPublishedAt
+                                          ? formatIstDateTime(item.originalPublishedAt)
+                                          : 'Curated Edition'}
+                                      </span>
+                                      {item.lastUpdatedAt && (
+                                        <span>
+                                          <strong>Updated:</strong> {formatIstDateTime(item.lastUpdatedAt)}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {/* Timestamp conflict warning if flagged */}
+                                    {item.sourceMetadata?.timestampConflictReason && (
+                                      <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+                                        Verification Alert: {item.sourceMetadata.timestampConflictReason}
+                                      </p>
                                     )}
-                                  </div>
 
-                                  {/* Timestamp conflict warning if flagged */}
-                                  {item.sourceMetadata?.timestampConflictReason && (
-                                    <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
-                                      Verification Alert: {item.sourceMetadata.timestampConflictReason}
-                                    </p>
-                                  )}
+                                    {/* Multi-Exam & GS Paper Relevance Pills */}
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                      {item.upscPapers.map((p) => (
+                                        <span
+                                          key={p}
+                                          className="rounded border border-indigo-200/80 bg-indigo-50/60 px-1.5 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
+                                        >
+                                          {p}
+                                        </span>
+                                      ))}
+                                      {item.targetExams.map((ex) => (
+                                        <span
+                                          key={ex}
+                                          className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono-code text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                        >
+                                          {ex}
+                                        </span>
+                                      ))}
+                                    </div>
 
-                                  {/* Multi-Exam Relevance Pills */}
-                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                                    {item.upscPapers.map((p) => (
-                                      <span
-                                        key={p}
-                                        className="rounded border border-indigo-200/80 bg-indigo-50/60 px-1.5 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
-                                      >
-                                        {p}
-                                      </span>
-                                    ))}
-                                    {item.targetExams.map((ex) => (
-                                      <span
-                                        key={ex}
-                                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono-code text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                                      >
-                                        {ex}
-                                      </span>
-                                    ))}
-                                  </div>
+                                    {/* 1. What Happened (2-3 crisp plain-English bullets) */}
+                                    <div className="mt-3 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                                        What Happened
+                                      </p>
+                                      <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700 sm:text-[13px] dark:text-slate-300">
+                                        {whatHappenedBullets.map((bullet, bIdx) => (
+                                          <li key={`${item.id}_b_${bIdx}`}>{bullet}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
 
-                                  {/* Grounded Short Summary */}
-                                  <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                                    {item.summary}
-                                  </p>
+                                    {/* 2. Why It Matters for UPSC (Prelims Hook + Mains Angle) */}
+                                    <div className="mt-2.5 rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-3 text-xs leading-relaxed dark:border-indigo-500/25 dark:bg-indigo-950/20">
+                                      <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                        Why It Matters for UPSC
+                                      </p>
+                                      <p className="mt-1 text-slate-700 dark:text-slate-200">
+                                        <strong className="text-slate-900 dark:text-white">Prelims Hook:</strong>{' '}
+                                        {whyMatters.prelimsHook}
+                                      </p>
+                                      <p className="mt-1 text-slate-700 dark:text-slate-200">
+                                        <strong className="text-slate-900 dark:text-white">Mains Angle:</strong>{' '}
+                                        {whyMatters.mainsAngle}
+                                      </p>
+                                    </div>
 
-                                  {safeHref && (
-                                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                      <a
-                                        href={safeHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                                      >
-                                        <span>Read Source</span>
-                                        <ExternalLink className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                                      </a>
+                                    {/* 3. Key Terms / Bodies Mentioned */}
+                                    {keyTerms.length > 0 && (
+                                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                        <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                          Key Terms:
+                                        </span>
+                                        {keyTerms.map((term) => (
+                                          <span
+                                            key={term}
+                                            className="rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                          >
+                                            {term}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {/* Card Toolbar (always active even on read-only in-app briefs) */}
+                                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                                      {safeHref ? (
+                                        <a
+                                          href={safeHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                        >
+                                          <span>Read Source</span>
+                                          <ExternalLink className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
+                                        </a>
+                                      ) : (
+                                        <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                                          Read-Only In-App Brief
+                                        </span>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() => void handleGetExamAngle(item)}
                                         disabled={isLoadingAi}
-                                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                                          angle
+                                            ? 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
+                                            : 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
+                                        }`}
                                       >
                                         {isLoadingAi ? (
                                           <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
@@ -1009,10 +1105,10 @@ export function CurrentAffairsDigestModal({
                                           <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
                                         )}
                                         <span>
-                                          {isLoadingAi ? 'Analyzing…' : angle ? 'Exam Angle Ready ✓' : 'Exam Angle (AI)'}
+                                          {isLoadingAi ? 'Analyzing…' : angle ? 'AI Mentor Ready ✓' : 'Ask AI Mentor'}
                                         </span>
                                       </button>
-                                      {needsVerifyAction && (
+                                      {needsVerifyAction && safeHref && (
                                         <button
                                           type="button"
                                           onClick={() => void handleVerifyArticle(item)}
@@ -1034,7 +1130,7 @@ export function CurrentAffairsDigestModal({
                                             subtitle: `${item.publisher} · ${item.primaryCategory}`,
                                             detail: item.summary,
                                             tag: item.tag,
-                                            link: item.canonicalUrl,
+                                            link: safeHref ?? undefined,
                                           });
                                           setBookmarkTick((t) => t + 1);
                                         }}
@@ -1049,7 +1145,6 @@ export function CurrentAffairsDigestModal({
                                         <span>{saved ? 'Saved' : 'Save'}</span>
                                       </button>
                                     </div>
-                                  )}
                                   </div>
 
                                   {/* Duplicate / Multi-Source Event Link Note */}
@@ -1074,59 +1169,78 @@ export function CurrentAffairsDigestModal({
                                       </p>
                                     )}
 
-                                  {/* Grounded 7-Part Exam Angle Output */}
+                                  {/* Ask AI Mentor Output Card */}
                                   {angle && (
-                                    <div className="mt-3.5 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-xs leading-relaxed dark:border-slate-700/70 dark:bg-slate-800/60">
-                                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-1.5 dark:border-slate-700/60">
-                                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                                          {angle.sourceLabel}
+                                    <div className="mt-3.5 space-y-3 rounded-xl border border-indigo-200/90 bg-white p-4 text-xs leading-relaxed shadow-xs dark:border-indigo-500/30 dark:bg-slate-900">
+                                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800">
+                                        <span className="inline-flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                          <Sparkles className="h-3.5 w-3.5" />
+                                          <span>Ask AI Mentor · {angle.sourceLabel}</span>
+                                        </span>
+                                      </div>
+
+                                      {/* 1. UPSC Angle Breakdown */}
+                                      <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 space-y-1.5 dark:border-slate-800 dark:bg-slate-800/50">
+                                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                          1. UPSC Angle Breakdown
+                                        </p>
+                                        <p className="text-slate-700 dark:text-slate-200">
+                                          <strong className="text-slate-900 dark:text-white">Syllabus Mapping:</strong>{' '}
+                                          [{angle.upscSyllabusMapping.gsPapers.join(', ')}] ·{' '}
+                                          {angle.upscSyllabusMapping.prelimsSubjects.join(', ')}
+                                        </p>
+                                        <p className="text-slate-700 dark:text-slate-200">
+                                          <strong className="text-slate-900 dark:text-white">Core Significance:</strong>{' '}
+                                          {angle.whyImportant}
+                                        </p>
+                                        <p className="text-slate-700 dark:text-slate-200">
+                                          <strong className="text-slate-900 dark:text-white">Static Anchors:</strong>{' '}
+                                          {angle.staticSubjectConnection.provisionsAndActs.join('; ')} ·{' '}
+                                          {angle.staticSubjectConnection.institutions.join(', ')}
                                         </p>
                                       </div>
 
-                                      <div className="space-y-2 text-slate-700 dark:text-slate-300">
-                                        <p>
-                                          <strong className="text-slate-900 dark:text-white">A. What Happened (Confirmed):</strong>{' '}
-                                          {angle.whatHappened}
+                                      {/* 2. Prelims Trap Alert */}
+                                      <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-950/25">
+                                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                                          2. Prelims Trap Alert
                                         </p>
-                                        <p>
-                                          <strong className="text-slate-900 dark:text-white">B. Why It Is Important:</strong>{' '}
-                                          {angle.whyImportant}
-                                        </p>
-                                        <p>
-                                          <strong className="text-indigo-700 dark:text-indigo-300">C. UPSC Syllabus Mapping:</strong>{' '}
-                                          [{angle.upscSyllabusMapping.gsPapers.join(', ')}] ·{' '}
-                                          {angle.upscSyllabusMapping.prelimsSubjects.join(', ')} —{' '}
-                                          {angle.upscSyllabusMapping.essayRelevance}
-                                        </p>
-                                        <p>
-                                          <strong className="text-blue-700 dark:text-blue-300">D. Other Exams ({angle.otherExamRelevance.exams.join(', ')}):</strong>{' '}
-                                          {angle.otherExamRelevance.specificAngle}
-                                        </p>
-                                        <p>
-                                          <strong className="text-emerald-700 dark:text-emerald-300">E. Static Subject Connection:</strong>{' '}
-                                          Provisions: {angle.staticSubjectConnection.provisionsAndActs.join('; ')} | Institutions:{' '}
-                                          {angle.staticSubjectConnection.institutions.join(', ')} |{' '}
-                                          {angle.staticSubjectConnection.foundationalConcepts}
-                                        </p>
-                                        <div className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-                                          <p className="font-semibold text-slate-900 dark:text-white">
-                                            F. Possible Exam Questions:
-                                          </p>
-                                          <p className="mt-1">
-                                            <strong>Prelims:</strong> {angle.possibleQuestions.prelimsPossibility}
-                                          </p>
-                                          <p className="mt-1">
-                                            <strong>Mains:</strong> {angle.possibleQuestions.mainsPossibility}
-                                          </p>
-                                        </div>
-                                        <p>
-                                          <strong className="text-slate-900 dark:text-white">G. Administrative Perspective:</strong>{' '}
-                                          {angle.administrativePerspective}
-                                        </p>
-                                        <p className="font-mono-code text-[10px] text-slate-500 dark:text-slate-400">
-                                          {angle.confirmedFactsNote}
+                                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-800 dark:text-amber-100">
+                                          {(angle.prelimsTrapAlerts ?? []).map((trap, tIdx) => (
+                                            <li key={`${item.id}_trap_${tIdx}`}>{trap}</li>
+                                          ))}
+                                        </ul>
+                                        <p className="mt-1.5 text-[11px] text-amber-900 dark:text-amber-200">
+                                          <strong>Prelims Focus:</strong> {angle.possibleQuestions.prelimsPossibility}
                                         </p>
                                       </div>
+
+                                      {/* 3. Mains Answer Starter (Intro -> Key Points -> Way Forward) */}
+                                      <div className="rounded-lg border border-indigo-200/70 bg-indigo-50/35 p-3 space-y-1.5 dark:border-indigo-500/25 dark:bg-indigo-950/20">
+                                        <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                          3. Mains Answer Starter (Intro → Key Points → Way Forward)
+                                        </p>
+                                        <p className="text-slate-700 dark:text-slate-200">
+                                          <strong className="text-slate-900 dark:text-white">Intro:</strong>{' '}
+                                          {angle.mainsAnswerStarter?.intro || angle.whatHappened}
+                                        </p>
+                                        <ul className="list-disc space-y-1 pl-4 text-slate-700 dark:text-slate-200">
+                                          {(angle.mainsAnswerStarter?.keyPoints ?? []).map((pt, pIdx) => (
+                                            <li key={`${item.id}_kp_${pIdx}`}>{pt}</li>
+                                          ))}
+                                        </ul>
+                                        <p className="text-slate-700 dark:text-slate-200">
+                                          <strong className="text-slate-900 dark:text-white">Way Forward:</strong>{' '}
+                                          {angle.mainsAnswerStarter?.wayForward || angle.administrativePerspective}
+                                        </p>
+                                        <p className="pt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                                          <strong>Practice Prompt:</strong> {angle.possibleQuestions.mainsPossibility}
+                                        </p>
+                                      </div>
+
+                                      <p className="font-mono-code text-[10px] text-slate-500 dark:text-slate-400">
+                                        {angle.confirmedFactsNote}
+                                      </p>
                                     </div>
                                   )}
                                 </div>
@@ -1219,7 +1333,9 @@ export function CurrentAffairsDigestModal({
                 ) : (
                   <div key={curatedTag} className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
                     {filteredBriefs.map((brief, idx) => {
-                      const safeBriefUrl = sanitizeHttpsUrl(brief.sourceUrl);
+                      const safeBriefUrl = isDirectEnglishArticleUrl(brief.sourceUrl)
+                        ? sanitizeHttpsUrl(brief.sourceUrl)
+                        : null;
                       return (
                         <article
                           key={brief.id}

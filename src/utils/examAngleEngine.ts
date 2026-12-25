@@ -27,6 +27,12 @@ export interface StructuredExamAngle {
     prelimsPossibility: string;
     mainsPossibility: string;
   };
+  prelimsTrapAlerts: string[];
+  mainsAnswerStarter: {
+    intro: string;
+    keyPoints: string[];
+    wayForward: string;
+  };
   administrativePerspective: string;
   confirmedFactsNote: string;
   sourceLabel: string;
@@ -120,6 +126,8 @@ export function buildGroundedExamAnglePrompt(article: VerifiedCurrentAffairsArti
     '  "foundationalConcepts": "Static textbook topic linked to this news item.",',
     '  "prelimsPossibility": "1 realistic Prelims factual/statement question stem idea grounded in the news.",',
     '  "mainsPossibility": "1 realistic Mains analytical question prompt.",',
+    '  "prelimsTrapAlerts": ["1-2 likely tricky UPSC Prelims statement twists on nodal ministry, constitutional/statutory status, or mandatory vs advisory powers"],',
+    '  "mainsAnswerStarter": { "intro": "Crisp 2-line Mains intro defining context", "keyPoints": ["Analytical point 1", "Analytical point 2", "Challenge / Safeguard"], "wayForward": "2-line forward-looking governance recommendation" },',
     '  "administrativePerspective": "Practical implementation lesson for civil servants / police / district administration.",',
     '  "confirmedFactsNote": "1-sentence separation of confirmed facts vs exam interpretation."',
     '}',
@@ -156,6 +164,12 @@ export function parseGroundedExamAngleResponse(
     foundationalConcepts: string;
     prelimsPossibility: string;
     mainsPossibility: string;
+    prelimsTrapAlerts: string[];
+    mainsAnswerStarter: {
+      intro: string;
+      keyPoints: string[];
+      wayForward: string;
+    };
     administrativePerspective: string;
     confirmedFactsNote: string;
   }>;
@@ -165,6 +179,10 @@ export function parseGroundedExamAngleResponse(
   }
 
   const hint = getSyllabusHintForCategory(article.primaryCategory);
+  const starterRaw =
+    parsed.mainsAnswerStarter && typeof parsed.mainsAnswerStarter === 'object'
+      ? parsed.mainsAnswerStarter
+      : undefined;
 
   return {
     whatHappened: String(parsed.whatHappened).trim(),
@@ -196,6 +214,25 @@ export function parseGroundedExamAngleResponse(
       mainsPossibility:
         parsed.mainsPossibility?.trim() ||
         `Examine the administrative significance and implementation challenges highlighted by ${article.headline.slice(0, 75)}.`,
+    },
+    prelimsTrapAlerts: asStringArray(parsed.prelimsTrapAlerts, [
+      `Watch for statement swaps between ${hint.institutions[0] ?? 'nodal ministry'} and constitutional vs. statutory authority.`,
+      'Check if provisions described as "pan-India mandatory" only apply as pilot, advisory, or state-optional guidelines.',
+    ]).slice(0, 2),
+    mainsAnswerStarter: {
+      intro:
+        typeof starterRaw?.intro === 'string' && starterRaw.intro.trim()
+          ? starterRaw.intro.trim()
+          : `Recent developments in ${article.primaryCategory} (${article.publisher}) highlight structural execution themes relevant to ${article.upscPapers.join(' / ')}.`,
+      keyPoints: asStringArray(starterRaw?.keyPoints, [
+        `Institutional Context: Align ${hint.institutions.join(' / ')} action with statutory policy objectives.`,
+        `Federal & Citizen Impact: Balance administrative efficiency with rights and last-mile delivery safeguards.`,
+        `Fiscal / Operational Bottleneck: Track measurable compliance rather than mere procedural notifications.`,
+      ]).slice(0, 3),
+      wayForward:
+        typeof starterRaw?.wayForward === 'string' && starterRaw.wayForward.trim()
+          ? starterRaw.wayForward.trim()
+          : 'Pair clear statutory oversight with transparent outcome audits and Centre-State operational coordination.',
     },
     administrativePerspective:
       parsed.administrativePerspective?.trim() ||
@@ -247,6 +284,20 @@ export function buildDeterministicExamAngle(
     possibleQuestions: {
       prelimsPossibility: `Verify which institution or policy framework governs "${article.headline.slice(0, 72)}" directly from the primary source link.`,
       mainsPossibility: `Discuss the policy objectives and ground-level execution bottlenecks around ${article.primaryCategory} issues highlighted in "${article.headline.slice(0, 68)}".`,
+    },
+    prelimsTrapAlerts: [
+      `Ministry / Statutory Trap: Verify exact nodal body (${hint.institutions.join(' vs ')})—UPSC frequently swaps supervisory ministries or calls a statutory body "constitutional".`,
+      'Scope Extreme Trap: Watch for absolute qualifiers like "only", "exclusively", or "all states mandatory" not confirmed in official circulars.',
+    ],
+    mainsAnswerStarter: {
+      intro: `${article.headline} reflects key policy/governance developments under ${article.primaryCategory} relevant to ${article.upscPapers.join(' and ')}.`,
+      keyPoints: [
+        `Policy & Institutional Rationale: Evaluates how ${hint.institutions[0] ?? 'concerned institutions'} advance constitutional and developmental goals.`,
+        `Ground Reality & Constraints: Address Centre-State coordination, capacity gaps, and equitable last-mile delivery.`,
+        `Accountability Metrics: Emphasize verifiable public outcomes over fragmented procedural announcements.`,
+      ],
+      wayForward:
+        'Strengthen statutory coordination across departments, institutionalize real-time audit transparency, and safeguard vulnerable citizen entitlements.',
     },
     administrativePerspective:
       'For District Collectors, SPs, and line officers: separate verified official notifications from media commentary, check statutory compliance, and track outcome metrics.',

@@ -75,26 +75,110 @@ const STOPWORDS = new Set([
 
 const TRUSTED_PUBLISHER_HOSTS = [
   'pib.gov.in',
-  'thehindu.com',
-  'indianexpress.com',
-  'rbi.org.in',
   'prsindia.org',
+  'rbi.org.in',
   'sci.gov.in',
   'eci.gov.in',
+  'thehindu.com',
+  'indianexpress.com',
+  'livemint.com',
+  'scroll.in',
+  'business-standard.com',
+  'downtoearth.org.in',
   'livelaw.in',
   'barandbench.com',
-  'downtoearth.org.in',
-  'livemint.com',
-  'business-standard.com',
-  'reuters.com',
-  'bbc.com',
-  'bbc.co.uk',
-  'aljazeera.com',
-  'un.org',
-  'who.int',
   'nic.in',
   'gov.in',
 ];
+
+const NON_ENGLISH_SCRIPT_RE =
+  /[\u0900-\u0DFF\u0600-\u06FF\u0750-\u077F\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/;
+const NON_ENGLISH_HOST_RE =
+  /(?:^|\.)(hindi|tamil|telugu|malayalam|bengali|marathi|gujarati|kannada|punjabi|urdu)\./i;
+const NON_ENGLISH_PATH_RE =
+  /\/(hi|hindi|ta|tamil|te|telugu|ml|malayalam|bn|bengali|mr|marathi|gu|gujarati|kn|kannada|pa|punjabi|ur|urdu)(?:\/|$)/i;
+const LOW_VALUE_NOISE_RE =
+  /\b(murder|murdered|shot dead|stabbed|chain snatch|snatcher|robbery|burglary|petty theft|arrested with ganja|bollywood|bigg boss|box office|horoscope|zodiac|astrology|celebrity|ipl\b|dream11|actress|film review|trailer launch)\b/i;
+const POLICY_EXCEPTION_RE =
+  /\b(supreme court|high court|parliament|lok sabha|rajya sabha|constitution bench|bill\b|statute|ncrb|sebi|rbi|pib|cabinet|ministry|policy|treaty)\b/i;
+const GENERIC_SECTION_SLUGS = new Set([
+  'home',
+  'index',
+  'index.html',
+  'index.aspx',
+  'default.aspx',
+  'news',
+  'india',
+  'national',
+  'economy',
+  'business',
+  'world',
+  'rss',
+  'feed',
+]);
+
+function isStrictEnglishItem(headline: string, summary: string, rawUrl: string): boolean {
+  if (NON_ENGLISH_SCRIPT_RE.test(headline) || NON_ENGLISH_SCRIPT_RE.test(summary)) return false;
+  if (NON_ENGLISH_SCRIPT_RE.test(rawUrl)) return false;
+  try {
+    const u = new URL(rawUrl);
+    if (NON_ENGLISH_HOST_RE.test(u.hostname)) return false;
+    if (NON_ENGLISH_PATH_RE.test(u.pathname)) return false;
+    if (u.hostname.includes('pib.gov.in')) {
+      const langParam = u.searchParams.get('Lang') ?? u.searchParams.get('lang');
+      if (langParam && langParam !== '1') return false;
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+function isDirectArticleUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return false;
+    const segments = u.pathname.split('/').filter(Boolean);
+    const hasArticleQuery = ['PRID', 'RelId', 'id', 'p', 'article', 'story'].some((k) =>
+      Boolean(u.searchParams.get(k)),
+    );
+    if (segments.length === 0 && !hasArticleQuery) return false;
+    const lastSeg = (segments[segments.length - 1] ?? '').toLowerCase();
+    if (!hasArticleQuery && segments.length === 1 && GENERIC_SECTION_SLUGS.has(lastSeg)) {
+      return false;
+    }
+    if (lastSeg === 'index.html' || lastSeg === 'index.aspx' || lastSeg === 'default.aspx') {
+      return hasArticleQuery;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function scoreUpscPriorityAndFilterNoise(
+  headline: string,
+  summary: string,
+  publisher: string,
+): { keep: boolean; score: number } {
+  const combined = `${headline} ${summary}`;
+  if (LOW_VALUE_NOISE_RE.test(combined) && !POLICY_EXCEPTION_RE.test(combined)) {
+    return { keep: false, score: 0 };
+  }
+
+  let score = 10;
+  if (/Press Information Bureau|PRS Legislative|Reserve Bank/i.test(publisher)) score += 8;
+  if (/Indian Express|The Hindu|Livemint|Scroll/i.test(publisher)) score += 4;
+  if (
+    /\b(parliament|bill|act|supreme court|constitution|rbi|inflation|gdp|fiscal|isro|climate|bilateral|summit|treaty|cabinet|niti|commission|defence|security|governance)\b/i.test(
+      combined,
+    )
+  ) {
+    score += 6;
+  }
+  return { keep: true, score };
+}
 
 const MONTH_INDEX: Record<string, number> = {
   jan: 0,
@@ -672,9 +756,19 @@ export interface RssFeedSource {
 
 const RSS_FEEDS: RssFeedSource[] = [
   {
-    sourceName: 'PIB Press Releases',
+    sourceName: 'PIB Press Releases (English)',
     publisher: 'Press Information Bureau (GoI)',
     url: 'https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3',
+  },
+  {
+    sourceName: 'PRS Legislative Research',
+    publisher: 'PRS India',
+    url: 'https://prsindia.org/rss',
+  },
+  {
+    sourceName: 'RBI Press Releases',
+    publisher: 'Reserve Bank of India',
+    url: 'https://www.rbi.org.in/pressreleases_rss.xml',
   },
   {
     sourceName: 'The Hindu · National',
@@ -702,16 +796,6 @@ const RSS_FEEDS: RssFeedSource[] = [
     url: 'https://www.thehindu.com/business/Economy/feeder/default.rss',
   },
   {
-    sourceName: 'Business Standard · Economy & Policy',
-    publisher: 'Business Standard',
-    url: 'https://www.business-standard.com/rss/economy-policy-102.rss',
-  },
-  {
-    sourceName: 'RBI Press Releases',
-    publisher: 'Reserve Bank of India',
-    url: 'https://www.rbi.org.in/pressreleases_rss.xml',
-  },
-  {
     sourceName: 'The Hindu · Environment',
     publisher: 'The Hindu',
     url: 'https://www.thehindu.com/sci-tech/energy-and-environment/feeder/default.rss',
@@ -734,10 +818,9 @@ const RSS_FEEDS: RssFeedSource[] = [
     defaultInternational: true,
   },
   {
-    sourceName: 'BBC World News',
-    publisher: 'BBC News',
-    url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
-    defaultInternational: true,
+    sourceName: 'Scroll.in · India & Policy',
+    publisher: 'Scroll.in',
+    url: 'https://scroll.in/feed',
   },
 ];
 
@@ -840,25 +923,31 @@ export function parseFeedXmlToArticles(
 
   for (const block of itemMatches.slice(0, 14)) {
     const { value: rawTitle } = extractXmlTag(block, ['title']);
-    const headline = cleanXmlText(rawTitle, 200);
-    // Reject short/empty titles or non-English Devanagari-only fallback items
-    if (!headline || headline.length < 10 || /[\u0900-\u097F]/.test(headline)) {
-      rejectedInvalid += 1;
-      continue;
-    }
+    const headline = cleanXmlText(rawTitle, 220);
 
     const { value: rawLinkTag } = extractXmlTag(block, ['link']);
     const rawLink = rawLinkTag || extractAtomHref(block) || extractGuidPermalink(block);
     const canonicalUrl = canonicalizeArticleUrl(decodeXmlEntities(rawLink));
-    if (!canonicalUrl) {
+    if (!canonicalUrl || !isDirectArticleUrl(canonicalUrl)) {
       rejectedInvalid += 1;
       continue;
     }
 
     const { value: rawDesc } = extractXmlTag(block, ['description', 'summary', 'content:encoded', 'content']);
     const summary =
-      cleanXmlText(rawDesc, 280) ||
-      `Summary unavailable in ${feed.publisher} feed. Open Read Source to inspect the original report.`;
+      cleanXmlText(rawDesc, 320) ||
+      `Summary excerpt unavailable in ${feed.publisher} feed. Open the verified article directly to read details.`;
+
+    if (!headline || headline.length < 10 || !isStrictEnglishItem(headline, summary, canonicalUrl)) {
+      rejectedInvalid += 1;
+      continue;
+    }
+
+    const qualityCheck = scoreUpscPriorityAndFilterNoise(headline, summary, feed.publisher);
+    if (!qualityCheck.keep) {
+      rejectedInvalid += 1;
+      continue;
+    }
 
     // Strictly separate original publication tags from modification/update tags
     const pubTag = extractXmlTag(block, ['pubDate', 'published', 'dc:date']);
@@ -929,6 +1018,7 @@ export function parseFeedXmlToArticles(
       id,
       headline,
       title: headline,
+      articleUrl: canonicalUrl,
       canonicalUrl,
       link: canonicalUrl,
       publisher: feed.publisher,
@@ -1340,8 +1430,18 @@ export default async function handler(req: ProxyRequest, res: ProxyResponse): Pr
     const { articles: deduped, rejectedDuplicatesCount, independentEventClustersCount } =
       deduplicateAndClusterArticles(rawArticles);
 
-    // Sort verified dated items newest-first; keep unverified at bottom instead of pushing them to top!
+    // Sort dated items newest-first by IST calendar day, prioritizing higher UPSC relevance score within the same day
     deduped.sort((a, b) => {
+      const aDay = a.originalPublishedAt ? (getIstDateKey(a.originalPublishedAt) ?? '') : '';
+      const bDay = b.originalPublishedAt ? (getIstDateKey(b.originalPublishedAt) ?? '') : '';
+      if (aDay !== bDay) {
+        if (!aDay) return 1;
+        if (!bDay) return -1;
+        return bDay.localeCompare(aDay);
+      }
+      const aScore = scoreUpscPriorityAndFilterNoise(a.headline, a.summary, a.publisher).score;
+      const bScore = scoreUpscPriorityAndFilterNoise(b.headline, b.summary, b.publisher).score;
+      if (aScore !== bScore) return bScore - aScore;
       const aMs = a.originalPublishedAt ? Date.parse(a.originalPublishedAt) : 0;
       const bMs = b.originalPublishedAt ? Date.parse(b.originalPublishedAt) : 0;
       return bMs - aMs;

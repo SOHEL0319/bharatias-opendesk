@@ -59,6 +59,7 @@ import {
 } from '../services/topicOverrideService';
 import {
   deleteStudentTicket,
+  formatTicketError,
   resolveStudentTicket,
   StudentTicket,
   StudentTicketCategory,
@@ -205,6 +206,7 @@ export function AdminControlModal({
   const [expandedBreakdownTier, setExpandedBreakdownTier] = useState<'gold' | 'platinum' | 'diamond' | 'heroic' | 'master' | null>('gold');
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
   const [tickets, setTickets] = useState<StudentTicket[]>([]);
+  const [ticketsSyncError, setTicketsSyncError] = useState<string | null>(null);
   const [ticketNotes, setTicketNotes] = useState<Record<string, string>>({});
   const [ticketSearch, setTicketSearch] = useState('');
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | StudentTicketStatus>('all');
@@ -291,8 +293,15 @@ export function AdminControlModal({
       (subscriptionError) => setError(subscriptionError.message),
     );
     const unsubscribeTickets = subscribeToAllTickets(
-      setTickets,
-      (subscriptionError) => setError(subscriptionError.message),
+      (nextTickets) => {
+        setTickets(nextTickets);
+        setTicketsSyncError(null);
+      },
+      (subscriptionError) => {
+        const msg = formatTicketError(subscriptionError, 'Unable to sync support tickets.');
+        setTicketsSyncError(msg);
+        setError(msg);
+      },
     );
     return () => {
       unsubscribePodcasts();
@@ -1579,6 +1588,15 @@ export function AdminControlModal({
                   </label>
                 </div>
               </div>
+
+              {ticketsSyncError && (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
+                >
+                  Support inbox live-sync error: {ticketsSyncError}
+                </div>
+              )}
 
               {visibleTickets.length === 0 ? (
                 <div className={`${cardSurface} p-6 sm:p-8`}>

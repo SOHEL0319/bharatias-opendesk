@@ -580,6 +580,8 @@ export async function exportCurrentAffairsBriefPdf(
     whatHappened: string;
     whyImportant: string;
     possibleQuestions: { prelimsPossibility: string; mainsPossibility: string };
+    prelimsTrapAlerts?: string[];
+    mainsAnswerStarter?: { intro: string; keyPoints: string[]; wayForward: string };
     administrativePerspective: string;
   },
 ): Promise<void> {
@@ -603,13 +605,26 @@ export async function exportCurrentAffairsBriefPdf(
       },
       {
         kind: 'callout',
-        title: 'Prelims & Mains Question Lens',
-        body: `Prelims Angle: ${angle.possibleQuestions.prelimsPossibility}\nMains Angle: ${angle.possibleQuestions.mainsPossibility}\nAdministrative Perspective: ${angle.administrativePerspective}`,
+        title: 'AI Mentor — Prelims Traps & Mains Framing',
+        body: [
+          `Prelims Angle: ${angle.possibleQuestions.prelimsPossibility}`,
+          ...(angle.prelimsTrapAlerts?.length
+            ? [`Prelims Trap Alerts: ${angle.prelimsTrapAlerts.join(' | ')}`]
+            : []),
+          `Mains Angle: ${angle.possibleQuestions.mainsPossibility}`,
+          ...(angle.mainsAnswerStarter
+            ? [
+                `Mains 150-Word Starter — Intro: ${angle.mainsAnswerStarter.intro} | Key Points: ${angle.mainsAnswerStarter.keyPoints.join(' ; ')} | Way Forward: ${angle.mainsAnswerStarter.wayForward}`,
+              ]
+            : []),
+          `Administrative Perspective: ${angle.administrativePerspective}`,
+        ].join('\n\n'),
         tone: 'indigo',
       },
     );
   }
 
+  const directRefUrl = article.articleUrl ?? article.canonicalUrl;
   await exportDocumentPdf({
     filename: `BharatIAS_CurrentAffairs_${slugify(article.id)}.pdf`,
     eyebrow: `DAILY CURRENT AFFAIRS · ${article.primaryCategory.toUpperCase()}`,
@@ -618,7 +633,7 @@ export async function exportCurrentAffairsBriefPdf(
     meta: [
       { label: 'Published', value: publishedDisplay },
       { label: 'Syllabus & Exams', value: [...article.upscPapers, ...article.targetExams].slice(0, 4).join(', ') },
-      ...(article.canonicalUrl ? [{ label: 'Reference URL', value: article.canonicalUrl }] : []),
+      ...(directRefUrl ? [{ label: 'Reference URL', value: directRefUrl }] : []),
       { label: 'Exported On', value: formatTodayDate() },
     ],
     sections,

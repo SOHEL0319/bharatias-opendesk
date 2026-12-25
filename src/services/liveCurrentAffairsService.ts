@@ -3,11 +3,13 @@ import {
   buildEditionNumber,
   classifyArticleDate,
   detectTimestampConflict,
+  isDirectEnglishArticleUrl,
+  isStrictEnglishArticle,
   type CurrentAffairsSyncReport,
   type VerifiedCurrentAffairsArticle,
 } from '../utils/currentAffairsEngine';
 
-const CA_LOCAL_CACHE_KEY = 'bharatias_verified_ca_cache_v2';
+const CA_LOCAL_CACHE_KEY = 'bharatias_verified_ca_cache_v3_en';
 const AUTO_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
 const MANUAL_REFRESH_COOLDOWN_MS = 15 * 1000;
 
@@ -69,16 +71,25 @@ export function reclassifyArticlesForNow(
   items: VerifiedCurrentAffairsArticle[],
   referenceNow: Date = new Date(),
 ): VerifiedCurrentAffairsArticle[] {
-  return items.map((item) => ({
-    ...item,
-    dateClassification: classifyArticleDate({
-      originalPublishedAt: item.originalPublishedAt,
-      lastUpdatedAt: item.lastUpdatedAt,
-      collectionTimestamp: item.collectionTimestamp,
-      referenceNow,
-      timestampConflictReason: item.sourceMetadata?.timestampConflictReason ?? null,
-    }),
-  }));
+  return items
+    .filter((item) =>
+      isStrictEnglishArticle(item.headline, item.summary, item.articleUrl ?? item.canonicalUrl),
+    )
+    .map((item) => {
+      const rawDirect = item.articleUrl || item.canonicalUrl;
+      const verifiedDirectUrl = rawDirect && isDirectEnglishArticleUrl(rawDirect) ? rawDirect : null;
+      return {
+        ...item,
+        articleUrl: verifiedDirectUrl,
+        dateClassification: classifyArticleDate({
+          originalPublishedAt: item.originalPublishedAt,
+          lastUpdatedAt: item.lastUpdatedAt,
+          collectionTimestamp: item.collectionTimestamp,
+          referenceNow,
+          timestampConflictReason: item.sourceMetadata?.timestampConflictReason ?? null,
+        }),
+      };
+    });
 }
 
 export function getManualRefreshCooldownRemainingSec(nowMs: number = Date.now()): number {

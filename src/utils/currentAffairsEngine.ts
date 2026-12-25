@@ -94,6 +94,8 @@ export interface VerifiedCurrentAffairsArticle {
   headline: string;
   /** Backward-compatible alias for headline */
   title: string;
+  /** Strictly verified direct English article URL (null when no unique article URL exists) */
+  articleUrl?: string | null;
   canonicalUrl: string;
   /** Backward-compatible alias for canonicalUrl */
   link: string;
@@ -199,6 +201,128 @@ export const DATE_CLASSIFICATION_LABELS: Record<DateClassification, string> = {
   ARCHIVE: 'Archive',
   DATE_UNVERIFIED: 'Date Unverified',
 };
+
+const NON_ENGLISH_SCRIPT_RE =
+  /[\u0900-\u0DFF\u0600-\u06FF\u0750-\u077F\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/;
+const NON_ENGLISH_URL_HOST_RE =
+  /(?:^|\.)(hindi|tamil|telugu|malayalam|bengali|marathi|gujarati|kannada|punjabi|urdu)\./i;
+const NON_ENGLISH_URL_PATH_RE =
+  /\/(hi|hindi|ta|tamil|te|telugu|ml|malayalam|bn|bengali|mr|marathi|gu|gujarati|kn|kannada|pa|punjabi|ur|urdu)(?:\/|$)/i;
+
+export function isStrictEnglishArticle(
+  headline: string,
+  summary: string,
+  rawUrl?: string | null,
+): boolean {
+  if (NON_ENGLISH_SCRIPT_RE.test(headline) || NON_ENGLISH_SCRIPT_RE.test(summary)) {
+    return false;
+  }
+  const urlStr = (rawUrl ?? '').trim();
+  if (!urlStr) return true;
+  if (NON_ENGLISH_SCRIPT_RE.test(urlStr)) return false;
+  try {
+    const u = new URL(urlStr);
+    if (NON_ENGLISH_URL_HOST_RE.test(u.hostname)) return false;
+    if (NON_ENGLISH_URL_PATH_RE.test(u.pathname)) return false;
+    if (u.hostname.includes('pib.gov.in')) {
+      const langParam = u.searchParams.get('Lang') ?? u.searchParams.get('lang');
+      if (langParam && langParam !== '1') return false;
+    }
+  } catch {
+    // non-URL handled cleanly by URL validator
+  }
+  return true;
+}
+
+const GENERIC_SECTION_SEGMENTS = new Set([
+  'home',
+  'index',
+  'index.html',
+  'index.aspx',
+  'default.aspx',
+  'news',
+  'india',
+  'national',
+  'economy',
+  'business',
+  'world',
+  'rss',
+  'feed',
+]);
+
+export function isDirectEnglishArticleUrl(rawUrl: string | null | undefined): boolean {
+  const trimmed = (rawUrl ?? '').trim();
+  if (!trimmed || !isStrictEnglishArticle('', '', trimmed)) return false;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:') return false;
+    if (!u.hostname || u.username || u.password) return false;
+    const segments = u.pathname.split('/').filter(Boolean);
+    const hasArticleQuery = ['PRID', 'RelId', 'id', 'p', 'article', 'story'].some((k) =>
+      Boolean(u.searchParams.get(k)),
+    );
+    if (segments.length === 0 && !hasArticleQuery) return false;
+    const lastSeg = (segments[segments.length - 1] ?? '').toLowerCase();
+    if (!hasArticleQuery && segments.length === 1 && GENERIC_SECTION_SEGMENTS.has(lastSeg)) {
+      return false;
+    }
+    if (lastSeg === 'index.html' || lastSeg === 'index.aspx' || lastSeg === 'default.aspx') {
+      return hasArticleQuery;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const INSTITUTIONAL_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\bsupreme court\b|\bconstitution bench\b/i, label: 'Supreme Court' },
+  { pattern: /\bparliament\b|\blok sabha\b|\brajya sabha\b/i, label: 'Parliament' },
+  { pattern: /\bunion cabinet\b|\bcabinet committee\b/i, label: 'Union Cabinet' },
+  { pattern: /\b(?:rbi|reserve bank)\b/i, label: 'RBI' },
+  { pattern: /\bsebi\b/i, label: 'SEBI' },
+  { pattern: /\bisro\b/i, label: 'ISRO' },
+  { pattern: /\bdrdo\b/i, label: 'DRDO' },
+  { pattern: /\bniti aayog\b/i, label: 'NITI Aayog' },
+  { pattern: /\bfinance commission\b/i, label: 'Finance Commission' },
+  { pattern: /\belection commission\b|\beci\b/i, label: 'ECI' },
+  { pattern: /\bcag\b|\bcomptroller and auditor\b/i, label: 'CAG' },
+  { pattern: /\bngt\b|\bnational green tribunal\b/i, label: 'NGT' },
+  { pattern: /\bmoefcc\b|\benvironment ministry\b/i, label: 'MoEFCC' },
+  { pattern: /\bmeity\b/i, label: 'MeitY' },
+  { pattern: /\bmha\b|\bhome ministry\b/i, label: 'MHA' },
+  { pattern: /\bmea\b|\bexternal affairs\b/i, label: 'MEA' },
+  { pattern: /\bmod\b|\bdefence ministry\b/i, label: 'MoD' },
+  { pattern: /\bi4c\b/i, label: 'I4C' },
+  { pattern: /\buidai\b|\baadhaar\b/i, label: 'UIDAI / Aadhaar' },
+  { pattern: /\btrai\b/i, label: 'TRAI' },
+  { pattern: /\bcpcb\b|\bcaqm\b/i, label: 'CPCB / CAQM' },
+  { pattern: /\bunited nations\b|\bunsc\b|\bunfccc\b|\bun\b/i, label: 'United Nations' },
+  { pattern: /\bimf\b|\bworld bank\b/i, label: 'IMF / World Bank' },
+  { pattern: /\bwto\b/i, label: 'WTO' },
+  { pattern: /\bbrics\b|\bg20\b|\bquad\b|\bsco\b/i, label: 'Multilateral Grouping' },
+  { pattern: /\barticle\s+\d+/i, label: 'Constitutional Article' },
+  { pattern: /\b(?:bill|act),?\s*\d{4}\b|\bbnss\b|\bbns\b|\bpmla\b|\brti\b|\bnfsa\b/i, label: 'Statutory Legislation' },
+];
+
+export function extractKeyEntitiesAndTerms(
+  headline: string,
+  summary: string,
+  primaryCategory: CurrentAffairsCategory,
+): string[] {
+  const combined = `${headline} ${summary}`;
+  const found: string[] = [];
+  for (const item of INSTITUTIONAL_PATTERNS) {
+    if (item.pattern.test(combined) && !found.includes(item.label)) {
+      found.push(item.label);
+    }
+    if (found.length >= 5) break;
+  }
+  if (found.length < 3) {
+    found.push(primaryCategory);
+  }
+  return found.slice(0, 5);
+}
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 

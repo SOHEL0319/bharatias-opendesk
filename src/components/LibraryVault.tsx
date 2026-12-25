@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FilterX,
   Search,
+  SlidersHorizontal,
   Square,
   X,
 } from 'lucide-react';
@@ -146,6 +147,7 @@ export function LibraryVault({
   const [partFilter, setPartFilter] = useState<LibraryPartId>('all');
   const [tierFilter, setTierFilter] = useState<LibraryTierId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [readerBook, setReaderBook] = useState<LibraryBookEntry | null>(null);
   const [readerTab, setReaderTab] = useState<NotesExportTab>('full-textbook');
   const [pillarPackage, setPillarPackage] = useState<LibraryBookThreeTierPackage | null>(null);
@@ -239,6 +241,9 @@ export function LibraryVault({
 
   const hasActiveFilters =
     partFilter !== 'all' || tierFilter !== 'all' || searchQuery.trim().length > 0;
+  const activeFilterCount = (partFilter !== 'all' ? 1 : 0) + (tierFilter !== 'all' ? 1 : 0);
+  const activePartMeta = PART_QUICK_FILTERS.find((p) => p.id === partFilter);
+  const activeTierMeta = TIER_FILTERS.find((t) => t.id === tierFilter);
 
   const filteredBooks = useMemo(() => {
     const activePart = PART_QUICK_FILTERS.find((p) => p.id === partFilter) ?? PART_QUICK_FILTERS[0];
@@ -279,11 +284,11 @@ export function LibraryVault({
 
   const handleSelectPart = (id: LibraryPartId) => {
     setPartFilter(id);
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      window.setTimeout(() => {
-        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
-    }
+  };
+
+  const handleResetFilters = () => {
+    setPartFilter('all');
+    setTierFilter('all');
   };
 
   const handleClearFilters = () => {
@@ -346,94 +351,163 @@ export function LibraryVault({
           </div>
         </div>
 
-        {/* 1. Prominent Part / Category Quick-Selector Bar */}
-        <div className="mt-5 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Quick-Jump by Part / Category
-            </span>
-            <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Showing {filteredBooks.length} of {LIBRARY_BOOKS.length} volumes
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {PART_QUICK_FILTERS.map((part) => {
-              const active = partFilter === part.id;
-              return (
-                <button
-                  key={part.id}
-                  type="button"
-                  onClick={() => handleSelectPart(part.id)}
-                  className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold break-words transition ${
-                    active
-                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
-                  }`}
-                >
-                  <span className="break-words">{part.label}</span>
-                  <span
-                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono-code text-[10px] font-bold tabular-nums ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    {partCounts[part.id]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 2. Tier / Stage Filter Row + Search Input + One-Tap Clear Filters */}
-          <div className="flex flex-col gap-3 pt-1 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-code mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Tier Stage:
-              </span>
-              {TIER_FILTERS.map((tier) => {
-                const active = tierFilter === tier.id;
-                return (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    onClick={() => setTierFilter(tier.id)}
-                    className={`inline-flex min-h-[42px] items-center rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                      active
-                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
-                    }`}
-                  >
-                    {tier.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto lg:min-w-[300px]">
-              <div className="relative min-w-[220px] flex-1 sm:min-w-[260px]">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" strokeWidth={1.75} />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Book, Topic, or Level (e.g. 45)..."
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
-                />
-              </div>
-
-              {hasActiveFilters && (
+        {/* Compact Single-Row Search + Filter Icon + Collapsible Filter Panel */}
+        <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                strokeWidth={1.75}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search book, topic, or level..."
+                aria-label="Search Open Library books, topics, or levels"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-500 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={handleClearFilters}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
-                  <FilterX className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span>Clear Filters</span>
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
                 </button>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFilterOpen((prev) => !prev)}
+              aria-expanded={isFilterOpen}
+              aria-label="Toggle category and tier filters"
+              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+                isFilterOpen || activeFilterCount > 0
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/50 dark:bg-indigo-500/15 dark:text-indigo-300'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-indigo-500/10'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
+              {activeFilterCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1 font-mono-code text-[10px] font-bold text-white shadow-xs">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Collapsible Filter Panel */}
+          {isFilterOpen && (
+            <div className="mt-3 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+              <div className="space-y-2">
+                <span className="block font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  Category
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {PART_QUICK_FILTERS.map((part) => {
+                    const active = partFilter === part.id;
+                    return (
+                      <button
+                        key={part.id}
+                        type="button"
+                        onClick={() => handleSelectPart(part.id)}
+                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-xs font-semibold break-words transition ${
+                          active
+                            ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
+                        }`}
+                      >
+                        <span className="break-words">{part.label}</span>
+                        <span
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono-code text-[10px] font-bold tabular-nums ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {partCounts[part.id]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <span className="block font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Tier Stage
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {TIER_FILTERS.map((tier) => {
+                    const active = tierFilter === tier.id;
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        onClick={() => setTierFilter(tier.id)}
+                        className={`inline-flex min-h-[38px] items-center rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
+                        }`}
+                      >
+                        {tier.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  disabled={activeFilterCount === 0}
+                  className="rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  Reset Filters
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                >
+                  Apply / Done
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Compact Active-Filter Summary Strip */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Showing {filteredBooks.length} of {LIBRARY_BOOKS.length} volumes
+            </span>
+
+            {partFilter !== 'all' && activePartMeta && (
+              <button
+                type="button"
+                onClick={() => setPartFilter('all')}
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                <span className="max-w-[200px] truncate">{activePartMeta.label}</span>
+                <X className="h-3 w-3 shrink-0" strokeWidth={2} />
+              </button>
+            )}
+
+            {tierFilter !== 'all' && activeTierMeta && (
+              <button
+                type="button"
+                onClick={() => setTierFilter('all')}
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                <span>{activeTierMeta.label}</span>
+                <X className="h-3 w-3 shrink-0" strokeWidth={2} />
+              </button>
+            )}
           </div>
         </div>
       </section>

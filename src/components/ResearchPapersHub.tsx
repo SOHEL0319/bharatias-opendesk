@@ -9,7 +9,9 @@ import {
   Landmark,
   Quote,
   Search,
+  SlidersHorizontal,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   OFFICIAL_POLICY_PORTALS,
@@ -67,6 +69,14 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
   const [search, setSearch] = useState('');
   const [domainFilter, setDomainFilter] = useState<'All' | PolicyDomain>('All');
   const [gsFilter, setGsFilter] = useState<string>('ALL');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  const activeFilterCount = (domainFilter !== 'All' ? 1 : 0) + (gsFilter !== 'ALL' ? 1 : 0);
+
+  const handleResetFilters = () => {
+    setDomainFilter('All');
+    setGsFilter('ALL');
+  };
 
   const resolvedHighlightedId = highlightedPaperId
     ? PAPER_ID_ALIAS_MAP[highlightedPaperId] ?? highlightedPaperId
@@ -214,59 +224,148 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
           </p>
         </div>
 
-        {/* Category Filter Chips & Search */}
-        <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-2">
-              {POLICY_DOMAINS.map((domain) => (
-                <button
-                  key={domain}
-                  type="button"
-                  onClick={() => setDomainFilter(domain)}
-                  className={`min-h-[40px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                    domainFilter === domain
-                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
-                  }`}
-                >
-                  {domain}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative min-w-[240px] flex-1 sm:min-w-[300px] lg:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" strokeWidth={1.75} />
+        {/* Compact Single-Row Search + Filter Icon + Collapsible Filter Panel */}
+        <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                strokeWidth={1.75}
+              />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search Act, scheme, portal or committee..."
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                placeholder="Search Act, scheme, or portal..."
+                aria-label="Search Acts, schemes, portals, or committees"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-500 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFilterOpen((prev) => !prev)}
+              aria-expanded={isFilterOpen}
+              aria-label="Toggle domain and GS paper filters"
+              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+                isFilterOpen || activeFilterCount > 0
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/50 dark:bg-indigo-500/15 dark:text-indigo-300'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-indigo-500/10'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
+              {activeFilterCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1 font-mono-code text-[10px] font-bold text-white shadow-xs">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="font-mono-code mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              GS Paper:
-            </span>
-            {['ALL', 'GS-I', 'GS-II', 'GS-III', 'GS-IV'].map((gs) => (
-              <button
-                key={gs}
-                type="button"
-                onClick={() => setGsFilter(gs)}
-                className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  gsFilter === gs
-                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
-                }`}
-              >
-                {gs === 'ALL' ? 'All Papers' : gs}
-              </button>
-            ))}
-            <span className="ml-auto font-mono-code text-xs text-slate-500 dark:text-slate-400">
+          {/* Collapsible Filter Panel */}
+          {isFilterOpen && (
+            <div className="mt-3 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+              <div className="space-y-2">
+                <span className="block font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  Domain
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {POLICY_DOMAINS.map((domain) => (
+                    <button
+                      key={domain}
+                      type="button"
+                      onClick={() => setDomainFilter(domain)}
+                      className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        domainFilter === domain
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
+                      }`}
+                    >
+                      {domain}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <span className="block font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  GS Paper
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {['ALL', 'GS-I', 'GS-II', 'GS-III', 'GS-IV'].map((gs) => (
+                    <button
+                      key={gs}
+                      type="button"
+                      onClick={() => setGsFilter(gs)}
+                      className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        gsFilter === gs
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
+                      }`}
+                    >
+                      {gs === 'ALL' ? 'All Papers' : gs}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  disabled={activeFilterCount === 0}
+                  className="rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  Reset Filters
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                >
+                  Apply / Done
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Compact Resource Count + Active Filter Chips */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <span className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               {totalMatches} matching resources
             </span>
+
+            {domainFilter !== 'All' && (
+              <button
+                type="button"
+                onClick={() => setDomainFilter('All')}
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                <span>{domainFilter}</span>
+                <X className="h-3 w-3 shrink-0" strokeWidth={2} />
+              </button>
+            )}
+
+            {gsFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setGsFilter('ALL')}
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                <span>{gsFilter}</span>
+                <X className="h-3 w-3 shrink-0" strokeWidth={2} />
+              </button>
+            )}
           </div>
         </div>
       </section>

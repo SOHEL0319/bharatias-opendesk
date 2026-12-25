@@ -359,7 +359,7 @@ export function ProgressAnalyticsView({
               <p className="font-mono-code truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {displayName} · {rollId}
               </p>
-              <h2 className="font-editorial truncate text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-white">
+              <h2 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
                 My Progress
               </h2>
               <p className="mt-0.5 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-300">
@@ -460,7 +460,7 @@ export function ProgressAnalyticsView({
           <button
             type="button"
             onClick={onOpenMarksCard}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:flex-none"
+            className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 sm:flex-none"
           >
             <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>Marks Card · Download</span>
@@ -470,7 +470,7 @@ export function ProgressAnalyticsView({
             <button
               type="button"
               onClick={onOpenCertificates}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
               <span>Rank Certificates</span>
@@ -510,10 +510,10 @@ export function ProgressAnalyticsView({
             setOpenMobileSection((prev) => (prev === 'subjects' ? null : 'subjects'))
           }
           aria-expanded={openMobileSection === 'subjects'}
-          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-xs dark:border-slate-800 dark:bg-slate-900"
+          className="btn-press flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-xs dark:border-slate-800 dark:bg-slate-900"
         >
           <span className="text-sm font-bold text-slate-900 dark:text-white">
-            Subject-Wise Breakdown
+            Subject Mastery Breakdown
           </span>
           <ChevronDown
             className={`h-4 w-4 text-slate-500 transition-transform ${

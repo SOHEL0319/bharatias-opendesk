@@ -180,15 +180,24 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500"
         />
 
-        <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-start justify-between gap-3 pt-0.5">
           <div className="min-w-0">
-            <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50 px-3 py-1 text-xs font-semibold break-words text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               <Landmark className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              <span>
-                Curated Core Foundations ({UPSC_POLICY_BRIEFS.length} Policy Briefs + {RESEARCH_PAPERS.length} Commission Digests) · Live Feeds ({OFFICIAL_POLICY_PORTALS.length} Portals)
+              <span>Curated Core Foundations</span>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-lg border border-indigo-200/70 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-300">
+                {UPSC_POLICY_BRIEFS.length} Policy Briefs
               </span>
-            </span>
-            <h2 className="font-editorial mt-3 break-words text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+              <span className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                {RESEARCH_PAPERS.length} Commission Digests
+              </span>
+              <span className="inline-flex items-center rounded-lg border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+                {OFFICIAL_POLICY_PORTALS.length} Live Portals
+              </span>
+            </div>
+            <h2 className="font-editorial mt-2.5 break-words text-xl font-bold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-2xl">
               Research &amp; Policy Hub · Governance, Law &amp; National Security
             </h2>
             <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">

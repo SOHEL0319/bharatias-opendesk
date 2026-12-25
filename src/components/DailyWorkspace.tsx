@@ -653,20 +653,24 @@ export function DailyWorkspace({
         className="anim-level-enter space-y-5"
       >
       <section
-        className={`rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 ${
+        className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 ${
           examActive ? 'hidden' : ''
-        } ${darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'}`}
+        } ${darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'}`}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500"
+        />
         {/* Clean Single-Line Breadcrumb + Level Badge + Info Toggle */}
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate font-mono-code text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <p className="min-w-0 truncate font-mono-code text-[11px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
             {activeMasterLevel
               ? 'MASTER RANK • CAPSTONE'
               : `${dayData.gsPaper} • ${dayData.subject}`}
           </p>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="rounded-full bg-[#0F172A] px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+            <span className="rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
               {activeMasterLevel
                 ? `MASTER ${activeMasterLevel}/5`
                 : `LVL ${String(dayData.day).padStart(3, '0')}/730`}
@@ -697,9 +701,9 @@ export function DailyWorkspace({
 
             {/* Single-Line Animated Progress Bar + Concise Metadata */}
             <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-[#B45309] transition-[width] duration-500 ease-out dark:bg-[#C9A962]"
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
                   style={{
                     width: `${Math.min(100, Math.max(4, Number(totalCompletionPercent) || 0))}%`,
                   }}
@@ -737,7 +741,7 @@ export function DailyWorkspace({
                         NCERT FOUNDATION • CLASS 10+ READY
                       </span>
                     )}
-                    <span className="rounded-md border border-amber-700/30 bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    <span className="rounded-md border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                       {activeExamSpec.examTypeLabel}
                     </span>
                   </div>
@@ -1775,11 +1779,11 @@ export function DailyWorkspace({
 
       {activeMasterLevel && !examActive && (
         <section
-          className={`rounded-xl border border-l-4 border-l-[#0F172A] p-5 ${
-            darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-xs'
+          className={`rounded-2xl border border-l-4 border-l-indigo-600 p-5 ${
+            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-sm'
           }`}
         >
-          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
+          <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
             MASTER RANK PROGRESSION • 5 APEX FULL-SYLLABUS TIERS
           </p>
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
@@ -1802,21 +1806,21 @@ export function DailyWorkspace({
                   onClick={() => onSelectMasterLevel?.(m)}
                   className={`rounded-xl border p-3 text-left transition ${
                     isCurrent
-                      ? 'border-[#0F172A] bg-[#FAF9F6] ring-2 ring-[#B45309]/40 dark:bg-slate-800'
+                      ? 'border-indigo-500 bg-indigo-50/50 ring-2 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/15'
                       : unlocked
-                        ? 'border-slate-200 bg-white hover:border-[#B45309] dark:border-slate-700 dark:bg-slate-950'
+                        ? 'border-slate-200 bg-white hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950'
                         : 'cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-60 dark:border-slate-800 dark:bg-slate-950/60'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 font-mono-code text-[11px] font-bold">
+                  <div className="flex items-center justify-between gap-1 font-mono-code text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                     <span>MASTER {m}</span>
                     {mProg?.completed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     ) : !unlocked ? (
                       <Lock className="h-3.5 w-3.5 text-slate-400" />
                     ) : null}
                   </div>
-                  <p className="mt-1 text-xs font-bold text-[#0F172A] dark:text-white">
+                  <p className="mt-1 text-xs font-bold text-slate-900 dark:text-white">
                     {complexityNames[m - 1]}
                   </p>
                   {mProg?.completed && (

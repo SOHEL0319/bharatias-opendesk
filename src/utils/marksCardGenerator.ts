@@ -544,6 +544,55 @@ export async function triggerMarksCardHtmlDownload(
   triggerHtmlDownload(filename, html);
 }
 
+function loadOptionalImage(src: string): Promise<HTMLImageElement | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => resolve(null), 400);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+function roundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function fitCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let clipped = text;
+  while (clipped.length > 3 && ctx.measureText(`${clipped}...`).width > maxWidth) {
+    clipped = clipped.slice(0, -1);
+  }
+  return `${clipped.trim()}...`;
+}
+
 async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTMLCanvasElement | null> {
   if (typeof document === 'undefined') return null;
   if (document.fonts?.ready) {
@@ -558,66 +607,132 @@ async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTM
     return null;
   }
 
-  // Parchment-Ivory surface (#FDFBF5) + double hairline gold borders (#C5A059)
-  ctx.fillStyle = '#FDFBF5';
+  const sans = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+  // 1. Crisp pure white canvas + clean slate outer card & royal indigo gradient top accent
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, 1600, 2200);
 
-  ctx.strokeStyle = '#C5A059';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(42, 42, 1516, 2116);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(62, 62, 1476, 2076);
+  ctx.save();
+  roundedRectPath(ctx, 44, 44, 1512, 2112, 22);
+  ctx.clip();
 
-  // Corner brackets
-  ctx.strokeStyle = '#9A7633';
-  ctx.lineWidth = 3;
-  const drawBracket = (bx: number, by: number, dx: number, dy: number) => {
-    ctx.beginPath();
-    ctx.moveTo(bx, by + dy * 28);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(bx + dx * 28, by);
-    ctx.stroke();
-  };
-  drawBracket(82, 82, 1, 1);
-  drawBracket(1518, 82, -1, 1);
-  drawBracket(82, 2118, 1, -1);
-  drawBracket(1518, 2118, -1, -1);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(44, 44, 1512, 2112);
 
-  // Top Single Website Logo & Issuer Crest
-  const iasLogo = await loadPrimaryLogoImage();
+  const topGrad = ctx.createLinearGradient(44, 44, 1556, 44);
+  topGrad.addColorStop(0, '#4F46E5');
+  topGrad.addColorStop(1, '#6366F1');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(44, 44, 1512, 14);
+  ctx.restore();
+
+  roundedRectPath(ctx, 44, 44, 1512, 2112, 22);
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // 2. Executive Header (Emblems + Brand + Eyebrow + Sans-Serif Title)
+  const [iasLogo, mrsLogo] = await Promise.all([
+    loadPrimaryLogoImage(),
+    loadOptionalImage('/mrs-logo.png'),
+  ]);
+
+  let brandTextX = 110;
+  const logoY = 104;
+  const logoSize = 66;
 
   if (iasLogo) {
     ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.drawImage(iasLogo, 756, 94, 88, 88);
+    ctx.beginPath();
+    ctx.arc(110 + logoSize / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(iasLogo, 110, logoY, logoSize, logoSize);
     ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(110 + logoSize / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    brandTextX = 194;
   }
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#9A7633';
-  ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText('IAS OPEN DESK', 800, 212);
 
-  ctx.fillStyle = '#334155';
-  ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
-  ctx.fillText(COMPANY_NAME, 800, 242);
+  if (mrsLogo) {
+    const mrsX = iasLogo ? 210 : 110;
+    if (iasLogo) {
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(194, logoY + 10);
+      ctx.lineTo(194, logoY + logoSize - 10);
+      ctx.stroke();
+    }
+    ctx.save();
+    roundedRectPath(ctx, mrsX, logoY, logoSize, logoSize, 14);
+    ctx.clip();
+    ctx.fillStyle = '#090D16';
+    ctx.fillRect(mrsX, logoY, logoSize, logoSize);
+    ctx.drawImage(mrsLogo, mrsX + 4, logoY + 4, logoSize - 8, logoSize - 8);
+    ctx.restore();
 
-  ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 46px Georgia, "Times New Roman", serif';
-  ctx.fillText('Official Student Marks Card & Transcript', 800, 306);
+    roundedRectPath(ctx, mrsX, logoY, logoSize, logoSize, 14);
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-  ctx.strokeStyle = '#C5A059';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(110, 336);
-  ctx.lineTo(1490, 336);
+    brandTextX = mrsX + logoSize + 24;
+  }
+
+  ctx.textAlign = 'left';
+  // Eyebrow Pill: OFFICIAL TRANSCRIPT
+  roundedRectPath(ctx, brandTextX, logoY + 2, 224, 28, 14);
+  ctx.fillStyle = '#EEF2FF';
+  ctx.fill();
+  roundedRectPath(ctx, brandTextX, logoY + 2, 224, 28, 14);
+  ctx.strokeStyle = '#C7D2FE';
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  // Aspirant & Enrollment 2-Column Block
-  ctx.fillStyle = '#F7F3E9';
-  ctx.fillRect(110, 366, 1380, 268);
-  ctx.strokeStyle = '#D9C395';
+  ctx.fillStyle = '#4F46E5';
+  ctx.font = `800 13px ${mono}`;
+  ctx.fillText('OFFICIAL TRANSCRIPT', brandTextX + 16, logoY + 21);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = `800 24px ${sans}`;
+  const brandMain = 'BharatIAS OpenDesk';
+  ctx.fillText(brandMain, brandTextX, logoY + 58);
+  const brandMainW = ctx.measureText(brandMain).width;
+
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = `600 20px ${sans}`;
+  ctx.fillText('·', brandTextX + brandMainW + 12, logoY + 57);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `700 17px ${mono}`;
+  ctx.fillText(COMPANY_NAME, brandTextX + brandMainW + 30, logoY + 57);
+
+  // Main Document Title
+  ctx.fillStyle = '#0F172A';
+  ctx.font = `800 44px ${sans}`;
+  ctx.fillText('Official Student Marks Card & Transcript', 110, 250);
+
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(110, 286);
+  ctx.lineTo(1490, 286);
+  ctx.stroke();
+
+  // 3. Student Identity Strip (#F8FAFC card with #E2E8F0 border)
+  roundedRectPath(ctx, 110, 316, 1380, 264, 16);
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fill();
+  roundedRectPath(ctx, 110, 316, 1380, 264, 16);
+  ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(110, 366, 1380, 268);
+  ctx.stroke();
 
   const profileLeft: Array<[string, string]> = [
     ['ASPIRANT NAME', data.aspirantName],
@@ -630,28 +745,27 @@ async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTM
     ['GENERATED · STREAK', `${data.generatedDate} · ${data.studyStreakDays} Days`],
   ];
 
-  ctx.textAlign = 'left';
   profileLeft.forEach(([k, v], i) => {
-    const py = 408 + i * 74;
-    ctx.fillStyle = '#78716C';
-    ctx.font = 'bold 14px ui-monospace, Menlo, monospace';
-    ctx.fillText(k, 152, py);
+    const py = 364 + i * 76;
+    ctx.fillStyle = '#64748B';
+    ctx.font = `700 14px ${mono}`;
+    ctx.fillText(k, 150, py);
     ctx.fillStyle = '#0F172A';
-    ctx.font = 'bold 23px system-ui, -apple-system, sans-serif';
-    ctx.fillText(v, 152, py + 30);
+    ctx.font = `700 23px ${sans}`;
+    ctx.fillText(fitCanvasText(ctx, v, 610), 150, py + 31);
   });
 
   profileRight.forEach(([k, v], i) => {
-    const py = 408 + i * 74;
-    ctx.fillStyle = '#78716C';
-    ctx.font = 'bold 14px ui-monospace, Menlo, monospace';
-    ctx.fillText(k, 810, py);
+    const py = 364 + i * 76;
+    ctx.fillStyle = '#64748B';
+    ctx.font = `700 14px ${mono}`;
+    ctx.fillText(k, 816, py);
     ctx.fillStyle = '#0F172A';
-    ctx.font = 'bold 23px system-ui, -apple-system, sans-serif';
-    ctx.fillText(v, 810, py + 30);
+    ctx.font = `700 23px ${sans}`;
+    ctx.fillText(fitCanvasText(ctx, v, 624), 816, py + 31);
   });
 
-  // 4 Executive KPI Cards
+  // 4. Four Clean KPI Summary Cards (White + #E2E8F0 border + #4F46E5 top accent rule)
   const kpis: Array<[string, string, string]> = [
     ['LEVELS COMPLETED', `${data.completedCount} / 730`, `${data.readUnitCount} Reading Units`],
     ['PRELIMS CBT ACCURACY', data.overallAccuracyLabel, `${data.attemptedCount} Levels Attempted`],
@@ -662,104 +776,175 @@ async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTM
   const kpiGap = 25;
   kpis.forEach(([label, val, sub], idx) => {
     const kx = 110 + idx * (kpiW + kpiGap);
+    const ky = 612;
+    const kh = 144;
+
+    ctx.save();
+    roundedRectPath(ctx, kx, ky, kpiW, kh, 14);
+    ctx.clip();
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(kx, 666, kpiW, 134);
-    ctx.strokeStyle = '#D9C395';
+    ctx.fillRect(kx, ky, kpiW, kh);
+    ctx.fillStyle = '#4F46E5';
+    ctx.fillRect(kx, ky, kpiW, 5);
+    ctx.restore();
+
+    roundedRectPath(ctx, kx, ky, kpiW, kh, 14);
+    ctx.strokeStyle = '#E2E8F0';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(kx, 666, kpiW, 134);
-    ctx.fillStyle = '#C5A059';
-    ctx.fillRect(kx, 666, 6, 134);
+    ctx.stroke();
 
     ctx.fillStyle = '#64748B';
-    ctx.font = 'bold 13px ui-monospace, Menlo, monospace';
-    ctx.fillText(label, kx + 20, 700);
-    ctx.fillStyle = val === 'QUALIFIED' ? '#047857' : '#0F172A';
-    ctx.font = 'bold 30px ui-monospace, Menlo, monospace';
-    ctx.fillText(val, kx + 20, 745);
-    ctx.fillStyle = '#64748B';
-    ctx.font = '14px system-ui, -apple-system, sans-serif';
-    ctx.fillText(sub, kx + 20, 778);
+    ctx.font = `700 13px ${mono}`;
+    ctx.fillText(label, kx + 22, ky + 36);
+
+    ctx.fillStyle =
+      val === 'QUALIFIED' ? '#059669' : val === 'IN PROGRESS' ? '#4F46E5' : '#0F172A';
+    ctx.font = `800 30px ${mono}`;
+    ctx.fillText(fitCanvasText(ctx, val, kpiW - 44), kx + 22, ky + 82);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = `500 14px ${sans}`;
+    ctx.fillText(fitCanvasText(ctx, sub, kpiW - 44), kx + 22, ky + 116);
   });
 
-  // Detailed Subject & Level Marks Ledger Table
+  // 5. Detailed Subject & Assessment Marks Ledger
+  ctx.fillStyle = '#4F46E5';
+  ctx.fillRect(110, 800, 6, 28);
   ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 26px Georgia, "Times New Roman", serif';
-  ctx.fillText('Detailed Subject & Assessment Marks Ledger', 110, 858);
+  ctx.font = `800 26px ${sans}`;
+  ctx.fillText('Detailed Subject & Assessment Marks Ledger', 128, 824);
 
-  const tableTop = 884;
+  const tableTop = 852;
+  const headerH = 62;
   const rowH = 82;
-  ctx.fillStyle = '#0F172A';
-  ctx.fillRect(110, tableTop, 1380, 62);
-  ctx.fillStyle = '#F5E6B3';
-  ctx.font = 'bold 15px ui-monospace, Menlo, monospace';
-  const colX = [132, 540, 830, 980, 1140, 1320];
+  const tableTotalH = headerH + data.ledgerRows.length * rowH;
+  const colX = [136, 548, 836, 988, 1146, 1316];
+
+  ctx.save();
+  roundedRectPath(ctx, 110, tableTop, 1380, tableTotalH, 16);
+  ctx.clip();
+
+  // Indigo Header Row
+  ctx.fillStyle = '#4F46E5';
+  ctx.fillRect(110, tableTop, 1380, headerH);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 14px ${mono}`;
   ['SUBJECT / TRACK', 'SCOPE COMPLETED', 'ATTEMPTS', 'PRELIMS', 'MAINS', 'STATUS'].forEach(
     (h, idx) => ctx.fillText(h, colX[idx], tableTop + 37),
   );
 
   data.ledgerRows.forEach((row, idx) => {
-    const ry = tableTop + 62 + idx * rowH;
-    ctx.fillStyle = row.isSummary ? '#0F172A' : idx % 2 === 0 ? '#FDFBF5' : '#F7F3E9';
+    const ry = tableTop + headerH + idx * rowH;
+    ctx.fillStyle = row.isSummary ? '#0F172A' : idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
     ctx.fillRect(110, ry, 1380, rowH);
-    ctx.strokeStyle = row.isSummary ? '#C5A059' : '#E5DCC5';
-    ctx.lineWidth = row.isSummary ? 2 : 1;
-    ctx.strokeRect(110, ry, 1380, rowH);
 
-    ctx.fillStyle = row.isSummary ? '#F5E6B3' : '#0F172A';
-    ctx.font = row.isSummary
-      ? 'bold 18px system-ui, sans-serif'
-      : 'bold 19px system-ui, -apple-system, sans-serif';
-    ctx.fillText(row.subject, colX[0], ry + 48);
+    // Subtle horizontal divider
+    if (!row.isSummary) {
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(110, ry + rowH);
+      ctx.lineTo(1490, ry + rowH);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = row.isSummary ? '#FDFBF5' : '#334155';
-    ctx.font = '17px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = row.isSummary ? '#FFFFFF' : '#0F172A';
+    ctx.font = row.isSummary ? `800 18px ${sans}` : `700 19px ${sans}`;
+    ctx.fillText(fitCanvasText(ctx, row.subject, 396), colX[0], ry + 48);
+
+    ctx.fillStyle = row.isSummary ? '#E2E8F0' : '#334155';
+    ctx.font = row.isSummary ? `600 17px ${sans}` : `500 17px ${sans}`;
     ctx.fillText(row.unitsTracked, colX[1], ry + 48);
     ctx.fillText(row.attemptsLabel, colX[2], ry + 48);
     ctx.fillText(row.prelimsAvgLabel, colX[3], ry + 48);
     ctx.fillText(row.mainsAvgLabel, colX[4], ry + 48);
 
-    ctx.fillStyle =
-      row.status === 'QUALIFIED'
-        ? row.isSummary
-          ? '#6EE7B7'
-          : '#047857'
-        : row.status === 'IN PROGRESS'
-          ? '#B45309'
-          : '#64748B';
-    ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
-    ctx.fillText(row.status, colX[5], ry + 48);
-  });
+    // Clean Status Pill Badge
+    const pillW = 148;
+    const pillH = 34;
+    const pillX = colX[5] - 8;
+    const pillY = ry + 24;
+    let pillBg = '#F1F5F9';
+    let pillBorder = '#E2E8F0';
+    let pillText = '#64748B';
 
-  // Official Endorsement & Verification Strip
-  const endorseTop = 1715;
-  ctx.strokeStyle = '#C5A059';
+    if (row.isSummary) {
+      if (row.status === 'QUALIFIED') {
+        pillBg = '#065F46';
+        pillBorder = '#34D399';
+        pillText = '#ECFDF5';
+      } else if (row.status === 'IN PROGRESS') {
+        pillBg = '#312E81';
+        pillBorder = '#818CF8';
+        pillText = '#EEF2FF';
+      } else {
+        pillBg = '#1E293B';
+        pillBorder = '#475569';
+        pillText = '#CBD5E1';
+      }
+    } else if (row.status === 'QUALIFIED') {
+      pillBg = '#ECFDF5';
+      pillBorder = '#A7F3D0';
+      pillText = '#059669';
+    } else if (row.status === 'IN PROGRESS') {
+      pillBg = '#EEF2FF';
+      pillBorder = '#C7D2FE';
+      pillText = '#4F46E5';
+    }
+
+    roundedRectPath(ctx, pillX, pillY, pillW, pillH, 17);
+    ctx.fillStyle = pillBg;
+    ctx.fill();
+    roundedRectPath(ctx, pillX, pillY, pillW, pillH, 17);
+    ctx.strokeStyle = pillBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pillText;
+    ctx.font = `800 13px ${mono}`;
+    ctx.fillText(row.status, pillX + pillW / 2, pillY + 22);
+    ctx.textAlign = 'left';
+  });
+  ctx.restore();
+
+  roundedRectPath(ctx, 110, tableTop, 1380, tableTotalH, 16);
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // 6. Verification & Signature Footer
+  const endorseTop = 1656;
+  ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(110, endorseTop);
   ctx.lineTo(1490, endorseTop);
   ctx.stroke();
 
-  // Left: Verification ID & Inline Barcode
-  ctx.fillStyle = '#78716C';
-  ctx.font = 'bold 14px ui-monospace, Menlo, monospace';
-  ctx.fillText('TRANSCRIPT VERIFICATION ID', 120, endorseTop + 56);
+  // Left: Verification ID & Clean Slate Barcode
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#64748B';
+  ctx.font = `700 14px ${mono}`;
+  ctx.fillText('TRANSCRIPT VERIFICATION ID', 120, endorseTop + 60);
   ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 20px ui-monospace, Menlo, monospace';
-  ctx.fillText(data.verificationId, 120, endorseTop + 88);
+  ctx.font = `800 20px ${mono}`;
+  ctx.fillText(data.verificationId, 120, endorseTop + 94);
 
   const bars = buildBarcodeBars(data.verificationId);
-  ctx.fillStyle = '#0F172A';
+  ctx.fillStyle = '#1E293B';
   bars.forEach((b) => {
-    ctx.fillRect(120 + b.x * 1.4, endorseTop + 106, b.w * 1.4, 42);
+    ctx.fillRect(120 + b.x * 1.4, endorseTop + 114, b.w * 1.4, 44);
   });
 
-  // Center: Embossed Gold & Navy Scalloped Seal with Curved Arc Text
+  // Center: Modern M.R.S. Verified Seal (Royal Indigo + Slate)
   const sx = 800;
-  const sy = endorseTop + 120;
+  const sy = endorseTop + 134;
   ctx.save();
   const notches = 28;
   const outerR = 88;
-  const innerR = 80;
+  const innerR = 81;
   ctx.beginPath();
   for (let i = 0; i < notches * 2; i += 1) {
     const r = i % 2 === 0 ? outerR : innerR;
@@ -770,46 +955,42 @@ async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTM
     else ctx.lineTo(px, py);
   }
   ctx.closePath();
-  const ringGrad = ctx.createLinearGradient(sx - outerR, sy - outerR, sx + outerR, sy + outerR);
-  ringGrad.addColorStop(0, '#8C6A22');
-  ringGrad.addColorStop(0.5, '#D4AF37');
-  ringGrad.addColorStop(1, '#B58E35');
-  ctx.fillStyle = ringGrad;
+  const sealRingGrad = ctx.createLinearGradient(sx - outerR, sy - outerR, sx + outerR, sy + outerR);
+  sealRingGrad.addColorStop(0, '#4338CA');
+  sealRingGrad.addColorStop(0.5, '#4F46E5');
+  sealRingGrad.addColorStop(1, '#6366F1');
+  ctx.fillStyle = sealRingGrad;
   ctx.fill();
-  ctx.strokeStyle = '#8C6A22';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#3730A3';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const faceGrad = ctx.createRadialGradient(sx - 18, sy - 20, 8, sx, sy, 76);
-  faceGrad.addColorStop(0, '#FDFBF5');
-  faceGrad.addColorStop(0.65, '#F2E4BA');
-  faceGrad.addColorStop(1, '#D4AF37');
   ctx.beginPath();
   ctx.arc(sx, sy, 76, 0, Math.PI * 2);
-  ctx.fillStyle = faceGrad;
+  ctx.fillStyle = '#FFFFFF';
   ctx.fill();
-  ctx.strokeStyle = '#8C6A22';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#C7D2FE';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.beginPath();
   ctx.setLineDash([4, 4]);
-  ctx.arc(sx, sy, 54, 0, Math.PI * 2);
-  ctx.strokeStyle = '#8C6A22';
+  ctx.arc(sx, sy, 55, 0, Math.PI * 2);
+  ctx.strokeStyle = '#6366F1';
   ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.setLineDash([]);
 
   ctx.beginPath();
   ctx.arc(sx, sy, 48, 0, Math.PI * 2);
-  ctx.fillStyle = '#0F1F3A';
+  ctx.fillStyle = '#0F172A';
   ctx.fill();
-  ctx.strokeStyle = '#D4AF37';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#4F46E5';
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  ctx.fillStyle = '#0F1F3A';
-  ctx.font = 'bold 9.5px ui-monospace, Menlo, monospace';
+  ctx.fillStyle = '#1E293B';
+  ctx.font = `800 9.5px ${mono}`;
   drawCanvasArcText(
     ctx,
     '• M.R.S. MINDS REIMAGINING SOCIETY •',
@@ -823,33 +1004,33 @@ async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTM
   drawCanvasArcText(ctx, '• BHARATIAS OPENDESK •', sx, sy, 65, Math.PI / 2, false, 0.11);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#D4AF37';
-  ctx.font = 'bold 11.5px ui-monospace, Menlo, monospace';
-  ctx.fillText('OFFICIAL SEAL', sx, sy - 4);
-  ctx.fillStyle = '#FCFBF7';
-  ctx.font = 'bold 11px ui-monospace, Menlo, monospace';
+  ctx.fillStyle = '#A5B4FC';
+  ctx.font = `800 11px ${mono}`;
+  ctx.fillText('M.R.S. SEAL', sx, sy - 4);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 12px ${mono}`;
   ctx.fillText('VERIFIED', sx, sy + 18);
   ctx.restore();
 
-  // Right: Digital Signature Only (Zero physical image lookup, Zero Duplicate Name)
+  // Right: Digital Signature Block
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#0F1F3A';
+  ctx.fillStyle = '#0F172A';
   ctx.font = 'italic bold 32px Georgia, "Times New Roman", serif';
-  ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 92);
+  ctx.fillText('NS Sohel Mahiniyaz', 1475, endorseTop + 98);
 
-  ctx.strokeStyle = '#9A7633';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(1110, endorseTop + 106);
-  ctx.lineTo(1475, endorseTop + 106);
+  ctx.moveTo(1110, endorseTop + 114);
+  ctx.lineTo(1475, endorseTop + 114);
   ctx.stroke();
 
   ctx.fillStyle = '#475569';
-  ctx.font = '15px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 136);
+  ctx.font = `600 16px ${sans}`;
+  ctx.fillText('Founder & Academic Director, M.R.S.', 1475, endorseTop + 146);
 
-  // Bottom Tagline & Philosophy Bar
-  ctx.strokeStyle = '#D9C395';
+  // 7. Bottom Branding & Philosophy Bar
+  ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(110, 2005);
@@ -857,14 +1038,14 @@ async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTM
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#78350F';
-  ctx.font = 'italic bold 19px Georgia, "Times New Roman", serif';
-  ctx.fillText(`"${BRAND_TAGLINE}"`, 120, 2056);
+  ctx.fillStyle = '#4F46E5';
+  ctx.font = `700 19px ${sans}`;
+  ctx.fillText(`"${BRAND_TAGLINE}"`, 120, 2058);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
-  ctx.fillText(BRAND_PHILOSOPHY, 1480, 2056);
+  ctx.font = `800 17px ${mono}`;
+  ctx.fillText(BRAND_PHILOSOPHY, 1480, 2058);
 
   return canvas;
 }

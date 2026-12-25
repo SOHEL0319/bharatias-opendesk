@@ -227,6 +227,13 @@ export function Navbar({
     appHistory?.closeModal('nav_drawer');
   };
 
+  const handleGoHome = () => {
+    closeDrawer();
+    setUserMenuOpen(false);
+    onNavigate('daily');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const pageTitle = VIEW_HEADER_TITLES[activeView] || 'Level Desk';
 
   const userDropdown = (
@@ -366,17 +373,24 @@ export function Navbar({
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
 
-            <img
-              src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
-              alt="BharatIAS OpenDesk"
-              className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs dark:border-slate-700"
-              onError={(event) => {
-                event.currentTarget.style.display = 'none';
-              }}
-            />
-            <h1 className="whitespace-nowrap text-base font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-              BharatIAS
-            </h1>
+            <button
+              type="button"
+              onClick={handleGoHome}
+              aria-label="Go to BharatIAS Home"
+              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-1 pr-1.5 text-left transition active:scale-[0.98]"
+            >
+              <img
+                src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+                alt="BharatIAS OpenDesk"
+                className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs dark:border-slate-700"
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+              />
+              <span className="whitespace-nowrap text-base font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+                BharatIAS
+              </span>
+            </button>
           </div>
 
           {/* Tablet / Desktop Slim Page Header & Breadcrumb */}
@@ -496,11 +510,16 @@ export function Navbar({
                 } relative z-10 flex h-full w-[85vw] max-w-[320px] flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100`}
               >
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-slate-800">
-                  <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleGoHome}
+                    aria-label="Go to BharatIAS Home"
+                    className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-0.5 pr-1.5 text-left transition active:scale-[0.98]"
+                  >
                     <img
                       src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
                       alt="BharatIAS"
-                      className="h-8 w-8 rounded-full border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
+                      className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
                     />
                     <div className="flex items-baseline gap-1.5">
                       <p className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
@@ -510,7 +529,7 @@ export function Navbar({
                         OpenDesk
                       </span>
                     </div>
-                  </div>
+                  </button>
                   <button
                     type="button"
                     onClick={closeDrawer}

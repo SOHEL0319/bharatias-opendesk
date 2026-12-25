@@ -618,7 +618,7 @@ export function App() {
         />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-8">
+      <div className="flex min-w-0 flex-1 flex-col">
       {!isExamOpen && (
         <Navbar
           activeView={activeView}
@@ -674,7 +674,7 @@ export function App() {
       )}
 
       {/* Standardized Desktop/Tablet/Mobile Main Content Container */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-3 sm:px-6 sm:py-6 lg:px-8">
         {authError && (
           <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
             {authError}
@@ -930,7 +930,7 @@ export function App() {
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}
       {!isExamOpen && (
         <footer
-          className={`mx-auto mt-4 w-full max-w-6xl px-4 pb-24 sm:px-6 lg:pb-8 lg:px-8 ${
+          className={`mx-auto mt-2 w-full max-w-6xl px-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:px-6 md:mt-4 md:pb-8 lg:px-8 ${
             darkMode ? 'text-slate-300' : 'text-slate-700'
           }`}
         >

@@ -821,6 +821,17 @@ export function CaseFilesView({
 
     return (
       <div ref={revealSectionRef} className="space-y-4">
+        {submission?.note && (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Your Submitted Resolution Memo
+            </p>
+            <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-200">
+              {submission.note}
+            </p>
+          </div>
+        )}
+
         {/* 1. AI Officer Mentor Review */}
         <article className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white shadow-sm dark:border-indigo-500/30 dark:bg-slate-900">
           <div className="h-1 bg-gradient-to-r from-indigo-600 via-sky-500 to-emerald-500" />
@@ -917,17 +928,6 @@ export function CaseFilesView({
               </div>
             </div>
 
-            {submission?.note && (
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
-                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Your Submitted Resolution Memo
-                </p>
-                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-200">
-                  {submission.note}
-                </p>
-              </div>
-            )}
-
             {/* Evaluation Summary + Strengths / Missed Angles */}
             <div className="space-y-3">
               <p className="text-xs leading-relaxed text-slate-700 sm:text-sm dark:text-slate-200">
@@ -954,7 +954,12 @@ export function CaseFilesView({
                     Critical Angles to Sharpen
                   </p>
                   <ul className="mt-1.5 space-y-1 text-xs text-slate-700 dark:text-slate-200">
-                    {review.missedAngles.map((m) => (
+                    {(review.missedAngles.length > 0
+                      ? review.missedAngles
+                      : [
+                          'Strong draft — to elevate this to a GS-IV topper answer, explicitly cite the specific statutory section/article (e.g., EC Act Sec 3/7, Article 21) and attach a 72-hour compliance timeline.',
+                        ]
+                    ).map((m) => (
                       <li key={m} className="flex items-start gap-1.5">
                         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                         <span>{m}</span>

@@ -24,6 +24,8 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { checkAndFireDueReminder } from './utils/studyReminders';
 import { StudyReminderToast } from './components/StudyReminderToast';
+import { LevelTransitionModal } from './components/LevelTransitionModal';
+import { readJustClearedCelebration } from './utils/levelGreetings';
 import type { SupportTicketPrefill } from './components/SupportAiChatbot';
 import {
   clearPersistedModalState,
@@ -247,6 +249,14 @@ export function App() {
   } | null>(null);
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
   const [isSchoolFoundationMode, setIsSchoolFoundationMode] = useState<boolean>(false);
+  const [levelTransition, setLevelTransition] = useState<{
+    completedLevel: number;
+    nextLevel: number;
+    scorePercent: number;
+    streakCount: number;
+    nextLevelTheme?: string;
+    masterLevel?: number;
+  } | null>(null);
 
   useEffect(() => {
     const key = studentProfile?.uid
@@ -681,7 +691,14 @@ export function App() {
           </div>
         )}
 
-        <div key={activeView} className="anim-page-enter">
+        <div
+          key={
+            activeView === 'daily'
+              ? `daily-${state.activeMasterLevel ? `m${state.activeMasterLevel}` : state.currentDay}`
+              : activeView
+          }
+          className="animate-page-enter"
+        >
         {activeView === 'daily' && (
           <DailyWorkspace
             dayData={dayData}
@@ -702,11 +719,35 @@ export function App() {
               appHistory.openModal('admin');
             }}
             onProceedToNextLevel={(nextLevel) => {
+              const cleared = readJustClearedCelebration();
+              const prevDay = state.activeMasterLevel ? 730 + state.activeMasterLevel : state.currentDay;
+              const nextTheme =
+                nextLevel <= 730
+                  ? getDayCurriculum(Math.max(1, nextLevel)).topicTitle
+                  : 'Apex Full-Syllabus Simulation';
               proceedToNextLevel(nextLevel);
+              setLevelTransition({
+                completedLevel: cleared?.justClearedLevel ?? prevDay,
+                nextLevel,
+                scorePercent: cleared?.scorePercent ?? 65,
+                streakCount: cleared?.streakCount ?? state.studyStreakDays,
+                nextLevelTheme: nextTheme,
+                masterLevel: cleared?.masterLevel,
+              });
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onProceedToNextMasterLevel={(nextMaster) => {
+              const cleared = readJustClearedCelebration();
+              const currentMaster = state.activeMasterLevel ?? Math.max(1, nextMaster - 1);
               proceedToNextMasterLevel(nextMaster);
+              setLevelTransition({
+                completedLevel: cleared?.justClearedLevel ?? 730 + currentMaster,
+                nextLevel: 730 + nextMaster,
+                scorePercent: cleared?.scorePercent ?? 65,
+                streakCount: cleared?.streakCount ?? state.studyStreakDays,
+                nextLevelTheme: `Complexity ${nextMaster} Simulation`,
+                masterLevel: currentMaster,
+              });
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onMasterEvaluated={recordMasterAttempt}
@@ -982,6 +1023,20 @@ export function App() {
             </div>
           </div>
         </footer>
+      )}
+
+      {levelTransition && (
+        <LevelTransitionModal
+          open={Boolean(levelTransition)}
+          completedLevel={levelTransition.completedLevel}
+          nextLevel={levelTransition.nextLevel}
+          scorePercent={levelTransition.scorePercent}
+          streakCount={levelTransition.streakCount}
+          nextLevelTheme={levelTransition.nextLevelTheme}
+          masterLevel={levelTransition.masterLevel}
+          darkMode={darkMode}
+          onDismiss={() => setLevelTransition(null)}
+        />
       )}
 
       {showMarksCard && (

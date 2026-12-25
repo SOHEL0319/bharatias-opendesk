@@ -486,7 +486,7 @@ export function CurrentAffairsDigestModal({
           : 'bg-slate-50 text-slate-900'
       }`}
     >
-      <div className="modal-fade-slide-in flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="animate-modal-enter flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Slim Executive Newsroom Header */}
         <header className="sticky top-0 z-10 shrink-0 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
@@ -723,7 +723,7 @@ export function CurrentAffairsDigestModal({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setDateFilter(tab.id)}
-                        className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+                        className={`select-pill inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
                           active
                             ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                             : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500'
@@ -765,7 +765,7 @@ export function CurrentAffairsDigestModal({
                       onClick={() => setIsFilterOpen((v) => !v)}
                       aria-expanded={isFilterOpen}
                       aria-label="Toggle category, exam, and publisher filters"
-                      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+                      className={`btn-press select-pill relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
                         isFilterOpen || activeFilterCount > 0
                           ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/50 dark:bg-indigo-500/15 dark:text-indigo-300'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-indigo-500/10'
@@ -781,7 +781,7 @@ export function CurrentAffairsDigestModal({
                   </div>
 
                   {isFilterOpen && (
-                    <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                    <div className="animate-modal-enter space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-slate-900">
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         <div className="relative">
                           <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

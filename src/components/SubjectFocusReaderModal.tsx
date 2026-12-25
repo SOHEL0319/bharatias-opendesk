@@ -195,7 +195,7 @@ export function SubjectFocusReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${unit.subject} Distraction-Free Study Reader`}
-      className={`${darkMode ? 'dark ' : ''}anim-page-enter fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden ${
+      className={`${darkMode ? 'dark ' : ''}animate-page-enter fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden ${
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
@@ -211,7 +211,7 @@ export function SubjectFocusReaderModal({
           <button
             type="button"
             onClick={onClose}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`btn-press inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
               darkMode
                 ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'

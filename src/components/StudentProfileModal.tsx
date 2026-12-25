@@ -223,11 +223,11 @@ export function StudentProfileModal({
       active
         ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
         : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-slate-800'
-    }`;
+    } select-pill`;
 
   return createPortal(
     <div
-      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/75 p-2 backdrop-blur-xs sm:items-center sm:p-5 ${
+      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/75 p-2 backdrop-blur-xs sm:items-center sm:p-5 ${
         darkMode ? 'dark' : ''
       }`}
       onClick={(e) => {
@@ -238,7 +238,7 @@ export function StudentProfileModal({
       aria-labelledby="student-dossier-title"
     >
       <div
-        className={`${isClosing ? 'anim-modal-out' : 'anim-modal-in'} flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl sm:max-h-[90vh] sm:max-w-3xl dark:border-slate-800 dark:bg-slate-900`}
+        className={`${isClosing ? 'animate-modal-exit' : 'animate-modal-enter'} flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl sm:max-h-[90vh] sm:max-w-3xl dark:border-slate-800 dark:bg-slate-900`}
       >
         {/* Compact Refined Slate-900 Header */}
         <header className="shrink-0 bg-slate-900 px-5 py-4 text-white sm:px-6">

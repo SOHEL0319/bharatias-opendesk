@@ -773,7 +773,7 @@ export function DailyWorkspace({
                   scrollToQuizGate();
                 }
               }}
-              className="mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
+              className="btn-primary-lift btn-press mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
             >
               <span>
                 {!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0

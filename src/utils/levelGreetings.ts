@@ -416,3 +416,94 @@ export function clearJustClearedCelebration(): void {
     // ignore storage errors
   }
 }
+
+export interface TransitionGreetingOverlayData {
+  badgeLabel: string;
+  headline: string;
+  subline: string;
+  fromLabel: string;
+  toLabel: string;
+  ctaLabel: string;
+  scoreLabel: string;
+  streakLabel: string;
+}
+
+const TIER_GRADUATION_COPY: Record<number, { fromTier: string; toTier: string }> = {
+  180: { fromTier: 'Gold Tier', toTier: 'Platinum Tier' },
+  420: { fromTier: 'Platinum Tier', toTier: 'Diamond Tier' },
+  570: { fromTier: 'Diamond Tier', toTier: 'Heroic Tier' },
+  730: { fromTier: 'Heroic Tier', toTier: 'Master Rank' },
+};
+
+export function buildTransitionGreetingOverlayData(params: {
+  completedLevel: number;
+  nextLevel: number;
+  scorePercent: number;
+  streakCount?: number;
+  nextLevelTheme?: string;
+  masterLevel?: number;
+}): TransitionGreetingOverlayData {
+  const safeScore = Math.max(0, Math.min(100, Math.round(params.scorePercent)));
+  const streak = Math.max(1, params.streakCount ?? 1);
+  const scoreLabel = `Score: ${safeScore}%`;
+  const streakLabel = `Streak: ${streak} ${streak === 1 ? 'Day' : 'Days'}`;
+  const cleanTheme = params.nextLevelTheme?.trim() || 'Core Civil Services Briefing';
+
+  if (params.masterLevel && params.masterLevel >= 1 && params.masterLevel <= 5) {
+    const nextMaster = Math.min(5, params.masterLevel + 1);
+    return {
+      badgeLabel: 'MASTER RANK PROMOTION',
+      headline: `Master Level ${params.masterLevel} Cleared — Momentum Builds Mastery.`,
+      subline: `Welcome to Master Level ${nextMaster}: ${cleanTheme}.`,
+      fromLabel: `Master ${params.masterLevel}`,
+      toLabel: `Master ${nextMaster}`,
+      ctaLabel: `Continue to Master ${nextMaster} →`,
+      scoreLabel,
+      streakLabel,
+    };
+  }
+
+  const grad = TIER_GRADUATION_COPY[params.completedLevel];
+  if (grad) {
+    return {
+      badgeLabel: 'TIER GRADUATION',
+      headline: `${grad.fromTier} Complete! Advancing to ${grad.toTier} — Stay disciplined.`,
+      subline:
+        params.nextLevel > 730
+          ? `Welcome to Master Level 1: ${cleanTheme}.`
+          : `Welcome to Level ${params.nextLevel}: ${cleanTheme}.`,
+      fromLabel: `Level ${params.completedLevel}`,
+      toLabel: params.nextLevel > 730 ? 'Master 1' : `Level ${params.nextLevel}`,
+      ctaLabel:
+        params.nextLevel > 730
+          ? 'Continue to Master 1 →'
+          : `Continue to Level ${params.nextLevel} →`,
+      scoreLabel,
+      streakLabel,
+    };
+  }
+
+  if (params.completedLevel > 0 && params.completedLevel % 10 === 0) {
+    return {
+      badgeLabel: `${params.completedLevel}-LEVEL MILESTONE`,
+      headline: `Milestone Achieved: ${params.completedLevel} Levels Complete. Consistency separates aspirants from officers.`,
+      subline: `Welcome to Level ${params.nextLevel}: ${cleanTheme}.`,
+      fromLabel: `Level ${params.completedLevel}`,
+      toLabel: `Level ${params.nextLevel}`,
+      ctaLabel: `Continue to Level ${params.nextLevel} →`,
+      scoreLabel,
+      streakLabel,
+    };
+  }
+
+  return {
+    badgeLabel: 'LEVEL CLEARED',
+    headline: `Level ${params.completedLevel} Cleared — Momentum Builds Mastery.`,
+    subline: `Welcome to Level ${params.nextLevel}: ${cleanTheme}.`,
+    fromLabel: `Level ${params.completedLevel}`,
+    toLabel: `Level ${params.nextLevel}`,
+    ctaLabel: `Continue to Level ${params.nextLevel} →`,
+    scoreLabel,
+    streakLabel,
+  };
+}

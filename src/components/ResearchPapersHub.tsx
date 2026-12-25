@@ -293,7 +293,7 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
               onClick={() => setIsFilterOpen((prev) => !prev)}
               aria-expanded={isFilterOpen}
               aria-label="Toggle domain and GS paper filters"
-              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+              className={`btn-press select-pill relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
                 isFilterOpen || activeFilterCount > 0
                   ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/50 dark:bg-indigo-500/15 dark:text-indigo-300'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-indigo-500/10'
@@ -310,7 +310,7 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
 
           {/* Collapsible Filter Panel */}
           {isFilterOpen && (
-            <div className="mt-3 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+            <div className="animate-modal-enter mt-3 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-slate-900">
               <div className="space-y-2">
                 <span className="block font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                   Domain
@@ -321,7 +321,7 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
                       key={domain}
                       type="button"
                       onClick={() => setDomainFilter(domain)}
-                      className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`select-pill min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                         domainFilter === domain
                           ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
@@ -343,7 +343,7 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
                       key={gs}
                       type="button"
                       onClick={() => setGsFilter(gs)}
-                      className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`select-pill min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                         gsFilter === gs
                           ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10'
@@ -360,14 +360,14 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
                   type="button"
                   onClick={handleResetFilters}
                   disabled={activeFilterCount === 0}
-                  className="rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                  className="btn-press rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
                 >
                   Reset Filters
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsFilterOpen(false)}
-                  className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                  className="btn-press rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
                 >
                   Apply / Done
                 </button>

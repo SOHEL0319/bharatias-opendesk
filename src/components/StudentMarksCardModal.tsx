@@ -142,7 +142,7 @@ export function StudentMarksCardModal({
 
   return createPortal(
     <div
-      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
+      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) handleClose();
@@ -151,7 +151,7 @@ export function StudentMarksCardModal({
       <section
         aria-labelledby="marks-card-title"
         aria-modal="true"
-        className={`${isClosing ? 'anim-modal-out' : 'anim-modal-in'} my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50 shadow-2xl dark:border-slate-800 dark:bg-slate-950`}
+        className={`${isClosing ? 'animate-modal-exit' : 'animate-modal-enter'} my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50 shadow-2xl dark:border-slate-800 dark:bg-slate-950`}
         role="dialog"
       >
         {/* Top Action Bar (Direct Downloads Only — No window.print) */}

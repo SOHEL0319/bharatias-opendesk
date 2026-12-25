@@ -65,16 +65,16 @@ export function MobileBottomNav({
               type="button"
               onClick={item.onClick}
               aria-current={item.active ? 'page' : undefined}
-              className={`flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-all duration-200 active:scale-[0.97] ${
+              className={`btn-press select-pill flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] ${
                 item.active
                   ? 'font-semibold text-indigo-600 dark:text-indigo-400'
                   : 'font-medium text-slate-500 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
               }`}
             >
               <span
-                className={`inline-flex h-7 w-11 items-center justify-center rounded-xl transition-colors ${
+                className={`select-pill inline-flex h-7 w-11 items-center justify-center rounded-xl ${
                   item.active
-                    ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
+                    ? 'scale-105 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
                     : ''
                 }`}
               >

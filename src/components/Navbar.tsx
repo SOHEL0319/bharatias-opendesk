@@ -599,52 +599,52 @@ export function Navbar({
                         onOpenFullMock();
                         setDrawerOpen(false);
                       }}
-                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      <ClipboardCheck className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      <span>Full Mock (100Q)</span>
-                    </button>
-                  )}
+              className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <ClipboardCheck className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <span>Full Mock (100Q)</span>
+            </button>
+          )}
 
-                  {onOpenLiveNews && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenLiveNews();
-                        setDrawerOpen(false);
-                      }}
-                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      <Newspaper className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      <span className="flex-1">Live Current Affairs</span>
-                      <span
-                        aria-hidden="true"
-                        className="live-beacon h-2 w-2 shrink-0 rounded-full bg-emerald-500"
-                      />
-                    </button>
-                  )}
+          {onOpenLiveNews && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenLiveNews();
+                setDrawerOpen(false);
+              }}
+              className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Newspaper className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <span className="flex-1">Live Current Affairs</span>
+              <span
+                aria-hidden="true"
+                className="live-beacon h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+              />
+            </button>
+          )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenMarksCard();
-                      setDrawerOpen(false);
-                    }}
-                    className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                    <span>Official Marks Card</span>
-                  </button>
+          <button
+            type="button"
+            onClick={() => {
+              onOpenMarksCard();
+              setDrawerOpen(false);
+            }}
+            className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+            <span>Official Marks Card</span>
+          </button>
 
-                  {onOpenCertificates && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenCertificates();
-                        setDrawerOpen(false);
-                      }}
-                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
+          {onOpenCertificates && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenCertificates();
+                setDrawerOpen(false);
+              }}
+              className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
                       <GraduationCap className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                       <span>Rank &amp; Grand Certificates</span>
                     </button>

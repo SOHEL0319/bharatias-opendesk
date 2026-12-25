@@ -1031,11 +1031,11 @@ export function FullScreenCbtExam({
                       const letter = String.fromCharCode(65 + optIdx);
 
                       let rowStyle = darkMode
-                        ? 'border-slate-700 bg-slate-950/50 hover:border-blue-500 hover:bg-slate-800/70'
-                        : 'border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50/40';
+                        ? 'border-slate-700 bg-slate-950/50 hover:border-indigo-500 hover:bg-slate-800/70'
+                        : 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40';
 
                       let radioCircleStyle = isChosen
-                        ? 'border-blue-600 bg-blue-600'
+                        ? 'border-indigo-600 bg-indigo-600'
                         : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900';
 
                       // Right/wrong colors appear ONLY after final exam submission
@@ -1051,7 +1051,7 @@ export function FullScreenCbtExam({
                         }
                       } else if (isChosen) {
                         rowStyle =
-                          'border-blue-600 bg-blue-50/70 text-[#0F172A] ring-1 ring-blue-600/30 dark:border-blue-500 dark:bg-blue-950/40 dark:text-slate-100';
+                          'border-indigo-600 bg-indigo-50/70 text-[#0F172A] ring-1 ring-indigo-600/30 dark:border-indigo-500 dark:bg-indigo-950/40 dark:text-slate-100';
                       }
 
                       return (
@@ -1062,7 +1062,7 @@ export function FullScreenCbtExam({
                           aria-checked={isChosen}
                           disabled={isSolutionReviewMode}
                           onClick={() => onSelectAnswer(currentIdx, optIdx)}
-                          className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-lg border px-4 py-3 text-left text-sm transition-all duration-150 active:scale-[0.99] sm:text-base ${rowStyle}`}
+                          className={`select-pill flex min-h-[52px] w-full items-center gap-3.5 rounded-lg border px-4 py-3 text-left text-sm active:scale-[0.99] sm:text-base ${rowStyle}`}
                         >
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${radioCircleStyle}`}
@@ -1271,7 +1271,7 @@ export function FullScreenCbtExam({
                   <button
                     type="button"
                     onClick={triggerManualSubmit}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-800"
+                    className="btn-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-800"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     <span>

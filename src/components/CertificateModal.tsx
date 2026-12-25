@@ -330,7 +330,7 @@ export function CertificateModal({
       role="dialog"
       aria-modal="true"
       aria-label="Rank Credentials and Grand Scholar Certificate"
-      className={`${isClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'} ${
+      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} ${
         darkMode ? 'dark' : ''
       } fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
       onMouseDown={(event) => {
@@ -339,7 +339,7 @@ export function CertificateModal({
     >
       <div
         className={`${
-          isClosing ? 'anim-modal-out' : 'anim-modal-in'
+          isClosing ? 'animate-modal-exit' : 'animate-modal-enter'
         } flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100`}
       >
         {/* Clean PW White / Slate Header */}

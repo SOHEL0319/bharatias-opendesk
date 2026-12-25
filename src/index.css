@@ -1075,6 +1075,13 @@ textarea:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .anim-fade-up,
+  .animate-page-enter,
+  .animate-modal-enter,
+  .animate-modal-exit,
+  .animate-backdrop-enter,
+  .animate-backdrop-exit,
+  .animate-check-pop,
+  .animate-level-progress,
   .anim-modal-in,
   .anim-modal-out,
   .anim-backdrop-in,
@@ -1115,6 +1122,9 @@ textarea:focus-visible,
     transform: none !important;
   }
 
+  .btn-press,
+  .btn-primary-lift,
+  .select-pill,
   .nav-link-underline::after,
   .anim-accordion,
   .anim-progress-sweep,
@@ -1372,6 +1382,152 @@ textarea:focus-visible,
 
 .landing-fade-up-4 {
   animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.36, 1) 240ms both;
+}
+
+/* Executive Unified Motion System Utilities */
+@keyframes pageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+}
+
+@keyframes backdropEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropExit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes levelProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-enter {
+  animation: modalEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-exit {
+  animation: modalExit 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-backdrop-enter {
+  animation: backdropEnter 180ms ease-out both;
+}
+
+.animate-backdrop-exit {
+  animation: backdropExit 180ms ease-out both;
+}
+
+.animate-check-pop {
+  animation: checkPop 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-level-progress {
+  transform-origin: left center;
+  animation: levelProgressFill 2.6s linear both;
+}
+
+.btn-press {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-primary-lift {
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.btn-primary-lift:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.btn-primary-lift:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.select-pill {
+  transition:
+    background-color 200ms ease-out,
+    border-color 200ms ease-out,
+    color 200ms ease-out,
+    box-shadow 200ms ease-out,
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.select-pill:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 @media print {

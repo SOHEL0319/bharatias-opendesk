@@ -262,7 +262,7 @@ export function HomeLandingPage({
                 type="button"
                 onClick={onToggleDarkMode}
                 aria-label="Toggle dark mode"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700"
+                className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700"
               >
                 {darkMode ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
               </button>
@@ -270,7 +270,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('header')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-50"
+                className="btn-primary-lift btn-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -336,7 +336,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('hero')}
-                className="btn-cta-sheen inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
+                className="btn-cta-sheen btn-primary-lift btn-press inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60 sm:w-auto"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -366,7 +366,7 @@ export function HomeLandingPage({
                 type="button"
                 onClick={() => setShowMobilePreview((prev) => !prev)}
                 aria-expanded={showMobilePreview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
+                className="btn-press inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
               >
                 <CalendarClock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                 <span>{showMobilePreview ? 'Hide Roadmap Preview' : 'Preview Roadmap'}</span>
@@ -394,7 +394,7 @@ export function HomeLandingPage({
                       key={hrs}
                       type="button"
                       onClick={() => handleSelectHours(hrs)}
-                      className={`rounded-md px-2 py-1 font-mono-code text-[10px] font-bold transition ${
+                      className={`select-pill rounded-md px-2 py-1 font-mono-code text-[10px] font-bold ${
                         dailyHours === hrs
                           ? 'bg-indigo-600 text-white shadow-xs'
                           : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -541,7 +541,7 @@ export function HomeLandingPage({
                 role="tab"
                 aria-selected={mobileMatrixTab === 'odd'}
                 onClick={() => setMobileMatrixTab('odd')}
-                className={`rounded-lg px-2.5 py-2 text-xs font-semibold leading-tight transition ${
+                className={`select-pill rounded-lg px-2.5 py-2 text-xs font-semibold leading-tight ${
                   mobileMatrixTab === 'odd'
                     ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
@@ -554,7 +554,7 @@ export function HomeLandingPage({
                 role="tab"
                 aria-selected={mobileMatrixTab === 'even'}
                 onClick={() => setMobileMatrixTab('even')}
-                className={`rounded-lg px-2.5 py-2 text-xs font-semibold leading-tight transition ${
+                className={`select-pill rounded-lg px-2.5 py-2 text-xs font-semibold leading-tight ${
                   mobileMatrixTab === 'even'
                     ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'

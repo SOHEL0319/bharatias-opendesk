@@ -546,9 +546,9 @@ export function QuizGateSection({
         aria-live="polite"
         className={`${
           darkMode ? 'dark ' : ''
-        }anim-backdrop-in fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md`}
+        }animate-backdrop-enter fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md`}
       >
-        <div className="anim-modal-in relative flex w-full max-w-md flex-col items-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white px-6 py-8 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="animate-modal-enter relative flex w-full max-w-md flex-col items-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white px-6 py-8 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
           <div className="absolute inset-x-0 top-0 h-1 bg-indigo-600 dark:bg-indigo-500" />
           <div className="relative flex h-16 w-16 items-center justify-center">
             <span
@@ -635,7 +635,7 @@ export function QuizGateSection({
             <button
               type="button"
               onClick={handleLaunch}
-              className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="btn-primary-lift btn-press inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 sm:w-auto dark:bg-indigo-600 dark:hover:bg-indigo-500"
             >
               <Play className="h-4 w-4 shrink-0 fill-current" />
               <span>Start Prelims Gate →</span>

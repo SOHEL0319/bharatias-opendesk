@@ -344,11 +344,17 @@ export async function exportCaseStudyPdf(params: {
   title: string;
   roleAssigned: string;
   districtContext: string;
+  incidentWindow?: string;
   domain: string;
   difficulty: string;
   mysteryBrief: string;
+  incidentTimeline?: Array<{ time: string; event: string }>;
+  evidenceClues?: Array<{ label: string; category: string; detail: string }>;
+  hiddenClue?: string;
   stakeholders: string[];
   constraints: string[];
+  legalFramework?: string[];
+  competingPressures?: string[];
   options?: string[];
   optimalOptionIndex?: number;
   resolutionVerdict: string;
@@ -358,29 +364,86 @@ export async function exportCaseStudyPdf(params: {
   uploadedFileName?: string;
   uploadedFileSize?: string;
   isSolved?: boolean;
+  mentorReview?: {
+    evaluationSummary: string;
+    strengths: string[];
+    missedAngles: string[];
+    readinessScores: {
+      analyticalDepth: number;
+      statutoryGrounding: number;
+      stakeholderBalance: number;
+    };
+    stepByStepSolution: string[];
+  };
+  realWorldReveal?: {
+    realWorldTitle: string;
+    solvedBy: string;
+    whatActuallyHappened: string;
+    newsArticle: {
+      headline: string;
+      source: string;
+      date: string;
+      url: string;
+      excerpt: string;
+    };
+  };
 }): Promise<void> {
   const sections: PdfSection[] = [
     {
       kind: 'paragraph',
-      heading: 'Field Scenario',
+      heading: 'Incident Briefing',
       paragraphs: [params.mysteryBrief],
     },
-    {
-      kind: 'bullets',
-      heading: 'Key Stakeholders',
-      items: params.stakeholders.map((s) => ({ text: s })),
-    },
-    {
-      kind: 'bullets',
-      heading: 'Mandate & Constraints',
-      items: params.constraints.map((c) => ({ text: c })),
-    },
   ];
+
+  if (params.incidentTimeline && params.incidentTimeline.length > 0) {
+    sections.push({
+      kind: 'bullets',
+      heading: 'Incident Timeline',
+      items: params.incidentTimeline.map((item) => ({
+        lead: item.time,
+        text: item.event,
+      })),
+    });
+  }
+
+  sections.push({
+    kind: 'bullets',
+    heading: 'Key Stakeholders',
+    items: params.stakeholders.map((s) => ({ text: s })),
+  });
+
+  sections.push({
+    kind: 'bullets',
+    heading: 'Mandate, Statutory Framework & Constraints',
+    items: [
+      ...params.constraints.map((c) => ({ lead: 'Constraint', text: c })),
+      ...(params.legalFramework ?? []).map((l) => ({ lead: 'Legal / Rule', text: l })),
+      ...(params.competingPressures ?? []).map((p) => ({ lead: 'Pressure', text: p })),
+    ],
+  });
+
+  if (params.evidenceClues && params.evidenceClues.length > 0) {
+    sections.push({
+      kind: 'bullets',
+      heading: 'Field Evidence & Investigation Clues',
+      items: [
+        ...params.evidenceClues.map((clue) => ({
+          lead: `${clue.label} (${clue.category})`,
+          text: clue.detail,
+        })),
+        ...(params.hiddenClue
+          ? [{ lead: 'Officer Field Tip', text: params.hiddenClue }]
+          : []),
+      ],
+    });
+  }
 
   const hasSubmittedResponse =
     Boolean(params.isSolved) ||
     Boolean(params.candidateNote?.trim()) ||
     Boolean(params.uploadedFileName?.trim()) ||
+    Boolean(params.mentorReview) ||
     typeof params.selectedOptionIndex === 'number';
 
   if (hasSubmittedResponse) {
@@ -404,19 +467,55 @@ export async function exportCaseStudyPdf(params: {
       });
     }
 
-    const recommendedAction =
-      Array.isArray(params.options) &&
-      typeof params.optimalOptionIndex === 'number' &&
-      params.options[params.optimalOptionIndex]
-        ? `${params.options[params.optimalOptionIndex]}\n\n`
-        : '';
+    if (params.mentorReview) {
+      const reviewLines = [
+        params.mentorReview.evaluationSummary,
+        `Readiness Indicators — Analytical Depth: ${params.mentorReview.readinessScores.analyticalDepth}% | Statutory Grounding: ${params.mentorReview.readinessScores.statutoryGrounding}% | Stakeholder Balance: ${params.mentorReview.readinessScores.stakeholderBalance}%`,
+        `Strengths: ${params.mentorReview.strengths.join(' • ')}`,
+        `Angles to Strengthen: ${params.mentorReview.missedAngles.join(' • ')}`,
+      ];
+      sections.push({
+        kind: 'callout',
+        title: 'AI Officer Mentor Review',
+        body: reviewLines.join('\n\n'),
+        tone: 'emerald',
+      });
 
-    sections.push({
-      kind: 'callout',
-      title: 'Model Officer Framework & Debrief',
-      body: `${recommendedAction}Administrative Verdict: ${params.resolutionVerdict}\nEthical Principle: ${params.upscEthicalPrinciple}`,
-      tone: 'emerald',
-    });
+      if (params.mentorReview.stepByStepSolution.length > 0) {
+        sections.push({
+          kind: 'bullets',
+          heading: 'How to Solve This Case (Step-by-Step Model Solution)',
+          items: params.mentorReview.stepByStepSolution.map((step, idx) => ({
+            lead: `Step ${idx + 1}`,
+            text: step,
+          })),
+        });
+      }
+    }
+
+    if (params.realWorldReveal) {
+      const { realWorldTitle, solvedBy, whatActuallyHappened, newsArticle } =
+        params.realWorldReveal;
+      sections.push({
+        kind: 'callout',
+        title: `Real-World Case Outcome: ${realWorldTitle}`,
+        body: [
+          `Handled / Solved By: ${solvedBy}`,
+          `What Actually Happened: ${whatActuallyHappened}`,
+          `News Reference: "${newsArticle.headline}" — ${newsArticle.source} (${newsArticle.date})`,
+          `Source URL: ${newsArticle.url}`,
+          `UPSC Ethical Principle: ${params.upscEthicalPrinciple}`,
+        ].join('\n\n'),
+        tone: 'emerald',
+      });
+    } else {
+      sections.push({
+        kind: 'callout',
+        title: 'Administrative Verdict & UPSC Principle',
+        body: `${params.resolutionVerdict}\nEthical Principle: ${params.upscEthicalPrinciple}`,
+        tone: 'emerald',
+      });
+    }
   }
 
   await exportDocumentPdf({
@@ -426,6 +525,7 @@ export async function exportCaseStudyPdf(params: {
     subtitle: `${params.roleAssigned} · ${params.districtContext}`,
     meta: [
       { label: 'Difficulty', value: params.difficulty },
+      ...(params.incidentWindow ? [{ label: 'Timeline Window', value: params.incidentWindow }] : []),
       { label: 'Exported On', value: formatTodayDate() },
     ],
     sections,

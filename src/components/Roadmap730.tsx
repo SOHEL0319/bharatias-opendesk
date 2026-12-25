@@ -222,10 +222,10 @@ export function Roadmap730({
         onToggle={onToggleSchoolFoundationMode}
       />
 
-      <section className="relative rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <section className="relative rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-indigo-600 via-violet-500 to-emerald-500"
         />
 
         <div className="flex items-start justify-between gap-3 pt-1">
@@ -234,8 +234,8 @@ export function Roadmap730({
               <Sparkles className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span>5-Rank UPSC Mastery Progression</span>
             </p>
-            <h2 className="font-editorial truncate text-lg font-bold tracking-tight text-slate-900 sm:mt-1.5 sm:text-2xl dark:text-white">
-              730-Level Mastery Roadmap
+            <h2 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:mt-1.5 sm:text-2xl dark:text-white">
+              Level 1 to Level 730 Mastery Roadmap
             </h2>
             <p className="mt-1 hidden text-xs leading-relaxed text-slate-500 lg:block dark:text-slate-400">
               Gold (1–180) • Platinum (181–420) • Diamond (421–570) • Heroic (571–730) • Master 1–5 unlocked after Level 730 • Clear ≥65% Gate to advance.
@@ -243,26 +243,26 @@ export function Roadmap730({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <div className="hidden rounded-xl border border-indigo-200/70 bg-indigo-50/70 px-3.5 py-2 text-center sm:block dark:border-indigo-500/30 dark:bg-indigo-500/10">
+            <div className="hidden rounded-xl border border-indigo-200/70 bg-indigo-50 px-3.5 py-2 text-center sm:block dark:border-indigo-500/30 dark:bg-indigo-500/10">
               <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                Unlocked
+                UNLOCKED
               </p>
-              <p className="font-mono-code text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="font-mono-code text-sm font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
                 Level {userState.unlockedUpToDay}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/80 px-3 py-1.5 text-center sm:px-3.5 sm:py-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+            <div className="rounded-xl border border-emerald-200/70 bg-emerald-50 px-3 py-1.5 text-center sm:px-3.5 sm:py-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
               <p className="hidden font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 sm:block dark:text-emerald-300">
-                Levels Cleared
+                CLEARED
               </p>
-              <p className="font-mono-code text-xs font-bold tabular-nums text-emerald-800 sm:text-sm sm:text-slate-900 dark:text-emerald-200 dark:sm:text-white">
+              <p className="font-mono-code text-xs font-bold tabular-nums text-emerald-700 sm:text-sm dark:text-emerald-300">
                 {completedCount} / 730
               </p>
             </div>
           </div>
         </div>
 
-        {/* Smooth Animated Mastery Progress Bar */}
+        {/* Clean Slim Overall Mastery Progress Bar */}
         <div className="mt-3 space-y-1.5 sm:mt-4">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-slate-600 dark:text-slate-300">
@@ -274,7 +274,7 @@ export function Roadmap730({
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
+              className="h-full rounded-full bg-indigo-600 transition-[width] duration-500 ease-out dark:bg-indigo-500"
               style={{ width: `${Math.min(100, Math.max(2, completionPercent))}%` }}
             />
           </div>
@@ -290,7 +290,7 @@ export function Roadmap730({
           >
             <span className="flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>Study Pace, Marks Card &amp; Backup</span>
+              <span>Estimated Level 730 Finish &amp; Backup</span>
             </span>
             <ChevronDown
               className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${showMobileControls ? 'rotate-180' : ''}`}
@@ -299,10 +299,10 @@ export function Roadmap730({
           </button>
         </div>
 
-        {/* Dynamic Projected Level 730 Completion Bar & Study Timing Selector */}
-        <div className={`${showMobileControls ? 'mt-3 flex' : 'hidden lg:mt-4 lg:flex'} flex-col gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800 dark:bg-slate-950/60`}>
-          <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
+        {/* Calm Soft Indigo/Slate Pacing Strip */}
+        <div className={`${showMobileControls ? 'mt-3 flex' : 'hidden lg:mt-4 lg:flex'} flex-col gap-3 rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-3 lg:flex-row lg:items-center lg:justify-between dark:border-slate-700 dark:bg-slate-800/60`}>
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 p-2 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
               <CalendarClock className="h-4 w-4" strokeWidth={1.75} />
             </div>
             <div>
@@ -322,7 +322,7 @@ export function Roadmap730({
               <Clock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
               Daily Timing:
             </span>
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
               {DAILY_STUDY_HOUR_OPTIONS.map((hrs) => {
                 const active = dailyHours === hrs;
                 return (
@@ -343,7 +343,7 @@ export function Roadmap730({
             </div>
 
             {completionEstimate.canUseObservedPace && (
-              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
                 <button
                   type="button"
                   onClick={() => handlePaceModeChange('target')}
@@ -371,9 +371,10 @@ export function Roadmap730({
           </div>
         </div>
 
-        {/* Sticky Horizontal Scrollable Tier Strip + Single-Row Quick Jump / Search */}
-        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 sm:mt-4 sm:pt-4 dark:border-slate-800">
-          <div className="no-scrollbar sticky top-0 z-20 -mx-1 flex items-center gap-2 overflow-x-auto bg-white/95 px-1 py-1.5 backdrop-blur-md dark:bg-slate-900/95">
+        {/* Tier Selection: Mobile Scrollable Pills + Desktop Coursera-Style 5-Tier Grid */}
+        <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+          {/* Mobile (< lg): Sticky Scrollable Tier Pills */}
+          <div className="no-scrollbar sticky top-0 z-20 -mx-1 flex items-center gap-2 overflow-x-auto bg-white/95 px-1 py-1.5 backdrop-blur-md lg:hidden dark:bg-slate-900/95">
             {[
               { phase: 1, label: 'Gold', range: '1–180' },
               { phase: 2, label: 'Platinum', range: '181–420' },
@@ -414,7 +415,104 @@ export function Roadmap730({
             })}
           </div>
 
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Desktop (lg+): Uniform Coursera-Style 5-Tier Grid */}
+          <div className="hidden grid-cols-5 gap-3 lg:grid">
+            {[
+              {
+                phase: 1,
+                label: 'GOLD',
+                range: 'Levels 1–180',
+                meta: 'Grad: Lvl 180 (250Q Mock)',
+                badgeClass:
+                  'border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
+              },
+              {
+                phase: 2,
+                label: 'PLATINUM',
+                range: 'Levels 181–420',
+                meta: 'Grad: Lvl 420 (250Q Mock)',
+                badgeClass:
+                  'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+              },
+              {
+                phase: 3,
+                label: 'DIAMOND',
+                range: 'Levels 421–570',
+                meta: 'Grad: Lvl 570 (250Q Mock)',
+                badgeClass:
+                  'border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300',
+              },
+              {
+                phase: 4,
+                label: 'HEROIC',
+                range: 'Levels 571–730',
+                meta: 'Grad: Lvl 730 (250Q Mock)',
+                badgeClass:
+                  'border-rose-200/80 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
+              },
+              {
+                phase: 5,
+                label: 'MASTER 1–5',
+                range:
+                  userState.unlockedMasterLevel > 0 || isAdmin
+                    ? `Unlocked: ${isAdmin ? 5 : userState.unlockedMasterLevel}/5`
+                    : 'Requires Level 730',
+                meta: 'Apex Full-Syllabus Tiers',
+                badgeClass:
+                  'border-indigo-200/80 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300',
+              },
+            ].map((tier) => {
+              const active = phaseFilter === tier.phase && !search.trim();
+              const isMasterLocked =
+                tier.phase === 5 && userState.unlockedMasterLevel === 0 && !isAdmin;
+              return (
+                <button
+                  key={tier.phase}
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setPhaseFilter(tier.phase);
+                  }}
+                  className={`flex flex-col justify-between rounded-2xl p-4 text-left transition-all ${
+                    active
+                      ? 'border-2 border-indigo-600 bg-indigo-50/40 shadow-sm dark:border-indigo-500 dark:bg-indigo-500/10'
+                      : 'border border-slate-200/80 bg-white hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50'
+                  }`}
+                >
+                  <div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono-code text-[10px] font-bold ${tier.badgeClass}`}
+                    >
+                      {tier.phase === 5 ? (
+                        isMasterLocked ? (
+                          <Lock className="h-3 w-3" strokeWidth={1.75} />
+                        ) : (
+                          <Trophy className="h-3 w-3" strokeWidth={1.75} />
+                        )
+                      ) : (
+                        <Award className="h-3 w-3" strokeWidth={1.75} />
+                      )}
+                      <span>{tier.label}</span>
+                    </span>
+                    <p className="mt-2 font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      {tier.range}
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white">
+                      {tier.meta}
+                    </p>
+                  </div>
+                  {tier.phase === 1 && isSchoolFoundationMode && (
+                    <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600 dark:bg-indigo-400" />
+                      <span className="truncate">School + IAS Pace Active</span>
+                    </p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-3 pt-1 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 flex-1 items-center gap-2 lg:max-w-md">
               <div className="relative min-w-0 flex-1">
                 <Search
@@ -430,8 +528,8 @@ export function Roadmap730({
                       onSelectDay(validJumpLevel);
                     }
                   }}
-                  placeholder="Jump to Level 1–730 or topic..."
-                  aria-label="Jump to Level 1 to 730 or search topic"
+                  placeholder="Search any Level (1–730), topic or GS paper..."
+                  aria-label="Search any Level 1 to 730, topic, or GS paper"
                   className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-500 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900"
                 />
                 {search && (
@@ -462,18 +560,19 @@ export function Roadmap730({
               <button
                 type="button"
                 onClick={onOpenMarksCard}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 lg:min-h-[40px] dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 lg:min-h-[40px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
-                <Award className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <Award className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
                 <span>Marks Card</span>
               </button>
               <button
                 type="button"
                 onClick={handleDownloadBackup}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 lg:min-h-[40px]"
+                title="Includes progress, reading checklist, and Mains scores."
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 lg:min-h-[40px]"
               >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Save Restore File</span>
+                <span>Download Backup</span>
               </button>
               <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 lg:min-h-[40px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                 <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />

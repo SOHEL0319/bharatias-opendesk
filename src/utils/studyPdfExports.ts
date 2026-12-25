@@ -349,12 +349,15 @@ export async function exportCaseStudyPdf(params: {
   mysteryBrief: string;
   stakeholders: string[];
   constraints: string[];
-  options: string[];
-  optimalOptionIndex: number;
+  options?: string[];
+  optimalOptionIndex?: number;
   resolutionVerdict: string;
   upscEthicalPrinciple: string;
   selectedOptionIndex?: number;
   candidateNote?: string;
+  uploadedFileName?: string;
+  uploadedFileSize?: string;
+  isSolved?: boolean;
 }): Promise<void> {
   const sections: PdfSection[] = [
     {
@@ -372,23 +375,46 @@ export async function exportCaseStudyPdf(params: {
       heading: 'Mandate & Constraints',
       items: params.constraints.map((c) => ({ text: c })),
     },
-    {
-      kind: 'bullets',
-      heading: 'Decision Options',
-      items: params.options.map((opt, idx) => ({
-        lead: `Option ${String.fromCharCode(65 + idx)}`,
-        text: opt,
-      })),
-    },
   ];
 
-  if (typeof params.selectedOptionIndex === 'number') {
+  const hasSubmittedResponse =
+    Boolean(params.isSolved) ||
+    Boolean(params.candidateNote?.trim()) ||
+    Boolean(params.uploadedFileName?.trim()) ||
+    typeof params.selectedOptionIndex === 'number';
+
+  if (hasSubmittedResponse) {
+    const submissionLines: string[] = [];
+    if (params.candidateNote?.trim()) {
+      submissionLines.push(`Written Officer Memo:\n${params.candidateNote.trim()}`);
+    }
+    if (params.uploadedFileName?.trim()) {
+      submissionLines.push(
+        `Uploaded Handwritten Sheet: ${params.uploadedFileName.trim()}${
+          params.uploadedFileSize ? ` (${params.uploadedFileSize})` : ''
+        }`,
+      );
+    }
+    if (submissionLines.length > 0) {
+      sections.push({
+        kind: 'callout',
+        title: 'Your Officer Resolution & Action Plan',
+        body: submissionLines.join('\n\n'),
+        tone: 'indigo',
+      });
+    }
+
+    const recommendedAction =
+      Array.isArray(params.options) &&
+      typeof params.optimalOptionIndex === 'number' &&
+      params.options[params.optimalOptionIndex]
+        ? `${params.options[params.optimalOptionIndex]}\n\n`
+        : '';
+
     sections.push({
       kind: 'callout',
-      title: 'Officer Resolution & Debrief',
-      body: `Your Selection: Option ${String.fromCharCode(65 + params.selectedOptionIndex)}${
-        params.candidateNote ? `\nYour Reasoning Memo: ${params.candidateNote}` : ''
-      }\nRecommended Verdict: Option ${String.fromCharCode(65 + params.optimalOptionIndex)} — ${params.resolutionVerdict}\nEthical Principle: ${params.upscEthicalPrinciple}`,
+      title: 'Model Officer Framework & Debrief',
+      body: `${recommendedAction}Administrative Verdict: ${params.resolutionVerdict}\nEthical Principle: ${params.upscEthicalPrinciple}`,
       tone: 'emerald',
     });
   }

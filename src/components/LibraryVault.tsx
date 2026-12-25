@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
   Download,
   ExternalLink,
   FilterX,
@@ -148,6 +149,7 @@ export function LibraryVault({
   const [tierFilter, setTierFilter] = useState<LibraryTierId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [expandedBookIds, setExpandedBookIds] = useState<Record<string, boolean>>({});
   const [readerBook, setReaderBook] = useState<LibraryBookEntry | null>(null);
   const [readerTab, setReaderTab] = useState<NotesExportTab>('full-textbook');
   const [pillarPackage, setPillarPackage] = useState<LibraryBookThreeTierPackage | null>(null);
@@ -319,7 +321,23 @@ export function LibraryVault({
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500"
         />
 
-        <div className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-start sm:justify-between">
+        {/* Mobile Compact Header Row (< sm): Title + Progress Chip Only */}
+        <div className="flex items-center justify-between gap-3 pt-1 sm:hidden">
+          <div className="min-w-0">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Free Open-Access UPSC
+            </p>
+            <h2 className="font-editorial mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Open Library
+            </h2>
+          </div>
+          <span className="shrink-0 rounded-xl border border-indigo-200/80 bg-indigo-50 px-3 py-1.5 font-mono-code text-xs font-bold tabular-nums text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+            {completedChaptersCount} / {allChaptersCount}
+          </span>
+        </div>
+
+        {/* Tablet/Desktop Header Row (sm+) */}
+        <div className="hidden flex-col gap-4 pt-1 sm:flex sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-semibold leading-snug break-words text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
               <BookMarked className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
@@ -602,118 +620,137 @@ export function LibraryVault({
               const layerMeta = LAYER_BADGE_MAP[book.layer];
               const primaryUrl = sanitizeHttpsUrl(book.officialUrl);
               const secondaryUrl = sanitizeHttpsUrl(book.secondaryPortalUrl);
+              const isCardExpanded = Boolean(expandedBookIds[book.id]);
 
               return (
                 <article
                   key={book.id}
-                  className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
+                  className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                 >
                   <div className="min-w-0 space-y-3">
-                    {/* Stacked Card Badges above Book Title */}
+                    {/* Top Badges Row: Strictly 2 compact pills on mobile; full stack on sm+ */}
                     <div className="flex flex-col gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-start">
                         <span
                           className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${layerMeta.badgeClass}`}
                         >
                           {layerMeta.label}
                         </span>
-                        <span className="rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-                          {book.gsPaper} • {book.examRelevanceTag}
+                        <span className="font-mono-code rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                          {book.gsPaper} · {book.levelRange}
                         </span>
-                        <span className="font-mono-code rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {book.levelRange}
+                        <span className="hidden rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 sm:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {book.examRelevanceTag}
                         </span>
                       </div>
 
                       <div className="min-w-0">
-                        <h3 className="font-editorial break-words text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-lg">
+                        <h3 className="font-editorial line-clamp-2 break-words text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-lg">
                           {book.bookTitle}
                         </h3>
-                        <p className="mt-0.5 break-words text-xs font-medium text-slate-500 dark:text-slate-400">
+                        <p className={`${isCardExpanded ? 'block' : 'hidden sm:block'} mt-0.5 break-words text-xs font-medium text-slate-500 dark:text-slate-400`}>
                           {book.editionAndAuthor}
                         </p>
                       </div>
                     </div>
 
-                    {/* UPSC Relevance & Free Access Box */}
-                    <div className="rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
-                      <p className="break-words">
-                        <strong className="text-indigo-700 dark:text-indigo-300">
-                          UPSC Relevance:
-                        </strong>{' '}
-                        {book.upscRelevance}
-                      </p>
-                      <p className="mt-1.5 break-words text-slate-500 dark:text-slate-400">
-                        <strong className="text-slate-700 dark:text-slate-200">Free Access:</strong>{' '}
-                        {book.freeAlternative}
-                      </p>
-                    </div>
-
-                    {/* Interactive Chapter Checklist */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        <span>Chapter &amp; Concept Checklist</span>
-                        <span className="font-mono-code">
-                          {doneCount}/{book.chapters.length} Done
-                        </span>
+                    {/* Details Block: Hidden on mobile unless Details toggle is expanded; always visible on sm+ */}
+                    <div className={isCardExpanded ? 'space-y-3' : 'hidden sm:block sm:space-y-3'}>
+                      {/* UPSC Relevance & Free Access Box */}
+                      <div className="rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+                        <p className="break-words">
+                          <strong className="text-indigo-700 dark:text-indigo-300">
+                            UPSC Relevance:
+                          </strong>{' '}
+                          {book.upscRelevance}
+                        </p>
+                        <p className="mt-1.5 break-words text-slate-500 dark:text-slate-400">
+                          <strong className="text-slate-700 dark:text-slate-200">Free Access:</strong>{' '}
+                          {book.freeAlternative}
+                        </p>
                       </div>
-                      {book.chapters.map((ch) => {
-                        const checked = Boolean(bookChecklist[ch.id]);
-                        return (
-                          <button
-                            key={ch.id}
-                            type="button"
-                            onClick={() => onToggleChapter(ch.id)}
-                            className={`flex min-h-[42px] w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
-                              checked
-                                ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30'
-                                : 'border-slate-200/80 bg-slate-50/50 hover:border-indigo-200 hover:bg-indigo-50/30 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-indigo-500/40'
-                            }`}
-                          >
-                            {checked ? (
-                              <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-                            ) : (
-                              <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.75} />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <p
-                                className={`break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100 ${
-                                  checked ? 'line-through opacity-70' : ''
-                                }`}
-                              >
-                                {ch.title}
-                              </p>
-                              <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                                {ch.summary}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
+
+                      {/* Interactive Chapter Checklist */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          <span>Chapter &amp; Concept Checklist</span>
+                          <span className="font-mono-code">
+                            {doneCount}/{book.chapters.length} Done
+                          </span>
+                        </div>
+                        {book.chapters.map((ch) => {
+                          const checked = Boolean(bookChecklist[ch.id]);
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              onClick={() => onToggleChapter(ch.id)}
+                              className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                                checked
+                                  ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30'
+                                  : 'border-slate-200/80 bg-slate-50/50 hover:border-indigo-200 hover:bg-indigo-50/30 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-indigo-500/40'
+                              }`}
+                            >
+                              {checked ? (
+                                <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+                              ) : (
+                                <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.75} />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  className={`break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100 ${
+                                    checked ? 'line-through opacity-70' : ''
+                                  }`}
+                                >
+                                  {ch.title}
+                                </p>
+                                <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                                  {ch.summary}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Mobile-only extra actions inside Details drawer */}
+                      <div className="flex flex-wrap gap-2 sm:hidden">
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadBookNotes(book, 'full-textbook')}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                          <span>Download</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleWholeBook(book)}
+                          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                            isAllDone
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                          <span>{isAllDone ? 'Completed ✓' : 'Mark Done'}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Card Footer Action Buttons */}
-                  <div className="mt-auto flex flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
+                  {/* Single-row bottom bar on mobile; full footer on sm+ */}
+                  <div className="mt-3.5 flex items-center gap-2 border-t border-slate-100 pt-3 sm:mt-auto sm:flex-wrap sm:pt-4 dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => {
                         setReaderTab('full-textbook');
                         setReaderBook(book);
                       }}
-                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:w-auto"
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:min-h-[40px] sm:flex-none"
                     >
                       <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                      <span>Read Free Notes</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleDownloadBookNotes(book, 'full-textbook')}
-                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                    >
-                      <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      <span>Download Notes</span>
+                      <span>Read Notes</span>
                     </button>
 
                     {primaryUrl && (
@@ -721,17 +758,44 @@ export function LibraryVault({
                         href={primaryUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:min-h-[40px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
-                        <span className="truncate">Official Resource</span>
+                        <span>Open</span>
                         <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />
                       </a>
                     )}
 
                     <button
                       type="button"
+                      onClick={() =>
+                        setExpandedBookIds((prev) => ({
+                          ...prev,
+                          [book.id]: !prev[book.id],
+                        }))
+                      }
+                      aria-expanded={isCardExpanded}
+                      className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <span>{isCardExpanded ? 'Less' : 'Details'}</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${isCardExpanded ? 'rotate-180' : ''}`}
+                        strokeWidth={2}
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadBookNotes(book, 'full-textbook')}
+                      className="hidden min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                      <span>Download Notes</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => handleToggleWholeBook(book)}
-                      className={`inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:w-auto ${
+                      className={`hidden min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:inline-flex ${
                         isAllDone
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
@@ -746,7 +810,7 @@ export function LibraryVault({
                         href={secondaryUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="hidden min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <span>{book.secondaryPortalLabel}</span>
                         <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />

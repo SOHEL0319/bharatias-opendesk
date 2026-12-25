@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   BookOpenCheck,
   CalendarCheck2,
+  ChevronDown,
   ExternalLink,
   FileText,
   Globe2,
@@ -70,6 +71,14 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
   const [domainFilter, setDomainFilter] = useState<'All' | PolicyDomain>('All');
   const [gsFilter, setGsFilter] = useState<string>('ALL');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
+
+  const toggleCardDetails = (cardKey: string) => {
+    setExpandedCardIds((prev) => ({
+      ...prev,
+      [cardKey]: !prev[cardKey],
+    }));
+  };
 
   const activeFilterCount = (domainFilter !== 'All' ? 1 : 0) + (gsFilter !== 'ALL' ? 1 : 0);
 
@@ -180,6 +189,23 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500"
         />
 
+        {/* Mobile Compact Header (< sm): Title + Resource Count Chip Only */}
+        <div className="flex items-center justify-between gap-3 pt-0.5 sm:hidden">
+          <div className="min-w-0">
+            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Governance &amp; Law
+            </p>
+            <h2 className="font-editorial mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Research &amp; Policy Hub
+            </h2>
+          </div>
+          <span className="shrink-0 rounded-xl border border-indigo-200/80 bg-indigo-50 px-3 py-1.5 font-mono-code text-xs font-bold tabular-nums text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+            {totalMatches} / {UPSC_POLICY_BRIEFS.length + RESEARCH_PAPERS.length + OFFICIAL_POLICY_PORTALS.length + liveOpenAccessPapers.length}
+          </span>
+        </div>
+
+        {/* Tablet/Desktop Header & Provenance Strip (sm+) */}
+        <div className="hidden sm:block">
         <div className="flex flex-wrap items-start justify-between gap-3 pt-0.5">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -231,6 +257,7 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
           <p className="mt-2 leading-relaxed text-[11px] text-slate-600 dark:text-slate-400">
             <strong>Source Attribution:</strong> {POLICY_HUB_PROVENANCE.sourceAttribution}
           </p>
+        </div>
         </div>
 
         {/* Compact Single-Row Search + Filter Icon + Collapsible Filter Panel */}
@@ -401,12 +428,13 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
             {filteredPortals.map((portal) => {
               const primaryUrl = sanitizeHttpsUrl(portal.primaryUrl);
               const secondaryUrl = sanitizeHttpsUrl(portal.secondaryUrl);
+              const isExpanded = Boolean(expandedCardIds[`portal-${portal.id}`]);
               return (
                 <article
                   key={portal.id}
-                  className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
+                  className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span
                         className={`inline-block rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${getDomainBadgeClass(portal.domain)}`}
@@ -417,27 +445,29 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
                         {portal.examRelevanceTag}
                       </span>
                     </div>
-                    <h4 className="font-editorial mt-2.5 text-sm font-bold leading-snug text-slate-900 dark:text-white">
+                    <h4 className="font-editorial mt-2.5 line-clamp-2 text-sm font-bold leading-snug text-slate-900 dark:text-white">
                       {portal.name}
                     </h4>
-                    <p className="mt-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      {portal.coverage}
-                    </p>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                      {portal.upscUsageGuide}
-                    </p>
+                    <div className={isExpanded ? 'block' : 'hidden sm:block'}>
+                      <p className="mt-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        {portal.coverage}
+                      </p>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                        {portal.upscUsageGuide}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="mt-auto flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-3.5 flex items-center gap-2 border-t border-slate-100 pt-3 sm:mt-auto sm:flex-wrap dark:border-slate-800">
                     {primaryUrl && (
                       <a
                         href={primaryUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:min-h-[38px] sm:flex-none"
                       >
                         <span>Visit Portal</span>
-                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                       </a>
                     )}
                     {secondaryUrl && portal.secondaryLabel && (
@@ -445,12 +475,24 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
                         href={secondaryUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <span>{portal.secondaryLabel}</span>
                         <ExternalLink className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
                       </a>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => toggleCardDetails(`portal-${portal.id}`)}
+                      aria-expanded={isExpanded}
+                      className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <span>{isExpanded ? 'Less' : 'Details'}</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        strokeWidth={2}
+                      />
+                    </button>
                   </div>
                 </article>
               );
@@ -474,101 +516,117 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {filteredBriefs.map((brief) => {
               const officialUrl = sanitizeHttpsUrl(brief.officialUrl);
+              const isExpanded = Boolean(expandedCardIds[`brief-${brief.id}`]);
               return (
                 <article
                   key={brief.id}
-                  className="flex h-full flex-col rounded-2xl border border-slate-200/80 border-t-4 border-t-indigo-600 bg-white p-5 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:border-t-indigo-500 dark:bg-slate-900 dark:hover:border-indigo-500/50"
+                  className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/80 border-t-4 border-t-indigo-600 bg-white p-4 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md sm:p-5 dark:border-slate-800 dark:border-t-indigo-500 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                 >
-                  <div>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-start">
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${getDomainBadgeClass(brief.domain)}`}
+                      >
+                        {brief.domain}
+                      </span>
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {brief.gsTags[0] || brief.examRelevanceTag}
+                      </span>
+                      {brief.gsTags.slice(1).map((tag) => (
                         <span
-                          className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${getDomainBadgeClass(brief.domain)}`}
+                          key={tag}
+                          className="hidden rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 sm:inline-block dark:bg-slate-800 dark:text-slate-300"
                         >
-                          {brief.domain}
+                          {tag}
                         </span>
-                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {brief.examRelevanceTag}
-                        </span>
-                        {brief.gsTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
+                      ))}
                     </div>
 
-                    <h4 className="font-editorial mt-2.5 text-lg font-bold leading-snug text-slate-900 dark:text-white">
+                    <h4 className="font-editorial mt-2.5 line-clamp-2 text-base font-bold leading-snug text-slate-900 sm:text-lg dark:text-white">
                       {brief.title}
                     </h4>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {brief.ministryOrBody} · Curated {POLICY_HUB_PROVENANCE.lastVerifiedDate}
-                    </p>
 
-                    {/* Key Summary */}
-                    <p className="mt-2.5 text-sm leading-[1.7] text-slate-700 dark:text-slate-200">
-                      <strong>Key Summary: </strong>
-                      {brief.keySummary}
-                    </p>
+                    <div className={isExpanded ? 'block' : 'hidden sm:block'}>
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {brief.ministryOrBody} · Curated {POLICY_HUB_PROVENANCE.lastVerifiedDate}
+                      </p>
 
-                    {/* Constitutional / Legal Basis */}
-                    <div className="mt-3 rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed dark:bg-slate-800/60">
-                      <strong className="text-indigo-700 dark:text-indigo-300">
-                        Constitutional / Legal Basis:{' '}
-                      </strong>
-                      <span className="text-slate-700 dark:text-slate-300">
-                        {brief.constitutionalOrStatutoryLinkage}
-                      </span>
-                    </div>
+                      {/* Key Summary */}
+                      <p className="mt-2.5 text-sm leading-[1.7] text-slate-700 dark:text-slate-200">
+                        <strong>Key Summary: </strong>
+                        {brief.keySummary}
+                      </p>
 
-                    {/* Real-World Impact */}
-                    <div className="mt-3 rounded-xl border border-l-4 border-l-teal-600 border-slate-200/80 bg-teal-50/50 p-3 text-xs leading-relaxed text-teal-950 dark:border-slate-800 dark:bg-teal-950/20 dark:text-teal-200">
-                      <strong>Real-World Impact: </strong>
-                      {brief.realWorldImpact}
-                    </div>
-
-                    {/* Challenges & Way Forward */}
-                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-3 text-xs leading-relaxed dark:border-rose-900/50 dark:bg-rose-950/20">
-                        <p className="font-mono-code text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
-                          Challenges
-                        </p>
-                        <ul className="mt-1.5 space-y-1 text-slate-700 dark:text-rose-100">
-                          {brief.challenges.map((ch, idx) => (
-                            <li key={idx}>• {ch}</li>
-                          ))}
-                        </ul>
+                      {/* Constitutional / Legal Basis */}
+                      <div className="mt-3 rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed dark:bg-slate-800/60">
+                        <strong className="text-indigo-700 dark:text-indigo-300">
+                          Constitutional / Legal Basis:{' '}
+                        </strong>
+                        <span className="text-slate-700 dark:text-slate-300">
+                          {brief.constitutionalOrStatutoryLinkage}
+                        </span>
                       </div>
 
-                      <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 text-xs leading-relaxed dark:border-emerald-900/50 dark:bg-emerald-950/20">
-                        <p className="font-mono-code text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                          Way Forward
-                        </p>
-                        <ul className="mt-1.5 space-y-1 text-slate-700 dark:text-emerald-100">
-                          {brief.wayForward.map((wf, idx) => (
-                            <li key={idx}>• {wf}</li>
-                          ))}
-                        </ul>
+                      {/* Real-World Impact */}
+                      <div className="mt-3 rounded-xl border border-l-4 border-l-teal-600 border-slate-200/80 bg-teal-50/50 p-3 text-xs leading-relaxed text-teal-950 dark:border-slate-800 dark:bg-teal-950/20 dark:text-teal-200">
+                        <strong>Real-World Impact: </strong>
+                        {brief.realWorldImpact}
+                      </div>
+
+                      {/* Challenges & Way Forward */}
+                      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-3 text-xs leading-relaxed dark:border-rose-900/50 dark:bg-rose-950/20">
+                          <p className="font-mono-code text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
+                            Challenges
+                          </p>
+                          <ul className="mt-1.5 space-y-1 text-slate-700 dark:text-rose-100">
+                            {brief.challenges.map((ch, idx) => (
+                              <li key={idx}>• {ch}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 text-xs leading-relaxed dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                          <p className="font-mono-code text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                            Way Forward
+                          </p>
+                          <ul className="mt-1.5 space-y-1 text-slate-700 dark:text-emerald-100">
+                            {brief.wayForward.map((wf, idx) => (
+                              <li key={idx}>• {wf}</li>
+                            ))}
+                          </ul>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  {officialUrl && (
-                    <div className="mt-auto flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-3.5 flex items-center gap-2 border-t border-slate-100 pt-3 sm:mt-auto sm:flex-wrap dark:border-slate-800">
+                    {officialUrl && (
                       <a
                         href={officialUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:min-h-[38px] sm:flex-none"
                       >
                         <span>Visit Official Portal</span>
-                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                       </a>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleCardDetails(`brief-${brief.id}`)}
+                      aria-expanded={isExpanded}
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${
+                        officialUrl ? 'shrink-0' : 'flex-1'
+                      }`}
+                    >
+                      <span>{isExpanded ? 'Hide Details' : 'Details'}</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        strokeWidth={2}
+                      />
+                    </button>
+                  </div>
                 </article>
               );
             })}
@@ -587,100 +645,110 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
             {filteredGovtReports.map((paper) => {
               const isHighlighted = resolvedHighlightedId === paper.id;
               const officialPortalUrl = sanitizeHttpsUrl(paper.officialPortal);
+              const isExpanded = Boolean(expandedCardIds[`paper-${paper.id}`]);
               return (
                 <article
                   key={paper.id}
                   id={`paper-${paper.id}`}
-                  className={`flex h-full flex-col rounded-2xl border bg-white p-5 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md dark:bg-slate-900 dark:hover:border-indigo-500/50 ${
+                  className={`flex h-full min-w-0 flex-col rounded-2xl border bg-white p-4 shadow-xs transition-all duration-200 hover:border-indigo-300 hover:shadow-md sm:p-5 dark:bg-slate-900 dark:hover:border-indigo-500/50 ${
                     isHighlighted
                       ? 'border-indigo-500 ring-2 ring-indigo-500/30 dark:border-indigo-400'
                       : 'border-slate-200/80 dark:border-slate-800'
                   }`}
                 >
-                  <div>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono-code rounded-md bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                          #{paper.number}
-                        </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-start">
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${getDomainBadgeClass(paper.domain)}`}
+                      >
+                        {paper.domain}
+                      </span>
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        #{paper.number} · {paper.gsTags[0] || paper.examRelevanceTag}
+                      </span>
+                      {paper.gsTags.slice(1).map((tag) => (
                         <span
-                          className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${getDomainBadgeClass(paper.domain)}`}
+                          key={tag}
+                          className="hidden rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 sm:inline-block dark:bg-slate-800 dark:text-slate-300"
                         >
-                          {paper.domain}
+                          {tag}
                         </span>
-                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {paper.examRelevanceTag}
-                        </span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono-code text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          Curated · {RESEARCH_DIGEST_PROVENANCE.lastVerifiedDate}
-                        </span>
-                        {paper.gsTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
+                      ))}
                     </div>
 
-                    <h4 className="font-editorial mt-2.5 text-lg font-bold leading-snug text-slate-900 dark:text-white">
+                    <h4 className="font-editorial mt-2.5 line-clamp-2 text-base font-bold leading-snug text-slate-900 sm:text-lg dark:text-white">
                       {paper.title}
                     </h4>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {paper.issuingBody}
-                    </p>
 
-                    <p className="mt-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                      {paper.coreFocus}
-                    </p>
-
-                    <div className="mt-3">
-                      <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Key Policy Recommendations
-                      </h5>
-                      <ul className="mt-1.5 space-y-1.5 text-xs leading-relaxed">
-                        {paper.keyRecommendations.map((rec, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
-                            <span>{rec}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="mt-3 rounded-xl bg-emerald-50/70 p-3 text-xs dark:bg-emerald-950/30">
-                      <p className="flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-300">
-                        <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        Prelims Anchors
+                    <div className={isExpanded ? 'block' : 'hidden sm:block'}>
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {paper.issuingBody} · Curated {RESEARCH_DIGEST_PROVENANCE.lastVerifiedDate}
                       </p>
-                      <ul className="mt-1 space-y-1 text-emerald-950 dark:text-emerald-200">
-                        {paper.prelimsFacts.map((fact, idx) => (
-                          <li key={idx}>• {fact}</li>
-                        ))}
-                      </ul>
-                    </div>
 
-                    <div className="mt-3 rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 p-3 text-xs italic text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
-                      <Quote className="mb-1 h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      {paper.mainsQuoteOrKeyword}
+                      <p className="mt-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                        {paper.coreFocus}
+                      </p>
+
+                      <div className="mt-3">
+                        <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Key Policy Recommendations
+                        </h5>
+                        <ul className="mt-1.5 space-y-1.5 text-xs leading-relaxed">
+                          {paper.keyRecommendations.map((rec, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                              <span>{rec}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-3 rounded-xl bg-emerald-50/70 p-3 text-xs dark:bg-emerald-950/30">
+                        <p className="flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-300">
+                          <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          Prelims Anchors
+                        </p>
+                        <ul className="mt-1 space-y-1 text-emerald-950 dark:text-emerald-200">
+                          {paper.prelimsFacts.map((fact, idx) => (
+                            <li key={idx}>• {fact}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-3 rounded-r-xl border-l-2 border-indigo-500 bg-slate-50 p-3 text-xs italic text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+                        <Quote className="mb-1 h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                        {paper.mainsQuoteOrKeyword}
+                      </div>
                     </div>
                   </div>
 
-                  {officialPortalUrl && (
-                    <div className="mt-auto flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-3.5 flex items-center gap-2 border-t border-slate-100 pt-3 sm:mt-auto sm:flex-wrap dark:border-slate-800">
+                    {officialPortalUrl && (
                       <a
                         href={officialPortalUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:min-h-[38px] sm:flex-none"
                       >
                         <span>Visit Official Source</span>
-                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                       </a>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleCardDetails(`paper-${paper.id}`)}
+                      aria-expanded={isExpanded}
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${
+                        officialPortalUrl ? 'shrink-0' : 'flex-1'
+                      }`}
+                    >
+                      <span>{isExpanded ? 'Hide Details' : 'Details'}</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        strokeWidth={2}
+                      />
+                    </button>
+                  </div>
                 </article>
               );
             })}

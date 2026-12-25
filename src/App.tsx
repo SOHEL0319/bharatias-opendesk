@@ -618,7 +618,7 @@ export function App() {
         />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-8">
+      <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-8">
       {!isExamOpen && (
         <Navbar
           activeView={activeView}
@@ -930,7 +930,7 @@ export function App() {
       {/* Executive Portal Attribution Footer (hidden during full-screen CBT exam mode) */}
       {!isExamOpen && (
         <footer
-          className={`mx-auto mt-4 w-full max-w-6xl px-4 pb-20 sm:px-6 md:pb-6 lg:px-8 ${
+          className={`mx-auto mt-4 w-full max-w-6xl px-4 pb-24 sm:px-6 lg:pb-8 lg:px-8 ${
             darkMode ? 'text-slate-300' : 'text-slate-700'
           }`}
         >

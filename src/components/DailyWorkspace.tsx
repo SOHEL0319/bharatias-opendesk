@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -337,7 +337,10 @@ export function DailyWorkspace({
     sectionTitle?: string | null;
   } | null>(null);
   const [showLevelInfo, setShowLevelInfo] = useState(false);
+  const [showMobileDeepTools, setShowMobileDeepTools] = useState(false);
+  const [showMobileRevisions, setShowMobileRevisions] = useState(false);
   const [bookmarkTick, setBookmarkTick] = useState(0);
+  const quizGateRef = useRef<HTMLDivElement | null>(null);
   const bookmarkScope = uid || aspirantRollId || 'local';
   const appHistory = useOptionalAppHistory();
 
@@ -399,6 +402,7 @@ export function DailyWorkspace({
   useEffect(() => {
     setUnitReaderModes({});
     setExpandedUnitKey(null);
+    setShowMobileDeepTools(false);
     const savedReader = loadReaderDraft(uid, dayData.day);
     setFocusReader(
       savedReader
@@ -486,6 +490,29 @@ export function DailyWorkspace({
     effectiveAnchorUnit?.startSeconds ?? dayData.slots.visualVideoAndMap30m.startSeconds,
   );
 
+  const isRotationUnitDone = useCallback(
+    (unit: RotationSubjectUnit) => {
+      const unitKey = `${dayData.day}-${unit.subject}`;
+      const isUnitRead = Boolean(readUnits[unitKey]);
+      const allSubheadingsChecked =
+        unit.subheadings.length > 0 &&
+        unit.subheadings.every((_, sIdx) =>
+          Boolean(checkedSubheadings[`${dayData.day}-${unit.subject}-${sIdx}`]),
+        );
+      return isUnitRead || allSubheadingsChecked;
+    },
+    [dayData.day, readUnits, checkedSubheadings],
+  );
+
+  const completedRotationUnitsCount = effectiveRotationSubjects.filter(isRotationUnitDone).length;
+  const totalRotationUnitsCount = effectiveRotationSubjects.length;
+  const firstIncompleteUnitIndex = effectiveRotationSubjects.findIndex(
+    (unit) => !isRotationUnitDone(unit),
+  );
+  const scrollToQuizGate = () => {
+    quizGateRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const handleDownloadMicroNote = () => {
     const formattedDate = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(
       new Date(),
@@ -556,7 +583,7 @@ export function DailyWorkspace({
         </section>
       )}
 
-      {/* Compact Due for Revision Strip (Day 3 / Day 7 / Day 30 Spaced Revision Engine) */}
+      {/* Compact Due for Revision Strip (Collapsible on mobile < lg, visible on lg+) */}
       {!examActive && dueRevisions.length > 0 && (
         <section
           aria-label="Spaced Revision Reminders"
@@ -573,22 +600,37 @@ export function DailyWorkspace({
                 <span>Due for Revision</span>
               </span>
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                {dueRevisions.length} {dueRevisions.length === 1 ? 'subject' : 'subjects'} reached Day 3 / 7 / 30 checkpoint
+                {dueRevisions.length} {dueRevisions.length === 1 ? 'subject' : 'subjects'} due
               </span>
             </div>
 
-            {dueRevisions.length > 2 && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowAllDueRevisions((prev) => !prev)}
-                className="inline-flex min-h-[36px] items-center rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                onClick={() => setShowMobileRevisions((prev) => !prev)}
+                aria-expanded={showMobileRevisions}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 lg:hidden dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
               >
-                {showAllDueRevisions ? 'Show Top 2' : `Show All (${dueRevisions.length})`}
+                <span>{showMobileRevisions ? 'Hide' : 'Review'}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${showMobileRevisions ? 'rotate-180' : ''}`}
+                  strokeWidth={2}
+                />
               </button>
-            )}
+
+              {dueRevisions.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllDueRevisions((prev) => !prev)}
+                  className="hidden min-h-[36px] items-center rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 lg:inline-flex dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                >
+                  {showAllDueRevisions ? 'Show Top 2' : `Show All (${dueRevisions.length})`}
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="mt-2.5 space-y-2">
+          <div className={`${showMobileRevisions ? 'mt-2.5 block' : 'hidden lg:mt-2.5 lg:block'} space-y-2`}>
             {(showAllDueRevisions ? dueRevisions : dueRevisions.slice(0, 2)).map((item) => (
               <div
                 key={item.record.key}
@@ -647,14 +689,265 @@ export function DailyWorkspace({
         </section>
       )}
 
-      {/* PW-Inspired Clean Level Card & 5-Rank Progression Header */}
+      {/* PW-Inspired Clean Level Card & Coursera Mobile Module Hierarchy */}
       <div
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
-        className="anim-level-enter space-y-5"
+        className="anim-level-enter space-y-4 lg:space-y-5"
       >
+      {/* Mobile (< lg): Coursera-Style Slim Level Header Card + Numbered Module Cards */}
+      {!examActive && (
+        <div className="space-y-3 lg:hidden">
+          <section
+            className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm ${
+              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+            }`}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500"
+            />
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  {activeMasterLevel ? `Master ${activeMasterLevel}` : `Level ${dayData.day}`}
+                </span>
+                <span className="truncate font-mono-code text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                  {activeRank.shortLabel}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowLevelInfo((prev) => !prev)}
+                aria-expanded={showLevelInfo}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <span>Level Overview</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${showLevelInfo ? 'rotate-180' : ''}`}
+                  strokeWidth={2}
+                />
+              </button>
+            </div>
+
+            <h2 className="font-editorial mt-2 truncate text-lg font-bold leading-snug text-slate-900 dark:text-white">
+              {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
+            </h2>
+
+            <div className="mt-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-600 dark:text-slate-300">
+                  {activeMasterLevel
+                    ? `${activeExamSpec.questionCount}Q Full-Syllabus Simulation`
+                    : `${completedRotationUnitsCount} / ${totalRotationUnitsCount} Units Complete`}
+                </span>
+                <span className="font-mono-code font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                  {activeMasterLevel
+                    ? `${progress.bestScorePercent || 0}%`
+                    : `${totalRotationUnitsCount > 0 ? Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100) : 0}%`}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
+                  style={{
+                    width: `${
+                      activeMasterLevel
+                        ? Math.max(8, progress.bestScorePercent || 0)
+                        : totalRotationUnitsCount > 0
+                          ? Math.max(6, Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100))
+                          : 6
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0) {
+                  openFocusReader({ unitIndex: firstIncompleteUnitIndex, mode: 'detailed-notes' });
+                } else {
+                  scrollToQuizGate();
+                }
+              }}
+              className="mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
+            >
+              <span>
+                {!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0
+                  ? 'Resume Reading'
+                  : 'Start Level Quiz'}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} />
+            </button>
+
+            {/* Expandable "Level Overview" Accordion (Closed by default on mobile) */}
+            <div className="anim-accordion" data-open={showLevelInfo ? 'true' : 'false'}>
+              <div className="anim-accordion-inner">
+                <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      {activeRank.name} Tier
+                    </span>
+                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                      {activeExamSpec.questionCount}Q • ≥{PASS_THRESHOLD_PERCENT}% Pass
+                    </span>
+                    {!activeMasterLevel && dayData.day <= 60 && (
+                      <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        NCERT Foundation
+                      </span>
+                    )}
+                  </div>
+                  <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                    {activeMasterLevel
+                      ? activeExamSpec.topicScopeSummary
+                      : `${dayData.gsPaper} • ${dayData.subject} — Complete the ${totalRotationUnitsCount} core reading briefs below and clear the ${activeExamSpec.questionCount}-question Prelims Gate at ${PASS_THRESHOLD_PERCENT}%+ to unlock Level ${Math.min(730, dayData.day + 1)}.`}
+                  </p>
+                  <p className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    Campaign Progress: {completedDaysCount}/730 Cleared ({totalCompletionPercent}%)
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Numbered Coursera Lesson Stack (01..03 Units + 04 Gate Quiz) */}
+          {!activeMasterLevel && totalRotationUnitsCount > 0 && (
+            <div className="space-y-2.5">
+              {effectiveRotationSubjects.map((unit, idx) => {
+                const isUnitComplete = isRotationUnitDone(unit);
+                const moduleNum = `0${idx + 1}`;
+                return (
+                  <button
+                    key={unit.unitId}
+                    type="button"
+                    onClick={() => openFocusReader({ unitIndex: idx, mode: 'detailed-notes' })}
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition active:scale-[0.99] ${
+                      isUnitComplete
+                        ? 'border-emerald-200/80 bg-white dark:border-emerald-800/60 dark:bg-slate-900'
+                        : 'border-slate-200/80 bg-white hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        isUnitComplete
+                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                          : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
+                      }`}
+                    >
+                      {isUnitComplete ? (
+                        <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
+                      ) : (
+                        <BookOpen className="h-4 w-4" strokeWidth={2} />
+                      )}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                        {moduleNum} · {unit.topicFocus}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getSubjectPillClasses(
+                            unit.subject,
+                          )}`}
+                        >
+                          {unit.subject}
+                        </span>
+                        <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                          {unit.minutesAllocated}m
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className="shrink-0">
+                      {isUnitComplete ? (
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
+                      ) : (
+                        <PlayCircle className="h-5 w-5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {/* 04 · Prelims Gate Quiz Card */}
+              <button
+                type="button"
+                onClick={scrollToQuizGate}
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white px-4 py-3.5 text-left transition hover:border-indigo-400 active:scale-[0.99] dark:border-indigo-500/30 dark:bg-slate-900"
+              >
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    progress.completed
+                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                      : 'bg-indigo-600 text-white'
+                  }`}
+                >
+                  {progress.completed ? (
+                    <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
+                  ) : (
+                    <Zap className="h-4 w-4" strokeWidth={2} />
+                  )}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    04 · Prelims Gate Quiz ({activeExamSpec.questionCount}Q)
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                        progress.completed
+                          ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : isAdmin || dayData.day <= effectiveUnlockedDay
+                            ? 'border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            : 'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {progress.completed
+                        ? `Cleared · ${progress.bestScorePercent}%`
+                        : isAdmin || dayData.day <= effectiveUnlockedDay
+                          ? 'Unlocked'
+                          : 'Locked'}
+                    </span>
+                    <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                      {PASS_THRESHOLD_PERCENT}% Pass
+                    </span>
+                  </div>
+                </div>
+
+                <ArrowRight className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={2} />
+              </button>
+
+              {/* Collapsible Drawer Toggle for Video Lecture, Policy Brief & Micro-Notes */}
+              <button
+                type="button"
+                onClick={() => setShowMobileDeepTools((prev) => !prev)}
+                aria-expanded={showMobileDeepTools}
+                className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <span className="truncate">
+                  Video Lecture, Policy Brief &amp; Micro-Notes
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                    showMobileDeepTools ? 'rotate-180' : ''
+                  }`}
+                  strokeWidth={2}
+                />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Desktop (lg+): Full Executive Level Header Card */}
       <section
-        className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 ${
-          examActive ? 'hidden' : ''
+        className={`relative hidden overflow-hidden rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 lg:block ${
+          examActive ? '!hidden' : ''
         } ${darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'}`}
       >
         <div
@@ -838,7 +1131,7 @@ export function DailyWorkspace({
           </div>
         )}
 
-      {/* Dismissible Welcome-to-Next-Level Momentum Strip after clearing previous Level */}
+      {/* Dismissible Welcome-to-Next-Level Momentum Strip after clearing previous Level (Desktop lg+) */}
       {!examActive &&
         welcomeCelebration &&
         welcomeCelebration.nextLevel ===
@@ -856,7 +1149,7 @@ export function DailyWorkspace({
           });
           return (
             <section
-              className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${
+              className={`hidden rounded-2xl border p-4 shadow-sm sm:p-5 lg:block ${
                 darkMode
                   ? 'border-slate-800 bg-slate-900 text-slate-100'
                   : 'border-slate-200/70 bg-white text-[#0F172A]'
@@ -904,6 +1197,7 @@ export function DailyWorkspace({
         })()}
 
       {/* Single Unified Assessment Gate Card (Daily 30Q / 10-Level Recap / 50-Level Recap / 250Q Tier Mock / Master 1-5) */}
+      <div id="daily-quiz-gate" ref={quizGateRef} className="scroll-mt-4">
       <QuizGateSection
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `quiz-day-${dayData.day}`}
         dayNumber={dayData.day}
@@ -936,6 +1230,7 @@ export function DailyWorkspace({
         streakCount={userState.studyStreakDays}
         darkMode={darkMode}
       />
+      </div>
 
       {activeMasterOverride && !examActive && (
         <section className="overflow-hidden rounded-xl border border-[#B45309]/40 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-900">
@@ -977,7 +1272,7 @@ export function DailyWorkspace({
       )}
 
       {!activeMasterLevel && (
-      <div className={examActive ? 'hidden' : 'space-y-5'}>
+      <div className={examActive ? 'hidden' : showMobileDeepTools ? 'space-y-5' : 'hidden space-y-5 lg:block'}>
       {/* 3-Subject Weekly Rotation Administrative Briefing Cards */}
       {effectiveRotationSubjects.length > 0 && (() => {
         const isSubjectUnitComplete = (unit: RotationSubjectUnit) => {

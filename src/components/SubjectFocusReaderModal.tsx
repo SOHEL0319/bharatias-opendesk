@@ -423,10 +423,10 @@ export function SubjectFocusReaderModal({
             <button
               type="button"
               onClick={handleDownloadClick}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+              className="btn-primary-lift btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
             >
               <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>{notesDownloaded ? 'Saved Offline' : 'Download Notes'}</span>
+              <span>{notesDownloaded ? 'Downloaded' : 'Download'}</span>
             </button>
 
             <button

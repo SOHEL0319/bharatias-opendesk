@@ -17,7 +17,8 @@ import {
 import { LIBRARY_BOOKS, LibraryBookEntry, LibraryLayerCategory } from '../data/libraryBooks';
 import type { LibraryBookThreeTierPackage } from '../data/libraryCorePillars';
 import { TopicOverride } from '../services/topicOverrideService';
-import { buildLibraryBookNotesHtml, NotesExportTab, triggerHtmlDownload } from '../utils/downloadNotes';
+import type { NotesExportTab } from '../utils/downloadNotes';
+import { exportLibraryBookPdf } from '../utils/studyPdfExports';
 import { sanitizeHttpsUrl } from '../utils/security';
 
 interface LibraryVaultProps {
@@ -170,12 +171,11 @@ export function LibraryVault({
         // fallback gracefully to standard chapters
       }
     }
-    const { filename, html } = buildLibraryBookNotesHtml(book, tab, loadedPillar);
-    triggerHtmlDownload(filename, html);
-    setDownloadToast(`Saved ${filename}`);
+    await exportLibraryBookPdf(book, tab, loadedPillar);
+    setDownloadToast('PDF downloaded');
     window.setTimeout(() => {
-      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
-    }, 3500);
+      setDownloadToast((curr) => (curr === 'PDF downloaded' ? null : curr));
+    }, 3000);
   };
 
   useEffect(() => {
@@ -786,10 +786,10 @@ export function LibraryVault({
                     <button
                       type="button"
                       onClick={() => void handleDownloadBookNotes(book, 'full-textbook')}
-                      className="hidden min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      className="btn-press hidden min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
                       <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      <span>Download Notes</span>
+                      <span>Download</span>
                     </button>
 
                     <button
@@ -905,10 +905,10 @@ export function LibraryVault({
                   <button
                     type="button"
                     onClick={() => void handleDownloadBookNotes(readerBook, readerTab)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <Download className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                    <span>Print / Download Active Tab</span>
+                    <span>Download</span>
                   </button>
                 </div>
 
@@ -1171,16 +1171,8 @@ export function LibraryVault({
                   </div>
                 )}
 
-                {/* Official Source Links & Download Notes Footer */}
+                {/* Official Source Links Footer */}
                 <div className="flex flex-col gap-2 border-t border-slate-200/80 pt-4 sm:flex-row sm:flex-wrap dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => void handleDownloadBookNotes(readerBook, readerTab)}
-                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <Download className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                    <span>Print / Download Notes</span>
-                  </button>
                   {sanitizeHttpsUrl(readerBook.officialUrl) && (
                     <a
                       href={sanitizeHttpsUrl(readerBook.officialUrl)!}

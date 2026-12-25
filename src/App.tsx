@@ -202,7 +202,6 @@ export function App() {
     recordWeeklyMockAttempt,
     addStudyMinutes,
     toggleDarkMode,
-    exportBackupJson,
     importBackupJson,
     resetProgress,
   } = useAppUserState();
@@ -811,6 +810,8 @@ export function App() {
           <Roadmap730
             userState={state}
             uid={studentProfile.uid}
+            studentName={studentProfile.displayName}
+            rollId={studentProfile.aspirantRollId}
             dailyTargetHours={studentProfile.cadre.dailyTargetHours}
             isAdmin={isFounderAdmin}
             onSelectDay={(day) => {
@@ -827,7 +828,6 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onUpdateDailyStudyHours={updateDailyStudyHours}
-            onExportBackup={exportBackupJson}
             onImportBackup={importBackupJson}
             onResetProgress={resetProgress}
             onOpenMarksCard={() => {
@@ -960,8 +960,6 @@ export function App() {
                 setShowCertificates(true);
                 appHistory.openModal('certificates');
               }}
-              onExportBackup={exportBackupJson}
-              onImportBackup={importBackupJson}
             />
           </Suspense>
         )}

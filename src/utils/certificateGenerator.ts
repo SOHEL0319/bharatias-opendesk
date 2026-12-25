@@ -6,6 +6,7 @@ import {
 import { MASTER_RANK_META, RANK_TIERS, RankTierId } from '../data/rankSystem';
 import { AppUserState } from '../types/curriculum';
 import { triggerHtmlDownload } from './downloadNotes';
+import { downloadCanvasAsPdf } from './pdfExporter';
 import { sanitizeAssetUrl } from './security';
 
 export const PRIMARY_LOGO_PATH = '/ias-opendesk-logo.png';
@@ -1154,8 +1155,8 @@ function drawVectorMrsSeal(
   ctx.restore();
 }
 
-export async function downloadCertificatePng(cert: RankCertificateRecord): Promise<void> {
-  if (typeof document === 'undefined') return;
+async function renderCertificateCanvas(cert: RankCertificateRecord): Promise<HTMLCanvasElement | null> {
+  if (typeof document === 'undefined') return null;
   if (document.fonts?.ready) {
     await document.fonts.ready.catch(() => {});
   }
@@ -1165,8 +1166,7 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
   canvas.height = 1260;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    await triggerCertificateHtmlDownload(cert);
-    return;
+    return null;
   }
 
   const {
@@ -1424,6 +1424,24 @@ export async function downloadCertificatePng(cert: RankCertificateRecord): Promi
   ctx.fillStyle = lightHex;
   ctx.fillText(mottoText, 900, mottoY + 23);
   ctx.restore();
+
+  return canvas;
+}
+
+export async function downloadCertificatePdf(cert: RankCertificateRecord): Promise<void> {
+  const canvas = await renderCertificateCanvas(cert);
+  if (!canvas) return;
+  const slug = cert.id === 'grand' ? 'Grand-Scholar-Apex' : cert.id.toUpperCase();
+  const filename = `BharatIAS-Certificate-${slug}-${cert.rollId.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
+  downloadCanvasAsPdf(canvas, filename);
+}
+
+export async function downloadCertificatePng(cert: RankCertificateRecord): Promise<void> {
+  const canvas = await renderCertificateCanvas(cert);
+  if (!canvas) {
+    await triggerCertificateHtmlDownload(cert);
+    return;
+  }
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png', 1),

@@ -58,6 +58,7 @@ import {
 } from '../utils/examAngleEngine';
 import { sanitizeHttpsUrl } from '../utils/security';
 import { recordStudyActivity } from '../utils/studyStreak';
+import { exportCurrentAffairsBriefPdf } from '../utils/studyPdfExports';
 
 export interface CurrentAffairsDigestModalProps {
   open: boolean;
@@ -332,42 +333,11 @@ export function CurrentAffairsDigestModal({
     }
   };
 
-  const handleDownloadArticleBrief = (article: VerifiedCurrentAffairsArticle) => {
-    const angle = aiAngles[article.id];
-    const lines = [
-      'BHARATIAS OPENDESK — CURRENT AFFAIRS BRIEF',
-      '==========================================',
-      `Headline: ${article.headline}`,
-      `Category: ${article.primaryCategory}`,
-      `Source: ${article.publisher}`,
-      `Published: ${article.originalPublishedAt ? formatIstDateTime(article.originalPublishedAt) : 'Curated Edition'}`,
-      `Relevance: ${[...article.upscPapers, ...article.targetExams].join(', ')}`,
-      '',
-      'SUMMARY',
-      article.summary,
-      ...(angle
-        ? [
-            '',
-            'EXAMINATION PERSPECTIVE',
-            `What Happened: ${angle.whatHappened}`,
-            `Why It Matters: ${angle.whyImportant}`,
-            `Prelims Angle: ${angle.possibleQuestions.prelimsPossibility}`,
-            `Mains Angle: ${angle.possibleQuestions.mainsPossibility}`,
-            `Administrative Perspective: ${angle.administrativePerspective}`,
-          ]
-        : []),
-      '',
-      article.canonicalUrl ? `Official Link: ${article.canonicalUrl}` : '',
-    ].filter(Boolean);
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BharatIAS-CurrentAffairs-${article.id.replace(/[^a-zA-Z0-9_-]/g, '')}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  const handleDownloadArticleBrief = async (article: VerifiedCurrentAffairsArticle) => {
+    const publishedDisplay = article.originalPublishedAt
+      ? formatIstDateTime(article.originalPublishedAt)
+      : 'Curated Edition';
+    await exportCurrentAffairsBriefPdf(article, publishedDisplay, aiAngles[article.id]);
   };
 
   const jumpToQuickCheck = () => {
@@ -1194,8 +1164,10 @@ export function CurrentAffairsDigestModal({
 
                                   <button
                                     type="button"
-                                    onClick={() => handleDownloadArticleBrief(item)}
-                                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 sm:ml-auto"
+                                    onClick={() => {
+                                      void handleDownloadArticleBrief(item);
+                                    }}
+                                    className="btn-primary-lift btn-press inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 sm:ml-auto"
                                   >
                                     <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                                     <span>Download</span>

@@ -3,14 +3,11 @@ import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   Award,
-  Check,
   CheckCircle2,
-  Copy,
   Crown,
   Download,
   Eye,
   Lock,
-  Share2,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -21,14 +18,13 @@ import {
 } from '../config/brandConfig';
 import { AppUserState } from '../types/curriculum';
 import {
-  buildAchievementShareText,
   buildScallopedSealPoints,
   CertificateTierId,
   computeRankCertificates,
   CORNER_FILIGREE_ACCENT_PATHS,
   CORNER_FILIGREE_PRIMARY_PATHS,
   CORNER_FILIGREE_SIZE,
-  downloadCertificatePng,
+  downloadCertificatePdf,
   PRIMARY_LOGO_PATH,
   RankCertificateRecord,
 } from '../utils/certificateGenerator';
@@ -218,8 +214,6 @@ export function CertificateModal({
   const [adminPreviewAll, setAdminPreviewAll] = useState(false);
   const [previewCredentialId, setPreviewCredentialId] = useState<CertificateTierId | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState(false);
-  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [logoImgError, setLogoImgError] = useState(false);
   const [previewScale, setPreviewScale] = useState(1);
   const previewStageRef = useRef<HTMLDivElement | null>(null);
@@ -262,11 +256,6 @@ export function CertificateModal({
       setPreviewCredentialId(null);
     }
   }, [open]);
-
-  useEffect(() => {
-    setCopiedId(false);
-    setShareFeedback(null);
-  }, [previewCredentialId]);
 
   useEffect(() => {
     if (!open) return;
@@ -314,51 +303,14 @@ export function CertificateModal({
 
   if (!shouldRender) return null;
 
-  const handlePngDownload = async (cert: RankCertificateRecord) => {
+  const handlePdfDownload = async (cert: RankCertificateRecord) => {
     if (!cert.unlocked) return;
-    setDownloadingId(`${cert.id}-png`);
+    setDownloadingId(`${cert.id}-pdf`);
     try {
-      await downloadCertificatePng(cert);
+      await downloadCertificatePdf(cert);
     } finally {
       setDownloadingId(null);
     }
-  };
-
-  const handleCopyVerificationId = async (verificationId: string) => {
-    try {
-      await navigator.clipboard.writeText(verificationId);
-      setCopiedId(true);
-      window.setTimeout(() => setCopiedId(false), 2500);
-    } catch {
-      setShareFeedback(`Verification ID: ${verificationId}`);
-      window.setTimeout(() => setShareFeedback(null), 3500);
-    }
-  };
-
-  const handleShareAchievement = async (cert: RankCertificateRecord) => {
-    const shareText = buildAchievementShareText(cert);
-    const shareUrl = 'https://bharatias-opendesk.vercel.app';
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `${cert.title} — ${cert.studentName}`,
-          text: shareText,
-          url: shareUrl,
-        });
-        setShareFeedback('Shared credential!');
-        window.setTimeout(() => setShareFeedback(null), 2500);
-        return;
-      } catch {
-        // User cancelled or share unsupported; fall back cleanly to clipboard
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setShareFeedback('Achievement message copied!');
-    } catch {
-      setShareFeedback('Ready to share from downloaded PNG/HTML');
-    }
-    window.setTimeout(() => setShareFeedback(null), 3000);
   };
 
   const safeLogoUrl = sanitizeAssetUrl(PRIMARY_LOGO_PATH);
@@ -483,14 +435,14 @@ export function CertificateModal({
                 </button>
                 <button
                   type="button"
-                  disabled={!grandCert.unlocked || downloadingId === 'grand-png'}
+                  disabled={!grandCert.unlocked || downloadingId === 'grand-pdf'}
                   onClick={() => {
-                    void handlePngDownload(grandCert);
+                    void handlePdfDownload(grandCert);
                   }}
                   className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>{downloadingId === 'grand-png' ? 'Preparing…' : 'Download'}</span>
+                  <span>{downloadingId === 'grand-pdf' ? 'Preparing…' : 'Download'}</span>
                 </button>
               </div>
             </div>
@@ -572,14 +524,14 @@ export function CertificateModal({
                       </button>
                       <button
                         type="button"
-                        disabled={!cert.unlocked || downloadingId === `${cert.id}-png`}
+                        disabled={!cert.unlocked || downloadingId === `${cert.id}-pdf`}
                         onClick={() => {
-                          void handlePngDownload(cert);
+                          void handlePdfDownload(cert);
                         }}
                         className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        <span>{downloadingId === `${cert.id}-png` ? 'Preparing…' : 'Download'}</span>
+                        <span>{downloadingId === `${cert.id}-pdf` ? 'Preparing…' : 'Download'}</span>
                       </button>
                     </div>
                   </article>
@@ -637,20 +589,20 @@ export function CertificateModal({
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
-                    disabled={!previewCert.unlocked || downloadingId === `${previewCert.id}-png`}
+                    disabled={!previewCert.unlocked || downloadingId === `${previewCert.id}-pdf`}
                     onClick={() => {
-                      void handlePngDownload(previewCert);
+                      void handlePdfDownload(previewCert);
                     }}
                     title={
                       previewCert.unlocked
-                        ? 'Download high-resolution PNG certificate'
+                        ? 'Download PDF Certificate'
                         : 'Complete required levels to unlock Download'
                     }
                     className="btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                     <span>
-                      {downloadingId === `${previewCert.id}-png` ? 'Preparing…' : 'Download'}
+                      {downloadingId === `${previewCert.id}-pdf` ? 'Preparing…' : 'Download'}
                     </span>
                   </button>
 
@@ -1001,46 +953,11 @@ export function CertificateModal({
                     </div>
                   </div>
 
-                  {/* Subtle Landscape Hint & Quick Share Actions */}
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <span className="rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1 font-mono-code text-[10px] text-slate-300 lg:hidden">
+                  {/* Subtle Mobile Landscape Hint */}
+                  <div className="flex items-center justify-center lg:hidden">
+                    <span className="rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1 font-mono-code text-[10px] text-slate-300">
                       Landscape view · Pinch to zoom
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleCopyVerificationId(previewCert.verificationId);
-                      }}
-                      className={`btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
-                        copiedId
-                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
-                      }`}
-                    >
-                      {copiedId ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" strokeWidth={1.75} />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-indigo-300" strokeWidth={1.75} />
-                      )}
-                      <span>{copiedId ? 'ID Copied!' : 'Copy Verification ID'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleShareAchievement(previewCert);
-                      }}
-                      className="btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800"
-                    >
-                      <Share2 className="h-3.5 w-3.5 text-indigo-300" strokeWidth={1.75} />
-                      <span>Share</span>
-                    </button>
-
-                    {shareFeedback && (
-                      <span className="font-mono-code text-xs font-semibold text-emerald-300">
-                        {shareFeedback}
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>

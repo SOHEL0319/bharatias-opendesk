@@ -6,7 +6,6 @@ import {
   BellOff,
   ChevronDown,
   Download,
-  FileSpreadsheet,
   Flame,
   RefreshCw,
   Target,
@@ -18,6 +17,7 @@ import { AppUserState } from '../types/curriculum';
 import { StudyHeatmapCard } from './StudyHeatmapCard';
 import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
 import { computeSyllabusProgress } from '../utils/syllabusProgress';
+import { exportAnalyticsSummaryPdf } from '../utils/studyPdfExports';
 import { getStudyHeatmapSummary } from '../utils/studyStreak';
 import {
   emitStudyReminderBanner,
@@ -42,8 +42,6 @@ interface ProgressAnalyticsViewProps {
   onJumpToLevel: (levelNumber: number) => void;
   onOpenMarksCard: () => void;
   onOpenCertificates?: () => void;
-  onExportBackup: () => string;
-  onImportBackup?: (rawJson: string) => boolean;
 }
 
 export function ProgressAnalyticsView({
@@ -57,7 +55,6 @@ export function ProgressAnalyticsView({
   onJumpToLevel,
   onOpenMarksCard,
   onOpenCertificates,
-  onExportBackup,
 }: ProgressAnalyticsViewProps) {
   const activityScope = uid?.trim() || rollId || 'local';
   const [reminderPrefs, setReminderPrefs] = useState<StudyReminderPrefs>(() =>
@@ -70,7 +67,6 @@ export function ProgressAnalyticsView({
   const [testingReminder, setTestingReminder] = useState(false);
   const [reportFeedback, setReportFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [reportDownloaded, setReportDownloaded] = useState(false);
-  const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [openMobileSection, setOpenMobileSection] = useState<'subjects' | 'consistency' | 'summary' | null>(null);
@@ -274,71 +270,27 @@ export function ProgressAnalyticsView({
     }
   };
 
-  const handleExportBackup = () => {
+  const handleDownloadWeeklyReport = async () => {
     try {
-      const json = onExportBackup();
-      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const stamp = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `bharatias-backup-${rollId.toLowerCase()}-${stamp}.bharatias`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setBackupDownloaded(true);
-      setTimeout(() => setBackupDownloaded(false), 2400);
-    } catch {
-      setReportFeedback({ ok: false, msg: 'Could not generate backup file in this browser.' });
-    }
-  };
-
-  const handleDownloadWeeklyReport = () => {
-    try {
-      const reportDate = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(
-        new Date(),
-      );
-      const subjectLines = weeklySummary.subjects.map(
-        (s) => `- ${s.label}: ${s.displayPercentage} (${s.completedUnits}/${s.totalUnits} units)`,
-      );
-
-      const reportText = [
-        'BHARATIAS OPENDESK — WEEKLY STUDY REPORT',
-        '==================================================',
-        `Aspirant: ${displayName} (${rollId})`,
-        `Current Rank: ${rankName} (Level ${levelNumber})`,
-        `Generated: ${reportDate}`,
-        '',
-        'OVERALL PROGRESS',
-        '--------------------------------------------------',
-        `Levels Cleared: ${weeklySummary.clearedLevels} / ${weeklySummary.totalLevels} (${weeklySummary.overallPct})`,
-        `Average Accuracy: ${weeklySummary.avgAccuracy}%`,
-        `Study Streak: ${weeklySummary.streakDays} Days`,
-        `Logged Study Time: ${telemetry.timeLabel}`,
-        `Master Track: ${telemetry.masterStatus}`,
-        '',
-        'SUBJECT-WISE BREAKDOWN',
-        '--------------------------------------------------',
-        ...subjectLines,
-        '',
-        'M.R.S. — Minds Reimagining Society · BharatIAS OpenDesk',
-      ].join('\n');
-
-      const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'BharatIAS-Weekly-Report.txt';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      await exportAnalyticsSummaryPdf({
+        displayName,
+        rollId,
+        rankName,
+        levelNumber,
+        clearedLevels: weeklySummary.clearedLevels,
+        totalLevels: weeklySummary.totalLevels,
+        overallPct: weeklySummary.overallPct,
+        avgAccuracy: weeklySummary.avgAccuracy,
+        streakDays: weeklySummary.streakDays,
+        timeLabel: telemetry.timeLabel,
+        masterStatus: telemetry.masterStatus,
+        subjects: weeklySummary.subjects,
+      });
       setReportDownloaded(true);
-      setReportFeedback({ ok: true, msg: 'Weekly Study Report downloaded.' });
+      setReportFeedback({ ok: true, msg: 'Analytics Summary PDF downloaded.' });
       setTimeout(() => setReportDownloaded(false), 2400);
     } catch {
-      setReportFeedback({ ok: false, msg: 'Unable to download weekly report in this browser.' });
+      setReportFeedback({ ok: false, msg: 'Unable to download PDF summary in this browser.' });
     }
   };
 
@@ -462,8 +414,8 @@ export function ProgressAnalyticsView({
             onClick={onOpenMarksCard}
             className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 sm:flex-none"
           >
-            <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span>Marks Card · Download</span>
+            <Award className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>Official Marks Card</span>
           </button>
 
           {onOpenCertificates && (
@@ -476,15 +428,6 @@ export function ProgressAnalyticsView({
               <span>Rank Certificates</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleExportBackup}
-            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] lg:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
-            <span>{backupDownloaded ? 'Backup Saved!' : 'Save Offline Backup'}</span>
-          </button>
 
           <button
             type="button"
@@ -633,17 +576,9 @@ export function ProgressAnalyticsView({
         <div className="mt-3 flex flex-wrap gap-2 lg:hidden">
           <button
             type="button"
-            onClick={handleExportBackup}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" strokeWidth={1.75} />
-            <span>{backupDownloaded ? 'Backup Saved!' : 'Save Offline Backup'}</span>
-          </button>
-          <button
-            type="button"
             disabled={clearingCache}
             onClick={() => void handleClearAppCache()}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <RefreshCw className={`h-4 w-4 text-sky-600 ${clearingCache ? 'animate-spin' : ''}`} strokeWidth={1.75} />
             <span>{cacheCleared ? 'Cleared!' : 'Clear App Cache'}</span>
@@ -712,8 +647,10 @@ export function ProgressAnalyticsView({
 
           <button
             type="button"
-            onClick={handleDownloadWeeklyReport}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto"
+            onClick={() => {
+              void handleDownloadWeeklyReport();
+            }}
+            className="btn-primary-lift btn-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 sm:w-auto"
           >
             <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>{reportDownloaded ? 'Downloaded' : 'Download'}</span>

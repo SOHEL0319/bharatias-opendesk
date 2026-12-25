@@ -13,6 +13,7 @@ import {
   PRIMARY_LOGO_PATH,
 } from './certificateGenerator';
 import { triggerHtmlDownload } from './downloadNotes';
+import { downloadCanvasAsPdf } from './pdfExporter';
 import { sanitizeAssetUrl } from './security';
 
 export interface StoredMainsSubmission {
@@ -543,8 +544,8 @@ export async function triggerMarksCardHtmlDownload(
   triggerHtmlDownload(filename, html);
 }
 
-export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promise<void> {
-  if (typeof document === 'undefined') return;
+async function renderMarksCardCanvas(data: MarksCardTranscriptData): Promise<HTMLCanvasElement | null> {
+  if (typeof document === 'undefined') return null;
   if (document.fonts?.ready) {
     await document.fonts.ready.catch(() => {});
   }
@@ -554,8 +555,7 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   canvas.height = 2200;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    await triggerMarksCardHtmlDownload(data);
-    return;
+    return null;
   }
 
   // Parchment-Ivory surface (#FDFBF5) + double hairline gold borders (#C5A059)
@@ -865,6 +865,23 @@ export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promi
   ctx.fillStyle = '#0F172A';
   ctx.font = 'bold 17px ui-monospace, Menlo, monospace';
   ctx.fillText(BRAND_PHILOSOPHY, 1480, 2056);
+
+  return canvas;
+}
+
+export async function downloadMarksCardPdf(data: MarksCardTranscriptData): Promise<void> {
+  const canvas = await renderMarksCardCanvas(data);
+  if (!canvas) return;
+  const safeRoll = data.rollId.replace(/[^a-zA-Z0-9_-]/g, '') || 'LOCAL';
+  downloadCanvasAsPdf(canvas, `BharatIAS-Official-Marks-Card-${safeRoll}.pdf`);
+}
+
+export async function downloadMarksCardPng(data: MarksCardTranscriptData): Promise<void> {
+  const canvas = await renderMarksCardCanvas(data);
+  if (!canvas) {
+    await triggerMarksCardHtmlDownload(data);
+    return;
+  }
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png', 1),

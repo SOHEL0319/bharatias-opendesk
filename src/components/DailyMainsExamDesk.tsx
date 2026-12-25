@@ -50,7 +50,7 @@ import {
   syncMainsSubmissionToCloud,
 } from '../lib/firebase';
 import { CanonicalLevelRecord } from '../types/curriculum';
-import { triggerHtmlDownload } from '../utils/downloadNotes';
+import { exportMainsDraftPdf, exportMainsEvalPdf } from '../utils/studyPdfExports';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 
 export interface SavedMainsSubmission {
@@ -457,46 +457,27 @@ export function DailyMainsExamDesk({
 
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
 
-  const handleDownloadEvalReport = (report: SavedMainsSubmission) => {
-    const esc = (s: string) =>
-      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const filename = `BharatIAS-Level-${String(report.dayNumber).padStart(3, '0')}-Mains-Eval.html`;
-    const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"/><title>${esc(filename)}</title>
-<style>body{font-family:Georgia,serif;max-width:800px;margin:24px auto;padding:20px;line-height:1.6;color:#0f172a;background:#faf9f6}
-.card{background:#fff;border:1px solid #cbd5e1;border-top:5px solid #0f172a;border-radius:12px;padding:24px}
-.meta{font-family:monospace;font-size:12px;color:#b45309;font-weight:700;text-transform:uppercase}
-.box{border:1px solid #e2e8f0;border-left:4px solid #b45309;background:#faf9f6;padding:12px;margin:12px 0;border-radius:8px}</style></head>
-<body><article class="card">
-<div class="meta">BharatIAS OpenDesk • Level ${report.dayNumber} • ${esc(report.format)} • Score: ${report.evaluation.marksAwarded}/${report.evaluation.maxMarks}</div>
-<h1>UPSC Mains Question &amp; Examiner Evaluation</h1>
-<div class="box"><strong>Question:</strong> ${esc(report.questionPrompt)}</div>
-<p><strong>Examiner Verdict:</strong> ${esc(report.evaluation.examinerVerdict)}</p>
-<p><strong>OCR / Submission Summary:</strong> ${esc(report.evaluation.ocrTranscriptionSummary)}</p>
-<h3>What Went Well</h3><ul>${report.evaluation.whatWentWell.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-<h3>Missing Points, Articles &amp; Empirical Data</h3><ul>${report.evaluation.missingPointsArticlesData.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-<h3>Model Topper Framework</h3>
-<p><strong>Intro:</strong> ${esc(report.evaluation.modelTopperFramework.intro)}</p>
-<ul>${report.evaluation.modelTopperFramework.bodyPoints.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-<p><strong>Way Forward:</strong> ${esc(report.evaluation.modelTopperFramework.wayForward)}</p>
-</article></body></html>`;
-    triggerHtmlDownload(filename, html);
-    setDownloadToast(`Downloaded`);
+  const handleDownloadEvalReport = async (report: SavedMainsSubmission) => {
+    await exportMainsEvalPdf(report);
+    setDownloadToast('Downloaded');
     window.setTimeout(() => {
-      setDownloadToast((curr) => (curr === `Downloaded` ? null : curr));
+      setDownloadToast((curr) => (curr === 'Downloaded' ? null : curr));
     }, 3000);
   };
 
-  const handlePrimaryDownload = () => {
+  const handlePrimaryDownload = async () => {
     if (activeReport) {
-      handleDownloadEvalReport(activeReport);
+      await handleDownloadEvalReport(activeReport);
       return;
     }
-    const esc = (s: string) =>
-      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const filename = `BharatIAS-Level-${String(dayData.day).padStart(3, '0')}-Mains-Answer.html`;
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><title>${esc(filename)}</title><style>body{font-family:Georgia,serif;max-width:780px;margin:24px auto;padding:20px;line-height:1.65;color:#0f172a}</style></head><body><p style="font-family:monospace;font-size:12px;color:#4f46e5;font-weight:700">BHARATIAS OPENDESK · LEVEL ${dayData.day} · ${esc(activeSpec.gsPaper)}</p><h1>${esc(activeSpec.questionPrompt)}</h1><p><strong>Word Count:</strong> ${typedWordCount} / ${activeSpec.wordLimit}</p><hr/><div style="white-space:pre-wrap">${esc(typedAnswer.trim() || 'Written on physical A4 UPSC answer sheet.')}</div></body></html>`;
-    triggerHtmlDownload(filename, html);
+    await exportMainsDraftPdf({
+      dayNumber: dayData.day,
+      gsPaper: activeSpec.gsPaper,
+      questionPrompt: activeSpec.questionPrompt,
+      wordCount: typedWordCount,
+      wordLimit: activeSpec.wordLimit,
+      answerText: typedAnswer,
+    });
     setDownloadToast('Downloaded');
     window.setTimeout(() => {
       setDownloadToast((curr) => (curr === 'Downloaded' ? null : curr));

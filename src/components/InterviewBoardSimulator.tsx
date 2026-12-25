@@ -37,7 +37,7 @@ import {
 import { auth, db, saveInterviewReportToCloud, StudentProfile } from '../lib/firebase';
 import { generateGeminiText } from '../services/geminiFreeTier';
 import { isLiveGeminiAvailable, USER_GEMINI_KEY_STORAGE } from '../services/mainsExaminerAgent';
-import { buildInterviewCoachingReportHtml, triggerHtmlDownload } from '../utils/downloadNotes';
+import { exportInterviewReportPdf } from '../utils/studyPdfExports';
 
 const INTERVIEW_REPORTS_STORAGE_PREFIX = 'bharatias_interview_reports_v1';
 const INTERVIEW_SESSION_STORAGE_PREFIX = 'bharatias_interview_session_v1';
@@ -1027,7 +1027,7 @@ export function InterviewBoardSimulator({
       durationSec: number;
       tokens?: SpokenWordToken[];
     }) => Promise<void>
-  >(async () => {});
+  >(async () => { });
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const latestAnswerRef = useRef('');
   const latestSpokenTokensRef = useRef<SpokenWordToken[]>([]);
@@ -1319,7 +1319,7 @@ export function InterviewBoardSimulator({
       if (AudioCtx && stream.getAudioTracks().length > 0) {
         const ctx = new AudioCtx();
         if (ctx.state === 'suspended') {
-          void ctx.resume().catch(() => {});
+          void ctx.resume().catch(() => { });
         }
         audioContextRef.current = ctx;
         const source = ctx.createMediaStreamSource(stream);
@@ -2150,8 +2150,8 @@ Return ONLY valid JSON:
           };
           const cleanSteps = Array.isArray(parsed.topActionSteps)
             ? parsed.topActionSteps
-                .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-                .map((s) => s.trim())
+              .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+              .map((s) => s.trim())
             : [];
           const cleanSummary =
             typeof parsed.executiveSummary === 'string' && parsed.executiveSummary.trim()
@@ -2219,9 +2219,9 @@ Return ONLY valid JSON:
     }
   };
 
-  const handleDownloadCoachingReport = () => {
+  const handleDownloadCoachingReport = async () => {
     if (!finalReport) return;
-    const { filename, html } = buildInterviewCoachingReportHtml({
+    await exportInterviewReportPdf({
       candidateName: linkedDafProfile.aspirantName,
       rollId: linkedDafProfile.rollId,
       homeState: linkedDafProfile.homeState || 'India',
@@ -2240,7 +2240,6 @@ Return ONLY valid JSON:
       flaggedWords: finalReport.flaggedWords,
       turnBreakdowns: finalReport.turnBreakdowns,
     });
-    triggerHtmlDownload(filename, html);
   };
 
   const isHardBoard = selectedDifficultyId === 'hard';

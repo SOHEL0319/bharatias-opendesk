@@ -24,7 +24,7 @@ import {
 } from '../data/rankSystem';
 import { AppUserState } from '../types/curriculum';
 import { EarlyStarterTrackBanner } from './EarlyStarterTrackBanner';
-import { sanitizeDownloadUrl } from '../utils/security';
+import { exportProgressReportPdf } from '../utils/studyPdfExports';
 import {
   DAILY_STUDY_HOUR_OPTIONS,
   DailyStudyHoursOption,
@@ -40,12 +40,13 @@ import {
 interface Roadmap730Props {
   userState: AppUserState;
   uid?: string;
+  studentName?: string;
+  rollId?: string;
   dailyTargetHours?: DailyStudyHoursOption;
   isAdmin?: boolean;
   onSelectDay: (day: number) => void;
   onSelectMasterLevel?: (masterLevel: number) => void;
   onUpdateDailyStudyHours?: (hours: DailyStudyHoursOption) => void;
-  onExportBackup: () => string;
   onImportBackup: (raw: string) => boolean;
   onResetProgress: () => void;
   onOpenMarksCard: () => void;
@@ -56,12 +57,13 @@ interface Roadmap730Props {
 export function Roadmap730({
   userState,
   uid,
+  studentName = 'Aspirant',
+  rollId = 'ASPIRANT',
   dailyTargetHours,
   isAdmin = false,
   onSelectDay,
   onSelectMasterLevel,
   onUpdateDailyStudyHours,
-  onExportBackup,
   onImportBackup,
   onResetProgress,
   onOpenMarksCard,
@@ -169,22 +171,17 @@ export function Roadmap730({
     savePaceMode(mode, uid);
   };
 
-  const handleDownloadBackup = () => {
-    const json = onExportBackup();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const safeUrl = sanitizeDownloadUrl(url);
-    if (!safeUrl) {
-      URL.revokeObjectURL(url);
-      setBackupMsg('Backup download failed URL safety validation.');
-      return;
+  const handleDownloadProgressReport = async () => {
+    try {
+      await exportProgressReportPdf({
+        studentName,
+        rollId,
+        userState,
+      });
+      setBackupMsg('Progress Report PDF downloaded.');
+    } catch {
+      setBackupMsg('Unable to generate Progress Report PDF in this browser.');
     }
-    const a = document.createElement('a');
-    a.href = safeUrl;
-    a.download = `BharatIAS-Portable-Restore-Level-${userState.unlockedUpToDay}.bharatias`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setBackupMsg('Offline progress backup downloaded successfully.');
   };
 
   const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -567,12 +564,14 @@ export function Roadmap730({
               </button>
               <button
                 type="button"
-                onClick={handleDownloadBackup}
-                title="Includes progress, reading checklist, and Mains scores."
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 lg:min-h-[40px]"
+                onClick={() => {
+                  void handleDownloadProgressReport();
+                }}
+                title="Download Progress Report PDF"
+                className="btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 lg:min-h-[40px]"
               >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Download Backup</span>
+                <span>Download</span>
               </button>
               <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 lg:min-h-[40px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                 <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />

@@ -18,7 +18,7 @@ import { PRIMARY_LOGO_PATH } from '../utils/certificateGenerator';
 import {
   buildBarcodeBars,
   buildMarksCardTranscriptData,
-  downloadMarksCardPng,
+  downloadMarksCardPdf,
   StoredMainsSubmission,
 } from '../utils/marksCardGenerator';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
@@ -52,7 +52,7 @@ export function StudentMarksCardModal({
   onClose,
 }: StudentMarksCardModalProps) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
-  const [downloadingPng, setDownloadingPng] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const { isClosing, requestClose } = useAnimatedPresence(true, 190);
   const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
 
@@ -131,12 +131,12 @@ export function StudentMarksCardModal({
       ? barcodeBars[barcodeBars.length - 1].x + barcodeBars[barcodeBars.length - 1].w + 4
       : 160;
 
-  const handleDownloadPng = async () => {
-    setDownloadingPng(true);
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
     try {
-      await downloadMarksCardPng(transcript);
+      await downloadMarksCardPdf(transcript);
     } finally {
-      setDownloadingPng(false);
+      setDownloadingPdf(false);
     }
   };
 
@@ -178,14 +178,14 @@ export function StudentMarksCardModal({
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               type="button"
-              disabled={downloadingPng}
+              disabled={downloadingPdf}
               onClick={() => {
-                void handleDownloadPng();
+                void handleDownloadPdf();
               }}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60 sm:flex-none"
+              className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 sm:flex-none"
             >
               <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>{downloadingPng ? 'Preparing…' : 'Download'}</span>
+              <span>{downloadingPdf ? 'Preparing…' : 'Download'}</span>
             </button>
 
             <button

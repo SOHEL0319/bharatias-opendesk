@@ -40,11 +40,8 @@ import {
 } from '../utils/levelGreetings';
 import { getDefaultDayProgress, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
 import { useOptionalAppHistory } from '../hooks/useAppHistory';
-import {
-  buildLevelUnitNotesHtml,
-  NotesExportTab,
-  triggerHtmlDownload,
-} from '../utils/downloadNotes';
+import type { NotesExportTab } from '../utils/downloadNotes';
+import { exportLevelUnitPdf, exportMicroNotePdf } from '../utils/studyPdfExports';
 import { loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
 import { recordStudyActivity } from '../utils/studyStreak';
@@ -96,7 +93,6 @@ import {
 import {
   buildYouTubeEmbedUrl,
   resolveDirectYouTubeWatchUrl,
-  sanitizeDownloadUrl,
   sanitizeHttpsUrl,
 } from '../utils/security';
 
@@ -383,12 +379,11 @@ export function DailyWorkspace({
     activeTab: NotesExportTab = 'full-textbook',
   ) => {
     const enrichment = await loadAcademyEnrichmentForUnit(unit.unitId);
-    const { filename, html } = buildLevelUnitNotesHtml(levelNum, unit, activeTab, enrichment);
-    triggerHtmlDownload(filename, html);
-    setDownloadToast(`Saved ${filename}`);
+    await exportLevelUnitPdf(levelNum, unit, activeTab, enrichment);
+    setDownloadToast('PDF downloaded');
     window.setTimeout(() => {
-      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
-    }, 3500);
+      setDownloadToast((curr) => (curr === 'PDF downloaded' ? null : curr));
+    }, 3000);
   };
 
   const handleExamOpenChange = useCallback(
@@ -513,44 +508,16 @@ export function DailyWorkspace({
     quizGateRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleDownloadMicroNote = () => {
-    const formattedDate = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(
-      new Date(),
-    );
-    const paddedLevel = String(dayData.day).padStart(3, '0');
-    const filename = `BharatIAS-Level-${paddedLevel}-Notes.txt`;
-    const bodyText = microNote.trim() || 'No written micro-notes yet.';
-    const content = [
-      `BharatIAS OpenDesk — Level ${paddedLevel} Notes`,
-      `Date: ${formattedDate}`,
-      `Topic: ${dayData.topicTitle}`,
-      `Subject: ${dayData.gsPaper} · ${dayData.subject}`,
-      `Source: ${dayData.slots.staticBook90m.bookTitle} (${dayData.slots.staticBook90m.chapterAndPages})`,
-      '',
-      '----------------------------------------',
-      '1-Page Study Micro-Note:',
-      '',
-      bodyText,
-      '',
-    ].join('\n');
-
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const safeUrl = sanitizeDownloadUrl(url);
-    if (!safeUrl) {
-      URL.revokeObjectURL(url);
-      console.error('[BharatIAS] Generated notes download URL failed safety validation.');
-      return;
+  const handleDownloadMicroNote = async () => {
+    try {
+      await exportMicroNotePdf(dayData, microNote);
+      setDownloadToast('Study Note PDF downloaded');
+      window.setTimeout(() => {
+        setDownloadToast((curr) => (curr === 'Study Note PDF downloaded' ? null : curr));
+      }, 3000);
+    } catch {
+      console.error('[BharatIAS] Unable to generate Study Note PDF.');
     }
-    const a = document.createElement('a');
-    a.href = safeUrl;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-    setDownloadToast(`Saved ${filename}`);
-    window.setTimeout(() => {
-      setDownloadToast((curr) => (curr === `Saved ${filename}` ? null : curr));
-    }, 3500);
   };
 
   return (
@@ -1939,8 +1906,10 @@ export function DailyWorkspace({
                   </span>
                   <button
                     type="button"
-                    onClick={handleDownloadMicroNote}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    onClick={() => {
+                      void handleDownloadMicroNote();
+                    }}
+                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Download</span>

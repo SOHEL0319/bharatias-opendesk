@@ -19,6 +19,7 @@ import {
   TOTAL_MYSTERY_CASES,
 } from '../data/mysteryCases350';
 import { recordStudyActivity } from '../utils/studyStreak';
+import { exportCaseStudyPdf } from '../utils/studyPdfExports';
 
 interface CaseFilesViewProps {
   aspirantRollId: string;
@@ -150,45 +151,25 @@ export function CaseFilesView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDownloadCaseBrief = () => {
+  const handleDownloadCaseBrief = async () => {
     const existing = casesProgress.answersById[activeCase.id];
-    const lines = [
-      `BHARATIAS OPENDESK — CASE FILE #${activeCase.index}`,
-      '==================================================',
-      `Title: ${activeCase.title}`,
-      `Role & Context: ${activeCase.roleAssigned} · ${activeCase.districtContext}`,
-      `Domain: ${activeCase.domain} · Difficulty: ${activeCase.difficulty}`,
-      '',
-      'SCENARIO',
-      activeCase.mysteryBrief,
-      '',
-      'KEY STAKEHOLDERS',
-      activeCase.stakeholders.join(', '),
-      '',
-      'CONSTRAINTS & MANDATE',
-      ...activeCase.constraints.map((c) => `- ${c}`),
-      '',
-      'OPTIONS',
-      ...activeCase.options.map((opt, idx) => `${String.fromCharCode(65 + idx)}. ${opt}`),
-      ...(existing
-        ? [
-            '',
-            `YOUR SELECTION: Option ${String.fromCharCode(65 + existing.optionIndex)}`,
-            existing.note ? `YOUR MEMO: ${existing.note}` : '',
-            `RECOMMENDED VERDICT: Option ${String.fromCharCode(65 + activeCase.optimalOptionIndex)} — ${activeCase.resolutionVerdict}`,
-            `ETHICAL PRINCIPLE: ${activeCase.upscEthicalPrinciple}`,
-          ]
-        : []),
-    ].filter(Boolean);
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BharatIAS-Case-${activeCase.index}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    await exportCaseStudyPdf({
+      index: activeCase.index,
+      title: activeCase.title,
+      roleAssigned: activeCase.roleAssigned,
+      districtContext: activeCase.districtContext,
+      domain: activeCase.domain,
+      difficulty: activeCase.difficulty,
+      mysteryBrief: activeCase.mysteryBrief,
+      stakeholders: activeCase.stakeholders,
+      constraints: activeCase.constraints,
+      options: activeCase.options,
+      optimalOptionIndex: activeCase.optimalOptionIndex,
+      resolutionVerdict: activeCase.resolutionVerdict,
+      upscEthicalPrinciple: activeCase.upscEthicalPrinciple,
+      selectedOptionIndex: existing?.optionIndex,
+      candidateNote: existing?.note,
+    });
   };
 
   const difficultyChipClass = (diff: 'Easy' | 'Moderate' | 'Hard') => {

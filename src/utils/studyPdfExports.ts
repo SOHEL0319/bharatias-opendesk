@@ -345,11 +345,20 @@ export async function exportCaseStudyPdf(params: {
   roleAssigned: string;
   districtContext: string;
   incidentWindow?: string;
+  ladderTier?: string;
+  urgencyLevel?: string;
   domain: string;
   difficulty: string;
   mysteryBrief: string;
   incidentTimeline?: Array<{ time: string; event: string }>;
-  evidenceClues?: Array<{ label: string; category: string; detail: string }>;
+  witnessStatements?: Array<{ speaker: string; role: string; statement: string }>;
+  evidenceClues?: Array<{
+    label: string;
+    category: string;
+    detail: string;
+    isRedHerring?: boolean;
+    redHerringExplanation?: string;
+  }>;
   hiddenClue?: string;
   stakeholders: string[];
   constraints: string[];
@@ -366,6 +375,10 @@ export async function exportCaseStudyPdf(params: {
   isSolved?: boolean;
   mentorReview?: {
     evaluationSummary: string;
+    caughtCoreCrime?: boolean;
+    coreCrimeFeedback?: string;
+    avoidedRedHerring?: boolean;
+    redHerringFeedback?: string;
     strengths: string[];
     missedAngles: string[];
     readinessScores: {
@@ -399,10 +412,21 @@ export async function exportCaseStudyPdf(params: {
   if (params.incidentTimeline && params.incidentTimeline.length > 0) {
     sections.push({
       kind: 'bullets',
-      heading: 'Incident Timeline',
+      heading: 'Chronological Timeline',
       items: params.incidentTimeline.map((item) => ({
         lead: item.time,
         text: item.event,
+      })),
+    });
+  }
+
+  if (params.witnessStatements && params.witnessStatements.length > 0) {
+    sections.push({
+      kind: 'bullets',
+      heading: 'Recorded Witness Statements',
+      items: params.witnessStatements.map((w) => ({
+        lead: `${w.speaker} (${w.role})`,
+        text: `"${w.statement}"`,
       })),
     });
   }
@@ -423,28 +447,34 @@ export async function exportCaseStudyPdf(params: {
     ],
   });
 
-  if (params.evidenceClues && params.evidenceClues.length > 0) {
-    sections.push({
-      kind: 'bullets',
-      heading: 'Field Evidence & Investigation Clues',
-      items: [
-        ...params.evidenceClues.map((clue) => ({
-          lead: `${clue.label} (${clue.category})`,
-          text: clue.detail,
-        })),
-        ...(params.hiddenClue
-          ? [{ lead: 'Officer Field Tip', text: params.hiddenClue }]
-          : []),
-      ],
-    });
-  }
-
   const hasSubmittedResponse =
     Boolean(params.isSolved) ||
     Boolean(params.candidateNote?.trim()) ||
     Boolean(params.uploadedFileName?.trim()) ||
     Boolean(params.mentorReview) ||
     typeof params.selectedOptionIndex === 'number';
+
+  if (params.evidenceClues && params.evidenceClues.length > 0) {
+    sections.push({
+      kind: 'bullets',
+      heading: 'Layered Field Evidence Dossier',
+      items: [
+        ...params.evidenceClues.map((clue) => ({
+          lead:
+            hasSubmittedResponse && clue.isRedHerring
+              ? `${clue.label} (${clue.category} · RED HERRING)`
+              : `${clue.label} (${clue.category})`,
+          text:
+            hasSubmittedResponse && clue.isRedHerring && clue.redHerringExplanation
+              ? `${clue.detail} [Why decoy: ${clue.redHerringExplanation}]`
+              : clue.detail,
+        })),
+        ...(hasSubmittedResponse && params.hiddenClue
+          ? [{ lead: 'Core Officer Deduction', text: params.hiddenClue }]
+          : []),
+      ],
+    });
+  }
 
   if (hasSubmittedResponse) {
     const submissionLines: string[] = [];
@@ -470,6 +500,16 @@ export async function exportCaseStudyPdf(params: {
     if (params.mentorReview) {
       const reviewLines = [
         params.mentorReview.evaluationSummary,
+        ...(params.mentorReview.coreCrimeFeedback
+          ? [
+              `Core Crime Check (${params.mentorReview.caughtCoreCrime ? 'Spotted' : 'Sharpen'}): ${params.mentorReview.coreCrimeFeedback}`,
+            ]
+          : []),
+        ...(params.mentorReview.redHerringFeedback
+          ? [
+              `Red Herring Check (${params.mentorReview.avoidedRedHerring ? 'Avoided' : 'Caution'}): ${params.mentorReview.redHerringFeedback}`,
+            ]
+          : []),
         `Readiness Indicators — Analytical Depth: ${params.mentorReview.readinessScores.analyticalDepth}% | Statutory Grounding: ${params.mentorReview.readinessScores.statutoryGrounding}% | Stakeholder Balance: ${params.mentorReview.readinessScores.stakeholderBalance}%`,
         `Strengths: ${params.mentorReview.strengths.join(' • ')}`,
         `Angles to Strengthen: ${params.mentorReview.missedAngles.join(' • ')}`,
@@ -484,9 +524,9 @@ export async function exportCaseStudyPdf(params: {
       if (params.mentorReview.stepByStepSolution.length > 0) {
         sections.push({
           kind: 'bullets',
-          heading: 'How to Solve This Case (Step-by-Step Model Solution)',
+          heading: '5-Phase Officer Action Plan (Model Sequence)',
           items: params.mentorReview.stepByStepSolution.map((step, idx) => ({
-            lead: `Step ${idx + 1}`,
+            lead: `Phase ${idx + 1}`,
             text: step,
           })),
         });
@@ -520,11 +560,12 @@ export async function exportCaseStudyPdf(params: {
 
   await exportDocumentPdf({
     filename: `BharatIAS_Case_File_${params.index}.pdf`,
-    eyebrow: `CASE FILE #${params.index} · ${params.domain.toUpperCase()}`,
+    eyebrow: `CASE FILE #${params.index} · ${(params.ladderTier ?? params.difficulty).toUpperCase()} · ${params.domain.toUpperCase()}`,
     title: params.title,
     subtitle: `${params.roleAssigned} · ${params.districtContext}`,
     meta: [
-      { label: 'Difficulty', value: params.difficulty },
+      { label: 'Tier / Difficulty', value: `${params.ladderTier ?? params.difficulty}` },
+      ...(params.urgencyLevel ? [{ label: 'Urgency', value: params.urgencyLevel }] : []),
       ...(params.incidentWindow ? [{ label: 'Timeline Window', value: params.incidentWindow }] : []),
       { label: 'Exported On', value: formatTodayDate() },
     ],

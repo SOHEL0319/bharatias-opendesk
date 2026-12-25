@@ -1,5 +1,6 @@
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Award,
@@ -15,16 +16,21 @@ import {
   FileText,
   Lightbulb,
   LoaderCircle,
+  Lock,
   MapPin,
+  MessageSquareQuote,
   Newspaper,
   Scale,
   ShieldAlert,
   Sparkles,
   Trash2,
+  Unlock,
   Upload,
   Users,
 } from 'lucide-react';
 import {
+  CaseLadderTier,
+  CaseUrgencyLevel,
   getMysteryCase,
   MysteryCaseItem,
   TOTAL_MYSTERY_CASES,
@@ -63,6 +69,43 @@ interface Cases350Progress {
 
 const MIN_MEMO_CHARS = 10;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+
+const LADDER_RUNGS: Array<{
+  tier: CaseLadderTier;
+  range: string;
+  focus: string;
+  startIndex: number;
+  endIndex: number;
+}> = [
+  {
+    tier: 'Foundation',
+    range: 'Cases 01–03',
+    focus: 'PDS, Land & Muster Anomalies',
+    startIndex: 1,
+    endIndex: 3,
+  },
+  {
+    tier: 'Intermediate',
+    range: 'Cases 04–06',
+    focus: 'Cartels, UPI Mules & Exam Leaks',
+    startIndex: 4,
+    endIndex: 6,
+  },
+  {
+    tier: 'Advanced',
+    range: 'Cases 07–09',
+    focus: 'Hooch, Deepfakes & Mafias',
+    startIndex: 7,
+    endIndex: 9,
+  },
+  {
+    tier: 'Apex',
+    range: 'Cases 10–12',
+    focus: 'Cyber-Hawala, Ponzi & Hazards',
+    startIndex: 10,
+    endIndex: 12,
+  },
+];
 
 function readJsonStorage<T>(key: string, fallback: T): T {
   try {
@@ -121,6 +164,7 @@ export function CaseFilesView({
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [responseTab, setResponseTab] = useState<'memo' | 'upload'>('memo');
   const [showClues, setShowClues] = useState(false);
+  const [revealedClueCount, setRevealedClueCount] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const [activeMobileStep, setActiveMobileStep] = useState<
     'scenario' | 'dilemma' | 'decision' | 'model'
@@ -168,6 +212,7 @@ export function CaseFilesView({
     });
     setUploadError(null);
     setShowClues(false);
+    setRevealedClueCount(0);
   }, [activeCase.id, casesProgress.answersById]);
 
   const maxUnlockedCase = Math.min(
@@ -188,10 +233,17 @@ export function CaseFilesView({
   const isCurrentCaseSolved = casesProgress.solvedIds.includes(activeCase.id);
   const savedCurrentResponse = casesProgress.answersById[activeCase.id];
 
-  // Provide clean mentor review even when inspecting legacy solved cases saved prior to this upgrade
+  // Hydrate or upgrade older saved case reviews cleanly
   const activeMentorReview: CaseMentorReview | null = useMemo(() => {
     if (!isCurrentCaseSolved) return null;
-    if (savedCurrentResponse?.mentorReview) return savedCurrentResponse.mentorReview;
+    const stored = savedCurrentResponse?.mentorReview;
+    if (
+      stored &&
+      typeof stored.caughtCoreCrime === 'boolean' &&
+      typeof stored.avoidedRedHerring === 'boolean'
+    ) {
+      return stored;
+    }
     return buildDeterministicMentorReview(
       activeCase,
       savedCurrentResponse?.note ?? '',
@@ -280,7 +332,6 @@ export function CaseFilesView({
       });
 
       recordStudyActivity(scope, 'case');
-      setShowClues(false);
       setActiveMobileStep('model');
 
       window.setTimeout(() => {
@@ -291,11 +342,11 @@ export function CaseFilesView({
     }
   };
 
-  const handleAdvanceNextCase = () => {
-    const nextIdx = Math.min(TOTAL_MYSTERY_CASES, activeCase.index + 1);
+  const handleSelectCaseIndex = (targetIndex: number) => {
+    if (targetIndex < 1 || targetIndex > maxUnlockedCase) return;
     setCasesProgress((prev) => ({
       ...prev,
-      currentIndex: Math.min(maxUnlockedCase, nextIdx),
+      currentIndex: targetIndex,
     }));
     setActiveMobileStep('scenario');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -308,10 +359,13 @@ export function CaseFilesView({
       roleAssigned: activeCase.roleAssigned,
       districtContext: activeCase.districtContext,
       incidentWindow: activeCase.incidentWindow,
+      ladderTier: activeCase.ladderTier,
+      urgencyLevel: activeCase.urgencyLevel,
       domain: activeCase.domain,
       difficulty: activeCase.difficulty,
       mysteryBrief: activeCase.mysteryBrief,
       incidentTimeline: activeCase.incidentTimeline,
+      witnessStatements: activeCase.witnessStatements,
       evidenceClues: activeCase.evidenceClues,
       hiddenClue: activeCase.hiddenClue,
       stakeholders: activeCase.stakeholders,
@@ -333,20 +387,50 @@ export function CaseFilesView({
     });
   };
 
-  const difficultyChipClass = (diff: 'Easy' | 'Moderate' | 'Hard') => {
-    if (diff === 'Easy') {
+  const ladderChipClass = (tier: CaseLadderTier) => {
+    if (tier === 'Foundation') {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
     }
-    if (diff === 'Moderate') {
+    if (tier === 'Intermediate') {
+      return 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800';
+    }
+    if (tier === 'Advanced') {
       return 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
     }
     return 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800';
   };
 
+  const urgencyChipClass = (urgency: CaseUrgencyLevel) => {
+    if (urgency === 'Multi-Agency Emergency') {
+      return 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
+    }
+    if (urgency === 'Critical Alert') {
+      return 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+    }
+    if (urgency === 'High Priority') {
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30';
+    }
+    return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+  };
+
+  const effectiveRevealedCount = isCurrentCaseSolved
+    ? activeCase.evidenceClues.length
+    : showClues
+      ? Math.max(2, revealedClueCount || activeCase.evidenceClues.length)
+      : 0;
+
   const renderEvidenceToggle = (compact = false) => (
     <button
       type="button"
-      onClick={() => setShowClues((v) => !v)}
+      onClick={() => {
+        setShowClues((prev) => {
+          const next = !prev;
+          if (next && revealedClueCount === 0) {
+            setRevealedClueCount(activeCase.evidenceClues.length);
+          }
+          return next;
+        });
+      }}
       className={`inline-flex ${
         compact ? 'min-h-[44px]' : 'min-h-[38px]'
       } shrink-0 items-center gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100/70 active:scale-[0.98] dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25`}
@@ -355,40 +439,96 @@ export function CaseFilesView({
       <span>
         {showClues
           ? `Hide Field Clues (${activeCase.evidenceClues.length})`
-          : `Inspect Field Clue (${activeCase.evidenceClues.length} Evidence Leads)`}
+          : `Inspect Field Clue (${activeCase.evidenceClues.length} Layered Clues)`}
       </span>
     </button>
   );
 
-  const renderEvidencePanel = () =>
-    showClues ? (
-      <div className="space-y-2.5 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 dark:border-indigo-500/30 dark:bg-indigo-950/25">
-        <div className="flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-          <FileSearch className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span>Field Investigation Evidence (Zero Spoilers)</span>
+  const renderEvidencePanel = () => {
+    if (!showClues) return null;
+    const cluesToDisplay = activeCase.evidenceClues.slice(0, effectiveRevealedCount);
+    return (
+      <div className="space-y-3 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 dark:border-indigo-500/30 dark:bg-indigo-950/25">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+            <FileSearch className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Layered Evidence Drawer · Separate Fact From Noise</span>
+          </div>
+          {!isCurrentCaseSolved && (
+            <span className="font-mono-code text-[10px] font-medium text-slate-500 dark:text-slate-400">
+              Caution: One field lead may be misleading
+            </span>
+          )}
         </div>
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-          {activeCase.evidenceClues.map((clue) => (
+
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {cluesToDisplay.map((clue) => (
             <div
               key={clue.id}
-              className="rounded-xl border border-slate-200/80 bg-white p-3 text-xs shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+              className={`rounded-xl border bg-white p-3 text-xs shadow-2xs dark:bg-slate-900 ${
+                isCurrentCaseSolved && clue.isRedHerring
+                  ? 'border-amber-300 dark:border-amber-500/50'
+                  : 'border-slate-200/80 dark:border-slate-800'
+              }`}
             >
-              <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                {clue.category}
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  {clue.category}
+                </span>
+                {isCurrentCaseSolved && clue.isRedHerring && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 font-mono-code text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                    <AlertTriangle className="h-3 w-3" />
+                    RED HERRING
+                  </span>
+                )}
+              </div>
               <p className="mt-1.5 font-bold text-slate-900 dark:text-white">{clue.label}</p>
               <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
                 {clue.detail}
               </p>
+              {isCurrentCaseSolved && clue.isRedHerring && clue.redHerringExplanation && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                  Why decoy: {clue.redHerringExplanation}
+                </p>
+              )}
             </div>
           ))}
         </div>
-        <p className="rounded-lg border border-indigo-200/70 bg-white/80 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:border-indigo-500/30 dark:bg-slate-900/70 dark:text-slate-200">
-          <strong className="text-indigo-700 dark:text-indigo-300">Field Synthesis Note: </strong>
-          {activeCase.hiddenClue}
-        </p>
+
+        {isCurrentCaseSolved && (
+          <p className="rounded-lg border border-indigo-200/70 bg-white/80 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:border-indigo-500/30 dark:bg-slate-900/70 dark:text-slate-200">
+            <strong className="text-indigo-700 dark:text-indigo-300">Officer Deduction Synthesis: </strong>
+            {activeCase.hiddenClue}
+          </p>
+        )}
       </div>
-    ) : null;
+    );
+  };
+
+  const renderWitnessStatements = () => (
+    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
+      <p className="mb-2.5 flex items-center gap-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+        <MessageSquareQuote className="h-3.5 w-3.5 text-indigo-500" strokeWidth={1.75} />
+        <span>Recorded Witness Statements (Cross-Check Contradictions)</span>
+      </p>
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+        {activeCase.witnessStatements.map((w) => (
+          <blockquote
+            key={w.speaker}
+            className="rounded-xl border border-slate-200/80 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900"
+          >
+            <p className="font-bold text-slate-900 dark:text-white">{w.speaker}</p>
+            <p className="font-mono-code text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+              {w.role}
+            </p>
+            <p className="mt-1.5 italic leading-relaxed text-slate-600 dark:text-slate-300">
+              &ldquo;{w.statement}&rdquo;
+            </p>
+          </blockquote>
+        ))}
+      </div>
+    </div>
+  );
 
   const renderWrittenMemoPane = (compact = false) => (
     <div className="flex h-full flex-col rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
@@ -408,7 +548,7 @@ export function CaseFilesView({
         value={officerNote}
         onChange={(e) => setOfficerNote(e.target.value)}
         rows={compact ? 7 : 8}
-        placeholder="Write your step-by-step administrative action plan: immediate measures, statutory anchors, stakeholder protection, and long-term safeguards..."
+        placeholder="Deduce the core crime vs. red herring, then state: (1) Evidence preservation, (2) Inter-agency coordination, (3) Legal sections, (4) Citizen protection, (5) Long-term fix..."
         className="min-h-[180px] w-full flex-1 resize-y rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -423,7 +563,7 @@ export function CaseFilesView({
             ? `Write ${MIN_MEMO_CHARS - trimmedNote.length} more character${
                 MIN_MEMO_CHARS - trimmedNote.length === 1 ? '' : 's'
               } or upload a sheet`
-            : 'Structured prose, bulleted orders & statutory sections supported'}
+            : 'Identify root offense, dismiss false leads & sequence all 5 action phases'}
         </span>
         <span className="font-mono-code font-semibold text-slate-600 dark:text-slate-300">
           {wordCount} {wordCount === 1 ? 'word' : 'words'}
@@ -579,7 +719,7 @@ export function CaseFilesView({
             Your Officer Resolution &amp; Action Plan
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Analyze the timeline &amp; clues independently, then write a memo or upload your handwritten sheet to unlock Mentor Evaluation &amp; the Real-World Reveal.
+            Examine all witness contradictions and layered clues, pinpoint the core crime, avoid the red herring, and submit a written memo or handwritten sheet.
           </p>
         </div>
 
@@ -629,8 +769,8 @@ export function CaseFilesView({
           {!(hasValidMemo || hasUploadedSheet)
             ? 'Write your action plan or upload a handwritten sheet to submit.'
             : isCurrentCaseSolved
-              ? 'Submission saved · Re-submit anytime to refresh your AI Officer Mentor Review.'
-              : 'Submitting evaluates your response via AI Officer Mentor and unlocks the real-world outcome.'}
+              ? 'Case Completed · Re-submit anytime to refresh your AI Officer Mentor Audit.'
+              : 'Submitting audits your deduction & red-herring awareness and unlocks the real-world outcome.'}
         </p>
         <button
           type="button"
@@ -645,9 +785,9 @@ export function CaseFilesView({
           )}
           <span>
             {submitting
-              ? 'Reviewing & Unlocking Reveal…'
+              ? 'Auditing Investigation…'
               : isCurrentCaseSolved
-                ? 'Update Resolution & Re-Evaluate'
+                ? 'Update Resolution & Re-Audit'
                 : 'Submit Case Resolution & Advance'}
           </span>
         </button>
@@ -693,10 +833,10 @@ export function CaseFilesView({
                 <div>
                   <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                     {review.sourceMode === 'ai_live'
-                      ? 'Live AI Officer Mentor Evaluation'
+                      ? 'Live AI Officer Mentor Audit'
                       : review.sourceMode === 'sheet_rubric'
-                        ? 'Handwritten Sheet Self-Check Rubric'
-                        : 'Structured Officer Rubric Review'}
+                        ? 'Handwritten Sheet Self-Audit Rubric'
+                        : 'Structured Investigating Officer Audit'}
                   </p>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white sm:text-base">
                     AI Officer Mentor Review
@@ -707,10 +847,10 @@ export function CaseFilesView({
               {activeCase.index < TOTAL_MYSTERY_CASES && (
                 <button
                   type="button"
-                  onClick={handleAdvanceNextCase}
+                  onClick={() => handleSelectCaseIndex(activeCase.index + 1)}
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                 >
-                  <span>Next Case #{activeCase.index + 1}</span>
+                  <span>Proceed to Case #{activeCase.index + 1}</span>
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                 </button>
               )}
@@ -721,6 +861,61 @@ export function CaseFilesView({
                 {review.sheetGuidanceNote}
               </div>
             )}
+
+            {/* Core Crime Deduction & Red Herring Checks */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div
+                className={`rounded-xl border p-3.5 text-xs ${
+                  review.caughtCoreCrime
+                    ? 'border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/25'
+                    : 'border-amber-200/80 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/25'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    1. Core Crime / Hidden Link
+                  </span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                      review.caughtCoreCrime
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-600 text-white'
+                    }`}
+                  >
+                    {review.caughtCoreCrime ? 'DEDUCED' : 'SHARPEN'}
+                  </span>
+                </div>
+                <p className="mt-1.5 leading-relaxed text-slate-700 dark:text-slate-200">
+                  {review.coreCrimeFeedback}
+                </p>
+              </div>
+
+              <div
+                className={`rounded-xl border p-3.5 text-xs ${
+                  review.avoidedRedHerring
+                    ? 'border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/25'
+                    : 'border-rose-200/80 bg-rose-50/70 dark:border-rose-800/70 dark:bg-rose-950/25'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    2. Red Herring Check
+                  </span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                      review.avoidedRedHerring
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-rose-600 text-white'
+                    }`}
+                  >
+                    {review.avoidedRedHerring ? 'AVOIDED TRAP' : 'DECOY ALERT'}
+                  </span>
+                </div>
+                <p className="mt-1.5 leading-relaxed text-slate-700 dark:text-slate-200">
+                  {review.redHerringFeedback}
+                </p>
+              </div>
+            </div>
 
             {submission?.note && (
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
@@ -733,7 +928,7 @@ export function CaseFilesView({
               </div>
             )}
 
-            {/* 1. Evaluation Summary & Strengths / Missed Angles */}
+            {/* Evaluation Summary + Strengths / Missed Angles */}
             <div className="space-y-3">
               <p className="text-xs leading-relaxed text-slate-700 sm:text-sm dark:text-slate-200">
                 {review.evaluationSummary}
@@ -770,7 +965,7 @@ export function CaseFilesView({
               </div>
             </div>
 
-            {/* 2. Readiness Indicator Bars */}
+            {/* Readiness Indicator Bars */}
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
               <p className="mb-2.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Administrative Readiness Indicators
@@ -797,10 +992,10 @@ export function CaseFilesView({
               </div>
             </div>
 
-            {/* 3. How to Solve This Case (Step-by-Step Model Solution) */}
+            {/* 5-Phase Step-by-Step Officer Action Plan */}
             <div className="space-y-2">
               <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                How to Solve This Case (Step-by-Step Model Solution)
+                3. Step-by-Step Officer Action Plan (Evidence → Coordination → Law → Citizen → Systemic Fix)
               </p>
               <ol className="space-y-2">
                 {review.stepByStepSolution.map((stepText, idx) => (
@@ -830,7 +1025,7 @@ export function CaseFilesView({
                 </span>
                 <div>
                   <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                    Real-World Case Reveal · True Incident Debrief
+                    Real-World Case Reveal · Declassified True Incident
                   </p>
                   <h4 className="font-editorial mt-0.5 text-base font-bold text-slate-900 sm:text-lg dark:text-white">
                     {caseItem.realWorldReveal.realWorldTitle}
@@ -838,7 +1033,7 @@ export function CaseFilesView({
                 </div>
               </div>
               <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
-                DECLASSIFIED AFTER SOLVE
+                COMPLETED
               </span>
             </div>
 
@@ -913,13 +1108,13 @@ export function CaseFilesView({
             </div>
             <div>
               <p className="hidden font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:block dark:text-slate-400">
-                Real-World Indian Civil Services Mystery Simulator
+                Progressive Investigating-Officer Simulation Bank
               </p>
               <h2 className="font-editorial text-lg font-bold tracking-tight text-[#0F172A] sm:mt-1 sm:text-2xl dark:text-white">
-                Case Files · {TOTAL_MYSTERY_CASES} Real-World Cases
+                Case Files · {TOTAL_MYSTERY_CASES} Real-World Mystery Cases
               </h2>
               <p className="mt-1 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-400">
-                Analyze chronology, statutory constraints, and field clues independently—then submit your memo or handwritten sheet to unlock AI Officer Mentor evaluation and the true real-world case outcome.
+                Ascend from Foundation field anomalies to Intermediate cyber-cartels, Advanced public-order crimes, and Apex inter-agency mysteries. Deduce the core crime, ignore decoy red herrings, and unlock the true case archive.
               </p>
             </div>
           </div>
@@ -927,7 +1122,7 @@ export function CaseFilesView({
           <div className="flex shrink-0 items-center gap-2">
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2 text-center dark:border-slate-800 dark:bg-slate-950">
               <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-                Solved
+                Completed
               </p>
               <p className="font-mono-code text-base font-bold text-[#0F172A] sm:text-lg dark:text-white">
                 {casesProgress.solvedIds.length} / {TOTAL_MYSTERY_CASES}
@@ -942,6 +1137,95 @@ export function CaseFilesView({
               <span>Download</span>
             </button>
           </div>
+        </div>
+
+        {/* 4-Tier Progressive Investigation Ladder */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {LADDER_RUNGS.map((rung) => {
+            const isCurrentRung = activeCase.ladderTier === rung.tier;
+            const rungIndices = Array.from(
+              { length: rung.endIndex - rung.startIndex + 1 },
+              (_, offset) => rung.startIndex + offset,
+            );
+            const rungSolvedCount = rungIndices.filter((idx) =>
+              casesProgress.solvedIds.includes(`case-${String(idx).padStart(3, '0')}`),
+            ).length;
+            const rungUnlocked = rung.startIndex <= maxUnlockedCase;
+
+            return (
+              <div
+                key={rung.tier}
+                className={`rounded-xl border p-3 transition ${
+                  isCurrentRung
+                    ? 'border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-950/30'
+                    : 'border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950/40'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold ${ladderChipClass(
+                      rung.tier,
+                    )}`}
+                  >
+                    {rung.tier}
+                  </span>
+                  <span className="font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    {rungSolvedCount}/{rungIndices.length}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                  {rung.range}
+                </p>
+                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {rung.focus}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {rungIndices.map((idx) => {
+                    const id = `case-${String(idx).padStart(3, '0')}`;
+                    const solved = casesProgress.solvedIds.includes(id);
+                    const unlocked = idx <= maxUnlockedCase;
+                    const active = casesProgress.currentIndex === idx;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={!unlocked}
+                        onClick={() => handleSelectCaseIndex(idx)}
+                        title={
+                          solved
+                            ? `Case ${idx} Completed`
+                            : unlocked
+                              ? `Open Case ${idx}`
+                              : `Solve Case ${idx - 1} to unlock`
+                        }
+                        className={`inline-flex h-6 min-w-[30px] items-center justify-center gap-0.5 rounded-md px-1.5 font-mono-code text-[10px] font-bold transition ${
+                          active
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : solved
+                              ? 'border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                              : unlocked
+                                ? 'border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                                : 'cursor-not-allowed border border-slate-200/70 bg-slate-100 text-slate-400 opacity-65 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500'
+                        }`}
+                      >
+                        {solved ? (
+                          <CheckCircle2 className="h-2.5 w-2.5" />
+                        ) : unlocked ? null : (
+                          <Lock className="h-2.5 w-2.5" />
+                        )}
+                        <span>{String(idx).padStart(2, '0')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {!rungUnlocked && (
+                  <p className="mt-1 font-mono-code text-[9px] text-slate-400 dark:text-slate-500">
+                    Unlocks sequentially
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -958,18 +1242,44 @@ export function CaseFilesView({
                 Case {activeCase.index} / {TOTAL_MYSTERY_CASES}
               </span>
               <span
-                className={`rounded-full border px-2.5 py-0.5 font-mono-code text-[11px] font-semibold ${difficultyChipClass(
-                  activeCase.difficulty,
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-code text-[11px] font-bold ${
+                  isCurrentCaseSolved
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                }`}
+              >
+                {isCurrentCaseSolved ? (
+                  <>
+                    <CheckCircle2 className="h-3 w-3" />
+                    <span>Completed</span>
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="h-3 w-3" />
+                    <span>Unlocked</span>
+                  </>
+                )}
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-mono-code text-[11px] font-semibold ${ladderChipClass(
+                  activeCase.ladderTier,
                 )}`}
               >
-                {activeCase.difficulty}
+                {activeCase.ladderTier}
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-mono-code text-[11px] font-semibold ${urgencyChipClass(
+                  activeCase.urgencyLevel,
+                )}`}
+              >
+                {activeCase.urgencyLevel}
               </span>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono-code text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {activeCase.domain}
               </span>
             </div>
             <p className="hidden text-xs text-slate-500 lg:block dark:text-slate-400">
-              Real-world officer name, outcome &amp; news citation stay locked until you submit your own administrative resolution.
+              Sequential Mastery: Case {maxUnlockedCase} unlocked. Real-world outcome, officer name &amp; news citation stay locked until submission.
             </p>
           </div>
 
@@ -977,12 +1287,7 @@ export function CaseFilesView({
             <button
               type="button"
               disabled={casesProgress.currentIndex <= 1}
-              onClick={() =>
-                setCasesProgress((prev) => ({
-                  ...prev,
-                  currentIndex: Math.max(1, prev.currentIndex - 1),
-                }))
-              }
+              onClick={() => handleSelectCaseIndex(casesProgress.currentIndex - 1)}
               className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -991,12 +1296,7 @@ export function CaseFilesView({
             <button
               type="button"
               disabled={casesProgress.currentIndex >= maxUnlockedCase}
-              onClick={() =>
-                setCasesProgress((prev) => ({
-                  ...prev,
-                  currentIndex: Math.min(maxUnlockedCase, prev.currentIndex + 1),
-                }))
-              }
+              onClick={() => handleSelectCaseIndex(casesProgress.currentIndex + 1)}
               className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <span>Next Case</span>
@@ -1013,7 +1313,7 @@ export function CaseFilesView({
             />
           </div>
           <span className="shrink-0 font-mono-code text-xs font-bold text-slate-600 dark:text-slate-300">
-            {casesProgress.solvedIds.length} / {TOTAL_MYSTERY_CASES} solved
+            {casesProgress.solvedIds.length} / {TOTAL_MYSTERY_CASES} completed
           </span>
         </div>
       </section>
@@ -1022,8 +1322,8 @@ export function CaseFilesView({
       <div className="space-y-2.5 lg:hidden">
         {(
           [
-            { id: 'scenario', stepNum: '01', title: 'Incident Briefing & Clues' },
-            { id: 'dilemma', stepNum: '02', title: 'Stakeholders & Statutory Constraints' },
+            { id: 'scenario', stepNum: '01', title: 'Dispatch, Timeline & Clues' },
+            { id: 'dilemma', stepNum: '02', title: 'Witnesses, Law & Constraints' },
             { id: 'decision', stepNum: '03', title: 'Your Officer Resolution' },
             { id: 'model', stepNum: '04', title: 'AI Mentor & Real-World Reveal' },
           ] as const
@@ -1068,7 +1368,7 @@ export function CaseFilesView({
                     <>
                       <div className="space-y-1">
                         <p className="font-mono-code text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
-                          {activeCase.roleAssigned}
+                          {activeCase.roleAssigned} · {activeCase.ladderTier}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                           <span className="inline-flex items-center gap-1">
@@ -1109,6 +1409,7 @@ export function CaseFilesView({
 
                   {step.id === 'dilemma' && (
                     <div className="space-y-3">
+                      {renderWitnessStatements()}
                       <div>
                         <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500">
                           Key Stakeholders
@@ -1159,7 +1460,7 @@ export function CaseFilesView({
                         )
                       ) : (
                         <p className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                          Submit your own written resolution or handwritten sheet in Step 03 first to unlock your AI Officer Mentor review, step-by-step model solution, and the real-world case reveal.
+                          Submit your own written resolution or handwritten sheet in Step 03 first to unlock the AI Officer Mentor core-crime &amp; red-herring audit, 5-phase action plan, and real-world case reveal.
                         </p>
                       )}
                       <button
@@ -1179,17 +1480,17 @@ export function CaseFilesView({
         })}
       </div>
 
-      {/* Desktop (lg+): Full Mystery Case Dossier + Resolution + Post-Submission Reveal */}
+      {/* Desktop (lg+): Full Investigating-Officer Dossier + Resolution + Post-Submission Reveal */}
       <div className="hidden space-y-5 lg:block">
         <section
           className={`rounded-2xl border p-6 shadow-sm ${
             darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
           }`}
         >
-          {/* Dossier Header */}
+          {/* Dispatch Header */}
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-slate-800">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                   {activeCase.roleAssigned}
                 </span>
@@ -1210,13 +1511,14 @@ export function CaseFilesView({
             {renderEvidenceToggle(false)}
           </div>
 
+          {/* Expandable Layered Evidence Drawer */}
           {showClues && <div className="mt-4">{renderEvidencePanel()}</div>}
 
           {/* Incident Briefing & Chronological Timeline */}
           <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 xl:col-span-7 dark:border-slate-800 dark:bg-slate-950/50">
               <p className="mb-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Incident Briefing (Spoiler-Free Mystery File)
+                Case Briefing &amp; Official Record (Spoiler-Free Mystery File)
               </p>
               <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                 {activeCase.mysteryBrief}
@@ -1242,6 +1544,9 @@ export function CaseFilesView({
               </ul>
             </div>
           </div>
+
+          {/* Contradictory Witness Statements */}
+          <div className="mt-4">{renderWitnessStatements()}</div>
 
           {/* Stakeholders, Legal Framework & Competing Pressures Grid */}
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -1299,7 +1604,7 @@ export function CaseFilesView({
           </div>
         </section>
 
-        {/* Locked Post-Submission AI Mentor Review + Real-World Reveal */}
+        {/* Locked Post-Submission AI Mentor Audit + Real-World Reveal */}
         {isCurrentCaseSolved &&
           activeMentorReview &&
           renderPostSubmissionPanels(activeCase, activeMentorReview, savedCurrentResponse)}

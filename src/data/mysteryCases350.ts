@@ -1,5 +1,9 @@
 export type MysteryDifficulty = 'Easy' | 'Moderate' | 'Hard';
 
+export type CaseLadderTier = 'Foundation' | 'Intermediate' | 'Advanced' | 'Apex';
+
+export type CaseUrgencyLevel = 'Standard Triage' | 'High Priority' | 'Critical Alert' | 'Multi-Agency Emergency';
+
 export type MysteryDomain =
   | 'Ethics & Integrity'
   | 'Law & Crisis Command'
@@ -11,11 +15,31 @@ export interface MysteryTimelineEvent {
   event: string;
 }
 
+export interface WitnessStatement {
+  speaker: string;
+  role: string;
+  statement: string;
+}
+
 export interface MysteryEvidenceClue {
   id: string;
   label: string;
-  category: 'Audit Excerpt' | 'Field Report' | 'Citizen Petition' | 'Telemetry / Record';
+  category:
+    | 'Bank / Audit Ledger Extract'
+    | 'Call Detail / IP Metadata Summary'
+    | 'Forensic / Stock Inspection Note'
+    | 'Anonymous Tip Sheet';
   detail: string;
+  isRedHerring: boolean;
+  redHerringExplanation?: string;
+}
+
+export interface StructuredActionPlan {
+  evidencePreservation: string;
+  interAgencyCoordination: string;
+  legalSections: string;
+  citizenProtection: string;
+  longTermSystemicFix: string;
 }
 
 export interface RealWorldReveal {
@@ -35,6 +59,8 @@ export interface MysteryCaseItem {
   index: number; // 1..350
   id: string;
   difficulty: MysteryDifficulty;
+  ladderTier: CaseLadderTier;
+  urgencyLevel: CaseUrgencyLevel;
   domain: MysteryDomain;
   title: string;
   roleAssigned: string;
@@ -43,12 +69,18 @@ export interface MysteryCaseItem {
   incidentLocation: string;
   mysteryBrief: string;
   incidentTimeline: MysteryTimelineEvent[];
+  witnessStatements: WitnessStatement[];
   evidenceClues: MysteryEvidenceClue[];
+  coreCrimeSummary: string;
+  coreDetectionKeywords: string[];
+  redHerringSummary: string;
+  redHerringTrapKeywords: string[];
   hiddenClue: string;
   stakeholders: string[];
   constraints: string[];
   legalFramework: string[];
   competingPressures: string[];
+  actionPlan5Phase: StructuredActionPlan;
   modelSteps: string[];
   realWorldReveal: RealWorldReveal;
   options: string[];
@@ -57,7 +89,9 @@ export interface MysteryCaseItem {
   upscEthicalPrinciple: string;
 }
 
-interface RealWorldCaseTemplate {
+interface RealWorldInvestigationTemplate {
+  ladderTier: CaseLadderTier;
+  urgencyLevel: CaseUrgencyLevel;
   domain: MysteryDomain;
   roleAssigned: string;
   titleStem: string;
@@ -65,13 +99,18 @@ interface RealWorldCaseTemplate {
   incidentLocation: string;
   briefPattern: (difficulty: MysteryDifficulty, unitCode: number) => string;
   incidentTimeline: MysteryTimelineEvent[];
+  witnessStatements: WitnessStatement[];
   evidenceClues: MysteryEvidenceClue[];
+  coreCrimeSummary: string;
+  coreDetectionKeywords: string[];
+  redHerringSummary: string;
+  redHerringTrapKeywords: string[];
   hiddenClue: string;
   stakeholders: string[];
   constraints: string[];
   legalFramework: string[];
   competingPressures: string[];
-  modelSteps: string[];
+  actionPlan5Phase: StructuredActionPlan;
   realWorldReveal: RealWorldReveal;
   options: [string, string, string, string];
   optimalOptionIndex: number;
@@ -79,1288 +118,1463 @@ interface RealWorldCaseTemplate {
   upscEthicalPrinciple: string;
 }
 
-const REAL_WORLD_TEMPLATES: RealWorldCaseTemplate[] = [
+const INVESTIGATION_TEMPLATES: RealWorldInvestigationTemplate[] = [
+  // CASE 01 — Foundation: Local PDS / Ration Diversion & Biometric Exclusion
   {
-    domain: 'Disaster & Field Governance',
-    roleAssigned: 'Sub-Divisional Officer (SDO)',
-    titleStem: 'Cut-Off Hill Sub-Division Lifeline Crisis',
-    incidentWindow: 'Monsoon Cycle · 2012',
-    incidentLocation: 'Remote Tri-State Border Hill Sub-Division, Northeast India',
-    briefPattern: (diff, unit) =>
-      `A remote hilly sub-division of over 40 villages has remained disconnected from motorable roads for three decades. Sick villagers and expectant mothers must be carried up to 35 km across swollen streams on bamboo stretchers. Multiple state road proposals have lapsed for lack of budgetary sanction. ${
-        diff === 'Hard'
-          ? 'Fresh landslides cut off two mule trails while monsoon rains isolate three relief camps ahead of harvest season.'
-          : 'Community elders urge urgent motorable alignment across steep forest ridges before the next monsoon peak.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Day 01', event: 'Field tour confirms zero all-weather road access across 100 km tri-junction stretch.' },
-      { time: 'Day 06', event: 'Public Works division reiterates zero state capex allocation for the current fiscal year.' },
-      { time: 'Day 14', event: 'Village councils pledge voluntary labour if basic earthmover fuel and alignment engineering are arranged.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-road-1',
-        label: 'PWD Survey Archive Note',
-        category: 'Audit Excerpt',
-        detail: 'Route survey connecting the valley to two neighbouring state highways was approved technically decades ago but shelved due to Rs 40 lakh gap funding.',
-      },
-      {
-        id: 'clue-road-2',
-        label: 'PHC Emergency Transport Log',
-        category: 'Field Report',
-        detail: '19 obstetric and trauma referrals over 4 months required 6-hour bamboo-stretcher marches; two critical cases delayed overnight.',
-      },
-      {
-        id: 'clue-road-3',
-        label: 'Village Council Resolution',
-        category: 'Citizen Petition',
-        detail: '200+ local residents offer voluntary earth-clearing shramdaan and free local timber bridges if transparent public accounting is published.',
-      },
-    ],
-    hiddenClue:
-      'Wait-free budgetary rigidity fails Article 21 health access; audited voluntary crowdfunding + citizen shramdaan with published rupee-by-rupee ledgers bridges urgent last-mile connectivity legally.',
-    stakeholders: [
-      'Hill Tribal Villages',
-      'Expectant Mothers & Patients',
-      'Public Works Engineers',
-      'Village Development Councils',
-    ],
-    constraints: [
-      'Zero sanctioned state PWD budget in current fiscal',
-      'Steep monsoon landslide terrain',
-      'Strict public financial auditability required for non-budget donations',
-    ],
-    legalFramework: [
-      'Article 21 (Right to Life & Emergency Health Access)',
-      'Conduct Rules Transparency on Public Donations & Trust Accounting',
-      'Forest Clearance & Community Consent Norms',
-    ],
-    competingPressures: [
-      'Departmental reluctance citing "no budget head available"',
-      'Urgent medical evacuation delays during rains',
-      'Need to prevent any allegation of fund mismanagement',
-    ],
-    modelSteps: [
-      'Conduct joint technical inspection with local PWD junior engineers to lock safe, erosion-resistant alignment.',
-      'Open an audited, publicly visible community infrastructure account with zero cash secrecy and regular donor disclosure.',
-      'Mobilize verified citizen shramdaan alongside earthmovers funded by transparent civic contributions and personal example.',
-      'Engage village elders directly for dispute-free land passage and local maintenance ownership.',
-      'Submit completed alignment dossier to State/National highway authorities for formal permanent blacktopping & integration.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Building the 100-km "People\'s Road" in Tousem Without Government Funds',
-      solvedBy: 'Armstrong Pame (IAS, 2009 Batch) — Sub-Divisional Officer, Tousem (Tamenglong, Manipur)',
-      whatActuallyHappened:
-        'When told government funds were unavailable, Armstrong Pame contributed Rs 5 lakh from personal savings, launched a transparent social-media crowdfunding campaign raising ~Rs 40 lakh globally, and led villagers in manual road-cutting to connect Manipur, Nagaland, and Assam via the 100-km "People\'s Road" (later incorporated into NH-137).',
-      newsArticle: {
-        headline: "Manipur bureaucrat Armstrong Pame brings happiness to people of Tousem",
-        source: 'India Today',
-        date: 'April 3, 2013',
-        url: 'https://www.indiatoday.in/india/northeast/story/manipur-bureaucrat-armstrong-pame-brings-happiness-to-people-of-tousem-157786-2013-04-03',
-        excerpt: 'Using Facebook and personal savings alongside local villagers\' labour, SDO Armstrong Pame connected remote Tousem subdivision to neighbouring states without direct state grant.',
-      },
-    },
-    options: [
-      'File a routine annual budget reminder and postpone action for 3–5 fiscal cycles.',
-      'Pair technical PWD alignment checks with an audited community-crowdfunded account and voluntary village shramdaan while documenting every rupee publicly for formal highway integration.',
-      'Spend unapproved emergency treasury advances directly without audit approval.',
-      'Collect cash door-to-door from villagers without issuing receipts or ledgers.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Ethical resourcefulness within transparent public accounting solves chronic last-mile deprivation while catalyzing formal state highway adoption.',
-    upscEthicalPrinciple:
-      '2nd ARC Compassionate Probity & Innovation: Bureaucratic initiative must turn "no budget" bottlenecks into transparent citizen partnerships.',
-  },
-  {
-    domain: 'Law & Crisis Command',
+    ladderTier: 'Foundation',
+    urgencyLevel: 'High Priority',
+    domain: 'Ethics & Integrity',
     roleAssigned: 'Sub-Divisional Magistrate (SDM)',
-    titleStem: 'Riverbed Sand Mafia Syndicate & Political Pressure',
-    incidentWindow: 'Monsoon Mining Crackdown · July 2013',
-    incidentLocation: 'Rapidly Urbanizing River-Basin Sub-Division, Northern Plains',
+    titleStem: 'Night-Window PDS Biometric Ration Diversion',
+    incidentWindow: 'Quarterly Food Audit · Case Window 2017–2018',
+    incidentLocation: 'Forest-Fringe Block, Eastern Mineral State',
     briefPattern: (diff, unit) =>
-      `Night-time satellite imagery and bridge-pillar inspections confirm mechanized sand extraction undermining flood embankments along two major rivers supplying an adjacent metropolis. Your flying squads seize dozens of trucks and arrest operators. ${
+      `Grievance camps in three adjoining rural blocks complain that 380 BPL families received zero wheat and rice for two straight months. Dealers claim their ePOS biometric machines failed due to forest tower outages and point to printed portal "100% stock disbursed" summaries. ${
         diff === 'Hard'
-          ? 'Immediately after, an unverified complaint alleges a minor local wall demolition sparked communal friction, triggering intense political pressure for your suspension.'
-          : 'Powerful local syndicate handlers lobby superiors claiming enforcement is disrupting construction jobs.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
+          ? 'Meanwhile, one local political broker pushes an urgent memo blaming poor families for not seeding bank accounts in time and demands permanent deletion of 140 cards.'
+          : 'However, physical godown sack counts remain strangely low despite villagers signing zero physical receipts.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
     incidentTimeline: [
-      { time: 'Week 01', event: 'Flying squads seize over 50 illegal sand-mining trucks and register FIRs along two riverbanks.' },
-      { time: 'Week 03', event: 'Irrigation engineers warn illegal dredging threatens bridge foundations before peak river discharge.' },
-      { time: 'Week 04', event: 'Administrative show-cause/suspension move arises citing "communal sensitivity" over an unrelated village boundary wall.' },
+      { time: '02 Nov · 02:18', event: 'ePOS logs show 118 "biometric thumb approvals" stamped within 14 minutes.' },
+      { time: '14 Nov · 11:00', event: 'Village women testify fair-price shutters were locked all week citing "zero grain".' },
+      { time: '18 Nov · 16:30', event: 'Assistant Supply Clerk recommends striking 140 "inactive beneficiaries" off the portal.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Fair Price Dealer Representative',
+        role: 'Accused Licensee',
+        statement: 'Server connectivity only stabilizes after midnight; I kept shop open early morning and delivered every grain fairly.',
+      },
+      {
+        speaker: 'Hamlet Women\'s Collective (18 Families)',
+        role: 'Affected Beneficiaries',
+        statement: 'Dealer scanned our thumbs thrice claiming "server error, come next week," printed nothing, and sold sacks to passing rice-mill trucks.',
+      },
+      {
+        speaker: 'Block Technical Operator',
+        role: 'IT Contractor',
+        statement: 'Dealer asked me to enable manual offline-override tokens using old deceased pensioners\' ration IDs last month.',
+      },
     ],
     evidenceClues: [
       {
-        id: 'clue-sand-1',
-        label: 'Irrigation Executive Engineer Report',
-        category: 'Field Report',
-        detail: 'Illegal suction dredging within 200m of bridge piers violated NGT & MMDR safety limits; active syndicates operate 23:00–04:00 hrs.',
+        id: 'c1-ledger',
+        label: 'ePOS Weight vs Godown Stock Register',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Portal billed 420 quintals disbursed (35 kg/family), yet weighbridge gate-pass shows two private rice-mill lorries leaving shop alley after dark.',
+        isRedHerring: false,
       },
       {
-        id: 'clue-sand-2',
-        label: 'Station House Officer Daily Diary',
-        category: 'Telemetry / Record',
-        detail: 'Local residents confirmed peaceful voluntary removal of the disputed village boundary wall with zero communal disturbance.',
+        id: 'c1-meta',
+        label: 'ePOS Transaction Timestamp Dump',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Transactions clustered at 02:15 AM from a single operator OTP override account rather than live daytime family fingerprints.',
+        isRedHerring: false,
       },
       {
-        id: 'clue-sand-3',
-        label: 'Revenue Penalty Ledger',
-        category: 'Audit Excerpt',
-        detail: 'Prior quarters showed zero royalty recovery despite heavy tipper movement on highway weighbridges.',
+        id: 'c1-forensic',
+        label: 'Physical Sack & Weighing Scale Check',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Electronic weighing bridge was calibrated 2.5 kg light per 50 kg sack, proving simultaneous quantity skimming + phantom billing.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c1-tip',
+        label: 'Broken Telecom Tower Complaint (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Unsigned note blames the telecom tower fire 25 km away for missing distributions—yet tower logs confirm normal 4G uptime during daytime shop hours.',
+        isRedHerring: true,
+        redHerringExplanation: 'Daytime 4G uptime was normal; dealers staged 02:15 AM offline overrides to fake distribution and siphon grain to private millers.',
       },
     ],
+    coreCrimeSummary:
+      'Dealers combined quantity skimming, deceptive multiple thumb-scans ("server failed" excuses), and 02:15 AM operator OTP overrides to siphon subsidised NFSA grain to commercial millers while blocking genuine poor families.',
+    coreDetectionKeywords: ['diver', 'epos', '02:15', 'override', 'skimming', 'miller', 'lorr', 'grain', 'suspend', 'nfSa', 'ration', 'family', 'access'],
+    redHerringSummary:
+      'The telecom tower outage claim 25 km away was a deliberate smokescreen—tower uptime logs proved normal daytime connectivity.',
+    redHerringTrapKeywords: ['tower', 'telecom outage', 'delete cards', 'cancel bpl'],
     hiddenClue:
-      'Document every seizure with GPS-stamped video, engineer safety memos, and magistrate station diaries beforehand so retaliatory pretexts fail scrutiny under due process.',
-    stakeholders: [
-      'Riverbank Farmers & Villagers',
-      'Mining & Police Joint Task Force',
-      'National Green Tribunal Compliance Cell',
-      'Illegal Sand Cartel & Intermediaries',
-    ],
-    constraints: [
-      'Maintain communal peace while enforcing MMDR Act & NGT bans',
-      'Personal career & transfer/suspension retaliation risk',
-      'Prevent structural bridge failure during monsoon',
-    ],
+      'Never cancel beneficiary ration cards when ePOS failures occur—audit daytime tower logs, private lorry exit passes, and operator OTP overrides instead.',
+    stakeholders: ['BPL & Antyodaya Families', 'Fair Price Shop Dealers', 'District Supply Officer', 'Local Mill Owners'],
+    constraints: ['Zero hunger/starvation interruption during inquiry', 'NFSA Sec 14 Grievance Redressal compliance', 'Preserve ePOS logs before dealer factory-resets terminal'],
     legalFramework: [
-      'Mines and Minerals (Development and Regulation) Act, 1957',
-      'Environment Protection Act 1986 & NGT Riverbed Mining Directives',
-      'AIS (Discipline and Appeal) Rules & Due Process Safeguards',
+      'National Food Security Act (NFSA), 2013 (Zero Exclusion Mandate)',
+      'Essential Commodities Act, 1955 (Sec 3 & 7 Hoarding / Diversion)',
+      'Bharatiya Nyaya Sanhita (BNS) Cheating & Criminal Breach of Trust',
     ],
     competingPressures: [
-      'Mafia lobbies threatening career stagnation',
-      'Risk of pretextual administrative allegations against strict officers',
-      'Need to maintain uninterrupted impartial law-and-order documentation',
+      'Pressure to close audit quickly by deleting unseeded cards',
+      'Threats of temporary shop strike by dealer guild during investigation',
     ],
-    modelSteps: [
-      'Conduct joint inspections with Mining, Irrigation, and Police officers—never act solo without multi-department witness records.',
-      'Geo-tag and video-record all seizures, embankment damage, and peaceful local negotiations in station daily diaries.',
-      'Route environmental violations strictly through statutory NGT/MMDR notices and judicial magistrates.',
-      'Keep calm, dignified silence toward political friction while submitting complete factual records through official appellate channels.',
-    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Seize ePOS terminal memory logs, operator OTP audit trails, and nearby highway weighbridge lorry slips immediately under panchnama.',
+      interAgencyCoordination: 'Form joint SDM + District Supply Officer + Legal Metrology + Police flying squad to inspect rice mills linked to night lorries.',
+      legalSections: 'Invoke Essential Commodities Act Sec 3/7 for diversion and suspend tainted dealer licenses after statutory show-cause.',
+      citizenProtection: 'Deploy mobile emergency PDS distribution and register manual food-grain delivery immediately—ban punitive Aadhaar deletion of genuine cards.',
+      longTermSystemicFix: 'Mandate live e-weighing scale API sync with SMS/voice quantity confirmation and offline assisted exemption rules under NFSA.',
+    },
     realWorldReveal: {
-      realWorldTitle: 'Gautam Buddha Nagar Sand Mafia Crackdown & Suspension Controversy',
-      solvedBy: 'Durga Shakti Nagpal (IAS, 2010 Batch) — SDM Gautam Buddha Nagar, Uttar Pradesh',
+      realWorldTitle: 'PDS Biometric Exclusion & Quantity Diversion Crisis (Jharkhand / NFSA Probes)',
+      solvedBy: 'NFSA Grievance Audits, State Supply Inquiries & Judicial Right-to-Food Interventions',
       whatActuallyHappened:
-        'SDM Durga Shakti Nagpal formed flying squads that seized illegal sand trucks, registered FIRs, and arrested over 100 offenders plundering the Yamuna and Hindon riverbeds. Though abruptly suspended on pretext of a village mosque wall demolition, local villagers and civil society exposed the sand-mafia backlash, leading the state government to revoke her suspension in September 2013.',
+        'Investigations across Jharkhand and rural PDS belts exposed how rigid "No Biometric, No Ration" rules masked two distinct failures: genuine poor households excluded by connectivity/Aadhaar glitches, and dealers exploiting failed authentication logs to practice quantity fraud and siphon grain illegally.',
       newsArticle: {
-        headline: 'IAS officer leading crackdown on UP sand mafia suspended',
+        headline: 'The poor are left to themselves',
         source: 'The Hindu',
-        date: 'July 29, 2013',
-        url: 'https://www.thehindu.com/news/national/other-states/ias-officer-leading-crackdown-on-up-sand-mafia-suspended/article4965763.ece',
-        excerpt: 'SDM Durga Shakti Nagpal mounted an uncompromising campaign against the Yamuna-Hindon sand mafia before her controversial suspension sparked nationwide civil-service outrage.',
-      },
-    },
-    options: [
-      'Ignore night-time river dredging to avoid friction with powerful contractors.',
-      'Enforce MMDR & NGT directives jointly with Police/Irrigation, maintain GPS-stamped evidence & station diaries, and uphold due process firmly.',
-      'Carry out unilateral demolitions without local Peace Committee communication or police diaries.',
-      'Resign immediately upon receiving informal warnings from intermediaries.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Methodical evidentiary documentation paired with impartial statutory enforcement shields both public ecology and officer integrity against retaliatory pressure.',
-    upscEthicalPrinciple:
-      'Civil Service Courage & Fortitude (Nolan Committee Objectivity): Uphold statutory rule of law fearlessly while building watertight factual records.',
-  },
-  {
-    domain: 'Ethics & Integrity',
-    roleAssigned: 'Project Director (Highways Infrastructure)',
-    titleStem: 'National Highway Sub-Contracting & Bribery Leak',
-    incidentWindow: 'Flagship Highway Expansion · 2002–2003',
-    incidentLocation: 'Four-Lane National Corridor Stretch, Eastern Mineral Belt',
-    briefPattern: (diff, unit) =>
-      `As Project Director of a flagship multi-crore highway stretch, field inspections reveal major contractors illegally sub-letting work to unqualified local syndicates, falsifying asphalt mix test sheets, and inflating variation bills. ${
-        diff === 'Hard'
-          ? 'Your internal memo stalls, and intimidators warn staff after a colleague resigns over quality-control pressure.'
-          : 'You uncover systematic kickbacks across regional billing offices and must escalate without compromising witness safety.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Month 01', event: 'Project audit exposes unauthorized sub-contracting of core civil packages.' },
-      { time: 'Month 03', event: 'Independent core-cutting reveals sub-standard bitumen thickness despite clearance certificates.' },
-      { time: 'Month 05', event: 'Confidential whistleblower dossier drafted requesting strict identity secrecy.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-nh-1',
-        label: 'Site Quality Lab Core Sample',
-        category: 'Audit Excerpt',
-        detail: 'Compressive strength and asphalt binder ratio fall 28% below MoRTH tender specs on Package IV.',
-      },
-      {
-        id: 'clue-nh-2',
-        label: 'Sub-Contractor Billing Trail',
-        category: 'Telemetry / Record',
-        detail: 'Heavy machinery deployed belongs to unregistered local syndicates while prime EPC firm bills full Tier-1 rates.',
-      },
-      {
-        id: 'clue-nh-3',
-        label: 'Escalation Confidentiality Note',
-        category: 'Field Report',
-        detail: 'Attached bio-sheet requested sealed anonymity when forwarded beyond regional project hierarchy.',
-      },
-    ],
-    hiddenClue:
-      'Whistleblower identity protection is an institutional life-safety duty: audit evidence must be sealed to independent vigilance/CBI channels without circulating complainant names back down the chain.',
-    stakeholders: [
-      'Honest Project Engineers',
-      'National Highway Taxpayers & Commuters',
-      'CVC / Independent Vigilance Agencies',
-      'EPC Prime Contractors & Sub-Lessees',
-    ],
-    constraints: [
-      'Severe physical safety risks from organized highway mafia',
-      'Institutional leaks if complaints pass down open ministry dockets',
-      'Preserving technical evidence before repair overlay conceals defects',
-    ],
-    legalFramework: [
-      'Public Interest Disclosure and Protection of Informers (PIDPI) Resolution 2004 / Whistle Blowers Protection Act 2014',
-      'Prevention of Corruption Act 1988',
-      'Central Vigilance Commission Confidential Complaint Protocol',
-    ],
-    competingPressures: [
-      'Institutional hierarchy wanting "quiet compromise" to meet ribbon-cutting deadlines',
-      'Risk of complainant identity leaking to accused contractors',
-      'Urgent need for physical core-sample preservation',
-    ],
-    modelSteps: [
-      'Preserve sealed lab core samples, dated photographs, and duplicate digital backups off-site under witness panchnama.',
-      'File strictly via sealed CVC PIDPI / CBI confidential whistleblower channels rather than unredacted open ministry mail.',
-      'Recommend immediate administrative shield (security cover / safe posting) for whistleblowing engineers and halt tainted bill disbursal.',
-      'Black-list defaulting EPC firms and enforce structural rectification at contractor risk-and-cost.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Golden Quadrilateral Corruption Exposure & India\'s Whistleblower Law Catalyst',
-      solvedBy: 'Satyendra Dubey (IES Officer) — Project Director, NHAI Koderma & Subsequent CBI Probe',
-      whatActuallyHappened:
-        'NHAI Project Director Satyendra Dubey exposed rampant sub-contracting and loot on the Golden Quadrilateral highway project in a confidential letter to the PMO asking for anonymity. Tragically, his identity leaked down bureaucratic channels and he was assassinated in Gaya in Nov 2003. A CBI inquiry vindicated his corruption findings, sparking PIDPI (2004) and India\'s Whistle Blowers Protection Act.',
-      newsArticle: {
-        headline: 'Whistleblower was right: CBI',
-        source: 'The Times of India',
-        date: 'March 15, 2005',
-        url: 'https://timesofindia.indiatimes.com/india/whistleblower-was-right-cbi/articleshow/1051546.cms',
-        excerpt: 'CBI investigations verified Satyendra Dubey\'s allegations regarding unauthorized sub-contracting and financial irregularities on the Golden Quadrilateral stretch.',
-      },
-    },
-    options: [
-      'Circulate unredacted signed complaints openly down to accused regional offices.',
-      'Seal physical core-sample audit proof, freeze disputed contractor payments, and escalate strictly through anonymous PIDPI/CVC & independent investigative channels with witness protection.',
-      'Quietly clear faulty highway bills to avoid delay penalties.',
-      'Delete site inspection notes to avoid confrontation.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Institutional whistleblower identity protection paired with forensic quality-control freezes prevents both financial loot and fatal retaliation.',
-    upscEthicalPrinciple:
-      'Institutional Duty of Care & PIDPI Safeguard: Whistleblower anonymity is sacred; systemic ethics reforms must follow sacrifice.',
-  },
-  {
-    domain: 'Disaster & Field Governance',
-    roleAssigned: 'District Collector / DDMA Chairperson',
-    titleStem: 'Category-5 Super-Cyclone 36-Hour Zero-Casualty Evacuation',
-    incidentWindow: 'October Cyclone Window · 2013',
-    incidentLocation: 'Densely Populated Eastern Coastal District, Bay of Bengal Belt',
-    briefPattern: (diff, unit) =>
-      `Meteorological bulletins warn a massive cyclone with 220+ km/h gusts will make direct landfall in 36 hours across your coastal district. Over 8 lakh low-lying residents, fishing hamlets, and hospitals face severe storm-surge inundation. ${
-        diff === 'Hard'
-          ? 'Many coastal families refuse to vacate thatch homes fearing cattle theft or livelihood loss, while highway bottlenecks delay relief trucks.'
-          : 'Memories of a catastrophic prior cyclone that killed nearly 10,000 people trigger intense anxiety across relief rooms.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'T-36 Hrs', event: 'IMD issues Category-5 red alert; state mandate declares "Zero Casualty" operational goal.' },
-      { time: 'T-20 Hrs', event: 'Resistant fishing hamlets hesitate to abandon boats and livestock for concrete shelters.' },
-      { time: 'T-06 Hrs', event: 'Telecom towers experience brownouts along coastal talukas as outer wind bands strike.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-cyc-1',
-        label: 'Multi-Purpose Cyclone Shelter Audit',
-        category: 'Audit Excerpt',
-        detail: '280 concrete shelters + reinforced school buildings verified ready with 7-day dry rations, generators, and women-friendly sanitation.',
-      },
-      {
-        id: 'clue-cyc-2',
-        label: 'Block Evacuation Resistance Log',
-        category: 'Field Report',
-        detail: 'Elderly villagers fear leaving cattle behind; designating adjacent high-ground cattle mounds removes psychological resistance.',
-      },
-      {
-        id: 'clue-cyc-3',
-        label: 'VHF / HAM Backup Grid',
-        category: 'Telemetry / Record',
-        detail: 'Satellite phones and police VHF repeaters bypass cellular tower outage.',
-      },
-    ],
-    hiddenClue:
-      'People refuse evacuation mainly to protect elders, pregnant women, and livestock—pre-registering shelters, moving livestock safely, and deploying statutory DDMA requisition turns coercion into rapid community compliance.',
-    stakeholders: [
-      'Coastal Fishing & Farming Families',
-      'NDRF / ODRAF / Police Rescue Teams',
-      'District Medical & Maternity Staff',
-      'State Disaster Management Authority',
-    ],
-    constraints: [
-      'Narrow 36-hour evacuation window before 220 km/h landfall',
-      'Reluctance of households to leave property/livestock',
-      'Power & cellular communication blackout likelihood',
-    ],
-    legalFramework: [
-      'Disaster Management Act, 2005 (Sections 30 & 34 DDMA Requisition Powers)',
-      'Article 21 Positive State Obligation to Protect Life',
-      'NDMA National Cyclone Risk Mitigation Protocols',
-    ],
-    competingPressures: [
-      'Overcoming evacuation hesitation without triggering panic or stampedes',
-      'Coordinating buses, pregnant-woman airlifts/hospitalization, and tree-cutting teams concurrently',
-      'Sustaining continuous 72-hour command leadership under fatigue',
-    ],
-    modelSteps: [
-      'Set explicit Zone-wise evacuation targets for high-surge coastal belts, prioritizing pregnant women, elderly, and PWDs 24 hours ahead.',
-      'Provide designated raised cattle shelters and village watch patrols so families evacuate without livelihood fear.',
-      'Commandeer buses/trucks under DM Act Sec 34, test VHF/satellite links, and pre-position JCBs/power saws inland behind wind lines.',
-      'Keep kitchens running inside reinforced shelters through storm passage and trigger rapid 24-hour road/power clearance post-landfall.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Cyclone Phailin Zero-Casualty Million-Person Evacuation Benchmark',
-      solvedBy: 'Dr. Krishan Kumar (IAS, District Collector Ganjam) & OSDMA / Odisha Administration',
-      whatActuallyHappened:
-        'Following a strict "Zero Casualty" target ahead of Cyclone Phailin (Oct 2013), IAS officers led by Ganjam Collector Dr. Krishan Kumar (who worked ~100 hours straight) and OSDMA evacuated nearly 1 million people into concrete shelters within 36 hours—reducing deaths to roughly 21–44 compared to ~10,000 in 1999 and earning UNDRR global praise.',
-      newsArticle: {
-        headline: 'Cyclone evacuation to become global example',
-        source: 'UNDRR (United Nations Office for Disaster Risk Reduction)',
-        date: 'October 18, 2013',
-        url: 'https://www.undrr.org/news/cyclone-evacuation-become-global-example',
-        excerpt: 'The evacuation of nearly one million people ahead of Cyclone Phailin turned potential catastrophe into an international benchmark in early-warning disaster governance.',
-      },
-    },
-    options: [
-      'Issue a routine newspaper advisory and allow coastal villages to decide individually.',
-      'Execute zone-by-zone DM Act evacuation 24+ hrs ahead, hospitalize expectant mothers early, shelter livestock, activate VHF backups, and pre-position clearance teams.',
-      'Keep schools open and wait until wind speeds cross 120 km/h before moving buses.',
-      'Disconnect all road access inland without setting up shelters.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Empathy-aware logistics (early hospitalization + livestock security + VHF redundancy) turns statutory DDMA evacuation orders into near-zero casualty outcomes.',
-    upscEthicalPrinciple:
-      'Proactive Humanitarian Statecraft (Article 21): Preparedness and empathy save thousands more lives than post-disaster relief.',
-  },
-  {
-    domain: 'Policy & Public Finance',
-    roleAssigned: 'Municipal Commissioner',
-    titleStem: 'Municipal Anti-Encroachment vs Elected Corporator Backlash',
-    incidentWindow: 'Civic Governance Drive · 2016–2017',
-    incidentLocation: 'Planned Satellite Municipal Corporation, Western Metro Belt',
-    briefPattern: (diff, unit) =>
-      `Upon taking charge as Municipal Commissioner of a booming planned city, audits reveal dozens of illegal high-rise extensions, encroached public footpaths, and blocked stormwater drains linked to influential builder lobbies and local corporators. ${
-        diff === 'Hard'
-          ? 'Midway through your transparent demolition drive, cross-party corporators move a historic no-confidence resolution against you while thousands of residents march in support of your weekly open-air public grievance walks.'
-          : 'Contractors demand cancellation of automated biometric attendance and tender transparency checks.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Month 01', event: 'GIS audit identifies illegal civic-plot encroachments and unsafe building violations.' },
-      { time: 'Month 04', event: 'Statutory MRTP demolition notices served uniformly irrespective of political backing.' },
-      { time: 'Month 08', event: 'Elected municipal general body passes political no-confidence vote; citizen petitions surge in support.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-nmmc-1',
-        label: 'Town Planning Violation Registry',
-        category: 'Audit Excerpt',
-        detail: '140+ unauthorized commercial slabs built over designated civic amenity plots without fire/structural NOCs.',
-      },
-      {
-        id: 'clue-nmmc-2',
-        label: 'Stormwater Drain Flood Survey',
-        category: 'Field Report',
-        detail: 'Encroached nullahs caused monsoon waterlogging across four residential sectors.',
-      },
-      {
-        id: 'clue-nmmc-3',
-        label: 'Weekly "Walk with Commissioner" Log',
-        category: 'Citizen Petition',
-        detail: 'Direct ward-walk grievance redressal resolved 1,200+ civic sanitation & street-lighting tickets in 90 days.',
-      },
-    ],
-    hiddenClue:
-      'Strict adherence to natural justice (statutory show-cause notices before demolition) combined with transparent citizen-outreach walks preserves legal validity even amid elected-body friction.',
-    stakeholders: [
-      'Taxpaying Flat Buyers & Residents',
-      'Municipal Elected Corporators',
-      'Town Planning & Encroachment Squad',
-      'State Urban Development Department',
-    ],
-    constraints: [
-      'Strict Town Planning Act due-process notice windows',
-      'Hostile elected municipal council relations',
-      'Balancing firmness with civic dialogue toward cooperative societies',
-    ],
-    legalFramework: [
-      'Municipal Corporations Act & Regional Town Planning (MRTP) Act Notice Rules',
-      'Principles of Natural Justice (Show-Cause & Speaking Order)',
-      'Municipal Commissioner Executive Statutory Independence Norms',
-    ],
-    competingPressures: [
-      'Political backlash and transfer pressure from builder-corporator nexus',
-      'Managing democratic friction cleanly with elected representatives without arrogance',
-      'Protecting innocent middle-class homebuyers caught in illegal projects',
-    ],
-    modelSteps: [
-      'Serve uniform, non-discriminatory statutory show-cause and speaking demolition orders under Town Planning law.',
-      'Hold documented ward-level open public meetings so citizens clearly distinguish legal enforcement from personal vendetta.',
-      'Separate municipal vendor/biometric audit reforms from personal conflict—brief the general body formally with audited facts.',
-      'Accept statutory state transfer orders with grace while ensuring zero tampering with digital enforcement/tender files.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Navi Mumbai Anti-Encroachment Drive & Citizen "Walk with the Commissioner"',
-      solvedBy: 'Tukaram Mundhe (IAS, 2005 Batch) — Commissioner, Navi Mumbai Municipal Corporation (NMMC)',
-      whatActuallyHappened:
-        'IAS officer Tukaram Mundhe strictly enforced MRTP building norms, cleared encroachments on civic plots/footpaths, introduced biometric attendance, and launched weekly "Walk with the Commissioner" public grievance drives. Even after facing a political no-confidence vote and transfer in March 2017, thousands of residents protested in support of his clean, rule-based administration.',
-      newsArticle: {
-        headline: 'Navi Mumbai civic chief who took on land mafia shunted',
-        source: 'The Times of India',
-        date: 'March 26, 2017',
-        url: 'https://timesofindia.indiatimes.com/city/navi-mumbai/navi-mumbai-civic-chief-who-took-on-land-mafia-shunted/articleshow/57820915.cms',
-        excerpt: 'Municipal Commissioner Tukaram Mundhe faced political opposition after dismantling illegal encroachments and land-mafia violations across Navi Mumbai.',
-      },
-    },
-    options: [
-      'Selectively ignore illegal structures linked to influential councilors.',
-      'Enforce Town Planning statutory notices uniformly with clear speaking orders, maintain transparent ward-walk citizen accountability, and hand over clean files upon transfer.',
-      'Demolish occupied apartments overnight without serving statutory show-cause notices.',
-      'Close public grievance hearings permanently.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Impartial statutory enforcement backed by transparent citizen engagement wins durable public trust even against entrenched vested interests.',
-    upscEthicalPrinciple:
-      'Impartiality & Rule of Law (2nd ARC Ethics in Urban Governance): Public office exists for statutory fairness, not selective appeasement.',
-  },
-  {
-    domain: 'Policy & Public Finance',
-    roleAssigned: 'District Collector / High Court Special Legal Officer',
-    titleStem: 'Multi-Thousand Crore Illegal Granite Quarry Audit',
-    incidentWindow: 'Mineral Royalty Investigation · 2012–2015',
-    incidentLocation: 'Granite-Rich Southern Temple District',
-    briefPattern: (diff, unit) =>
-      `Leased granite quarries across multiple talukas report modest royalty payments while satellite terrain maps show hills vanished well beyond lease boundaries onto poramboke (commons) land and irrigation tank beds. ${
-        diff === 'Hard'
-          ? 'Your initial report uncovers a staggering Rs 16,000+ crore estimated exchequer loss; witnesses later allege grim cover-ups inside quarry pits as influential exporters challenge your jurisdiction.'
-          : 'Exporters petition for immediate delay of physical boundary surveys.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Stage 01', event: 'Collectorate mineral teams inspect 175 licensed and adjoining unlicensed quarry pits.' },
-      { time: 'Stage 02', event: 'Total-station drone/laser volume survey reveals massive depth & boundary encroachment.' },
-      { time: 'Stage 03', event: 'High Court appoints Special Officer to seal, quantify, and submit an exhaustive judicial report.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-gran-1',
-        label: '3D Pit Volume vs Permit Royalty Diff',
-        category: 'Audit Excerpt',
-        detail: 'Actual cubic metres extracted exceed transport-permit royalty receipts by 600%+ across major export leases.',
-      },
-      {
-        id: 'clue-gran-2',
-        label: 'Revenue Village Encroachment Map',
-        category: 'Telemetry / Record',
-        detail: 'Village irrigation canals and temple land boundaries quarried 40 metres deep past lease pillars.',
-      },
-      {
-        id: 'clue-gran-3',
-        label: 'Whistleblower Safety Memo',
-        category: 'Field Report',
-        detail: 'Field informants request court-monitored physical security before pinpointing concealed dump sites.',
-      },
-    ],
-    hiddenClue:
-      'Physical volumetric 3D pit measurement + matching customs port export invoices catches illegal quarrying far beyond forged truck-permit books.',
-    stakeholders: [
-      'State Exchequer & Taxpayers',
-      'Local Farmers & Irrigation Tank Users',
-      'High Court Monitoring Bench',
-      'Granite Quarry Operators & Workers',
-    ],
-    constraints: [
-      'Personal security threats against honest investigators',
-      '175 scattered sites requiring scientific volume measurement',
-      'Natural-justice verification against exporters\' court appeals',
-    ],
-    legalFramework: [
-      'Mines and Minerals (Development and Regulation) Act, 1957 (Section 21 Penalties)',
-      'State Minor Mineral Concession Rules',
-      'Public Trust Doctrine (Natural Resources Belong to Citizens)',
-    ],
-    competingPressures: [
-      'Organized wealth & intimidation from multi-crore mineral lobbies',
-      'Urgent need for objective forensic measurement to defeat procedural stay orders',
-      'Rehabilitating livelihood options for daily quarry workers',
-    ],
-    modelSteps: [
-      'Constitute multi-disciplinary scientific survey teams (Revenue, Geology, Forest, PWD) with video-documented 3D volumetric pit scans.',
-      'Cross-verify pit volumes against customs export shipping bills and electricity meter loads at polishing units.',
-      'Seek judicial protection/camera recording for vulnerable field witnesses and submit itemized, lease-by-lease loss schedules to court.',
-      'Recommend environmental restoration cess and statutory confiscation under Section 21 MMDR Act.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Madurai Rs 16,000 Crore Granite Mining Probe',
-      solvedBy: 'U. Sagayam (IAS) — Collector Madurai & Madras High Court Special Legal Commissioner',
-      whatActuallyHappened:
-        'As Madurai Collector (2012), U. Sagayam exposed illegal granite quarrying causing an estimated ~Rs 16,000 crore loss to the state exchequer. Later appointed Special Legal Commissioner by the Madras High Court, he courageously inspected 175 quarries despite threats, documented massive boundary & criminal violations, and filed a landmark probe report.',
-      newsArticle: {
-        headline: 'Sagayam to begin probe into granite scam today',
-        source: 'The Hindu',
-        date: 'December 4, 2014',
-        url: 'https://www.thehindu.com/news/cities/Madurai/sagayam-to-begin-probe-into-granite-scam-today/article6657813.ece',
-        excerpt: 'Madras High Court-appointed Legal Commissioner U. Sagayam launched comprehensive inspections into alleged illegal granite quarrying across Madurai.',
-      },
-    },
-    options: [
-      'Accept self-declared quarry operator books without inspecting pit dimensions.',
-      'Execute scientific 3D volumetric surveys cross-matched against customs export records, protect witnesses via court channels, and compute itemized statutory recovery.',
-      'Shut down small brick kilns instead while exempting major exporters.',
-      'Delay field visits until leases expire naturally.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Forensic scientific measurement linked to port export trails defeats paper-permit evasion and protects finite natural wealth.',
-    upscEthicalPrinciple:
-      'Stewardship of Public Commons (Article 39(b)): An officer is custodian of state natural resources against predatory extraction.',
-  },
-  {
-    domain: 'Ethics & Integrity',
-    roleAssigned: 'District Collector',
-    titleStem: 'Dignified Urban Hunger Solution Without Extra Budget',
-    incidentWindow: 'Civic Compassion Program · 2015',
-    incidentLocation: 'Coastal Commercial City District, Southern India',
-    briefPattern: (diff, unit) =>
-      `Hospital attendants, elderly destitute citizens, and daily-wage migrants stranded in a bustling city often skip meals because formal BPL ration formalities require local domicile cards they do not possess—or feel humiliated queuing at charity vans. Meanwhile, local restaurants dispose of surplus edible capacity and citizens wish to help reliably. ${
-        diff === 'Hard'
-          ? 'At the same time, neglected 14-acre city ponds choked with plastic waste trigger urban flooding and vector disease with minimal municipal desilting funds.'
-          : 'You must design zero-corruption, dignity-preserving civic participation without waiting for new state scheme grants.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Month 01', event: 'District review highlights hungry hospital attendants & zero-document migrants excluded from PDS.' },
-      { time: 'Month 02', event: 'Consultations with local Hotel & Restaurant Association reveal willingness to accept prepaid dignity tokens.' },
-      { time: 'Month 04', event: 'Youth volunteers ask for meaningful civic missions to clean clogged urban water bodies.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-koz-1',
-        label: 'Medical College Attendant Survey',
-        category: 'Citizen Petition',
-        detail: '70% of rural patient families sleeping outside government wards skip dinner due to high out-of-pocket costs.',
-      },
-      {
-        id: 'clue-koz-2',
-        label: 'Hoteliers Association Pledge',
-        category: 'Field Report',
-        detail: 'Participating eateries agree to serve full wholesome meals at cost price upon anonymous token redemption with zero stigma.',
-      },
-      {
-        id: 'clue-koz-3',
-        label: 'Pond Encroachment & Volunteer Log',
-        category: 'Audit Excerpt',
-        detail: 'Students volunteer for weekend pond desilting if equipment, medical safety, and local community hospitality are arranged.',
-      },
-    ],
-    hiddenClue:
-      'Replacing demeaning charity queues with anonymous restaurant meal coupons ("suspended-coffee" trust model) lets needy citizens eat with complete dignity alongside paying patrons.',
-    stakeholders: [
-      'Destitute Citizens & Patient Attendants',
-      'Hotel & Restaurant Owners Association',
-      'Youth Volunteers & Social Media Citizens',
-      'Municipal & Revenue Collectors',
-    ],
-    constraints: [
-      'Preserve 100% human dignity—no humiliating "beggar queues" or intrusive interrogation',
-      'Zero diversion of statutory disaster/PDS funds',
-      'Maintain strict financial audit of voluntary donor boxes',
-    ],
-    legalFramework: [
-      'Article 21 Right to Food with Human Dignity (PUCL vs Union of India)',
-      'Trust & Societies Transparency Norms for Civic Crowd-Funding',
-      'Local Self-Government Community Partnership Guidelines',
-    ],
-    competingPressures: [
-      'Ensuring meal coupons are never stigmatized or resold for cash',
-      'Sustaining long-term restaurant & volunteer enthusiasm beyond launch hype',
-      'Guarding district social-media outreach against partisan tone',
-    ],
-    modelSteps: [
-      'Partner formally with the local Hoteliers Association to issue uniform dignity coupons distributed transparently at railway stations, hospitals, and collectorate counters.',
-      'Ensure coupon bearers dine inside regular restaurant seating with identical quality—never via backdoor queues.',
-      'Audit voluntary donation boxes weekly via multi-member civil society & revenue committees.',
-      'Extend the exact civic empathy network to weekend community pond-restoration drives with local hospitality.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: '"Compassionate Kozhikode" & Operation Sulaimani Hunger-With-Dignity Model',
-      solvedBy: 'Prasanth Nair (IAS, "Collector Bro") — District Collector, Kozhikode, Kerala',
-      whatActuallyHappened:
-        'Partnering with the Kerala Hotel and Restaurants Association, Prasanth Nair launched "Operation Sulaimani" allowing anyone hungry to collect a free dignity coupon from public counters and eat respectfully at top local restaurants funded by voluntary donor boxes, alongside volunteering drives like cleaning Mananchira & regional water bodies with community biryani.',
-      newsArticle: {
-        headline: 'Kozhikode IAS officer does it again, now offers biriyani to clean water body',
-        source: 'The Indian Express',
-        date: 'March 2, 2016',
-        url: 'https://indianexpress.com/article/india/india-news-india/kozhikode-ias-officer-does-it-again-now-offers-biriyani-to-clean-water-body/',
-        excerpt: 'District Collector Prasanth Nair mobilized thousands of volunteers under Compassionate Kozhikode alongside Operation Sulaimani to solve civic challenges empathetically.',
-      },
-    },
-    options: [
-      'Require 3 domicile certificates before offering emergency food aid.',
-      'Co-create anonymous restaurant meal-token partnerships funded by audited civic boxes so anyone eats with full dignity alongside regular patrons.',
-      'Set up gated camera-filmed distribution queues outside collectorate gates.',
-      'Wait 3 years for central budget approval before organizing volunteer civic cleanups.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Empathy-driven administrative design preserves constitutional dignity while turning public goodwill into self-sustaining civic infrastructure.',
-    upscEthicalPrinciple:
-      'Empathy, Dignity & Emotional Intelligence (Article 21): How help is delivered matters as much as the aid itself.',
-  },
-  {
-    domain: 'Law & Crisis Command',
-    roleAssigned: 'Chief Constitutional Electoral Officer',
-    titleStem: 'Chronic Booth Capturing, Money Power & Paper-Code Elections',
-    incidentWindow: 'Electoral Governance Reform · 1990–1996',
-    incidentLocation: 'Multi-State Parliamentary & Assembly Elections',
-    briefPattern: (diff, unit) =>
-      `A vital constitutional oversight body has long been mocked as a "toothless advisor." Ahead of massive elections, musclemen routinely intimidate rural booths, state ministries release populist handouts days before polling, and bogus impersonation voting runs rampant without voter identity proof. ${
-        diff === 'Hard'
-          ? 'Senior politicians threaten impeachment and insist issuing universal photo ID cards across hundreds of millions of voters is logistically impossible.'
-          : 'Returning officers report fear of post-election state punitive transfers if they report ruling-party violations.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Phase 01', event: 'Review uncovers over 150 recurring electoral malpractices left unpunished in prior cycles.' },
-      { time: 'Phase 02', event: 'Commission invokes plenary Article 324 constitutional powers to turn the advisory Code strictly binding.' },
-      { time: 'Phase 03', event: 'States protest "No ID, No Vote" mandate citing administrative cost and logistics.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-ec-1',
-        label: 'Returning Officer Security Audit',
-        category: 'Field Report',
-        detail: 'Deploying out-of-state central observers and staggered polling allows tight central paramilitary coverage of sensitive booths.',
-      },
-      {
-        id: 'clue-ec-2',
-        label: 'MCC Violation Pattern Sheet',
-        category: 'Audit Excerpt',
-        detail: 'Official vehicles, state circuit houses, and ad-hoc foundation stones were misused until strict spending caps and zero-tolerance postponement followed.',
-      },
-      {
-        id: 'clue-ec-3',
-        label: 'Electoral Roll Impersonation Sample',
-        category: 'Telemetry / Record',
-        detail: 'Random booth audits reveal 12% ghost/duplicate names resolvable only by photo-linked Elector Identity Cards.',
-      },
-    ],
-    hiddenClue:
-      'Article 324 vests plenary residual power of superintendence: staggering poll phases, deploying outside IAS/IPS observers, and enforcing "No EPIC, No Poll" systematically breaks local muscle capture.',
-    stakeholders: [
-      'Hundreds of Millions of Voters',
-      'Out-of-State Election Observers',
-      'Political Parties & Candidates',
-      'Supreme Court & Constitutional Press',
-    ],
-    constraints: [
-      'Massive population scale across diverse rural & urban terrain',
-      'Fierce pushback from incumbent state administrations',
-      'Avoiding authoritarian excess while restoring fearlessness to rules',
-    ],
-    legalFramework: [
-      'Constitution of India Article 324 (Superintendence, Direction & Control of Elections)',
-      'Representation of the People Act, 1951 (Corrupt Practices & Expenditure Limits)',
-      'Model Code of Conduct & Mohinder Singh Gill Jurisprudence',
-    ],
-    competingPressures: [
-      'Balancing zero-tolerance enforcement with natural-justice fairness so genuine marginalized voters aren\'t excluded abruptly',
-      'Withstanding intense executive/parliamentary hostility without personal grandstanding',
-    ],
-    modelSteps: [
-      'Enforce Model Code of Conduct strictly—ban official machinery misuse, freeze pre-poll freebie announcements, and order re-polls cleanly where booth capture occurs.',
-      'Phase elections scientifically so Central Armed Police Forces guard every hyper-sensitive polling booth.',
-      'Mandate phased universal Photo Voter ID (EPIC) rollout with accessible rural photo camps so legitimate citizens aren\'t disenfranchised.',
-      'Appoint independent out-of-state IAS/IPS/IRS expenditure and general observers insulated from local political reprisal.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Rewriting India\'s Electoral Integrity — EPIC Cards, MCC Teeth & Observer System',
-      solvedBy: 'T.N. Seshan (IAS, 1955 Batch) — 10th Chief Election Commissioner of India',
-      whatActuallyHappened:
-        'Taking charge as CEC in Dec 1990, T.N. Seshan invoked Article 324 to give sharp teeth to the Model Code of Conduct, rolled out Voter Photo ID cards (EPIC), enforced campaign expenditure caps, deployed independent observers and central paramilitary forces, and drastically curbed booth capturing—creating what is remembered as "The Seshan Effect."',
-      newsArticle: {
-        headline: 'T.N. Seshan obituary: The man who cleaned up the Indian electoral system',
-        source: 'The Hindu',
-        date: 'November 11, 2019',
-        url: 'https://www.thehindu.com/news/national/tn-seshan-obituary-the-man-who-cleaned-up-the-indian-electoral-system/article29939660.ece',
-        excerpt: 'Former CEC T.N. Seshan transformed the Election Commission into a fearless constitutional watchdog through EPIC voter cards and uncompromising Model Code enforcement.',
-      },
-    },
-    options: [
-      'Treat the Model Code of Conduct as merely symbolic advice.',
-      'Invoke Article 324 to enforce the MCC, deploy out-of-state observers and staggered CAPF protection, audit campaign accounts, and roll out universal EPIC voter IDs.',
-      'Postpone national elections indefinitely without remedial timeline.',
-      'Allow incumbent state cabinets to supervise poll observers directly.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Institutional autonomy backed by constitutional powers turns formal rules on paper into lived democratic equality.',
-    upscEthicalPrinciple:
-      'Constitutional Integrity & Fearlessness: Independent regulators protect democracy only when they enforce rules equally upon the powerful.',
-  },
-  {
-    domain: 'Ethics & Integrity',
-    roleAssigned: 'District Social Audit & Transparency Facilitator',
-    titleStem: 'Phantom Muster Rolls Exposed by Open Village Audits',
-    incidentWindow: 'Grassroots Transparency Movement · 1994–1996',
-    incidentLocation: 'Semi-Arid Rural Blocks, Western India',
-    briefPattern: (diff, unit) =>
-      `Rural daily-wage labourers report receiving less than half the statutory minimum wage for public check-dam and school repairs, yet local officials claim all funds were paid transparently. When villagers ask to inspect muster rolls and bills, clerks cite the colonial Official Secrets Act claiming public works ledgers are "confidential government property." ${
-        diff === 'Hard'
-          ? 'Powerful sarpanches and block engineers threaten boycott of public hearings while unpaid labourers mount an indefinite dharna in the sub-divisional town.'
-          : 'You uncover deceased names and migrant workers still marked "present" on verified payment vouchers.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Dec 1994', event: 'First rural public hearing reads official muster rolls aloud before 1,000 villagers.' },
-      { time: 'Mid 1995', event: 'Villagers spot ghost names, fake cement bills, and non-existent culverts on paid ledgers.' },
-      { time: 'Apr 1996', event: '44-day peaceful town agitation demands legal right to inspect and photocopy all public bills.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-rti-1',
-        label: 'Block Muster Roll Cross-Check',
-        category: 'Audit Excerpt',
-        detail: '22 workers listed on a Panchayat check-dam voucher had either migrated to another city or passed away years earlier.',
-      },
-      {
-        id: 'clue-rti-2',
-        label: 'School Building Bill vs Actual Roof',
-        category: 'Field Report',
-        detail: 'Public ledger records full expenditure for finished classrooms where villagers see only bare foundations.',
-      },
-      {
-        id: 'clue-rti-3',
-        label: 'Official Secrets Refusal Memo',
-        category: 'Citizen Petition',
-        detail: 'Clerks refused certified copies of public expenditure citing administrative secrecy rules.',
-      },
-    ],
-    hiddenClue:
-      'Open-air reading of official bills before the exact community where money was spent ("Jan Sunwai" Social Audit) exposes phantom works instantly without expensive external detectives.',
-    stakeholders: [
-      'Rural Daily-Wage Workers',
-      'Gram Sabha Residents',
-      'Block Development & Panchayat Staff',
-      'State Transparency Activists',
-    ],
-    constraints: [
-      'Overcoming bureaucratic secrecy culture rooted in Official Secrets Act 1923',
-      'Preventing retaliation against village social-audit speakers',
-      'Codifying inspection rights into durable statutory law',
-    ],
-    legalFramework: [
-      'Article 19(1)(a) Citizen Right to Know Public Expenditure',
-      'Social Audit & Panchayati Raj Accountability (Precursor to RTI Act 2005)',
-      'Minimum Wages Act 1948 & Sec 4 Proactive Disclosure Norms',
-    ],
-    competingPressures: [
-      'Resistance from petty officials and local elites fearing exposure',
-      'Maintaining strictly peaceful, evidence-based public hearings',
-      'Translating local block victories into state and national statutory guarantees',
-    ],
-    modelSteps: [
-      'Publish certified photocopies of muster rolls, cash books, and material vouchers at Panchayat Bhavans 15 days prior.',
-      'Conduct neutral, multi-stakeholder public Jan Sunwai hearings where every bill is read aloud and physically verified on site.',
-      'Recover verified misappropriated wages directly for labourers while initiating departmental/criminal recovery against culpable officials.',
-      'Institutionalize statutory proactive disclosure (digital/wall-painted ledgers) so citizens never have to beg for public accounts.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Kot Kirana & Beawar Jan Sunwais — Birth of India\'s RTI Act 2005',
-      solvedBy: 'Aruna Roy (former IAS), Nikhil Dey, Shankar Singh & MKSS (Mazdoor Kisan Shakti Sangathan)',
-      whatActuallyHappened:
-        'Resigning from the IAS to work with rural Rajasthan labourers, Aruna Roy and MKSS pioneered open-air Jan Sunwais (public hearings) starting in Kot Kirana (Dec 1994) and a 44-day dharna in Beawar (1996) with the slogan "Hamara Paisa, Hamara Hisab"—forcing corrupt muster rolls into the open and catalyzing India\'s landmark Right to Information Act, 2005.',
-      newsArticle: {
-        headline: 'Candlelight before codification',
-        source: 'The Hindu',
-        date: 'October 2025',
-        url: 'https://www.thehindu.com/news/national/rajasthan/candlelight-before-codification/article70164354.ece',
-        excerpt: 'From rural Rajasthan Jan Sunwais and Beawar\'s grassroots fight against muster-roll corruption emerged the national Right to Information framework.',
-      },
-    },
-    options: [
-      'Keep public works bills sealed under the Official Secrets Act to avoid embarrassment.',
-      'Institutionalize advance wall-disclosure and open Jan Sunwai social audits where communities verify muster rolls and recover unpaid wages cleanly.',
-      'Audit public works only internally behind closed district doors every 5 years.',
-      'Cancel rural wage schemes whenever discrepancies arise.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Transparency in public expenditure turns ordinary citizens into empowered custodians of ethical governance.',
-    upscEthicalPrinciple:
-      'Transparency & Social Accountability (2nd ARC Right to Information): Sunlight on public ledgers is the strongest antidote to rural leakage.',
-  },
-  {
-    domain: 'Disaster & Field Governance',
-    roleAssigned: 'District Collector',
-    titleStem: 'Conflict-Zone Youth Alienation & Tribal Education Turnaround',
-    incidentWindow: 'LWE District Initiative · 2011–2016',
-    incidentLocation: 'Left-Wing Extremism (LWE) Affected Tribal District, Central India',
-    briefPattern: (diff, unit) =>
-      `A forested mineral-rich district suffers severe insurgency, damaged remote schools, and near-zero tribal youth representation in engineering, medical, or university institutions. Most Class 11–12 students have never met a single career mentor outside the conflict zone and risk dropping out or getting lured into extremism. ${
-        diff === 'Hard'
-          ? 'Insurgents oppose state-built isolated hostels, while good teachers decline rural postings citing security concerns.'
-          : 'You hold District Mineral Foundation / special central funds but previous dispersed school repairs failed to retain senior students.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Year 01', event: 'Audit shows high Class 10–12 dropout and acute lack of science/career guidance in remote blocks.' },
-      { time: 'Year 02', event: 'Administration conceptualizes an integrated residential "Education City" hub in safe nodal territory.' },
-      { time: 'Year 04', event: 'Weekly direct Collector career lunches reach thousands of rural Class 11–12 teens.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-dant-1',
-        label: 'Block Education Retention Data',
-        category: 'Audit Excerpt',
-        detail: '78% of remote tribal schools lacked physics/chemistry teachers; consolidating upper-secondary labs in safe central residential campuses boosts attendance 3x.',
-      },
-      {
-        id: 'clue-dant-2',
-        label: 'Student Aspiration Baseline',
-        category: 'Citizen Petition',
-        detail: 'Over 65% of senior secondary students could not name two non-manual career options prior to direct mentorship workshops.',
-      },
-      {
-        id: 'clue-dant-3',
-        label: 'Community Security Consensus Note',
-        category: 'Field Report',
-        detail: 'Co-locating girls/boys residential hostels, sports facilities, and health clinic inside one inclusive campus reassures parents.',
-      },
-    ],
-    hiddenClue:
-      'Fighting extremism sustainably requires aspiration infrastructure + direct human mentorship ("winning minds") rather than policing alone.',
-    stakeholders: [
-      'Tribal First-Generation Students',
-      'Rural Parents & Teachers',
-      'District Mineral Foundation / Education Cell',
-      'Security & Civil Reconstruction Units',
-    ],
-    constraints: [
-      'Faculty recruitment & retention in remote conflict districts',
-      'Cultural sensitivity so tribal students feel respected, not alienated',
-      'Sustainable funding & multi-batch officer continuity',
-    ],
-    legalFramework: [
-      'Right of Children to Free and Compulsory Education (RTE) Norms',
-      'Article 46 Educational Upliftment of Scheduled Tribes',
-      'PESA & District Mineral Foundation (DMF) Social Infrastructure Guidelines',
-    ],
-    competingPressures: [
-      'Security threats on isolated single-teacher village structures',
-      'Ensuring long-term continuity so successive Collectors sustain initiatives rather than abandoning predecessor projects',
-    ],
-    modelSteps: [
-      'Establish safe, inclusive centralized residential Education Hubs ("Education City") featuring science labs, hostels, and specialized entrance coaching ("Choo Lo Aasman").',
-      'Institutionalize direct weekly grassroots mentorship ("Lunch with the Collector") demystifying college, engineering, nursing, and civil career paths.',
-      'Recruit local bilingual mentors alongside visiting expert faculty with remote hardship incentives.',
-      'Hand over institutional trusts and annual DMF calendars so successive district collectors continue and scale results.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Dantewada Education City, "Choo Lo Aasman" & "Lunch with the Collector"',
-      solvedBy: 'O.P. Choudhary (IAS, 2005 Batch) & Saurabh Kumar (IAS, 2009 Batch) — Collectors of Dantewada',
-      whatActuallyHappened:
-        'In insurgency-hit Dantewada (Chhattisgarh), O.P. Choudhary built the PM-Award-winning Atal Bihari Vajpayee Education City and "Choo Lo Aasman" coaching for tribal youth to crack IIT/NIT/medical exams. Successive Collector Saurabh Kumar institutionalized "Lunch with the Collector" every Wednesday to counsel rural Class 11–12 students directly into modern careers.',
-      newsArticle: {
-        headline: 'How this IAS officer in Maoist-hit Dantewada is changing lives over lunch',
-        source: 'The Better India',
-        date: 'December 2017',
-        url: 'https://thebetterindia.com/124411/ias-officer-saurabh-kumar-dantewada/',
-        excerpt: 'Building on Dantewada\'s Education City initiative, District Collector Saurabh Kumar sat down every Wednesday for "Lunch with the Collector" to mentor rural youth away from conflict.',
-      },
-    },
-    options: [
-      'Close rural senior-secondary schools citing security difficulties.',
-      'Build inclusive centralized residential Education Hubs with specialized STEM/career coaching plus recurring officer-led student mentorship carried forward across transfers.',
-      'Focus solely on policing patrols while ignoring youth aspirations.',
-      'Restrict science education exclusively to state capitals.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Institution-building paired with direct officer mentorship transforms conflict zones by replacing alienation with concrete opportunity.',
-    upscEthicalPrinciple:
-      'Continuity & Empowerment Governance: Sustainable internal security grows through accessible education and personal mentorship.',
-  },
-  {
-    domain: 'Policy & Public Finance',
-    roleAssigned: 'Municipal Commissioner / District Collector',
-    titleStem: 'Cash-Strapped Urban Amenities & Maternal Care Gap',
-    incidentWindow: 'Civic PPP & Maternal Health Drive · 2009–2014',
-    incidentLocation: 'Rapidly Growing Tier-2 City & Rural Adjoining District',
-    briefPattern: (diff, unit) =>
-      `In a fast-growing municipal corporation, parks lie dilapidated, unsafe highway intersections lack foot-over-bridges, and public bus shelters crumble—yet municipal tax revenues barely cover salaries. Later, in an adjoining rural district, maternal mortality spikes because poor pregnant mothers skip antenatal check-ups due to wage loss and long hospital queues. ${
-        diff === 'Hard'
-          ? 'Corporate houses agree to sponsor civic assets only if given intrusive billboard monopolies unless clear PPP safeguards exist.'
-          : 'You must design scalable, non-corrupt civic & maternal interventions that deliver visible results within 12 months.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Quarter 01', event: 'Audit shows acute civic infrastructure deficit vs zero spare municipal capex.' },
-      { time: 'Quarter 02', event: 'Transparent Adopt-a-Utility PPP policy drafted inviting citizens, alumni & firms without monopoly billboards.' },
-      { time: 'Year 02', event: 'Rural maternal audit identifies 48% high-risk pregnancies needing dedicated nutrition & transport follow-up.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-smita-1',
-        label: 'Municipal Capital Headroom Sheet',
-        category: 'Audit Excerpt',
-        detail: '91% of civic revenue consumed by establishment costs; transparent civic co-funding can build junctions, parks, and foot-bridges rapidly.',
-      },
-      {
-        id: 'clue-smita-2',
-        label: 'Primary Health Centre Antenatal Gap',
-        category: 'Field Report',
-        detail: 'Missed 2nd/3rd trimester anaemia checks and lack of doctor telephone follow-up drove preventable complications.',
-      },
-      {
-        id: 'clue-smita-3',
-        label: 'Local Civic Chamber Feedback',
-        category: 'Citizen Petition',
-        detail: 'Local businesses will fund public shelters/parks if clear architectural specs and public recognition plaques replace garish ads.',
-      },
-    ],
-    hiddenClue:
-      'Transparent civic PPP ("Fund Your City") unlocks non-tax capital for public spaces while targeted maternal tracking ("Ammalalana") brings institutional deliveries close to 100%.',
-    stakeholders: [
-      'Urban Commuters & Families',
-      'Rural Expectant Mothers & ANMs',
-      'Local Philanthropists & Civic Businesses',
-      'District Medical Officers',
-    ],
-    constraints: [
-      'Preventing commercial capture or ugly billboard clutter under PPP',
-      'Ensuring poor rural mothers actually reach CHCs comfortably',
-      'Strict accountability of NGO/donor-built public utilities',
-    ],
-    legalFramework: [
-      'Municipal Public-Private Partnership Transparency Norms',
-      'National Health Mission Maternal & Child Tracking Directives',
-      'Article 47 Public Health Improvement Mandate',
-    ],
-    competingPressures: [
-      'Maintaining aesthetic & public-access rules over donor branding requests',
-      'Coordinating revenue, ASHA, and hospital staff seamlessly without turf wars',
-    ],
-    modelSteps: [
-      'Publish a standardized open menu of civic assets (parks, traffic islands, shelters) with clear engineering specs and transparent donor-adoption MoUs.',
-      'Retain 100% municipal ownership and zero public-entry restrictions on all co-funded urban utilities.',
-      'In rural health blocks, institute line-listed high-risk pregnancy tracking, Skype/phone specialist consults, and nutritious mid-day care ("Ammalalana").',
-      'Recognize community & medical champions publicly while keeping real-time outcome dashboards open.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: '"Fund Your City" Urban PPP & "Ammalalana" Maternal Health Turnaround',
-      solvedBy: 'Smita Sabharwal (IAS, 2001 Batch) — Municipal Commissioner Warangal & Collector Medak',
-      whatActuallyHappened:
-        'As Warangal Municipal Commissioner, Smita Sabharwal launched "Fund Your City" partnering transparently with local firms/citizens to build junctions, foot-over-bridges, and parks on constrained budgets. As Collector of Medak/Karimnagar, her "Ammalalana" initiative paired doctor outreach with mobile monitoring to sharply boost institutional deliveries.',
-      newsArticle: {
-        headline: "Telangana's First Woman IAS in CMO, This Officer Shows Public Service Has No Barriers",
-        source: 'The Better India',
         date: 'November 2017',
-        url: 'https://thebetterindia.com/122225/telanganas-ias-officer-smita-sabharwal/',
-        excerpt: 'From Warangal\'s Fund Your City PPP infrastructure drive to Medak\'s Ammalalana maternal initiative, Smita Sabharwal delivered measurable grassroots impact.',
+        url: 'https://www.thehindu.com/opinion/lead/the-poor-are-left-to-themselves/article62111033.ece',
+        excerpt: 'Investigations into Aadhaar-linked PDS audits revealed widespread exclusion of vulnerable families alongside unchecked dealer-level quantity skimming and grain diversion.',
       },
     },
     options: [
-      'Sell public parks outright to commercial advertisers for cash.',
-      'Create transparent standardized civic adoption MoUs retaining municipal ownership alongside focused high-risk rural maternal tracking.',
-      'Wait passively for central municipal bailouts before repairing junctions.',
-      'Charge poor rural expectant mothers fees for antenatal hospital beds.',
+      'Delete unseeded cards immediately and accept tower outage claims.',
+      'Freeze ePOS logs & weighbridge slips, suspend complicit dealers under EC Act, deploy emergency grain vans for families, and prosecute millers.',
+      'Fine beneficiaries for failed thumb scans.',
+      'Wait six months until annual license renewal.',
     ],
     optimalOptionIndex: 1,
     resolutionVerdict:
-      'Disciplined civic co-funding plus targeted primary health tracking expands public welfare fast without sacrificing public ownership.',
-    upscEthicalPrinciple:
-      'Resource Stewardship & Social Equity: Innovative governance multiplies public outcomes even under tight fiscal budgets.',
+      'Isolating dealer quantity fraud while protecting genuine households\' right to food enforces both integrity and constitutional compassion.',
+    upscEthicalPrinciple: '2nd ARC Probity & Article 21 Right to Food: Protect beneficiaries first while surgically prosecuting supply diversion.',
   },
+
+  // CASE 02 — Foundation: Fake Land-Mutation Registry & Ultra-Vires Transfer
   {
-    domain: 'Law & Crisis Command',
-    roleAssigned: 'Inspector General of Prisons (IPS)',
-    titleStem: 'Overcrowded Correctional Prison Mafia & Human Rights Crisis',
-    incidentWindow: 'Prison Governance Overhaul · 1993–1995',
-    incidentLocation: 'Asia\'s Largest Metropolitan Correctional Complex',
-    briefPattern: (diff, unit) =>
-      `Taking command of an overcrowded mega-prison housing over 9,000 inmates (triple its sanctioned capacity), you discover internal extortion rackets run by hardened gangs, corrupt warders smuggling narcotics, filthy cells, and high rates of suicide and inmate violence. Undertrials languish for years without legal literacy or rehabilitation. ${
-        diff === 'Hard'
-          ? 'Hardened warder unions resist anti-smuggling transfers while sceptics argue hardened criminals can only be controlled through punitive solitary confinement.'
-          : 'You must transform a violent punitive fortress into a lawful, humane correctional institution.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Month 01', event: 'Surprise barrack inspections expose drug smuggling, weapon caches, and staff collusion.' },
-      { time: 'Month 03', event: 'Open petition boxes installed in every ward bypass corrupt intermediary censorship.' },
-      { time: 'Nov 1993', event: 'First large-scale inmate + staff Vipassana mindfulness & literacy camp piloted inside Jail No. 2.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-tih-1',
-        label: 'Inmate Grievance Petition Box Audit',
-        category: 'Citizen Petition',
-        detail: '60% of complaints concern delayed bail legal aid, bribe demands for family visits, and unsafe drinking water.',
-      },
-      {
-        id: 'clue-tih-2',
-        label: 'Medical Detox & Psychiatry Assessment',
-        category: 'Field Report',
-        detail: 'Nearly 40% of young undertrials suffer acute withdrawal anxiety and rage without detox or counselling.',
-      },
-      {
-        id: 'clue-tih-3',
-        label: 'Staff Integrity Transfers',
-        category: 'Audit Excerpt',
-        detail: 'Breaking gang-warder collusion requires rotating vulnerable gate duties and rewarding honest correctional staff.',
-      },
-    ],
-    hiddenClue:
-      'Dismantling prison mafias requires BOTH strict supply-chain accountability (transparent complaint boxes + staff rotation) AND psychological reform (literacy + meditation + vocational skills).',
-    stakeholders: [
-      'Incarcerated Convicts & Undertrials',
-      'Prison Warders & Correctional Staff',
-      'Children Living with Incarcerated Mothers',
-      'Legal Aid Committees & NGOs',
-    ],
-    constraints: [
-      '300% overcrowding in ageing cell blocks',
-      'Resistance from entrenched gang networks & corrupt warders',
-      'Statutory security protocols inside high-security wards',
-    ],
-    legalFramework: [
-      'Article 21 Prisoner Dignity Jurisprudence (Sunil Batra vs Delhi Administration)',
-      'Model Prison Manual & NALSA Free Legal Aid Mandate',
-      'Prevention of Corruption Act Enforcement Inside Custodial Institutions',
-    ],
-    competingPressures: [
-      'Scepticism from conservative security hierarchies favoring force over reform',
-      'Balancing firm security discipline against humanizing inmates\' daily routines',
-    ],
-    modelSteps: [
-      'Break gang-staff collusion through surprise inspections, transparent visiting rooms, and sealed personal complaint drop-boxes opened directly by senior officers.',
-      'Separate first-time/young undertrials from hardened gangs and launch legal-aid clinics to accelerate pending bail hearings.',
-      'Institutionalize prison literacy ("each one teach one"), drug de-addiction, vocational workshops, and creches for inmates\' children.',
-      'Introduce voluntary Vipassana meditation programs jointly for inmates and prison staff to transform anger into self-discipline.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: 'Transformation of Tihar Jail into "Tihar Ashram" & Dhamma Tihar Reforms',
-      solvedBy: 'Dr. Kiran Bedi (IPS, 1972 Batch) — Inspector General of Prisons, Delhi (1993–1995)',
-      whatActuallyHappened:
-        'As IG Prisons (1993–1995), Dr. Kiran Bedi dismantled internal prison mafias, introduced direct inmate petition boxes, literacy & vocational education, creches, de-addiction clinics, and partnered with S.N. Goenka to launch historic Vipassana meditation camps inside Tihar (later inspiring the permanent "Dhamma Tihar" center and international acclaim).',
-      newsArticle: {
-        headline: "The Power of the Human Heart: Transforming Asia's Biggest Prison",
-        source: 'Mandala / FPMT Archive (Feature on Tihar Vipassana Reforms)',
-        date: 'May 1999',
-        url: 'https://fpmt.org/mandala/archives/older/mandala-issues-for-1999/may/the-power-of-the-human-heart-transforming-asias-biggest-prison/',
-        excerpt: 'Under IG Kiran Bedi, Tihar Jail paired strict anti-corruption accountability with literacy, vocational skills, and mass Vipassana courses that reshaped inmate behaviour.',
-      },
-    },
-    options: [
-      'Increase solitary lockdowns while ignoring warder extortion and undertrial bail delays.',
-      'Install direct sealed complaint boxes, rotate compromised staff, start detox/legal-aid/vocational schools, and pilot mindfulness programs alongside strict security.',
-      'Outsource all prison discipline privately to senior gang leaders.',
-      'Stop all family visits permanently.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Reformative policing unites firm internal accountability with humanizing rehabilitation, cutting recidivism and custodial violence.',
-    upscEthicalPrinciple:
-      'Restorative Justice (Gandhian Trusteeship & Article 21): Hate the crime, reform the criminal through dignity and inner accountability.',
-  },
-  {
-    domain: 'Policy & Public Finance',
-    roleAssigned: 'District Collector & Sanitation Mission Lead',
-    titleStem: 'Exclusion of Persons with Disabilities & Broken Municipal Waste Chain',
-    incidentWindow: 'Accessible Civic & Sanitation Drive · 2010–2017',
-    incidentLocation: 'Historic Tier-2 & Commercial Hub Districts, Central India',
-    briefPattern: (diff, unit) =>
-      `Audit surveys across two major postings reveal systemic exclusion: wheelchair users, blind citizens, and pregnant women cannot enter 90% of courts, collectorates, schools, or buses due to missing ramps and tactile signage; simultaneously, a commercial metropolis suffers overflowing garbage dumps, zero household segregation, and weak municipal user discipline. ${
-        diff === 'Hard'
-          ? 'Shopkeeper guilds threaten strikes over evening door-to-door waste fees while departments claim retrofitting old heritage buildings is too costly.'
-          : 'Citizens dismiss cleanliness drives as one-day photo-ops destined to fail within months.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
-    incidentTimeline: [
-      { time: 'Phase 01', event: 'Accessibility access audit shows under 10% of public offices meet Persons with Disabilities ramp norms.' },
-      { time: 'Phase 02', event: 'Sanitation baseline records mixed dumping at 1,400+ open street garbage bins across the city.' },
-      { time: 'Phase 03', event: 'Joint NGO-citizen-corporation model targets complete bin elimination & barrier-free compliance.' },
-    ],
-    evidenceClues: [
-      {
-        id: 'clue-nara-1',
-        label: 'PWD Building Accessibility Survey',
-        category: 'Audit Excerpt',
-        detail: '1:12 gradient ramps, handrails, and accessible toilets require less than 1.5% of annual district repair grants.',
-      },
-      {
-        id: 'clue-nara-2',
-        label: 'Door-to-Door Segregated Waste Log',
-        category: 'Telemetry / Record',
-        detail: 'GPS-tracked partitioned tippers + decentralized wet-waste composting eliminate toxic landfill dumping.',
-      },
-      {
-        id: 'clue-nara-3',
-        label: 'Safai Karmachari Safety Note',
-        category: 'Field Report',
-        detail: 'Providing mechanization, gloves, health checkups, and dignified wages transforms frontline municipal morale.',
-      },
-    ],
-    hiddenClue:
-      'Universal barrier-free design helps ALL citizens (elders, injured, parents) just as bin-free door-to-door segregated collection works only when Safai Karmacharis get respect, gear, and real-time citizen ownership.',
-    stakeholders: [
-      'Persons with Disabilities & Senior Citizens',
-      'Safai Karmacharis & Waste Collectors',
-      'Resident Welfare & Trader Associations',
-      'Municipal & Public Works Engineers',
-    ],
-    constraints: [
-      'Changing deeply ingrained citizen littering habits',
-      'Zero tolerance for superficial one-day photo drives',
-      'Ensuring full compliance across private & public buildings alike',
-    ],
-    legalFramework: [
-      'Rights of Persons with Disabilities Act (2016) Accessible India Mandate',
-      'Solid Waste Management Rules, 2016 (Mandatory Source Segregation)',
-      '74th Constitutional Amendment Municipal Solid Waste Obligation',
-    ],
-    competingPressures: [
-      'Initial trader backlash against strict segregation fines',
-      'Departmental apathy treating accessibility ramps as "optional afterthought"',
-    ],
-    modelSteps: [
-      'Run a thorough building-by-building accessibility audit and mandate ramps, tactile tiles, and disabled-friendly toilets across collectorates, schools, and malls within fixed deadlines.',
-      'Eliminate open roadside dustbins ("Bin-Free City"), deploying GPS-tracked dual-compartment door-to-door collection vehicles.',
-      'Pair strict SWM 2016 fines with intensive citizen education, ward-rank competitions, and welfare/safety gear for Safai Karmacharis.',
-      'Convert wet organic waste into compost/bio-CNG locally so landfills shrink sustainably.',
-    ],
-    realWorldReveal: {
-      realWorldTitle: '95% Barrier-Free Gwalior & Indore\'s Cleanest City Institutional Blueprint',
-      solvedBy: 'P. Narahari (IAS, 2001 Batch) — District Collector Gwalior & Indore, Madhya Pradesh',
-      whatActuallyHappened:
-        'P. Narahari pioneered the "Barrier-Free Gwalior" campaign making ~95% of public places accessible for persons with disabilities and earlier helped architect MP\'s Ladli Laxmi Yojana. As Indore Collector, working alongside the municipal team, he drove behavioural source segregation, bin-free sanitation systems, and Safai Karmachari dignity—launching Indore\'s record streak as India\'s cleanest city.',
-      newsArticle: {
-        headline: 'Parikipandla Narahari — Barrier-Free Governance & Indore Swachh Survekshan Profile',
-        source: 'Wikipedia / Public Administration Record',
-        date: '2017 Reference',
-        url: 'https://en.wikipedia.org/wiki/Parikipandla_Narahari',
-        excerpt: 'MP-cadre IAS officer P. Narahari championed barrier-free disability access in Seoni/Gwalior and institutionalized citizen-led sanitation foundations in Indore.',
-      },
-    },
-    options: [
-      'Install decorative fountains outside city offices while ignoring broken ramps and unsegregated dumps.',
-      'Mandate time-bound universal accessibility audits alongside bin-free GPS source segregation, decentralized composting, and worker dignity.',
-      'Outsource landfill expansion indefinitely further outside rural boundaries.',
-      'Impose fines solely on households while letting bulk commercial markets dump mixed waste.',
-    ],
-    optimalOptionIndex: 1,
-    resolutionVerdict:
-      'Universal inclusive engineering and behaviourally backed municipal systems create permanent civic dignity rather than temporary cosmetic drives.',
-    upscEthicalPrinciple:
-      'Inclusivity & Sabka Saath Probity (RPwD Act 2016): True public administration designs spaces accessible to the most vulnerable citizen first.',
-  },
-  {
+    ladderTier: 'Foundation',
+    urgencyLevel: 'High Priority',
     domain: 'Ethics & Integrity',
     roleAssigned: 'Director General of Land Consolidation & Registration',
-    titleStem: 'High-Profile Commercial Land Mutation & Transfer Pressure',
+    titleStem: 'Ultra-Vires Urban-Fringe Land Mutation Mystery',
     incidentWindow: 'Revenue Records Audit · October 2012',
     incidentLocation: 'Rapidly Expanding Metropolitan Fringe, Northern Plains',
     briefPattern: (diff, unit) =>
-      `Upon taking charge of Land Consolidation and Registration, you uncover an irregular commercial land mutation in an urban periphery corridor involving a powerful corporate developer and politically connected entities. An unauthorized subordinate officer sanctioned the title transfer illegally months ago, bypassing state consolidation law. ${
+      `A 3.5-acre agricultural parcel notified out of consolidation decades ago suddenly acquires a commercial land-use conversion and sells for Rs 58 crore inside three months—sanctioned through a rare fast-track "mutation order" signed by an Assistant Consolidation Officer instead of the Sub-Registrar. ${
         diff === 'Hard'
-          ? 'Barely days after initiating a broader multi-district probe into similar high-value mutations, you receive an abrupt late-evening transfer order giving you just hours before handing over charge.'
-          : 'Subordinates whisper that touching this file will trigger career stagnation and departmental charge-sheets.'
-      } [File Series R-${String(unit).padStart(2, '0')}]`,
+          ? 'Hours after ordering a 4-district mutation probe, you receive an abrupt evening transfer order with strict instructions to vacate office before dawn.'
+          : 'Registry clerks claim the mutation was merely a clerical routine update already sealed on paper.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
     incidentTimeline: [
-      { time: 'Day 01', event: 'Consolidation records flag a Rs 58 Cr urban-edge land sale sanctioned without statutory authority.' },
-      { time: 'Day 08', event: 'Departmental inquiry opened across four surrounding high-growth revenue districts.' },
-      { time: 'Day 12', event: 'Abrupt transfer order received mid-probe; formal charge-handover due next morning.' },
+      { time: 'Day 01', event: 'Consolidation inspection spots Rs 58 Cr urban-fringe title transfer cleared outside regular tehsil registry.' },
+      { time: 'Day 06', event: 'Check of circle notification archive confirms village ceased consolidation operations years earlier.' },
+      { time: 'Day 11', event: 'Abrupt transfer order arrives within hours of expanding audit across four growth districts.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Assistant Consolidation Officer',
+        role: 'Signing Official',
+        statement: 'I passed the mutation under verbal urgency instructions believing it helped speedy rural housing.',
+      },
+      {
+        speaker: 'Tehsil Kanungo (Record Keeper)',
+        role: 'Revenue Witness',
+        statement: 'The original village jamabandi register was still locked in the Sub-Registrar room; we were ordered to bypass standard public objection notices.',
+      },
+      {
+        speaker: 'Corporate Buyer Representative',
+        role: 'Real-Estate Transferee',
+        statement: 'We paid valid cheque consideration and obtained state CLU permits cleanly; any technical irregularity belongs solely to clerks.',
+      },
     ],
     evidenceClues: [
       {
-        id: 'clue-khem-1',
-        label: 'Assistant Consolidation Officer Order',
-        category: 'Audit Excerpt',
-        detail: 'Land parcel lay outside consolidation jurisdiction after prior notification; Assistant Officer lacked statutory competence to mutate title.',
+        id: 'c2-ledger',
+        label: 'Bank Consideration & Stamp Duty Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Cheque transfer timing coincided with unusual unsecured inter-corporate advances prior to official zoning change announcement.',
+        isRedHerring: false,
       },
       {
-        id: 'clue-khem-2',
-        label: 'Registry Valuation Variance',
-        category: 'Telemetry / Record',
-        detail: 'Commercial land-use change approval coincided rapidly with sub-circle valuation anomalies across 4 border tehsils.',
+        id: 'c2-meta',
+        label: 'Portal Timestamp & E-Dharani Log',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Digital mutation upload skipped mandatory 15-day public proclamation window by resetting workflow batch date.',
+        isRedHerring: false,
       },
       {
-        id: 'clue-khem-3',
-        label: 'AIS Transfer Conduct Window',
-        category: 'Field Report',
-        detail: 'Prior to formal relieving signature, sitting statutory authority retains full legal competence—provided reasoned speaking orders cite exact statutory violations.',
+        id: 'c2-forensic',
+        label: '1984 Gazette Notification Copy',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Confirms Assistant Consolidation Officer lacked statutory jurisdiction once village consolidation stood closed.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c2-tip',
+        label: 'Spelling-Mismatch Partition Petition (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Points to a minor spelling typo in an adjacent 1978 ancestral heir\'s surname—an irrelevant clerical typo with zero legal effect on title validity.',
+        isRedHerring: true,
+        redHerringExplanation: 'A minor 1978 surname typo is harmless; the true fatal illegality is lack of statutory jurisdiction (ultra vires) and skipped mandatory public notice.',
       },
     ],
+    coreCrimeSummary:
+      'An Assistant Consolidation Officer acted ultra vires without statutory jurisdiction and skipped mandatory public proclamation to sanitize an overnight commercial land-deal flip worth Rs 58 crore.',
+    coreDetectionKeywords: ['jurisdiction', 'ultra vires', 'consolidation', 'mutation', 'cancel', 'speaking order', 'notice', 'registration', 'transfer'],
+    redHerringSummary:
+      'The minor 1978 surname spelling typo was a distraction from the substantive jurisdictional illegality and bypassed public-notice rule.',
+    redHerringTrapKeywords: ['spelling typo', '1978 typo', 'surname error'],
     hiddenClue:
-      'While an officer remains in lawful charge before handing over, passing a strictly reasoned, non-vindictive statutory order cancelling an illegal mutation preserves the legal record regardless of transfer.',
-    stakeholders: [
-      'State Revenue & Land Farmers',
-      'Statutory Quasi-Judicial Registrar Desk',
-      'Real-Estate Promoters & Lenders',
-      'High Court / Vigilance Scrutiny',
-    ],
-    constraints: [
-      'Ensuring strict legal competence—any order must survive High Court judicial review',
-      'Avoiding emotional rhetoric; rely purely on Act section numbers and revenue maps',
-      'Protecting honest junior revenue clerks from harassment',
-    ],
+      'Before formal relieving, a sitting statutory officer retains legal duty to cancel an ultra-vires mutation via an objective reasoned speaking order.',
+    stakeholders: ['State Revenue & Small Farmers', 'Quasi-Judicial Registry Office', 'Corporate Developers', 'High Court Vigilance'],
+    constraints: ['Reasoned speaking order must survive judicial review', 'Prevent punitive personal rhetoric before handover', 'Protect digitized jamabandi records from tampering'],
     legalFramework: [
-      'State Consolidation of Holdings Act & Registration Act Sections 34–35',
-      'Quasi-Judicial Reasoned Speaking Order Doctrine',
-      'All India Services Conduct Rules (Neutrality & Fortitude)',
+      'State Consolidation of Holdings Act (Jurisdictional Limits)',
+      'Registration Act, 1908 (Sections 34–35 Title Inquiry)',
+      'Administrative Law Doctrine of Ultra Vires & Natural Justice',
     ],
     competingPressures: [
-      'Frequent punitive transfers for upright civil servants',
-      'Balancing rapid last-hour quasi-judicial action with strict adherence to statutory hearing rules',
+      'Abrupt punitive transfer pressure',
+      'Threats of corporate litigation claiming bona-fide purchaser defence',
     ],
-    modelSteps: [
-      'Verify jurisdictional notifications and statutory competence of the sanctioning revenue official word-for-word.',
-      'Draft an objective, non-partisan speaking order cancelling the ultra-vires mutation with clear appeal notice.',
-      'Order systematic multi-district digital record audits preserved in official state registries—never private files.',
-      'Accept administrative transfers calmly, hand over formal charge cleanly, and pursue any unfair service grievance purely via courts/CAT.',
-    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Freeze original mutation file, gazette notification pages, and portal batch logs in sealed custody prior to charge handover.',
+      interAgencyCoordination: 'Refer suspicious inter-corporate advances and CLU timing to Town & Country Planning, Vigilance, and Income Tax wings.',
+      legalSections: 'Pass an objective quasi-judicial speaking order setting aside the ultra-vires mutation under Consolidation Act with clear statutory appeal path.',
+      citizenProtection: 'Restore 15-day public village proclamation safeguards so small agrarian owners aren\'t dispossessed via silent entries.',
+      longTermSystemicFix: 'Lock jurisdictional permissions directly in state e-registration software so closed-consolidation villages cannot accept legacy mutations.',
+    },
     realWorldReveal: {
       realWorldTitle: 'Shikohpur Land Mutation Cancellation & 34-Year Whistleblowing Service',
-      solvedBy: 'Ashok Khemka (IAS, 1991 Batch, Haryana Cadre) — DG Consolidation & Land Holdings',
+      solvedBy: 'Ashok Khemka (IAS, 1991 Batch) — DG Consolidation & Land Holdings, Haryana',
       whatActuallyHappened:
-        'Hours before relinquishing charge upon an abrupt transfer in October 2012, IAS officer Ashok Khemka passed a quasi-judicial order setting aside the Shikohpur land-deal mutation on grounds of statutory incompetence and ordered a 4-district audit. Despite enduring 57 career transfers, courts later upheld his empanelment rights prior to his retirement.',
+        'Hours before handing over charge in Oct 2012, Ashok Khemka passed a reasoned order setting aside the Shikohpur land mutation for lack of statutory competence and ordered a multi-district probe. Despite facing 57 career transfers, courts upheld his empanelment rights before his 2025 retirement.',
       newsArticle: {
         headline: 'Haryana IAS officer cancels mutation of Vadra land',
         source: 'Hindustan Times',
         date: 'October 15, 2012',
         url: 'https://www.hindustantimes.com/chandigarh/haryana-ias-officer-cancels-mutation-of-vadra-land/story-q6Ie8PzkzZxjJD4HozrwVL.html',
-        excerpt: 'Senior Haryana bureaucrat Ashok Khemka set aside the mutation of a high-profile Gurgaon land transaction citing lack of legal competence by the subordinate officer.',
+        excerpt: 'Haryana IAS officer Ashok Khemka cancelled the mutation of a high-profile commercial land deal citing statutory incompetence by the subordinate official.',
       },
     },
     options: [
-      'Sign routine handover papers quietly and leave the ultra-vires mutation untouched.',
-      'Examine jurisdictional revenue notifications, issue an objective statutory speaking order backed strictly by law, archive multi-district audit terms officially, and hand over charge cleanly.',
-      'Leak confidential revenue files directly to press reporters without issuing an administrative order.',
-      'Refuse to hand over physical charge after valid transfer notification.',
+      'Leave the illegal mutation untouched due to transfer orders.',
+      'Freeze mutation logs, pass an objective ultra-vires cancellation speaking order backed by gazette jurisdiction, and hand over charge cleanly.',
+      'Leak unverified files to the media instead of passing a legal order.',
+      'Focus solely on correcting the 1978 surname spelling.',
     ],
     optimalOptionIndex: 1,
     resolutionVerdict:
-      'Quasi-judicial fortitude grounded in exact statutory citations upholds land-record sanctity despite career turbulence.',
-    upscEthicalPrinciple:
-      'Integrity Without Fear or Favour (Bhagavad Gita Nishkama Karma / Nolan Selflessness): Do lawful duty thoroughly until the final minute of lawful charge.',
+      'Quasi-judicial fortitude anchored strictly in statutory jurisdiction protects land sanctity regardless of administrative turbulence.',
+    upscEthicalPrinciple: 'Integrity & Statutory Duty (Nishkama Karma): Execute lawful authority cleanly until the final minute of lawful charge.',
+  },
+
+  // CASE 03 — Foundation: Forged Welfare / MGNREGS Muster Rolls
+  {
+    ladderTier: 'Foundation',
+    urgencyLevel: 'Standard Triage',
+    domain: 'Ethics & Integrity',
+    roleAssigned: 'District Social Audit & Grievance Officer',
+    titleStem: 'Phantom Muster Rolls & Forged Beneficiary Wage Lists',
+    incidentWindow: 'Social Audit Cycle · Kot Kirana Model (1994–1996)',
+    incidentLocation: 'Semi-Arid Rural Development Block, Western India',
+    briefPattern: (diff, unit) =>
+      `Rural daily-wage workers allege they received less than half the statutory minimum wage for building village check-dams and school rooms. Yet Panchayat cash books carry full signed thumb impressions claiming 100% completion. When workers demand copies of bills, block clerks stamp requests "Confidential under Official Secrets Act." ${
+        diff === 'Hard'
+          ? 'Village contractors intimidate audit volunteers and shut the Panchayat hall on hearing morning while unpaid families sit in peaceful dharna.'
+          : 'You are tasked with reconciling paper records against physical ground reality.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Day 01', event: 'Workers submit wage shortfall petition; block office cites Official Secrets Act to withhold copies.' },
+      { time: 'Day 05', event: 'Independent verification obtains photocopied muster rolls listing 92 full-wage recipients.' },
+      { time: 'Day 10', event: 'Open-air village assembly convenes to verify names, work measurement, and cement vouchers publicly.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Block Engineer & Sarpanch',
+        role: 'Implementing Officials',
+        statement: 'Every check-dam was built to full height and workers preferred cash advances rather than signing weekly sheets cleanly.',
+      },
+      {
+        speaker: 'Migrant Construction Couple',
+        role: 'Listed Muster Beneficiaries',
+        statement: 'Our names are marked "14 days present in June," but we were working brick-kilns 300 km away all summer and never got one rupee.',
+      },
+      {
+        speaker: 'Post Office Branch Postmaster',
+        role: 'Records Witness',
+        statement: 'Withdrawals from five wage accounts occurred in a single afternoon by one local contractor holding blank passbooks.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c3-ledger',
+        label: 'Material Supplier Bank & GST Voucher',
+        category: 'Bank / Audit Ledger Extract',
+        detail: '240 cement bags billed to an unregistered hardware shack that actually sells tea and bicycle tyres.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c3-meta',
+        label: 'Thumbprint Batch Pattern Analysis',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: '27 distinct "worker thumbprints" on May muster sheets share identical ridge smudges—forged from two persons.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c3-forensic',
+        label: 'Physical Culvert Measurement',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Measured stone masonry equals only 35% of the billed volume; two listed school classrooms exist only as foundations.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c3-tip',
+        label: 'Late Rainfall Soil Erosion Note (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Claims flash floods washed away the completed school roof & stones—even though dry weather station logs show zero rain during that quarter.',
+        isRedHerring: true,
+        redHerringExplanation: 'Weather logs confirm zero rainfall; fake weather loss cannot explain forged twin thumbprints or tea-stall cement bills.',
+      },
+    ],
+    coreCrimeSummary:
+      'Local officials & contractors embezzled public wages using ghost/migrant names, duplicated forged thumbprints, fake cement vouchers from a tea stall, and Official Secrets Act stonewalling.',
+    coreDetectionKeywords: ['muster roll', 'jan sunwai', 'social audit', 'ghost', 'thumbprint', 'tea', 'cement', 'transparency', 'rti', 'wage', 'recover'],
+    redHerringSummary:
+      'The claim that flash floods washed away structures was disproved by dry quarterly rainfall logs and fake cement vendor receipts.',
+    redHerringTrapKeywords: ['flash flood', 'rain washed', 'weather damaged'],
+    hiddenClue:
+      'Publicly reading certified copies of muster rolls and bills aloud at the exact village work site (Jan Sunwai) immediately exposes ghost names.',
+    stakeholders: ['Rural Wage Labourers', 'Gram Sabha Elders', 'Block Engineers & Clerks', 'District Vigilance Audit Team'],
+    constraints: ['Protect village witnesses from contractor intimidation', 'Refuse illegal misuse of Official Secrets Act on development bills', 'Ensure back-wage disbursement quickly'],
+    legalFramework: [
+      'Article 19(1)(a) & Right to Information Act Sec 4 Proactive Disclosure',
+      'Minimum Wages Act, 1948 & MGNREGA Social Audit Rules',
+      'BNS Forgery of Valuable Security & Embezzlement',
+    ],
+    competingPressures: [
+      'Administrative reluctance to expose block-level forgery publicly',
+      'Coordinated contractor boycotts seeking quiet settlement without recovery',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Seize original muster rolls, post-office passbook withdrawal slips, and forged cement bills; photograph unfinished foundation sites.',
+      interAgencyCoordination: 'Partner District Audit Cell, Police Economic Wing, and Postal Inspectors to trace passbook capture & duplicate thumbprints.',
+      legalSections: 'Reject Official Secrets Act excuses; file criminal forgery & misappropriation charges plus departmental recovery against culpable officials.',
+      citizenProtection: 'Convene neutral Police-protected Jan Sunwai readings; disburse verified back wages directly into workers\' verified accounts.',
+      longTermSystemicFix: 'Mandate Panchayat wall-painted work ledgers, open citizen bill inspection 15 days pre-audit, and geo-tagged work stages.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Kot Kirana & Beawar Jan Sunwais — Birth of India\'s RTI Act 2005',
+      solvedBy: 'Aruna Roy (former IAS), Nikhil Dey, Shankar Singh & MKSS',
+      whatActuallyHappened:
+        'Resigning from the IAS, Aruna Roy and MKSS conducted rural Jan Sunwais starting in Kot Kirana (1994) and a 44-day dharna in Beawar (1996) reading muster rolls publicly—"Hamara Paisa, Hamara Hisab"—exposing forged wages and catalyzing India\'s Right to Information Act, 2005.',
+      newsArticle: {
+        headline: 'Candlelight before codification',
+        source: 'The Hindu',
+        date: 'October 2025',
+        url: 'https://www.thehindu.com/news/national/rajasthan/candlelight-before-codification/article70164354.ece',
+        excerpt: 'Grassroots Jan Sunwai public hearings in Rajasthan exposed fake muster-roll payouts and laid the direct ethical and legal foundation for India\'s RTI Act.',
+      },
+    },
+    options: [
+      'Uphold secrecy under the Official Secrets Act to preserve department image.',
+      'Hold open-air Jan Sunwai social audits with police protection, expose ghost names/fake bills, recover misappropriated funds, and pay unpaid labourers.',
+      'Write off structures as monsoon flood losses.',
+      'Halt all rural employment works indefinitely.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Proactive public disclosure and community social audits dismantle phantom welfare rolls permanently.',
+    upscEthicalPrinciple: 'Transparency & Social Accountability: Public money belongs under the direct audit of citizens.',
+  },
+
+  // CASE 04 — Intermediate: Shell-Company Highway Cartel & Bribery Trail
+  {
+    ladderTier: 'Intermediate',
+    urgencyLevel: 'High Priority',
+    domain: 'Policy & Public Finance',
+    roleAssigned: 'Project Director (Highways & Procurement Vigilance)',
+    titleStem: 'Split-Tender Shell Cartel & Sub-Contracting Fraud',
+    incidentWindow: 'National Corridor Construction · 2002–2003 / GFR Audit',
+    incidentLocation: 'Four-Lane Highway Package & Regional Works Belt',
+    briefPattern: (diff, unit) =>
+      `Reviewing Rs 180 crore highway packages and adjacent district road tenders, you spot six separate variation contracts priced just below e-tender limits alongside prime highway stretches quietly sub-contracted to unlicensed firms. Fresh asphalt develops severe potholes within 30 days despite clean lab sign-offs. ${
+        diff === 'Hard'
+          ? 'An anonymous engineering whistleblower attached his identity sheet separately asking for strict protection, yet open ministry files risk leaking his name to syndicate contractors.'
+          : 'Contractors claim cost escalations reflect sudden quarry stone shortages.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Day 02', event: 'Field inspection finds crushed-stone sub-base failing load tests behind valid payment certificates.' },
+      { time: 'Day 07', event: 'Financial registry shows three winning firms share identical registered phone & bank signatory.' },
+      { time: 'Day 12', event: 'Whistleblowing engineer flags systematic kickbacks and requests sealed identity anonymity.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Prime EPC Contractor Director',
+        role: 'Tender Awardee',
+        statement: 'We deployed Tier-1 equipment; minor surface patches came only from unseasonably heavy agricultural tractors.',
+      },
+      {
+        speaker: 'Junior Quality Lab Technician',
+        role: 'Site Witness',
+        statement: 'Retiring Executive Engineer pressured me to swap core cylinders from a stronger neighbouring batch before uploading test reports.',
+      },
+      {
+        speaker: 'Toll-Plaza Fleet Manager',
+        role: 'Independent Witness',
+        statement: 'Tippers hauling materials on that stretch belong to an unlisted local political contractor, never the prime national bidder.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c4-ledger',
+        label: 'Bank Signatory & Shell GST Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Three supposedly competing bidders transferred Rs 4.2 Cr within 48 hours to a single non-operational "consultancy" entity.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c4-meta',
+        label: 'E-Procurement Bid Submission IP Log',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'All three "independent competing bids" were uploaded from the exact same cybercafe/office static IP inside 19 minutes.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c4-forensic',
+        label: 'Blind Bitumen Core-Cut Lab Note',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Independent IIT/CRRI core extraction shows 28% deficit bitumen binder content and zero geotextile layer.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c4-tip',
+        label: 'Quarry Diesel Price Hike Circular (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Blames minor regional diesel-price adjustment for cost spikes—even though fixed-price EPC clauses absorbed minor fuel variance and never permitted skipping bitumen thickness.',
+        isRedHerring: true,
+        redHerringExplanation: 'Diesel price variance cannot explain collusive same-IP bidding, swapped lab samples, or illegal sub-contracting.',
+      },
+    ],
+    coreCrimeSummary:
+      'Bid-rigging cartel uploaded three "competing" tenders from one IP, laundered funds via shell consultancy accounts, illegally sub-contracted work, and swapped lab cores with insider collusion.',
+    coreDetectionKeywords: ['same ip', 'shell', 'sub-contract', 'core', 'bitumen', 'whistleblower', 'pidpi', 'cvc', 'freeze', 'gfr', 'cartel'],
+    redHerringSummary:
+      'The diesel price variance memo was a red herring—core-thickness failure and identical-IP bid rigging prove deliberate procurement fraud.',
+    redHerringTrapKeywords: ['diesel price', 'fuel hike'],
+    hiddenClue:
+      'Protect whistleblower identity strictly via sealed PIDPI/CVC channels—never forward names down to accused project offices—while freezing payments via blind CRRI core testing.',
+    stakeholders: ['Commuters & Taxpayers', 'Honest Site Engineers', 'CVC / CBI Vigilance', 'Prime EPC Bidders'],
+    constraints: ['Zero leakage of whistleblower identity', 'Prevent overlay paving from concealing defective cores', 'Ensure safe highway completion at contractor cost'],
+    legalFramework: [
+      'General Financial Rules (GFR 2017) Anti-Bid Rigging & Split-Tender Bar',
+      'Public Interest Disclosure (PIDPI) / Whistle Blowers Protection Safeguards',
+      'Prevention of Corruption Act, 1988 & Competition Act Cartel Provisions',
+    ],
+    competingPressures: [
+      'Senior pressure to disburse bills before financial-year budget lapse',
+      'Organized intimidation threats against quality-control staff',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Conduct blind video-recorded CRRI/IIT core drilling and preserve sealed e-procurement IP logs & GST/bank trails before overlay.',
+      interAgencyCoordination: 'Transmit sealed PIDPI file directly to CVC/CBI and Income Tax/ED for shell-consultancy money-trail tracing.',
+      legalSections: 'Invoke GFR blacklisting after show-cause, PC Act against colluding engineers, and Competition Act bid-rigging provisions.',
+      citizenProtection: 'Place physical/posting security shield around whistleblowing technician & engineers; seal defective lanes safely pending reconstruction.',
+      longTermSystemicFix: 'Enforce automated e-procurement duplicate-IP alerts, mandatory beneficial-owner disclosure, and Aadhaar/QR-tagged lab cores.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Golden Quadrilateral Corruption Exposure & CBI Vindication',
+      solvedBy: 'Satyendra Dubey (IES Officer) & Central Bureau of Investigation (CBI)',
+      whatActuallyHappened:
+        'NHAI Project Director Satyendra Dubey exposed illegal sub-contracting and sub-standard highway loot on the Golden Quadrilateral in a letter requesting strict confidentiality. His identity tragically leaked down official channels leading to his 2003 murder; CBI later confirmed his allegations completely, catalyzing India\'s PIDPI whistleblower protection regime.',
+      newsArticle: {
+        headline: 'Whistleblower was right: CBI',
+        source: 'The Times of India',
+        date: 'March 15, 2005',
+        url: 'https://timesofindia.indiatimes.com/india/whistleblower-was-right-cbi/articleshow/1051546.cms',
+        excerpt: 'CBI investigations verified Satyendra Dubey\'s exact exposure of unauthorized sub-contracting and procurement fraud on Golden Quadrilateral contracts.',
+      },
+    },
+    options: [
+      'Forward the whistleblower\'s unredacted letter down to the project office.',
+      'Freeze payments, seal same-IP bid logs & blind lab cores, escalate confidentially under PIDPI to CVC/CBI, shield engineers, and blacklist cartels.',
+      'Approve diesel escalation payments quietly.',
+      'Repave over faulty stretches immediately.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Forensic IP/core evidence plus ironclad PIDPI anonymity stops highway loot without exposing honest whistleblowers to mortal danger.',
+    upscEthicalPrinciple: 'Duty of Care & Financial Probity: Never sacrifice ethical whistleblowers on the altar of bureaucratic carelessness.',
+  },
+
+  // CASE 05 — Intermediate: Phishing / APK & UPI Mule-Account Cyber Syndicate
+  {
+    ladderTier: 'Intermediate',
+    urgencyLevel: 'Critical Alert',
+    domain: 'Law & Crisis Command',
+    roleAssigned: 'Superintendent of Police (Cyber & Economic Offences)',
+    titleStem: 'Malicious APK Phishing & Rural UPI Mule-Account Ring',
+    incidentWindow: 'Cyber Financial Crackdown · 2023–2024',
+    incidentLocation: 'Forested Rail-Belt Cluster & Inter-State Banking Corridors',
+    briefPattern: (diff, unit) =>
+      `Over 140 elderly pensioners and small traders across four states report empty bank accounts within minutes of receiving fake "KYC Update / Electricity Disconnection" SMS messages containing Android APK links. Victim complaints spike on Helpline 1930, but local bank branches say KYC papers look formally signed by innocent rural daily-wagers. ${
+        diff === 'Hard'
+          ? 'Masterminds swap SIM boxes rapidly across border villages while funds vanish within 9 minutes through 45 linked Layer-2 UPI mule accounts and POS gold purchases.'
+          : 'Junior officers debate seizing elderly mule holders\' cows/lands without tracing the central APK server operators.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Day 01 · 10:15', event: 'NCRP Helpline 1930 flags Rs 1.8 Cr siphoned across 92 victims using cloned bank-support APKs.' },
+      { time: 'Day 03 · 14:40', event: 'Layer-1 mule account holders turn out to be villagers tricked with Rs 1,500 "welfare KYC" bribes.' },
+      { time: 'Day 06 · 04:30', event: 'Pre-dawn multi-state Samanvay cyber raid zeroes in on rural forest hideout with SIM-box cluster.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Daily-Wage Villager (Mule Account Holder)',
+        role: 'Layer-1 KYC Witness',
+        statement: 'An agent paid me Rs 1,500 promising a government housing subsidy if I opened a fresh Jan Dhan SIM+bank kit and handed him the ATM PIN.',
+      },
+      {
+        speaker: 'Retired Teacher (Victim)',
+        role: 'Complainant',
+        statement: 'I clicked "E-BillUpdate.apk" after receiving a threatening disconnection call; my phone screen froze while 6 OTPs auto-forwarded silently.',
+      },
+      {
+        speaker: 'Local Mobile Recharge Kiosk Owner',
+        role: 'Suspect Intermediary',
+        statement: 'I only activated 60 bulk SIMs for travelling telecom promoters; I don\'t know what calls they made afterwards.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c5-ledger',
+        label: 'NPCI / Bank Layer-1 to Layer-3 Money Trail',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Stolen rupees hopped cleanly across 18 mule UPI handles into 3 bullion merchant accounts and ATM cash-out points inside 11 minutes.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c5-meta',
+        label: 'IMEI Tower Dump & Command-Server Telemetry',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'A single stolen IMEI swapped 38 fake-KYC SIMs inside one 3-acre forest ridge; malicious APK routed SMS intercepts directly to Telegram bot API.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c5-forensic',
+        label: 'Decompiled APK Permission Analysis',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Fake app requested READ_SMS + RECEIVE_SMS silently mirroring banking OTPs without user knowledge.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c5-tip',
+        label: 'Rival Bank Branch Rumour (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Claims a regional cooperative bank ATM skimmer infected all victims—yet victims never used ATMs and held zero cards at that bank.',
+        isRedHerring: true,
+        redHerringExplanation: 'Zero victims touched that ATM; the vector was SMS malicious APK interception + rural mule SIM recruitment.',
+      },
+    ],
+    coreCrimeSummary:
+      'An organized cyber syndicate used malicious SMS-stealing APK apps to hijack OTPs, funneled stolen cash rapidly across recruited rural Layer-1/2 mule accounts to bullion/cash outlets, and used fake-KYC bulk SIM kiosks.',
+    coreDetectionKeywords: ['apk', 'mule', '1930', 'ncrp', 'samanvay', 'sim', 'pmla', 'ed', 'imei', 'freeze', 'layer', 'kyc'],
+    redHerringSummary:
+      'The cooperative bank ATM skimmer tip was false—forensic analysis proved malware APK SMS-forwarding caused the breaches.',
+    redHerringTrapKeywords: ['atm skimmer', 'cooperative bank atm'],
+    hiddenClue:
+      'Golden-hour 1930/NCRP freeze stops Layer-2 drain immediately, while IMEI-tower correlation + Samanvay portal exposes kingpins rather than scapegoating illiterate villagers.',
+    stakeholders: ['Defrauded Pensioners & Citizens', 'Coerced Rural Mule-Account Youth', 'I4C / Samanvay & State Cyber Units', 'Banks & Telecom Agents'],
+    constraints: ['Minutes matter—funds layer out in < 15 minutes', 'Distinguish ignorant rural KYC dupes from master handlers', 'Preserve encrypted Telegram/APK server artifacts lawfully'],
+    legalFramework: [
+      'Information Technology Act, 2000 (Sec 66C Identity Theft & 66D Cheating by Personation)',
+      'Prevention of Money Laundering Act (PMLA) Asset Attachment for Cyber Proceeds',
+      'Bharatiya Nagarik Suraksha Sanhita (BNSS Sec 106/94 Bank Freeze & Digital Seizure)',
+    ],
+    competingPressures: [
+      'Victims demanding instant refunds ahead of judicial recovery',
+      'Inter-state jurisdictional friction across bank & telecom headquarters',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Trigger instant NCRP/1930 Layer-1 to Layer-3 lien-freeze, image seized phones using write-blockers, and preserve APK hashes + Telegram bot logs.',
+      interAgencyCoordination: 'Sync State Cyber Cell with MHA I4C Samanvay, RBI/NPCI fraud desk, Telecom DoT (Sanchar Saathi SIM-block), and ED for PMLA asset attachment.',
+      legalSections: 'Charge handlers & complicit POS/telecom kiosk agents under IT Act Sec 66C/66D, BNS organized cheating, and PMLA proceeds confiscation.',
+      citizenProtection: 'Expedite BNSS court refund release of frozen balances to defrauded pensioners while enrolling tricked rural youth as prosecution witnesses rather than scapegoats.',
+      longTermSystemicFix: 'Enforce strict biometric POS SIM caps, real-time velocity alerts on dormant Jan Dhan mule spikes, and rural cyber-hygiene campaigns.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Jamtara Cyber-Phishing & PMLA Mule-Money Laundering Convictions',
+      solvedBy: 'Jharkhand Police, Multi-State Cyber Teams, I4C (Samanvay) & Enforcement Directorate',
+      whatActuallyHappened:
+        'Using NCRP/Samanvay digital trails and multi-state raids, police and the ED dismantled major Jamtara-belt vishing, malicious APK, and mule-account laundering syndicates—attaching proceeds under PMLA and winning landmark court convictions for cyber-fraud money laundering.',
+      newsArticle: {
+        headline: 'Five from Jamtara convicted of money laundering',
+        source: 'The Hindu',
+        date: 'July 20, 2024',
+        url: 'https://www.thehindu.com/news/national/five-from-jamtara-convicted-of-money-laundering/article68426550.ece',
+        excerpt: 'Federal ED probes under PMLA paired with NCRP cybercrime tracing secured rare money-laundering convictions and asset seizures against Jamtara cyber syndicates.',
+      },
+    },
+    options: [
+      'Arrest only village Jan Dhan farmers and close the file.',
+      'Trigger 1930 multi-layer bank freezes, correlate IMEI/APK command bots via I4C Samanvay, prosecute telecom/handlers under IT Act & PMLA, and protect scammed citizens.',
+      'Raid only the unrelated cooperative ATM kiosk.',
+      'Instruct victims to recover funds privately.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Golden-hour financial lien freezing plus multi-agency IMEI-to-PMLA asset tracing cripples both infrastructure and kingpins.',
+    upscEthicalPrinciple: 'Proportional Justice & Technological Vigilance: Trace master syndicates cleanly instead of criminalizing poor pawns.',
+  },
+
+  // CASE 06 — Intermediate: Leaked Exam-Paper Logistics & Forensic Custody Break
+  {
+    ladderTier: 'Intermediate',
+    urgencyLevel: 'Critical Alert',
+    domain: 'Policy & Public Finance',
+    roleAssigned: 'Special Investigation Officer (Examinations & Cyber Forensics)',
+    titleStem: 'High-Stakes Competitive Exam Paper Custody Breach',
+    incidentWindow: 'Public Exam Integrity Inquiry · 2018 / 2024 Pattern',
+    incidentLocation: 'Multi-Centre Transit Vault & University Examination Grid',
+    briefPattern: (diff, unit) =>
+      `Three hours after a national competitive entrance exam concludes, identical high-resolution images of Booklets Set-Q appear on encrypted channels, while hundreds of thousands of honest aspirants protest nationwide. An anonymous tip blames a regional university printing press, yet trunk seals inside that press remain factory-intact. ${
+        diff === 'Hard'
+          ? 'Meanwhile, burnt question-paper remnants recovered from a safe-house hostel carry unique centre serial codes tracing back to a mid-route courier vault break and an insiders\' secret hotel coaching briefing.'
+          : 'You must pinpoint the exact custody breach and protect honest candidates without blind chaos.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'T-12 Hrs', event: 'Secret "solver safe-house" conducts overnight rote drill using pre-leaked paper pages.' },
+      { time: 'Exam Day 09:40', event: 'Custodian opens sealed bank-vault trunks at designated centres; one regional transit trunk arrives 45 mins late.' },
+      { time: 'Exam Day 17:00', event: 'Encrypted WhatsApp/Telegram screenshots trigger emergency national cyber inquiry.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'State Printing Press Security Officer',
+        role: 'Custody Witness',
+        statement: 'Our press runs 24/7 CCTV and biometric lockers; every box left sealed directly in GPS courier vans.',
+      },
+      {
+        speaker: 'Hostel Watchman (Safe-House Raid)',
+        role: 'Key Witness',
+        statement: 'Twenty-five students arrived by bus at 11 PM; an armed handler confiscated their phones and burnt printed sheets in a bucket at 07:30 AM.',
+      },
+      {
+        speaker: 'Bank Strongroom Clerk',
+        role: 'Transit Witness',
+        statement: 'A regional private courier representative arrived unaccompanied requesting quick access citing broken trunk strap repairs.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c6-ledger',
+        label: 'Solver Gang UPI & Coaching Escrow Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Post-dated cheques (Rs 30–40 lakh/candidate) and coaching middlemen escrow trails match the exact 25 hostel attendees.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c6-meta',
+        label: 'EXIF Photo Timestamp & Telegram Forward Chain',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'First photo uploaded at 07:12 AM—seven hours before exam afternoon leak—tagged with a deleted private phone IMEI.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c6-forensic',
+        label: 'Burnt Booklet Serial Fragment Match',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Charred paper corner barcode #419-JK matches a specific regional school transit trunk—NOT the central printing press.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c6-tip',
+        label: 'Social Media "Post-Exam Viral Video" Lead (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Claims a student filmed the paper from an exam hall toilet at 15:30 PM—hours AFTER EXIF evidence proves the 07:12 AM pre-exam leak.',
+        isRedHerring: true,
+        redHerringExplanation: 'A 15:30 PM hall clip cannot cause a 07:12 AM leak; the real breach occurred overnight inside the regional transit trunk chain.',
+      },
+    ],
+    coreCrimeSummary:
+      'Insiders compromised the regional trunk transit vault (proven by charred centre barcode #419-JK) to photograph booklets before 07:12 AM for paid coaching safe-houses.',
+    coreDetectionKeywords: ['barcode', 'serial', 'transit', 'trunk', '07:12', 'exif', 'safe-house', 'charred', 'courier', 'cbi', 'public examinations act'],
+    redHerringSummary:
+      'The 15:30 PM exam-hall video and printing-press blame were red herrings—EXIF timestamps (07:12 AM) and trunk serial barcodes exposed the mid-route custody breach.',
+    redHerringTrapKeywords: ['printing press', '15:30 toilet video'],
+    hiddenClue:
+      'Correlate charred booklet barcodes + pre-exam EXIF timestamps to separate pre-exam systemic breaches from post-exam social-media noise.',
+    stakeholders: ['Lakhs of Honest Aspirants', 'Testing Agency / Exam Board', 'State Police & CBI Cyber Labs', 'Middlemen & Solver Nexus'],
+    constraints: ['Protect legitimate candidates\' career timeline fairly', 'Preserve charred physical + deleted mobile artifacts admissibly', 'Contain nationwide panic through verified updates'],
+    legalFramework: [
+      'Public Examinations (Prevention of Unfair Means) Act, 2024',
+      'Indian Evidence Act / BSA Digital Electronic Admissibility (Sec 63)',
+      'BNS Criminal Conspiracy & Breach of Public Trust',
+    ],
+    competingPressures: [
+      'Conflicting demands between immediate total cancellation vs surgical center-wise containment',
+      'Urgent need to rebuild public exam credibility transparently',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Seal charred paper fragments for FSL serial authentication, forensically clone seized mobile devices for deleted chats/EXIF, and impound trunk GPS logs.',
+      interAgencyCoordination: 'Hand nationwide solver/transit-nexus probe to CBI Cyber Forensics + Enforcement Directorate while auditing vendor SOPs with expert tech panel.',
+      legalSections: 'Invoke Public Examinations (Prevention of Unfair Means) Act, 2024 (up to 10-yr imprisonment/Rs 1 Cr fine) + BSA electronic certificates.',
+      citizenProtection: 'Determine transparently whether breach remained localized or systemic before ordering calibrated re-tests/disqualifications so honest youth get fair justice.',
+      longTermSystemicFix: 'Introduce tamper-evident cryptographic RFID locks on trunks, staggered dynamic question encryption until T-30 min, and zero third-party courier gaps.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'National Competitive Exam Paper-Leak Probes & Anti-Paper Leak Law',
+      solvedBy: 'State SITs, Central Bureau of Investigation (CBI) & High-Powered Exam Reform Panels',
+      whatActuallyHappened:
+        'Using charred question-paper serial fragments matched against specific examination-centre trunks and cyber forensics on seized phones, CBI mapped how mid-transit breaks and solver safe-houses leaked papers pre-exam—driving enforcement of the Public Examinations (Prevention of Unfair Means) Act, 2024.',
+      newsArticle: {
+        headline: 'NEET-UG paper leak case & CBI cyber-forensic mapping of compromised questions',
+        source: 'The Indian Express',
+        date: 'July 2024',
+        url: 'https://indianexpress.com/article/india/neet-ug-2026-paper-leak-45-chemistry-questions-cbi-10933202/',
+        excerpt: 'Forensic recovery of digital chat trails and centre-matched booklet fragments enabled CBI investigators to trace exact transit nodes where exam secrecy broke down.',
+      },
+    },
+    options: [
+      'Blame the central printing press without checking trunk serial codes.',
+      'Forensically match burnt serial barcodes and 07:12 AM EXIF logs to isolate the transit custody breach, prosecute handlers under the 2024 Unfair Means Act, and institute RFID/encryption locks.',
+      'Focus solely on arresting the student holding a 15:30 PM phone.',
+      'Suppress inquiry findings quietly.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Chain-of-custody forensics linking serial barcodes and EXIF metadata safeguards meritocracy and exam credibility.',
+    upscEthicalPrinciple: 'Meritocracy & Institutional Fairness: Every leaked question steals the rightful future of an honest student.',
+  },
+
+  // CASE 07 — Advanced: Multi-District Hooch / Methanol Supply Chain Tragedy
+  {
+    ladderTier: 'Advanced',
+    urgencyLevel: 'Multi-Agency Emergency',
+    domain: 'Law & Crisis Command',
+    roleAssigned: 'District Collector & Special SIT Co-Lead',
+    titleStem: 'Multi-District Toxic Hooch & Industrial Methanol Supply Chain',
+    incidentWindow: 'Public Health & Excise Emergency · July 2020',
+    incidentLocation: 'Three Adjoining Border Agrarian Districts',
+    briefPattern: (diff, unit) =>
+      `Overnight, 28 labourers across three districts arrive at district hospitals with blurred vision, acidosis, and multi-organ failure after consuming cheap pouch liquor; fatalities cross 95 within 48 hours. Local excise guards claim villagers drank spoiled home-fermented jaggery wash, yet toxicological blood screens confirm lethal industrial methanol contamination. ${
+        diff === 'Hard'
+          ? 'Terrified families begin hiding sick relatives fearing police arrest under prohibition/excise sections, while truck tankers carrying chemical drums disappear across highway dhabas.'
+          : 'You must simultaneously save poisoned survivors clinically and trace the upstream chemical supplier.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Day 01 · 06:00', event: 'First 14 victims arrive with acute optic toxicity & metabolic acidosis; 9 perish by noon.' },
+      { time: 'Day 02 · 11:00', event: 'Forensic viscera tests confirm deadly methyl alcohol (methanol) spike—far above natural fermentation.' },
+      { time: 'Day 04 · 19:00', event: 'Highway CCTV + paint-store chemical invoices link three district bootleggers to one urban solvent dealer.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Excise Circle Inspector',
+        role: 'Suspended Official',
+        statement: 'Small villagers occasionally over-ferment old sugarcane wash; we confiscated four earthen pots last week.',
+      },
+      {
+        speaker: 'Recovering Brick-Kiln Survivor',
+        role: 'Critical Patient',
+        statement: 'Vendor sold sealed green plastic pouches smelling sharp like paint thinner for Rs 40 behind the highway depot.',
+      },
+      {
+        speaker: 'Industrial Transporter Helper',
+        role: 'Logistics Witness',
+        statement: 'We unloaded unmarked blue 200-litre solvent drums at a paint shop that never paints houses—they rebilled them as "agricultural thinner."',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c7-ledger',
+        label: 'Paint Store & Chemical E-Way Bill Discrepancy',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'A small town hardware/paint outlet purchased 18,000 litres of pure methyl alcohol on cash slips disguised as varnish thinner.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c7-meta',
+        label: 'Tower Location Dump Behind Highway Depot',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Three regional bootlegger numbers pinged together outside the urban chemical depot 48 hours before pouch distribution.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c7-forensic',
+        label: 'Clinical Acidosis & Gas Chromatography Note',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Hospital blood assays prove ~35% methanol concentration—chemically impossible in home-brewed jaggery/fruit fermentation; urgent ethanol/fomepizole antidote required.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c7-tip',
+        label: 'Spoiled Village Jaggery-Pot Rumour (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Blames a local farmer\'s spoilt seasonal jaggery brew—ignoring chemical proof that industrial methanol drums poisoned all three districts simultaneously.',
+        isRedHerring: true,
+        redHerringExplanation: 'Natural jaggery spoilage cannot produce lethal methanol outbreaks across 3 districts; industrial solvent diversion was the real killer.',
+      },
+    ],
+    coreCrimeSummary:
+      'An urban paint/chemical trader diverted 18,000L of toxic industrial methanol to regional bootleggers who blended it into Rs 40 illicit pouches, enabled by negligent/collusive local excise oversight.',
+    coreDetectionKeywords: ['methanol', 'paint', 'chemical', 'solvent', 'ethanol', 'antidote', 'amnesty', 'excise', 'hospital', 'supply chain', 'murder'],
+    redHerringSummary:
+      'The home-brewed jaggery pot rumour was false—gas chromatography confirmed industrial methanol diversion from chemical wholesalers.',
+    redHerringTrapKeywords: ['spoiled jaggery', 'home fermentation', 'earthen pots'],
+    hiddenClue:
+      'Declare urgent medical amnesty so hidden victims come to hospitals immediately for ethanol/fomepizole antidote, while tracing upstream methanol chemical wholesalers via e-Way bills.',
+    stakeholders: ['Hospitalized Victims & Bereaved Families', 'District Hospitals & Toxicologists', 'Police SIT & Excise Vigilance', 'Industrial Methanol Dealers'],
+    constraints: ['Golden-hour blindness & death prevention (< 12 hrs)', 'Fear of police arrest deterring survivors from seeking ICU care', 'Tracking cross-district chemical drum movement before destruction'],
+    legalFramework: [
+      'BNS Section 105/103 Culpable Homicide / Murder by Poisonous Adulteration',
+      'State Excise Act & Poisons Act Industrial Methanol Tracking Rules',
+      'Article 21 Emergency Healthcare Guarantee (Medical Amnesty Advisory)',
+    ],
+    competingPressures: [
+      'Intense media/public rage requiring visible relief without stalling root chemical arrests',
+      'Overcoming police-vs-excise blame shifting',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Seal remaining green pouches, hospital blood vials, paint-shop solvent ledgers, and e-Way/FASTag tanker movement logs immediately.',
+      interAgencyCoordination: 'Launch unified DM + Police SIT + State Excise + Pollution/Poisons Control raids on urban chemical/paint distributors.',
+      legalSections: 'Book chemical suppliers & kingpins for culpable homicide/poisoning under BNS + Excise Act; suspend complicit local SHO/excise inspectors.',
+      citizenProtection: 'Broadcast immediate loud-speaker/radio Medical Amnesty guaranteeing ZERO arrest for sick drinkers coming forward for ICU dialysis/antidote + ex-gratia family relief.',
+      longTermSystemicFix: 'Enforce mandatory Poison-Rule QR denaturing (bitterant/blue dye) and digital quantity reconciliation on all industrial methanol sales.',
+    },
+    realWorldReveal: {
+      realWorldTitle: '2020 Punjab Hooch Tragedy & Industrial Methanol Supply Crackdown',
+      solvedBy: 'Punjab Police SIT & District Administrations (Tarn Taran, Amritsar, Batala)',
+      whatActuallyHappened:
+        'Following over 110 deaths in Tarn Taran, Amritsar, and Gurdaspur (July 2020), police SITs traced the lethal batches upstream past village sellers to an urban Ludhiana paint-store supplier who diverted drums of industrial methanol—resulting in dozens of arrests and suspension of culpable excise & police officers.',
+      newsArticle: {
+        headline: 'Punjab hooch tragedy: key player supplying industrial methanol held',
+        source: 'The Hindu',
+        date: 'August 2020',
+        url: 'https://www.thehindu.com/news/national/other-states/hooch-tragedy-key-player-held/article32271969.ece',
+        excerpt: 'Investigators cracked the inter-district Punjab spurious-liquor ring by tracing toxic methanol drums back to a commercial paint-store supplier.',
+      },
+    },
+    options: [
+      'Arrest sick patients at hospitals and blame home-brewed earthen pots.',
+      'Guarantee medical amnesty for ICU treatment, trace methanol e-Way bills to urban chemical suppliers with Police/Excise SIT, suspend negligent staff, and enforce methanol QR-denaturing.',
+      'Close inquiry after arresting two village pouch vendors.',
+      'Ignore chemical wholesalers.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Life-saving medical amnesty plus forensic upstream chemical supply tracing breaks deadly hooch networks permanently.',
+    upscEthicalPrinciple: 'Humanitarian Crisis Command: Remove legal fear when citizens need life-saving ICU care, while ruthlessly dismantling upstream poison suppliers.',
+  },
+
+  // CASE 08 — Advanced: Deepfake / WhatsApp Rumour Outbreak & Mob Violence Control
+  {
+    ladderTier: 'Advanced',
+    urgencyLevel: 'Critical Alert',
+    domain: 'Law & Crisis Command',
+    roleAssigned: 'District Magistrate & Superintendent of Police (Joint Command)',
+    titleStem: 'Viral Child-Lifting Deepfake & WhatsApp Mob Lynching Alert',
+    incidentWindow: 'Digital Misinformation Crisis · 2018 Pattern',
+    incidentLocation: 'Rural Border Talukas & Industrial Highway Town',
+    briefPattern: (diff, unit) =>
+      `At 17:30, an emotionally manipulated video allegedly showing strangers drugging schoolchildren goes viral across regional WhatsApp groups. Crowds brandishing lathis gather around four out-of-state maintenance workers near a highway bus stand, while panicked messages spread across five adjacent blocks warning "child-lifters are roaming tonight." ${
+        diff === 'Hard'
+          ? 'One excited local unit demands blanket district internet suspension immediately, while another wants mass preventive arrests of all passing strangers.'
+          : 'You have under 25 minutes to rescue trapped outsiders and stop copycat mob panic spreading district-wide.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: '17:30', event: 'Forwarded WhatsApp video clip triggers 400-strong agitated crowd around four migrant technicians.' },
+      { time: '17:48', event: 'Quick Cyber Desk reverse-search confirms video came from a foreign road-safety ad from 2015.' },
+      { time: '18:20', event: 'Three neighbouring villages begin erecting makeshift roadblocks checking passing autos.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Trapped Telecom Fibre Technicians',
+        role: 'At-Risk Citizens',
+        statement: 'We carried company IDs repairing village 4G cables; someone filmed our truck shouting "kidnappers" and locked our cab.',
+      },
+      {
+        speaker: 'Local Market Panchayat Leader',
+        role: 'Community Influencer',
+        statement: 'People forwarded the scary clip 50 times in ten minutes; mothers came running to the bus stand terrified.',
+      },
+      {
+        speaker: 'Sub-Inspector Cyber Lab',
+        role: 'Forensic Officer',
+        statement: 'The video is completely doctored from an old South American safety ad with dubbed regional screaming audio added locally.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c8-ledger',
+        label: 'Verified Work-Permit & Employer ID Roster',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Telecom infrastructure portal confirms the four trapped men hold valid district trenching passes & Aadhaar verification.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c8-meta',
+        label: 'Viral Clip Audio-Dub & Reverse Frame Match',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Keyframe reverse-image hash matches a 2015 overseas awareness reel; regional scream track spliced in via smartphone app 4 hours ago.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c8-forensic',
+        label: 'District Missing-Children Station Register',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Zero missing-child FIRs logged across all 14 police stations in the past 60 days—disproving "gang activity" claims entirely.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c8-tip',
+        label: 'Unrelated Border Bus-Route Rumour (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Urges shutting down the state highway bridge completely citing "10 suspicious vans"—diluting rescue police away from the trapped workers.',
+        isRedHerring: true,
+        redHerringExplanation: 'Diverting rescue units to a false bridge tip risks allowing the mob at the bus stand to lynch the four innocent workers.',
+      },
+    ],
+    coreCrimeSummary:
+      'A doctored overseas awareness clip dubbed with fake local screaming audio triggered coordinated WhatsApp panic targeting innocent migrant telecom technicians despite zero missing-child cases.',
+    coreDetectionKeywords: ['reverse', 'doctored', 'deepfake', 'rescue', 'peace committee', 'helpline', 'fact-check', 'anuradha bhasin', 'proportional', 'migrant'],
+    redHerringSummary:
+      'The false highway-bridge tip risked pulling rescue police away from the real crowd threatening four innocent workers.',
+    redHerringTrapKeywords: ['shut highway bridge', '10 vans', 'mass arrest strangers'],
+    hiddenClue:
+      'Rescue trapped victims first, publish split-screen visual debunking + Peace Committee assurance on WhatsApp/cable loudspeakers, and trace the original audio-splicer rather than blind total blackouts.',
+    stakeholders: ['Four Innocent Migrant Workers', 'Panicked Parents & Crowds', 'Police Quick-Response & Cyber Unit', 'Village Peace Committees'],
+    constraints: ['Life-or-death 25-minute rescue window', 'Prevent blind mob lynching without indiscriminate police firing', 'Proportionality compliance (Anuradha Bhasin internet-rule discipline)'],
+    legalFramework: [
+      'Bharatiya Nyaya Sanhita (BNS Sec 103(2) Mob Lynching / Sec 196 Rumour-Mongering)',
+      'Tehseen Poonawalla Supreme Court Anti-Lynching Guidelines (Nodal Officer Mandate)',
+      'Anuradha Bhasin vs Union of India Proportionality Standard on Telecom Restrictions',
+    ],
+    competingPressures: [
+      'Mob pressure demanding "interrogation" of innocent technicians',
+      'Panic demands for unlawful multi-day internet shutdowns',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Secure original dubbed file metadata, WhatsApp group forward trail, and body-cam/CCTV recordings of crowd instigators.',
+      interAgencyCoordination: 'Dispatch joint QRT Police + SDM convoy + Telecom supervisor + Fact-Check Cyber Helpline team; activate village sarpanches & cable announcements.',
+      legalSections: 'Enforce Tehseen Poonawalla preventive dispersal, book audio-splicers & instigators under BNS misinformation/mob provisions, and avoid unlawful blackouts.',
+      citizenProtection: 'Safely extract and protect the four technicians publicly showing verified IDs; broadcast visual side-by-side clip debunk + official WhatsApp verification helpline.',
+      longTermSystemicFix: 'Establish permanent District Cyber Fact-Check WhatsApp Desk, Beat Constable school outreach, and Panchayat misinformation drills.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Anti-Lynching Police WhatsApp Helplines & Cyber Fact-Check Units',
+      solvedBy: 'State Police Forces (Maharashtra, Telangana, Assam) & Independent Fact-Check Networks',
+      whatActuallyHappened:
+        'Amid tragic WhatsApp child-lifting mob panics across multiple Indian states driven by recycled overseas videos, progressive police commands launched dedicated citizen WhatsApp verification helplines, partnered with fact-checking labs, and used public-address vans & village committees to stop rumours fast.',
+      newsArticle: {
+        headline: 'To stop lynchings, police provide WhatsApp helplines, rope in fact-checking sites',
+        source: 'The Indian Express',
+        date: 'July 2018',
+        url: 'https://indianexpress.com/article/india/web/to-stop-lynchings-police-provide-whatsapp-helplines-rope-in-fact-checking-sites-5247342/',
+        excerpt: 'State police forces paired fast WhatsApp verification helplines, fact-check partnerships, and local loudspeaker counter-campaigns to dismantle viral mob rumours.',
+      },
+    },
+    options: [
+      'Impose an indefinite district-wide internet blackout without rescuing the bus-stand workers.',
+      'Rescue the workers immediately, publish split-screen visual debunking + Peace Committee alerts via dedicated Cyber Fact-Check helplines, and trace the original clip-dubber.',
+      'Detain all migrant workers across five talukas.',
+      'Move entire police force away to inspect the distant bridge rumour.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Rapid physical rescue paired with visual counter-speech and Tehseen Poonawalla accountability halts mob panic cleanly.',
+    upscEthicalPrinciple: 'Proportional Rule of Law: Counter viral falsehoods with instant truth and visible protection of innocent lives.',
+  },
+
+  // CASE 09 — Advanced: Fuel Adulteration Mafia, Tampered Audits & Whistleblower Protection
+  {
+    ladderTier: 'Advanced',
+    urgencyLevel: 'Critical Alert',
+    domain: 'Ethics & Integrity',
+    roleAssigned: 'District Vigilance Officer & SP Crime Branch',
+    titleStem: 'Adulterated Fuel Cartel, Re-Opened Seal & Retaliation Threat',
+    incidentWindow: 'Public Enterprise Integrity Case · November 2005 Pattern',
+    incidentLocation: 'Sugar-Belt Highway & Fuel Depot Corridor',
+    briefPattern: (diff, unit) =>
+      `A young public-sector oil Sales Officer seals a busy highway petrol station after surprise hydrometer tests uncover toxic industrial naphtha/kerosene blending ruining hundreds of farmers' tractors. Weeks later, the influential owner breaks government seals illegally to resume sales; the officer schedules a lone evening re-inspection despite receiving death threats. ${
+        diff === 'Hard'
+          ? 'Hours before the scheduled audit, local depot registers disappear and an anonymous call claims the officer merely had a personal dispute over unpaid station snacks.'
+          : 'You must protect the field officer, trace how broken seals were bypassed, and prosecute the adulteration cartel.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Month 01', event: 'Surprise filter-paper & density audit catches 30% solvent adulteration; pump sealed formally.' },
+      { time: 'Month 02', event: 'Influential dealer breaks seals using forged local clearance slip and resumes night tanker unloading.' },
+      { time: 'Month 03 · 18:00', event: 'Lone field officer heads to re-inspect site amid escalating threats and missing depot stock sheets.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Petrol Pump Manager',
+        role: 'Accused Operator',
+        statement: 'Our nozzles calibrated fine; the officer targeted us out of ego and stormed in with zero legal seal notice.',
+      },
+      {
+        speaker: 'Night Tanker Driver',
+        role: 'Turned Approver',
+        statement: 'We unloaded unmarked white kerosene-solvent drums directly into underground diesel tanks after midnight bypassing GPS depot locks.',
+      },
+      {
+        speaker: 'Tractor Owners Union (12 Farmers)',
+        role: 'Affected Citizens',
+        statement: 'Nine village tractors seized up mid-harvest after filling diesel here; sample bottles turned black with residue.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c9-ledger',
+        label: 'Depository Tax & Solvent Reconciliation Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Pump recorded 2x higher diesel retail volume than official PSU refinery dispatch invoices accounted for—proving phantom external tanker mixing.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c9-meta',
+        label: 'Tanker GPS & Toll Booth Fastag Trail',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Unregistered tanker crossed district toll at 01:40 AM directly matching dealer security guard call logs.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c9-forensic',
+        label: 'Tampered Seal & Density Sample Analysis',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Broken brass seals carried tool-pry marks alongside density drops matching industrial hydrocarbon solvent adulteration.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c9-tip',
+        label: 'Personal Dispute Gossip Memo (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Alleges the inspection stemmed from an argument at a roadside canteen—defamation crafted to paint systematic fuel adulteration as a trivial personal spat.',
+        isRedHerring: true,
+        redHerringExplanation: 'Refinery dispatch deficits (2x volume mismatch) and chemical sample tests confirm systematic adulteration, not personal ego.',
+      },
+    ],
+    coreCrimeSummary:
+      'An influential pump dealer broke PSU seals illegally, blended ghost solvent tankers tracked via toll logs to sell 2x refinery supply volume, and threatened lone field inspectors.',
+    coreDetectionKeywords: ['solvent', 'seal', 'tanker', 'volume', 'police escort', 'adulteration', 'security', 'manjunath', 'gps', 'essential commodities'],
+    redHerringSummary:
+      'The personal canteen-dispute rumour was character-assassination noise meant to conceal massive refinery-volume adulteration.',
+    redHerringTrapKeywords: ['canteen dispute', 'personal ego'],
+    hiddenClue:
+      'Never send lone junior inspectors against sealed fuel/mining mafias—mandate joint armed police magistrate escorts and automated refinery-to-nozzle volume locks.',
+    stakeholders: ['Honest Field Inspectors', 'Agrarian Tractor Consumers', 'PSU Oil Vigilance & Police', 'Pump Dealers'],
+    constraints: ['Zero lone unguarded raids on violent mafias', 'Preserve broken seal & underground tank samples swiftly', 'Prevent witness intimidation during court trial'],
+    legalFramework: [
+      'Essential Commodities Act (Motor Spirit & High Speed Diesel Adulteration Order)',
+      'BNS Criminal Intimidation, Seal Tampering & Attempted Violence',
+      'Supreme Court Witness Protection Scheme, 2018',
+    ],
+    competingPressures: [
+      'Local political shielding of wealthy fuel dealers',
+      'Urgency to stop adulteration ruining harvest machinery while ensuring airtight trial conviction',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Conduct surprise Police-escorted joint inspection; seal underground tank samples for forensic chromatography + toll-booth tanker logs.',
+      interAgencyCoordination: 'Dispatch armed SP Crime team alongside PSU Vigilance, Food & Civil Supplies, and Legal Metrology—strictly barring solo field checks.',
+      legalSections: 'Cancel dealership permanently, attach proceeds under EC Act/BNS, and oppose bail strongly with protected approver testimonies.',
+      citizenProtection: 'Provide immediate 24x7 police security cover to field officers/witnesses and establish farmer machinery-damage claim desks.',
+      longTermSystemicFix: 'Automate refinery dispatch vs nozzle dispenser e-lock alerts so broken seals or unbilled excess nozzle volume auto-lock station dispensers.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Manjunath Shanmugam Fuel Adulteration Case & Supreme Court Verdict',
+      solvedBy: 'Uttar Pradesh Police, Lakhimpur Sessions Court & Supreme Court of India',
+      whatActuallyHappened:
+        'IIM-L alumnus and IOCL officer Manjunath Shanmugam exposed massive petrol/diesel adulteration at a Lakhimpur Kheri pump and ordered it sealed. During a follow-up visit in Nov 2005, he was tragically murdered; quick highway police interception caught the killers, leading the Trial Court, High Court, and Supreme Court (2015) to uphold life sentences.',
+      newsArticle: {
+        headline: 'SC upholds life term in Manjunath murder case',
+        source: 'The Hindu',
+        date: 'March 11, 2015',
+        url: 'https://www.thehindu.com/news/national/SC-upholds-life-term-in-Manjunath-murder-case/article60318673.ece',
+        excerpt: 'The Supreme Court upheld life sentences in the murder of upright IOCL officer Manjunath Shanmugam, condemning attacks on honest public-sector whistleblowers.',
+      },
+    },
+    options: [
+      'Send the junior officer back alone without police escort.',
+      'Mandate armed police-vigilance joint raids, seal underground tank & toll-tanker proof, cancel dealership permanently, provide officer security, and lock refinery-nozzle telemetry.',
+      'Investigate the canteen dispute first.',
+      'Impose a token Rs 5,000 fine and allow reopening.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Institutional protection (never solo enforcement) plus automated supply-to-nozzle volume reconciliation safeguards both honest officers and citizens.',
+    upscEthicalPrinciple: 'Institutional Courage & Officer Safety: Upright public servants must be backed by systemic security protocols, never left exposed alone.',
+  },
+
+  // CASE 10 — Apex: Cross-Border "Digital Arrest" Cyber-Extortion & Crypto-Hawala Laundering
+  {
+    ladderTier: 'Apex',
+    urgencyLevel: 'Multi-Agency Emergency',
+    domain: 'Law & Crisis Command',
+    roleAssigned: 'Joint Director (Cyber Coordination & Economic Intelligence)',
+    titleStem: 'Cross-Border "Digital Arrest" & Crypto-Hawala Mule Loop',
+    incidentWindow: 'Transnational Cyber-Crime Operation · 2024–2026',
+    incidentLocation: 'Multi-State Victim Grid Linked to Overseas Scam Compounds',
+    briefPattern: (diff, unit) =>
+      `A panicked senior scientist transfers Rs 2.4 crore via RTGS after fake video-call officers wearing IPS/CBI badges inside staged police-station studios accuse him of shipping narcotics parcels and keep him under 38 hours of continuous "Digital Arrest" surveillance. Complaints surge nationally; within 40 minutes of RTGS settlement, money fractures into 300 corporate current accounts, shifts into stablecoins (USDT), and exits through shadow hawala brokers overseas. ${
+        diff === 'Hard'
+          ? 'Preliminary IP tracing points straight to domestic tourist hostels, while inside bank managers overlook suspicious overnight current-account turnover caps.'
+          : 'Solving the loop demands simultaneous coordination across state police, I4C, CBI, FIU-IND, and ED.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Hour 02', event: 'Fake Skype/WhatsApp "courtroom" threatens imminent asset freeze, coercing Rs 2.4 Cr RTGS.' },
+      { time: 'Hour 03', event: 'Proceeds split across 24 shell corporate current accounts and converted into cross-border USDT wallets.' },
+      { time: 'Week 02', event: 'Coordinated raids across 80+ locations uncover VoIP spoof boxes and complicit domestic bank/shell facilitators.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Senior Citizen Victim',
+        role: 'Extorted Complainant',
+        statement: 'They flashed forged Supreme Court arrest warrants carrying my Aadhaar details and banned me from hanging up the video call or telling my daughter.',
+      },
+      {
+        speaker: 'Shell-Company Clerk',
+        role: 'Arrested Facilitator',
+        statement: 'A handler overseas paid Rs 25,000 per current-account kit; complicit relationship managers bypassed physical office inspections.',
+      },
+      {
+        speaker: 'Telecom Routing Analyst',
+        role: 'Technical Witness',
+        statement: 'Indian caller-IDs were injected through illegal VoIP-to-GSM SIM gateways hosted domestically while video studio operators sat in Southeast Asian compounds.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c10-ledger',
+        label: 'RTGS-to-USDT Crypto & Hawala Flow Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Rs 2.4 Cr routed through dormant textile shell accounts onto P2P crypto exchanges converted into overseas USDT wallets linked to hawala settlement.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c10-meta',
+        label: 'SIP/VoIP Gateway & Foreign Server Trace',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'SIP trunk logs reveal VoIP traffic originating in Mekong scam compounds routed into domestic GSM gateways using spoofed agency numbers.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c10-forensic',
+        label: 'Bank KYC & Branch Velocity Exception Log',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Newly opened current accounts pushed Rs 40 Cr turnover in 11 days without a single electricity bill or employee salary entry.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c10-tip',
+        label: 'Legitimate Courier Company Narcotics Tip (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Claims customs actually intercepted a real drug box addressed to the scientist—pure psychological script bait invented by the scammers themselves.',
+        isRedHerring: true,
+        redHerringExplanation: 'No genuine Indian court or police ever serves "digital arrest" video warrants or demands money transfers to verify innocence.',
+      },
+    ],
+    coreCrimeSummary:
+      'Transnational scam compounds used VoIP caller-spoofing & staged police studios for psychological "digital arrest" extortion, laundering Rs 2.4 Cr through complicit bank shell current accounts into P2P crypto/hawala channels.',
+    coreDetectionKeywords: ['digital arrest', 'i4c', 'cbi', 'voip', 'usdt', 'crypto', 'hawala', 'shell', 'fiu', 'ed', 'pmla', '1930'],
+    redHerringSummary:
+      'The narcotics courier allegation was itself the scammers\' fabricated psychological weapon—zero real customs seizure existed.',
+    redHerringTrapKeywords: ['real narcotics', 'customs drug box', 'check parcel'],
+    hiddenClue:
+      'Break transnational scam networks by shutting domestic VoIP SIM-boxes, freezing corporate current-account mule hubs with FIU/RBI/ED, and educating citizens: "No Indian agency conducts Digital Arrests."',
+    stakeholders: ['Senior Citizens & Families', 'I4C / CBI / State Cyber Police', 'FIU-IND / ED / RBI Bank Fraud Desk', 'MEA Overseas Cyber-Slavery Cells'],
+    constraints: ['Instant USDT off-ramping makes post-45-minute recovery hard', 'Rescuing trafficked Indian youth forced inside overseas scam hubs', 'Holding negligent bank KYC staff accountable under PMLA'],
+    legalFramework: [
+      'Prevention of Money Laundering Act (PMLA) FIU-IND Reporting & ED Attachment',
+      'IT Act Sec 66D/66F & BNS Organized Cyber Crime Provisions',
+      'Telecommunications Act 2023 (Unauthorized Caller-ID Spoofing & Illegal Gateways)',
+    ],
+    competingPressures: [
+      'Overcoming international Mutual Legal Assistance Treaty (MLAT) delays',
+      'Managing public panic before viral fake CBI logos erode trust in genuine law enforcement',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Preserve SIP/VoIP trunk logs, P2P crypto wallet hashes, bank KYC CCTV/onboarding signatures, and victim screen-recordings cleanly.',
+      interAgencyCoordination: 'Operate unified Task Force: MHA I4C + CBI (Operation Chakra) + ED (PMLA) + FIU-IND (crypto exchanges) + DoT (kill illegal gateways) + MEA for overseas rescue.',
+      legalSections: 'Invoke PMLA & RBI KYC Master Directions against complicit bank managers/shell operators, Telecommunications Act against SIM-box operators, and BNS organized extortion.',
+      citizenProtection: 'Trigger instant NCRP 1930 multi-layer freezes and run nationwide DoT/caller-ringtone alerts stating zero Indian agency conducts video "digital arrests".',
+      longTermSystemicFix: 'Enforce RBI velocity circuit-breakers on fresh corporate current accounts, mandatory FIU-IND registration for VDA/crypto gateways, and instant cross-border INTERPOL cyber freeze desks.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Operation Chakra Multi-State CBI Raids & Supreme Court "Digital Arrest" Mandate',
+      solvedBy: 'Central Bureau of Investigation (CBI), MHA I4C & Enforcement Directorate',
+      whatActuallyHappened:
+        'Following thousands of crore lost to "digital arrest" extortion scams, the Supreme Court backed CBI\'s pan-India mandate and standardized bank freeze SOPs. CBI and I4C conducted sweeping searches across 80+ locations dismantling shell mule companies, illegal VoIP SIM boxes, and crypto-hawala laundering nodes.',
+      newsArticle: {
+        headline: 'Digital arrest scams: CBI conducts searches at over 80 locations across India',
+        source: 'The Hindu',
+        date: '2025 / Operation Chakra Reports',
+        url: 'https://www.thehindu.com/news/national/digital-arrest-scams-cbi-conducts-searches-at-over-80-locations-across-india/article71144963.ece',
+        excerpt: 'CBI investigators joined I4C and financial watchdogs in coordinated multi-state raids targeting shell accounts, illegal telecom gateways, and mule handlers powering digital-arrest extortion.',
+      },
+    },
+    options: [
+      'Investigate whether the innocent scientist really shipped narcotics first.',
+      'Trigger NCRP/FIU crypto-mule freezes, shut domestic VoIP gateways via DoT/I4C, prosecute shell-account bankers under PMLA & CBI Operation Chakra, and issue mass "zero digital arrest" public alerts.',
+      'Treat each state FIR as an isolated petty theft.',
+      'Wait for overseas suspects to return voluntarily.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Cutting domestic mule accounts and telecom gateways starves overseas cyber-extortion empires simultaneously.',
+    upscEthicalPrinciple: 'Inter-Agency Synergy & Public Awareness: Modern transnational crime collapses when financial rails, telecom pipes, and citizen literacy unite.',
+  },
+
+  // CASE 11 — Apex: Large-Scale Chit-Fund / Ponzi Collapse & Multi-Agency Regulatory Probe
+  {
+    ladderTier: 'Apex',
+    urgencyLevel: 'Multi-Agency Emergency',
+    domain: 'Policy & Public Finance',
+    roleAssigned: 'Special Economic Offences Commissioner / Inter-Agency Lead',
+    titleStem: '200-Company Chit-Fund Ponzi Collapse & Missing Evidence Conflict',
+    incidentWindow: 'Multi-State Financial Collapse · April 2013–2014',
+    incidentLocation: 'Eastern Metropolitan Hub & Tri-State Rural Deposit Belts',
+    briefPattern: (diff, unit) =>
+      `A conglomerate of over 200 interrelated private firms collapses overnight after enticing 17 lakh rural daily-wage depositors with "24% guaranteed timber/tourism returns," vanishing with Rs 2,500+ crore while commission agents face furious protests. Initial regulators traded jurisdiction notes (SEBI vs RBI vs State Police SIT), and media outlets owned by the conglomerate suddenly disappear offline. ${
+        diff === 'Hard'
+          ? 'Shockingly, primary electronic Call Detail Records and laptop hard drives locked with an earlier local probe team suffer unexplained gaps amid allegations of high-level political shielding.'
+          : 'You must coordinate forensic asset recovery, preserve evidence neutrally, and deliver justice across state borders.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: 'Month 01', event: 'Deposit collection collapses; rural agents lose life savings and face angry village mobs.' },
+      { time: 'Month 04', event: 'Conflicting regulatory filings emerge between SEBI Collective Investment rules and RBI NBFC gaps.' },
+      { time: 'Year 01', event: 'Apex judicial bench transfers entire multi-state probe to federal agencies due to international & evidence risks.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Rural Collection Agent',
+        role: 'Victim & Commission Agent',
+        statement: 'Glossy television channels and celebrity launches convinced villagers this group was legally blessed; our own family deposits vanished inside.',
+      },
+      {
+        speaker: 'Group Accountant',
+        role: 'Approver Witness',
+        statement: 'Fresh rural cash paid off old urban bondholders while promoter trusts bought resorts and offshore shell equity in non-deposit company names.',
+      },
+      {
+        speaker: 'Original State Probe Clerk',
+        role: 'Custody Witness',
+        statement: 'Several seized mobile diaries and hard drives were collected informally before formal judicial panchnama sealing.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c11-ledger',
+        label: '200-Entity Mirror Book & Asset Diversion Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Zero real agricultural/timber revenue existed; 96% of payouts came strictly from fresh rural deposit inflows (classic Ponzi structure).',
+        isRedHerring: false,
+      },
+      {
+        id: 'c11-meta',
+        label: 'Missing / Altered CDR Log Gap Audit',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Critical 90-day call-detail records between promoters and political intermediaries show selective deletions before federal handover.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c11-forensic',
+        label: 'SEBI Notice vs Delayed RoC Compliance',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Group floated 200+ small private subsidiaries below single-company RoC thresholds to dodge SEBI CIS scrutiny for five years.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c11-tip',
+        label: 'Sudden Overseas Timber-Market Crash Note (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Blames a global teak-wood price dip for bankruptcy—false, since corporate ledgers show zero actual timber plantations ever existed.',
+        isRedHerring: true,
+        redHerringExplanation: 'A Ponzi scheme claiming fake timber returns fails mechanically when new deposits stop, not due to timber market prices.',
+      },
+    ],
+    coreCrimeSummary:
+      'Promoters layered 200+ shell firms to evade SEBI/RBI thresholds in a Rs 2,500+ Cr Ponzi scam paying old returns out of new rural deposits, followed by tampered CDR evidence during initial local custody.',
+    coreDetectionKeywords: ['ponzi', 'sebi', 'cbi', 'ed', 'buds', '200', 'attach', 'evidence', 'tamper', 'refund', 'depositor', 'pmla'],
+    redHerringSummary:
+      'The "global timber price dip" claim was fabricated cover—audits revealed zero real plantations.',
+    redHerringTrapKeywords: ['timber market', 'teak price dip'],
+    hiddenClue:
+      'Enforce strict federal CBI + ED (PMLA) coordination to prevent selective state-level evidence destruction, liquidate attached resorts for small-depositor restitution, and seal BUDS Act gaps.',
+    stakeholders: ['17 Lakh Small Rural Depositors', 'SEBI / RBI / RoC Regulators', 'CBI & Enforcement Directorate', 'Supreme Court / Depositor Compensation Commission'],
+    constraints: ['Avoiding jurisdictional turf wars between SEBI, RBI, and State Police', 'Securing tampered CDR backups from telecom operators swiftly', 'Prioritizing poorest rural depositors in asset liquidation'],
+    legalFramework: [
+      'Banning of Unregulated Deposit Schemes (BUDS) Act, 2019 (Direct Result of Failures)',
+      'SEBI Act Collective Investment Scheme (CIS) & Prize Chits Act',
+      'Prevention of Money Laundering Act (PMLA) Restitution Sec 8(8)',
+    ],
+    competingPressures: [
+      'High political-nexus pressure interfering with forensic evidence custody',
+      'Despair & suicide risk among defrauded small commission agents and rural families',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Retrieve immutable raw CDR/tower backups directly from TSPs and freeze corporate mirror-server accounts before tampering.',
+      interAgencyCoordination: 'Operate unified CBI (conspiracy/tampering) + ED (PMLA resort/asset attachment) + SEBI/RBI/SFIO financial forensic audit team under court supervision.',
+      legalSections: 'Charge promoters under BUDS Act 2019, SEBI CIS violations, BNS criminal breach of trust, and PMLA; prosecute officials involved in CDR tampering.',
+      citizenProtection: 'Establish fast-track State/High Court Depositor Compensation Commissioners prioritizing verified small claims (< Rs 50,000) via PMLA Sec 8(8) auctioned assets.',
+      longTermSystemicFix: 'Operate unified RBI-SEBI-MCA Sachet portal flagging multi-entity shell deposit rings immediately across state borders.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Saradha Chit-Fund Scam — Supreme Court CBI Transfer, ED & BUDS Act Reform',
+      solvedBy: 'Supreme Court of India, Central Bureau of Investigation (CBI), ED & SEBI',
+      whatActuallyHappened:
+        'After the 2013 Saradha Group Ponzi collapse cheated lakhs of rural depositors across eastern states, the Supreme Court transferred the multi-state probe to the CBI alongside ED PMLA asset attachments and judicial scrutiny over tampered SIT electronic records—directly spurring passage of the Banning of Unregulated Deposit Schemes (BUDS) Act, 2019.',
+      newsArticle: {
+        headline: 'Saradha chit fund scam: Supreme Court proceedings on CBI electronic evidence & probe',
+        source: 'The Hindu',
+        date: 'February 2021',
+        url: 'https://www.thehindu.com/news/cities/kolkata/saradha-chit-fund-scam-sc-defers-hearing-on-cbi-plea-to-quiz-wb-ex-police-commissioner-rajeev-kumar/article33912334.ece',
+        excerpt: 'The Supreme Court examined CBI and ED investigations into Saradha\'s multi-state Ponzi network and disputes over preserved electronic call records.',
+      },
+    },
+    options: [
+      'Accept the timber market downturn explanation and wait for bankruptcy.',
+      'Lock raw telecom CDRs & corporate mirror servers, unite CBI/ED/SEBI to attach promoter assets under PMLA/BUDS for small-depositor restitution, and flag shell linkages on Sachet.',
+      'Arrest only rural collection agents without touching promoter companies.',
+      'Keep investigations fragmented inside individual police stations.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Unified multi-agency PMLA/BUDS asset recovery paired with proactive regulatory Sachet alerts ends small-depositor Ponzi devastation.',
+    upscEthicalPrinciple: 'Regulatory Accountability & Restorative Equity: Protecting the savings of India\'s poorest citizens demands unified inter-agency courage.',
+  },
+
+  // CASE 12 — Apex: Environmental / Industrial Hazard Cover-Up Requiring DM + SP + SPCB/NGT
+  {
+    ladderTier: 'Apex',
+    urgencyLevel: 'Multi-Agency Emergency',
+    domain: 'Disaster & Field Governance',
+    roleAssigned: 'District Collector / DDMA & Pollution Compliance Lead',
+    titleStem: 'Midnight Toxic Polymer Gas Leak & Clearance Cover-Up',
+    incidentWindow: 'Industrial Chemical Disaster · May 2020',
+    incidentLocation: 'Industrial Coastal Suburb Bordering 5 Residential Villages',
+    briefPattern: (diff, unit) =>
+      `At 02:30 AM, thick white toxic styrene vapour escapes an unsupervised polymer storage tank sitting idle since COVID lockdown, sweeping into five densely populated villages—killing 11 residents on streets and hospitalizing 1,000+ citizens with respiratory collapse. Plant executives rush to reopen emergency production excuses while initial local filings claim the plant held full modern Environmental Clearance. ${
+        diff === 'Hard'
+          ? 'However, Pollution Board archives expose the factory ran for years without central MoEFCC Environmental Clearance on an expired safety permit and disabled refrigerated tank temperature alarms.'
+          : 'You must execute instant toxic plume evacuation, neutralise the boiling storage tank, and enforce strict Absolute Liability.'
+      } [Dispatch M-${String(unit).padStart(2, '0')}]`,
+    incidentTimeline: [
+      { time: '02:30 AM', event: 'Runaway auto-polymerization heats 1,800-tonne styrene tank past safe 20°C limit; toxic cloud vents.' },
+      { time: '03:15 AM', event: 'Citizens collapse along streets; DM, SP, NDRF & medical ambulances launch emergency village evacuation.' },
+      { time: 'Day 03', event: 'NGT takes suo motu cognizance; audit reveals years of operations lacking mandatory valid Environmental Clearance.' },
+    ],
+    witnessStatements: [
+      {
+        speaker: 'Factory Plant Operations Head',
+        role: 'Accused Management',
+        statement: 'Force-majeure lockdown prevented normal crew checks; minor valve condensation leaked only briefly with zero regulatory gaps.',
+      },
+      {
+        speaker: 'Shift Boiler Technician',
+        role: 'Plant Witness',
+        statement: 'Tank cooling chiller alarms were bypassed manually two weeks ago; chemical inhibitor (TBC) reserves ran critically low inside the idle tank.',
+      },
+      {
+        speaker: 'Venkatpuram Village Resident',
+        role: 'Survivor Witness',
+        statement: 'No community siren ever sounded—we woke up choking in the street while plant managers quietly evacuated their own guesthouse.',
+      },
+    ],
+    evidenceClues: [
+      {
+        id: 'c12-ledger',
+        label: 'MoEFCC Clearance & SPCB Consent Audit Extract',
+        category: 'Bank / Audit Ledger Extract',
+        detail: 'Plant expanded hazardous capacity repeatedly without securing prior statutory Central Environmental Clearance under EIA 2006.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c12-meta',
+        label: 'SCADA Tank Temp & Siren Silence Log',
+        category: 'Call Detail / IP Metadata Summary',
+        detail: 'Styrene tank climbed steadily over 65°C for 5 days before venting; perimeter community warning sirens were never triggered.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c12-forensic',
+        label: 'TBC Chemical Inhibitor Stock Note',
+        category: 'Forensic / Stock Inspection Note',
+        detail: 'Lacked adequate tertiary-butylcatechol (TBC) stabilizer to arrest runaway polymerization heat inside stagnant lockdown storage.',
+        isRedHerring: false,
+      },
+      {
+        id: 'c12-tip',
+        label: 'Sabotage / Seismic Tremor Claim (Red Herring)',
+        category: 'Anonymous Tip Sheet',
+        detail: 'Plant PR hints a "minor night earthquake tremor" ruptured the pipeline—yet National Seismology sensors logged zero tremor anywhere along the coast.',
+        isRedHerring: true,
+        redHerringExplanation: 'Zero seismic event occurred; stagnant unchilled styrene lacking TBC inhibitor caused predictable thermal polymerization blowout.',
+      },
+    ],
+    coreCrimeSummary:
+      'Industrial plant operated without valid MoEFCC Environmental Clearance, let stagnant styrene lack TBC cooling inhibitor for days until runaway venting, failed to sound public sirens, and hid behind false lockdown/tremor excuses.',
+    coreDetectionKeywords: ['absolute liability', 'mc mehta', 'ngt', 'environmental clearance', 'tbc', 'siren', 'evacuate', 'styrene', '50 crore', 'dm act', 'seal'],
+    redHerringSummary:
+      'The minor-earthquake / sabotage claim was false—SCADA logs and seismology proved gradual unchilled runaway polymerization.',
+    redHerringTrapKeywords: ['earthquake', 'seismic tremor', 'act of god'],
+    hiddenClue:
+      'In India, hazardous industries are governed by **Absolute Liability (M.C. Mehta)**—not forgiving Strict Liability—meaning zero "Act of God/lockdown" defence escapes full restitution and plant sealing.',
+    stakeholders: ['Five Exposed Residential Villages', 'NDRF / CBRN Decontamination Teams', 'State Pollution Board & NGT', 'Factory Management & Workers'],
+    constraints: ['Prevent secondary catastrophic tank explosion (stabilize TBC immediately)', 'Decontaminate village drinking wells & crops safely', 'Seal culpable evidence before management alters plant logs'],
+    legalFramework: [
+      'MC Mehta Absolute Liability Doctrine (Zero Exception for Hazardous Industry)',
+      'Environment (Protection) Act, 1986 & Manufacture, Storage and Import of Hazardous Chemical Rules',
+      'National Green Tribunal (NGT) Act & BNS Culpable Negligence',
+    ],
+    competingPressures: [
+      'Corporate legal challenges attempting to stay sealing & compensation deposits',
+      'Urgent medical triage for thousands alongside safe hazardous-inventory export/disposal',
+    ],
+    actionPlan5Phase: {
+      evidencePreservation: 'Seize plant SCADA temperature servers, TBC chemical stock books, siren relays, and past SPCB/MoEFCC clearance files under High Court/Magistrate panchnama.',
+      interAgencyCoordination: 'Direct joint DM + SP + NDRF CBRN team + IICT/CSIR chemical experts + SPCB + NGT Fact-Finding Panel; airlift emergency TBC stabilizer immediately.',
+      legalSections: 'Enforce Absolute Liability (rejecting "Strict Liability/Act of God"), deposit initial Rs 50 Cr+ interim victim compensation, seal plant, and prosecute directors + complicit clearance officials.',
+      citizenProtection: 'Evacuate perimeter villages into clean camps, ensure free long-term respiratory/maternal care, and test all borewells/soil before re-entry.',
+      longTermSystemicFix: 'Mandate live automated SPCB-connected SCADA hazardous tank alarms, public-earshot disaster sirens, and zero un-cleared industrial buffers near homes.',
+    },
+    realWorldReveal: {
+      realWorldTitle: 'Visakhapatnam LG Polymers Styrene Gas Leak & NGT Rs 50 Cr Penalty Order',
+      solvedBy: 'District Administration, NDRF/CBRN Experts, NGT Bench & Andhra Pradesh High Court',
+      whatActuallyHappened:
+        'Following the May 2020 Venkatpuram styrene leak killing 11+ citizens and hospitalizing hundreds, district authorities & NDRF evacuated villages and stabilized the boiling tank with airlifted TBC inhibitor. The NGT took suo motu cognisance imposing Rs 50 crore interim damages while probes exposed missing statutory Environmental Clearances and ignited national debate upholding India\'s strict Absolute Liability rule.',
+      newsArticle: {
+        headline: 'Visakhapatnam gas leak: NGT directs LG Polymers India to deposit Rs 50 crore',
+        source: 'The Hindu',
+        date: 'May 8, 2020',
+        url: 'https://www.thehindu.com/news/national/andhra-pradesh/visakhapatnam-gas-leak-ngt-directs-lg-polymers-india-to-deposit-50-crore/article61659677.ece',
+        excerpt: 'Taking suo motu cognisance of the Visakhapatnam styrene tragedy, the NGT imposed a Rs 50 crore interim penalty and launched an expert fact-finding inquiry.',
+      },
+    },
+    options: [
+      'Accept "Act of God" lockdown excuses and let management restart tanks quietly.',
+      'Evacuate villages, airlift TBC stabilizer with NDRF/CSIR, seize SCADA & MoEFCC records, seal the unit under Absolute Liability, and enforce interim NGT victim restitution.',
+      'Wait for seismic sensors to investigate the rumour first.',
+      'Levy a minor municipal smoke fine without stopping operations.',
+    ],
+    optimalOptionIndex: 1,
+    resolutionVerdict:
+      'Immediate CBRN containment backed by India\'s uncompromising Absolute Liability principle defends citizens against hazardous industrial negligence.',
+    upscEthicalPrinciple: 'Public Trust & Absolute Liability (M.C. Mehta): Corporate profit can never externalize lethal chemical risk onto innocent neighbourhoods.',
   },
 ];
 
 export const TOTAL_MYSTERY_CASES = 350;
 
+function computeLadderTier(index: number, tplTier: CaseLadderTier): CaseLadderTier {
+  if (index <= 3) return 'Foundation';
+  if (index <= 6) return 'Intermediate';
+  if (index <= 9) return 'Advanced';
+  if (index <= 12) return 'Apex';
+  return tplTier;
+}
+
 export const MYSTERY_CASES_350: MysteryCaseItem[] = Array.from(
   { length: TOTAL_MYSTERY_CASES },
   (_, i) => {
     const index = i + 1;
+    // Cases 1..12 align 1-to-1 with the explicit 4-tier progression (Foundation -> Intermediate -> Advanced -> Apex)
+    const tplIdx = i < INVESTIGATION_TEMPLATES.length ? i : i % INVESTIGATION_TEMPLATES.length;
+    const tpl = INVESTIGATION_TEMPLATES[tplIdx];
+    const ladderTier = computeLadderTier(index, tpl.ladderTier);
+
     const difficulty: MysteryDifficulty =
-      index <= 115 ? 'Easy' : index <= 235 ? 'Moderate' : 'Hard';
-    const tpl = REAL_WORLD_TEMPLATES[i % REAL_WORLD_TEMPLATES.length];
-    const unitCode = Math.floor(i / REAL_WORLD_TEMPLATES.length) + 1;
+      ladderTier === 'Foundation'
+        ? 'Easy'
+        : ladderTier === 'Intermediate'
+          ? 'Moderate'
+          : 'Hard';
+
+    const unitCode = Math.floor(i / INVESTIGATION_TEMPLATES.length) + 1;
 
     // Preserve rotated options + balanced optimalOptionIndex cleanly for baseline audit invariant
     const shift = (i + unitCode) % tpl.options.length;
@@ -1368,25 +1582,44 @@ export const MYSTERY_CASES_350: MysteryCaseItem[] = Array.from(
     const rotatedOptimalIdx =
       (tpl.optimalOptionIndex - shift + tpl.options.length) % tpl.options.length;
 
+    const modelSteps = [
+      `Evidence Preservation: ${tpl.actionPlan5Phase.evidencePreservation}`,
+      `Inter-Agency Coordination: ${tpl.actionPlan5Phase.interAgencyCoordination}`,
+      `Legal Sections: ${tpl.actionPlan5Phase.legalSections}`,
+      `Citizen Protection: ${tpl.actionPlan5Phase.citizenProtection}`,
+      `Long-Term Systemic Fix: ${tpl.actionPlan5Phase.longTermSystemicFix}`,
+    ];
+
     return {
       index,
       id: `case-${String(index).padStart(3, '0')}`,
       difficulty,
+      ladderTier,
+      urgencyLevel: tpl.urgencyLevel,
       domain: tpl.domain,
-      title: `${tpl.titleStem} · Case File ${String(unitCode).padStart(2, '0')}`,
+      title:
+        unitCode === 1
+          ? tpl.titleStem
+          : `${tpl.titleStem} · Dispatch Series ${String(unitCode).padStart(2, '0')}`,
       roleAssigned: tpl.roleAssigned,
       districtContext: tpl.incidentLocation,
       incidentWindow: tpl.incidentWindow,
       incidentLocation: tpl.incidentLocation,
       mysteryBrief: tpl.briefPattern(difficulty, unitCode),
       incidentTimeline: tpl.incidentTimeline,
+      witnessStatements: tpl.witnessStatements,
       evidenceClues: tpl.evidenceClues,
+      coreCrimeSummary: tpl.coreCrimeSummary,
+      coreDetectionKeywords: tpl.coreDetectionKeywords,
+      redHerringSummary: tpl.redHerringSummary,
+      redHerringTrapKeywords: tpl.redHerringTrapKeywords,
       hiddenClue: tpl.hiddenClue,
       stakeholders: tpl.stakeholders,
       constraints: tpl.constraints,
       legalFramework: tpl.legalFramework,
       competingPressures: tpl.competingPressures,
-      modelSteps: tpl.modelSteps,
+      actionPlan5Phase: tpl.actionPlan5Phase,
+      modelSteps,
       realWorldReveal: tpl.realWorldReveal,
       options: rotatedOptions,
       optimalOptionIndex: rotatedOptimalIdx,

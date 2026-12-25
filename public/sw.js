@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bharatias-opendesk-v2-ivory';
+const CACHE_VERSION = 'bharatias-opendesk-v3-push';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const PRECACHE_URLS = [
@@ -122,4 +122,67 @@ self.addEventListener('fetch', (event) => {
       ),
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      try {
+        payload = { body: event.data.text() };
+      } catch {
+        payload = {};
+      }
+    }
+  }
+
+  const data = payload && typeof payload.data === 'object' && payload.data ? payload.data : {};
+  const notification =
+    payload && typeof payload.notification === 'object' && payload.notification
+      ? payload.notification
+      : {};
+  const title =
+    notification.title || payload.title || 'BharatIAS OpenDesk — Daily Study Reminder';
+  const body =
+    notification.body ||
+    payload.body ||
+    'Your scheduled UPSC study session is live. Open Level Desk to maintain your streak.';
+  const targetUrl = data.url || payload.url || '/';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icon-192.png',
+      badge: '/mrs-logo.png',
+      tag: 'bharatias-study-reminder',
+      renotify: true,
+      requireInteraction: true,
+      data: { url: targetUrl },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath =
+    (event.notification && event.notification.data && event.notification.data.url) || '/';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      }),
+  );
 });

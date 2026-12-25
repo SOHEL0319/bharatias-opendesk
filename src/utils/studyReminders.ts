@@ -1,3 +1,6 @@
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db, isFirebaseConfigured } from '../lib/firebase';
+
 export type ReminderTimeSlot = '06:00' | '08:00' | '19:00' | '21:00';
 
 export const REMINDER_TIME_SLOTS: Array<{ value: ReminderTimeSlot; label: string }> = [
@@ -7,11 +10,29 @@ export const REMINDER_TIME_SLOTS: Array<{ value: ReminderTimeSlot; label: string
   { value: '21:00', label: '09:00 PM' },
 ];
 
+export interface WebPushSubscriptionPayload {
+  endpoint: string;
+  expirationTime: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
 export interface StudyReminderPrefs {
   enabled: boolean;
   timeSlot: ReminderTimeSlot;
   lastSentDate?: string;
+  cloudSynced?: boolean;
+  pushSubscribed?: boolean;
 }
+
+export type ReminderPermissionSupportState =
+  | 'granted'
+  | 'denied'
+  | 'default'
+  | 'ios_install_required'
+  | 'unsupported';
 
 const DEFAULT_PREFS: StudyReminderPrefs = {
   enabled: false,
@@ -31,6 +52,35 @@ function getTodayDateString(): string {
   return `${y}-${m}-${day}`;
 }
 
+function isIosNonStandaloneBrowser(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIosDevice =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isIosDevice) return false;
+  const navStandalone = Boolean((navigator as { standalone?: boolean }).standalone);
+  const displayStandalone =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  return !navStandalone && !displayStandalone;
+}
+
+export function getReminderSupportState(): ReminderPermissionSupportState {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return 'unsupported';
+  }
+  if (isIosNonStandaloneBrowser()) {
+    return 'ios_install_required';
+  }
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    return 'unsupported';
+  }
+  if (Notification.permission === 'granted') return 'granted';
+  if (Notification.permission === 'denied') return 'denied';
+  return 'default';
+}
+
 export function loadReminderPrefs(scope: string | null | undefined): StudyReminderPrefs {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
   try {
@@ -44,6 +94,8 @@ export function loadReminderPrefs(scope: string | null | undefined): StudyRemind
       enabled: Boolean(parsed.enabled),
       timeSlot: validSlot,
       lastSentDate: typeof parsed.lastSentDate === 'string' ? parsed.lastSentDate : undefined,
+      cloudSynced: typeof parsed.cloudSynced === 'boolean' ? parsed.cloudSynced : undefined,
+      pushSubscribed: typeof parsed.pushSubscribed === 'boolean' ? parsed.pushSubscribed : undefined,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -64,9 +116,62 @@ export function saveReminderPrefs(
   return prefs;
 }
 
-export async function requestReminderPermission(): Promise<'granted' | 'denied' | 'default' | 'unsupported'> {
-  if (typeof window === 'undefined' || !('Notification' in window)) {
-    return 'unsupported';
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function serializePushSubscription(sub: PushSubscription | null): WebPushSubscriptionPayload | null {
+  if (!sub) return null;
+  const json = typeof sub.toJSON === 'function' ? sub.toJSON() : null;
+  const endpoint = json?.endpoint || sub.endpoint || '';
+  const p256dh = json?.keys?.p256dh || '';
+  const authKey = json?.keys?.auth || '';
+  if (!endpoint || !p256dh || !authKey) return null;
+  return {
+    endpoint,
+    expirationTime: typeof json?.expirationTime === 'number' ? json.expirationTime : null,
+    keys: {
+      p256dh,
+      auth: authKey,
+    },
+  };
+}
+
+async function ensureActiveServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return null;
+  }
+  try {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    }
+    const readyReg = await Promise.race<ServiceWorkerRegistration | null>([
+      navigator.serviceWorker.ready,
+      new Promise<ServiceWorkerRegistration | null>((resolve) =>
+        window.setTimeout(() => resolve(reg ?? null), 3500),
+      ),
+    ]);
+    return readyReg || reg || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestReminderPermission(): Promise<
+  'granted' | 'denied' | 'default' | 'unsupported' | 'ios_install_required'
+> {
+  const support = getReminderSupportState();
+  if (support === 'ios_install_required' || support === 'unsupported') {
+    return support;
   }
   if (Notification.permission === 'granted' || Notification.permission === 'denied') {
     return Notification.permission;
@@ -76,6 +181,130 @@ export async function requestReminderPermission(): Promise<'granted' | 'denied' 
     return res;
   } catch {
     return Notification.permission;
+  }
+}
+
+export async function registerAndSubscribeStudyPush(): Promise<{
+  permissionState: 'granted' | 'denied' | 'default' | 'unsupported' | 'ios_install_required';
+  subscription: WebPushSubscriptionPayload | null;
+  fcmToken: string | null;
+}> {
+  const permissionState = await requestReminderPermission();
+  if (permissionState !== 'granted') {
+    return { permissionState, subscription: null, fcmToken: null };
+  }
+
+  const reg = await ensureActiveServiceWorkerRegistration();
+  if (!reg) {
+    return { permissionState: 'granted', subscription: null, fcmToken: null };
+  }
+
+  const vapidPublicKey = (
+    import.meta.env.VITE_FIREBASE_VAPID_KEY ||
+    import.meta.env.VITE_WEB_PUSH_VAPID_KEY ||
+    ''
+  ).trim();
+
+  let subscription: WebPushSubscriptionPayload | null = null;
+  if ('pushManager' in reg) {
+    try {
+      const existingSub = await reg.pushManager.getSubscription();
+      if (existingSub) {
+        subscription = serializePushSubscription(existingSub);
+      } else if (vapidPublicKey) {
+        const freshSub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+        subscription = serializePushSubscription(freshSub);
+      }
+    } catch {
+      // PushManager subscription requires valid VAPID key & secure origin
+    }
+  }
+
+  let fcmToken: string | null = null;
+  if (isFirebaseConfigured && vapidPublicKey && auth?.app) {
+    try {
+      const messagingMod = await import('firebase/messaging');
+      const supported = await messagingMod.isSupported().catch(() => false);
+      if (supported) {
+        const messaging = messagingMod.getMessaging(auth.app);
+        const token = await messagingMod.getToken(messaging, {
+          vapidKey: vapidPublicKey,
+          serviceWorkerRegistration: reg,
+        });
+        if (typeof token === 'string' && token.trim().length > 0) {
+          fcmToken = token.trim();
+        }
+      }
+    } catch {
+      // Fall back to standard Web Push subscription if FCM registration fails
+    }
+  }
+
+  return { permissionState: 'granted', subscription, fcmToken };
+}
+
+export async function syncReminderToFirestore(
+  uid: string | null | undefined,
+  input: {
+    enabled: boolean;
+    timeSlot: ReminderTimeSlot;
+    subscription?: WebPushSubscriptionPayload | null;
+    fcmToken?: string | null;
+  },
+): Promise<boolean> {
+  if (!uid || !db || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    return false;
+  }
+
+  try {
+    const payload: Record<string, unknown> = {
+      uid,
+      reminderEnabled: input.enabled,
+      reminderTime: input.timeSlot,
+      timezone: 'Asia/Kolkata',
+      updatedAt: serverTimestamp(),
+    };
+    if (input.subscription !== undefined) {
+      payload.subscription = input.subscription;
+    }
+    if (input.fcmToken !== undefined) {
+      payload.fcmToken = input.fcmToken;
+    }
+    await setDoc(doc(db, 'studyReminders', uid), payload, { merge: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadReminderFromFirestore(
+  uid: string | null | undefined,
+): Promise<{
+  reminderEnabled: boolean;
+  reminderTime: ReminderTimeSlot;
+  hasPushChannel: boolean;
+} | null> {
+  if (!uid || !db || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    return null;
+  }
+  try {
+    const snap = await getDoc(doc(db, 'studyReminders', uid));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Record<string, unknown>;
+    const rawSlot = typeof data.reminderTime === 'string' ? data.reminderTime : '08:00';
+    const validSlot = REMINDER_TIME_SLOTS.some((s) => s.value === rawSlot)
+      ? (rawSlot as ReminderTimeSlot)
+      : '08:00';
+    return {
+      reminderEnabled: Boolean(data.reminderEnabled),
+      reminderTime: validSlot,
+      hasPushChannel: Boolean(data.subscription || data.fcmToken),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -103,8 +332,17 @@ export async function sendStudyReminderNotification(
   tag?: string,
 ): Promise<{ ok: boolean; statusText: string; usedInAppFallback?: boolean }> {
   const uniqueTag = tag || `bharatias-test-${Date.now()}`;
+  const supportState = getReminderSupportState();
 
-  if (typeof window === 'undefined' || !('Notification' in window)) {
+  if (supportState === 'ios_install_required') {
+    return {
+      ok: false,
+      statusText: 'Your browser requires installing the app to the Home Screen for push alerts.',
+      usedInAppFallback: true,
+    };
+  }
+
+  if (supportState === 'unsupported') {
     return {
       ok: false,
       statusText: 'Notifications are not supported in this browser.',
@@ -124,8 +362,7 @@ export async function sendStudyReminderNotification(
   if (permission === 'denied') {
     return {
       ok: false,
-      statusText:
-        'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
+      statusText: 'Phone notifications are blocked — enable them in browser/phone Settings.',
       usedInAppFallback: true,
     };
   }
@@ -133,7 +370,7 @@ export async function sendStudyReminderNotification(
   if (permission !== 'granted') {
     return {
       ok: false,
-      statusText: 'Notification permission was dismissed. Click Allow when prompted to preview reminders.',
+      statusText: 'Notification permission was dismissed. Allow notifications to preview reminders.',
       usedInAppFallback: true,
     };
   }
@@ -141,40 +378,42 @@ export async function sendStudyReminderNotification(
   const notificationOptions: NotificationOptions & { renotify?: boolean } = {
     body,
     icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    badge: '/mrs-logo.png',
     tag: uniqueTag,
     requireInteraction: true,
     renotify: true,
     silent: false,
+    data: { url: '/' },
   };
 
   try {
-    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker?.getRegistration() : undefined;
+    const reg = await ensureActiveServiceWorkerRegistration();
     if (reg && typeof reg.showNotification === 'function') {
       await reg.showNotification(title, notificationOptions);
       return {
         ok: true,
-        statusText: "Test notification sent! Check your system tray if you didn't see a banner.",
+        statusText: 'Test notification sent via Service Worker! Check your notification shade.',
       };
     }
 
-    new Notification(title, notificationOptions);
-    return {
-      ok: true,
-      statusText: "Test notification sent! Check your system tray if you didn't see a banner.",
-    };
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : 'System notification API threw an error.';
     return {
       ok: false,
-      statusText: `Could not trigger OS banner (${reason}). Showing an in-app preview instead.`,
+      statusText:
+        'Service Worker registration is still initializing. Reload once or install the PWA to receive OS notifications.',
+      usedInAppFallback: true,
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Service Worker notification failed.';
+    return {
+      ok: false,
+      statusText: `Could not trigger Service Worker notification (${reason}). In-app preview shown.`,
       usedInAppFallback: true,
     };
   }
 }
 
 /**
- * Checks whether an explicitly enabled opt-in daily reminder is due today.
+ * Fallback in-app check for users already active on the page past their reminder window.
  * Strictly never triggers `requestPermission()` automatically.
  */
 export async function checkAndFireDueReminder(
@@ -208,7 +447,7 @@ export async function checkAndFireDueReminder(
   const res = await sendStudyReminderNotification(
     `BharatIAS OpenDesk · Level ${currentLevel} Session`,
     message,
-    `bharatias-test-${Date.now()}`,
+    `bharatias-study-reminder`,
   );
 
   if (res.ok) {

@@ -22,13 +22,16 @@ import { getStudyHeatmapSummary } from '../utils/studyStreak';
 import {
   emitStudyReminderBanner,
   formatReminderSlotLabel,
+  getReminderSupportState,
+  loadReminderFromFirestore,
   loadReminderPrefs,
+  registerAndSubscribeStudyPush,
   REMINDER_TIME_SLOTS,
   ReminderTimeSlot,
-  requestReminderPermission,
   saveReminderPrefs,
   sendStudyReminderNotification,
   StudyReminderPrefs,
+  syncReminderToFirestore,
 } from '../utils/studyReminders';
 
 interface ProgressAnalyticsViewProps {
@@ -65,6 +68,8 @@ export function ProgressAnalyticsView({
     text: string;
   } | null>(null);
   const [testingReminder, setTestingReminder] = useState(false);
+  const [togglingReminder, setTogglingReminder] = useState(false);
+  const [supportState, setSupportState] = useState(() => getReminderSupportState());
   const [reportFeedback, setReportFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [reportDownloaded, setReportDownloaded] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
@@ -76,7 +81,30 @@ export function ProgressAnalyticsView({
 
   useEffect(() => {
     setReminderPrefs(loadReminderPrefs(activityScope));
+    setSupportState(getReminderSupportState());
   }, [activityScope]);
+
+  useEffect(() => {
+    if (!uid) return;
+    let active = true;
+    void loadReminderFromFirestore(uid).then((remote) => {
+      if (!active || !remote) return;
+      setReminderPrefs((prev) => {
+        const merged: StudyReminderPrefs = {
+          ...prev,
+          enabled: remote.reminderEnabled,
+          timeSlot: remote.reminderTime,
+          cloudSynced: true,
+          pushSubscribed: prev.pushSubscribed || remote.hasPushChannel,
+        };
+        saveReminderPrefs(activityScope, merged);
+        return merged;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [uid, activityScope]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -144,56 +172,107 @@ export function ProgressAnalyticsView({
   }, [userState, activityScope]);
 
   const handleToggleReminder = async () => {
-    if (reminderPrefs.enabled) {
-      const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: false });
-      setReminderPrefs(updated);
-      setReminderStatus({ tone: 'info', text: 'Daily study reminder turned off.' });
-      return;
-    }
+    if (togglingReminder) return;
+    setTogglingReminder(true);
+    try {
+      if (reminderPrefs.enabled) {
+        const syncedOff = await syncReminderToFirestore(uid, {
+          enabled: false,
+          timeSlot: reminderPrefs.timeSlot,
+        });
+        const updated = saveReminderPrefs(activityScope, {
+          ...reminderPrefs,
+          enabled: false,
+          cloudSynced: syncedOff,
+        });
+        setReminderPrefs(updated);
+        setSupportState(getReminderSupportState());
+        setReminderStatus({ tone: 'info', text: 'Daily study reminder turned off.' });
+        return;
+      }
 
-    const perm = await requestReminderPermission();
-    if (perm === 'granted') {
-      const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, enabled: true });
+      const regResult = await registerAndSubscribeStudyPush();
+      setSupportState(getReminderSupportState());
+
+      if (regResult.permissionState === 'ios_install_required' || regResult.permissionState === 'unsupported') {
+        setReminderStatus({
+          tone: 'warning',
+          text: 'Your browser requires installing the app to the Home Screen for push alerts.',
+        });
+        return;
+      }
+
+      if (regResult.permissionState === 'denied') {
+        setReminderStatus({
+          tone: 'warning',
+          text: 'Phone notifications are blocked — enable them in browser/phone Settings.',
+        });
+        return;
+      }
+
+      if (regResult.permissionState !== 'granted') {
+        setReminderStatus({
+          tone: 'info',
+          text: 'Permission dismissed. Grant notification access when ready to opt in.',
+        });
+        return;
+      }
+
+      const synced = await syncReminderToFirestore(uid, {
+        enabled: true,
+        timeSlot: reminderPrefs.timeSlot,
+        subscription: regResult.subscription,
+        fcmToken: regResult.fcmToken,
+      });
+
+      const updated = saveReminderPrefs(activityScope, {
+        ...reminderPrefs,
+        enabled: true,
+        cloudSynced: synced,
+        pushSubscribed: Boolean(regResult.subscription || regResult.fcmToken),
+      });
       setReminderPrefs(updated);
+
+      const slotLabel = formatReminderSlotLabel(updated.timeSlot);
       setReminderStatus({
         tone: 'success',
-        text: `Daily reminder enabled for ${updated.timeSlot} local time.`,
+        text: `Background push active for ${slotLabel} IST (works even when app is closed).`,
       });
-    } else if (perm === 'unsupported') {
-      setReminderStatus({
-        tone: 'warning',
-        text: 'This browser does not support system notifications.',
+    } finally {
+      setTogglingReminder(false);
+    }
+  };
+
+  const handleReminderSlotChange = async (slot: ReminderTimeSlot) => {
+    const slotLabel = formatReminderSlotLabel(slot);
+    const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, timeSlot: slot });
+    setReminderPrefs(updated);
+
+    if (updated.enabled && uid) {
+      const synced = await syncReminderToFirestore(uid, {
+        enabled: true,
+        timeSlot: slot,
       });
-    } else if (perm === 'denied') {
+      saveReminderPrefs(activityScope, { ...updated, cloudSynced: synced });
       setReminderStatus({
-        tone: 'warning',
-        text: 'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
+        tone: 'success',
+        text: `Background push active for ${slotLabel} IST (works even when app is closed).`,
       });
     } else {
       setReminderStatus({
         tone: 'info',
-        text: 'Permission dismissed. Grant notification access when ready to opt in.',
+        text: updated.enabled
+          ? `Study reminder schedule updated to ${slotLabel} IST.`
+          : `Preferred time saved (${slotLabel} IST). Toggle Reminder ON to activate background push.`,
       });
     }
-  };
-
-  const handleReminderSlotChange = (slot: ReminderTimeSlot) => {
-    const updated = saveReminderPrefs(activityScope, { ...reminderPrefs, timeSlot: slot });
-    setReminderPrefs(updated);
-    setReminderStatus({
-      tone: 'info',
-      text: updated.enabled
-        ? `Daily study reminder updated to ${slot} local time.`
-        : `Preferred time saved (${slot}). Toggle reminder ON to activate.`,
-    });
   };
 
   const handleSendTestReminder = async () => {
     setTestingReminder(true);
     const slotLabel = formatReminderSlotLabel(reminderPrefs.timeSlot);
-    const reminderMessage = `Your UPSC revision window (${slotLabel}) is active. Open Level ${levelNumber} to keep your streak going.`;
+    const reminderMessage = `Your UPSC revision window (${slotLabel} IST) is active. Open Level ${levelNumber} to keep your streak going.`;
 
-    // Always trigger the dismissible in-app banner so visual confirmation is guaranteed even under Windows Do Not Disturb.
     emitStudyReminderBanner({
       title: 'Daily Study Reminder',
       slotLabel,
@@ -202,31 +281,13 @@ export function ProgressAnalyticsView({
     });
 
     try {
-      if (typeof window === 'undefined' || !('Notification' in window)) {
+      const currentSupport = getReminderSupportState();
+      setSupportState(currentSupport);
+
+      if (currentSupport === 'ios_install_required' || currentSupport === 'unsupported') {
         setReminderStatus({
           tone: 'warning',
-          text: 'System notifications are not supported in this browser. In-app reminder displayed.',
-        });
-        return;
-      }
-
-      let permission: NotificationPermission = Notification.permission;
-      if (permission === 'default') {
-        permission = await Notification.requestPermission();
-      }
-
-      if (permission === 'denied') {
-        setReminderStatus({
-          tone: 'warning',
-          text: 'Notifications are blocked in your browser. Click the site settings icon in the address bar -> Notifications -> Allow.',
-        });
-        return;
-      }
-
-      if (permission !== 'granted') {
-        setReminderStatus({
-          tone: 'info',
-          text: 'Notification permission dismissed. Allow notifications when prompted to receive OS banners.',
+          text: 'Your browser requires installing the app to the Home Screen for push alerts.',
         });
         return;
       }
@@ -236,6 +297,7 @@ export function ProgressAnalyticsView({
         reminderMessage,
         `bharatias-test-${Date.now()}`,
       );
+      setSupportState(getReminderSupportState());
 
       if (res.ok) {
         setReminderStatus({ tone: 'success', text: res.statusText });
@@ -511,13 +573,13 @@ export function ProgressAnalyticsView({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-400">
-              OPTIONAL DEVICE REMINDER
+              BACKGROUND PUSH · ASIA/KOLKATA (IST)
             </p>
             <h3 className="font-editorial mt-1 text-base font-bold text-[#0F172A] dark:text-white">
               Daily Study Reminder
             </h3>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Receive a quiet local device reminder during your chosen study window whenever you open the app.
+              Receive background push alerts at your chosen IST study time even when the app or browser is closed.
             </p>
           </div>
 
@@ -525,8 +587,9 @@ export function ProgressAnalyticsView({
             type="button"
             role="switch"
             aria-checked={reminderPrefs.enabled}
-            onClick={handleToggleReminder}
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] ${
+            disabled={togglingReminder}
+            onClick={() => void handleToggleReminder()}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] disabled:opacity-60 ${
               reminderPrefs.enabled
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -537,8 +600,40 @@ export function ProgressAnalyticsView({
             ) : (
               <BellOff className="h-4 w-4" strokeWidth={1.75} />
             )}
-            <span>{reminderPrefs.enabled ? 'Reminder ON' : 'Reminder OFF'}</span>
+            <span>
+              {togglingReminder
+                ? 'Activating…'
+                : reminderPrefs.enabled
+                  ? 'Reminder ON'
+                  : 'Reminder OFF'}
+            </span>
           </button>
+        </div>
+
+        {/* Live Push Status Badge */}
+        <div className="mt-3">
+          {supportState === 'ios_install_required' || supportState === 'unsupported' ? (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+              <span>Your browser requires installing the app to the Home Screen for push alerts.</span>
+            </div>
+          ) : supportState === 'denied' ? (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200">
+              <span>Phone notifications are blocked — enable them in browser/phone Settings.</span>
+            </div>
+          ) : reminderPrefs.enabled && supportState === 'granted' ? (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>
+                Background push active for {formatReminderSlotLabel(reminderPrefs.timeSlot)} IST (works even when app is closed).
+              </span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+              <span>
+                Select an IST slot and switch Reminder ON to enable closed-app push notifications.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 pt-3.5 dark:border-slate-800">
@@ -549,7 +644,7 @@ export function ProgressAnalyticsView({
                 <button
                   key={slot.value}
                   type="button"
-                  onClick={() => handleReminderSlotChange(slot.value)}
+                  onClick={() => void handleReminderSlotChange(slot.value)}
                   className={`min-h-[38px] rounded-xl border px-3 py-1 font-mono-code text-[11px] font-bold transition active:scale-[0.98] ${
                     active
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200'

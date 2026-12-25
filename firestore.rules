@@ -350,7 +350,7 @@ service cloud.firestore {
         && (
           !('email' in request.auth.token)
           || request.auth.token.email == null
-          || data.studentEmail == request.auth.token.email
+          || data.studentEmail.lower() == request.auth.token.email.lower()
         )
         && (!('rollId' in data) || (data.rollId is string && data.rollId.size() <= 64))
         && data.category in ['content_mistake', 'portal_bug', 'ai_eval_issue', 'other']
@@ -360,6 +360,26 @@ service cloud.firestore {
         && data.status == 'open'
         && data.adminNote == ''
         && data.createdAt is timestamp;
+    }
+
+    function validStudyReminder(uid) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'uid', 'reminderEnabled', 'reminderTime', 'timezone', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'reminderEnabled', 'reminderTime', 'timezone',
+          'subscription', 'fcmToken', 'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == uid
+        && data.reminderEnabled is bool
+        && data.reminderTime in ['06:00', '08:00', '19:00', '21:00']
+        && data.timezone is string
+        && data.timezone.size() > 0 && data.timezone.size() <= 64
+        && (!('subscription' in data) || data.subscription == null || data.subscription is map)
+        && (!('fcmToken' in data) || data.fcmToken == null || (data.fcmToken is string && data.fcmToken.size() <= 4096))
+        && data.updatedAt is timestamp;
     }
 
     match /users/{uid} {
@@ -419,6 +439,12 @@ service cloud.firestore {
     match /atlas_leaders/{entityId} {
       allow read: if request.auth != null;
       allow write: if isVerifiedAdmin();
+    }
+
+    match /studyReminders/{uid} {
+      allow read: if isVerifiedAdmin() || isOwner(uid);
+      allow create, update: if isOwner(uid) && validStudyReminder(uid);
+      allow delete: if isOwner(uid);
     }
 
     match /{document=**} {

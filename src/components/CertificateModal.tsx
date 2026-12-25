@@ -12,7 +12,6 @@ import {
   Lock,
   Share2,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -204,6 +203,9 @@ function ScallopedRibbonSealSvg({
   );
 }
 
+const CERT_CANVAS_W = 960;
+const CERT_CANVAS_H = 620;
+
 export function CertificateModal({
   open,
   userState,
@@ -214,12 +216,19 @@ export function CertificateModal({
   onClose,
 }: CertificateModalProps) {
   const [adminPreviewAll, setAdminPreviewAll] = useState(false);
-  const [selectedCertId, setSelectedCertId] = useState<CertificateTierId>('grand');
+  const [previewCredentialId, setPreviewCredentialId] = useState<CertificateTierId | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [logoImgError, setLogoImgError] = useState(false);
+  const [previewScale, setPreviewScale] = useState(1);
+  const previewStageRef = useRef<HTMLDivElement | null>(null);
   const { shouldRender, isClosing, requestClose } = useAnimatedPresence(open, 190);
+  const {
+    shouldRender: renderPreviewOverlay,
+    isClosing: previewClosing,
+    requestClose: requestClosePreview,
+  } = useAnimatedPresence(Boolean(previewCredentialId), 180);
   const handleClose = useCallback(() => requestClose(onClose), [requestClose, onClose]);
   const handleCloseRef = useRef(handleClose);
   handleCloseRef.current = handleClose;
@@ -239,22 +248,36 @@ export function CertificateModal({
   const grandCert = certificates.find((c) => c.isGrandCertificate) ?? certificates[0];
   const rankCerts = certificates.filter((c) => !c.isGrandCertificate);
 
-  const activePreviewCert = useMemo<RankCertificateRecord>(() => {
-    const picked = certificates.find((c) => c.id === selectedCertId);
-    if (picked) return picked;
-    const firstUnlocked = certificates.find((c) => c.unlocked);
-    return firstUnlocked ?? grandCert;
-  }, [certificates, selectedCertId, grandCert]);
+  const previewCert = useMemo<RankCertificateRecord | null>(() => {
+    if (!previewCredentialId) return null;
+    return certificates.find((c) => c.id === previewCredentialId) ?? grandCert;
+  }, [certificates, previewCredentialId, grandCert]);
+
+  const closePreview = useCallback(() => {
+    requestClosePreview(() => setPreviewCredentialId(null));
+  }, [requestClosePreview]);
+
+  useEffect(() => {
+    if (!open) {
+      setPreviewCredentialId(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     setCopiedId(false);
     setShareFeedback(null);
-  }, [selectedCertId]);
+  }, [previewCredentialId]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleCloseRef.current();
+      if (e.key === 'Escape') {
+        if (previewCredentialId) {
+          closePreview();
+        } else {
+          handleCloseRef.current();
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     const prevOverflow = document.body.style.overflow;
@@ -263,7 +286,31 @@ export function CertificateModal({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open]);
+  }, [open, previewCredentialId, closePreview]);
+
+  useEffect(() => {
+    const el = previewStageRef.current;
+    if (!el || !renderPreviewOverlay) return;
+
+    const updateScale = () => {
+      const desktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+      const padX = desktop ? 48 : 20;
+      const padY = desktop ? 48 : 24;
+      const availW = Math.max(240, el.clientWidth - padX);
+      const availH = Math.max(160, el.clientHeight - padY);
+      const next = Math.min(1, availW / CERT_CANVAS_W, availH / CERT_CANVAS_H);
+      setPreviewScale(Number(next.toFixed(4)));
+    };
+
+    updateScale();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateScale);
+      return () => window.removeEventListener('resize', updateScale);
+    }
+    const ro = new ResizeObserver(updateScale);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [renderPreviewOverlay, previewCredentialId]);
 
   if (!shouldRender) return null;
 
@@ -314,7 +361,6 @@ export function CertificateModal({
     window.setTimeout(() => setShareFeedback(null), 3000);
   };
 
-  const pTheme = activePreviewCert.theme;
   const safeLogoUrl = sanitizeAssetUrl(PRIMARY_LOGO_PATH);
 
   const tierStripeStyles: Record<string, { bar: string; dot: string }> = {
@@ -429,8 +475,8 @@ export function CertificateModal({
               <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedCertId(grandCert.id)}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/20 sm:flex-none"
+                  onClick={() => setPreviewCredentialId(grandCert.id)}
+                  className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/20 sm:flex-none"
                 >
                   <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Preview</span>
@@ -441,7 +487,7 @@ export function CertificateModal({
                   onClick={() => {
                     void handlePngDownload(grandCert);
                   }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>{downloadingId === 'grand-png' ? 'Preparing…' : 'Download'}</span>
@@ -457,13 +503,13 @@ export function CertificateModal({
                 Per-Rank Mastery Credentials (5 Tiers)
               </h3>
               <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
-                Select Preview to inspect in the credential stage below
+                Click Preview to inspect full-screen in landscape view
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {rankCerts.map((cert) => {
-                const isSelected = activePreviewCert.id === cert.id;
+                const isPreviewing = previewCredentialId === cert.id;
                 const stripe = tierStripeStyles[cert.id] ?? {
                   bar: 'bg-indigo-600',
                   dot: 'bg-indigo-600',
@@ -472,7 +518,7 @@ export function CertificateModal({
                   <article
                     key={cert.id}
                     className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 transition-all duration-200 hover:-translate-y-[2px] hover:shadow-md dark:bg-slate-900 ${
-                      isSelected
+                      isPreviewing
                         ? 'border-indigo-500 ring-1 ring-indigo-500/40 shadow-sm dark:border-indigo-400'
                         : 'border-slate-200/80 dark:border-slate-800'
                     }`}
@@ -518,12 +564,8 @@ export function CertificateModal({
                     <div className="mt-4 flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setSelectedCertId(cert.id)}
-                        className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-                          isSelected
-                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                        }`}
+                        onClick={() => setPreviewCredentialId(cert.id)}
+                        className="btn-press select-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
                         <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                         <span>Preview</span>
@@ -534,7 +576,7 @@ export function CertificateModal({
                         onClick={() => {
                           void handlePngDownload(cert);
                         }}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+                        className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                         <span>{downloadingId === `${cert.id}-png` ? 'Preparing…' : 'Download'}</span>
@@ -545,387 +587,474 @@ export function CertificateModal({
               })}
             </div>
           </section>
-
-          {/* 3. Credential Preview Stage */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <p className="inline-flex items-center gap-1.5 font-mono-code text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                <span>Live Credential Stage — {activePreviewCert.rankDisplay}</span>
-              </p>
-              {!activePreviewCert.unlocked && (
-                <span className="font-mono-code text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                  Locked Preview — Complete {activePreviewCert.totalLevels - activePreviewCert.completedLevels} more level(s) to unlock downloads
-                </span>
-              )}
-            </div>
-
-            {/* Stage Action & Sharing Bar */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!activePreviewCert.unlocked || downloadingId === `${activePreviewCert.id}-png`}
-                onClick={() => {
-                  void handlePngDownload(activePreviewCert);
-                }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
-              >
-                <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>
-                  {downloadingId === `${activePreviewCert.id}-png`
-                    ? 'Preparing…'
-                    : 'Download'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void handleCopyVerificationId(activePreviewCert.verificationId);
-                }}
-                className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition sm:flex-none ${
-                  copiedId
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                }`}
-              >
-                {copiedId ? (
-                  <Check className="h-4 w-4 shrink-0 text-emerald-600" strokeWidth={1.75} />
-                ) : (
-                  <Copy className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                )}
-                <span>{copiedId ? 'Copied!' : 'Copy Verification ID'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void handleShareAchievement(activePreviewCert);
-                }}
-                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:flex-none"
-              >
-                <Share2 className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                <span>Share Achievement</span>
-              </button>
-
-              {shareFeedback && (
-                <span className="font-mono-code text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  {shareFeedback}
-                </span>
-              )}
-            </div>
-
-            {/* Luxury Obsidian & Metallic-Foil Certificate Document */}
-            <div
-              key={activePreviewCert.id}
-              style={{
-                background: `radial-gradient(circle at 50% 24%, ${pTheme.glowRgba}, transparent 66%), linear-gradient(145deg, ${pTheme.bgBase} 0%, ${pTheme.bgEdge} 100%)`,
-                borderColor: `${pTheme.primaryHex}CC`,
-              }}
-              className="anim-fade-up anim-sheen relative rounded-2xl border p-4 text-center text-white shadow-2xl sm:p-6"
-            >
-              {/* Diamond-Lattice Geometric Border Frame */}
-              <svg
-                viewBox="0 0 1000 680"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)]"
-                aria-hidden="true"
-              >
-                <defs>
-                  <pattern
-                    id={`previewLattice-${activePreviewCert.id}`}
-                    width="14"
-                    height="14"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <path
-                      d="M 0,7 L 7,0 L 14,7 L 7,14 Z"
-                      fill="none"
-                      stroke={pTheme.primaryHex}
-                      strokeWidth="0.9"
-                      strokeOpacity="0.48"
-                    />
-                    <circle cx="7" cy="7" r="1" fill={pTheme.lightHex} fillOpacity="0.55" />
-                  </pattern>
-                  <mask id={`previewLatticeMask-${activePreviewCert.id}`}>
-                    <rect x="0" y="0" width="1000" height="680" fill="white" />
-                    <rect x="16" y="16" width="968" height="648" fill="black" />
-                  </mask>
-                </defs>
-                <rect
-                  x="0"
-                  y="0"
-                  width="1000"
-                  height="680"
-                  fill={`url(#previewLattice-${activePreviewCert.id})`}
-                  mask={`url(#previewLatticeMask-${activePreviewCert.id})`}
-                />
-                <rect
-                  x="1"
-                  y="1"
-                  width="998"
-                  height="678"
-                  fill="none"
-                  stroke={pTheme.lightHex}
-                  strokeWidth="1"
-                  strokeOpacity="0.55"
-                />
-                <rect
-                  x="15.5"
-                  y="15.5"
-                  width="969"
-                  height="649"
-                  fill="none"
-                  stroke={pTheme.primaryHex}
-                  strokeWidth="1.1"
-                  strokeOpacity="0.72"
-                />
-              </svg>
-
-              <div
-                style={{ borderColor: `${pTheme.lightHex}66` }}
-                className="relative z-10 overflow-hidden rounded-md border px-4 py-6 sm:px-10 sm:py-7"
-              >
-                {/* Guilloché Concentric Watermark Rings */}
-                <svg
-                  viewBox="0 0 400 400"
-                  className={`pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 sm:h-[420px] sm:w-[420px] ${
-                    activePreviewCert.isGrandCertificate ? 'opacity-[0.07]' : 'opacity-[0.035]'
-                  }`}
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="200"
-                    cy="200"
-                    r="190"
-                    fill="none"
-                    stroke={pTheme.primaryHex}
-                    strokeWidth="1.2"
-                    strokeDasharray="6 4"
-                  />
-                  <circle cx="200" cy="200" r="158" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
-                  <circle
-                    cx="200"
-                    cy="200"
-                    r="126"
-                    fill="none"
-                    stroke={pTheme.primaryHex}
-                    strokeWidth="1.2"
-                    strokeDasharray="3 5"
-                  />
-                  <circle cx="200" cy="200" r="94" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
-                </svg>
-
-                {/* Ornate Scroll & Floral Corner Filigree */}
-                <OrnateCornerFiligreeSvg position="tl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
-                <OrnateCornerFiligreeSvg position="tr" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
-                <OrnateCornerFiligreeSvg position="bl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
-                <OrnateCornerFiligreeSvg position="br" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
-
-                {/* Single Centered Website Logo Crest Above Institutional Lockup */}
-                <div className="mx-auto flex flex-col items-center justify-center gap-2.5">
-                  <div
-                    style={{
-                      borderColor: `${pTheme.primaryHex}88`,
-                      background: `radial-gradient(circle, ${pTheme.glowRgba} 0%, #090A0E 78%)`,
-                    }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border p-1.5 sm:h-14 sm:w-14"
-                  >
-                    {!logoImgError && safeLogoUrl ? (
-                      <img
-                        src={safeLogoUrl}
-                        alt="BharatIAS OpenDesk"
-                        onError={() => setLogoImgError(true)}
-                        className="h-full w-full rounded-full object-contain"
-                      />
-                    ) : (
-                      <span
-                        style={{ color: pTheme.lightHex }}
-                        className="font-mono-code text-[10px] font-extrabold"
-                      >
-                        IAS
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-center">
-                    <p
-                      style={{
-                        color: pTheme.lightHex,
-                        fontFamily: "'Cinzel', Georgia, serif",
-                      }}
-                      className="text-xs font-extrabold uppercase tracking-[0.22em] sm:text-sm"
-                    >
-                      {COMPANY_NAME}
-                    </p>
-                    <p className="mt-0.5 font-mono-code text-[9px] uppercase tracking-[0.16em] text-slate-300 sm:text-[10px]">
-                      BHARATIAS OPENDESK · OFFICIAL ACADEMIC CREDENTIAL
-                    </p>
-                  </div>
-                </div>
-
-                {/* Small-Caps Serif Metallic Foil Title */}
-                <h3
-                  style={{
-                    fontFamily: "'Cinzel', 'Cormorant Garamond', Georgia, serif",
-                    fontVariantCaps: 'small-caps',
-                    backgroundImage: `linear-gradient(180deg, #FFFFFF 0%, ${pTheme.lightHex} 48%, ${pTheme.primaryHex} 100%)`,
-                  }}
-                  className="mt-4 bg-clip-text text-2xl font-extrabold tracking-[0.11em] text-transparent sm:text-4xl"
-                >
-                  {pTheme.heroTitle}
-                </h3>
-
-                {/* Tapered Metallic Ribbon Banner flanked by flourish lines */}
-                <div className="mx-auto mt-3 flex max-w-xl items-center justify-center gap-2.5 sm:gap-3.5">
-                  <span
-                    style={{
-                      background: `linear-gradient(90deg, transparent, ${pTheme.primaryHex}, ${pTheme.lightHex})`,
-                    }}
-                    className="h-[1.5px] flex-1"
-                  />
-                  <span
-                    style={{
-                      fontFamily: "'Cinzel', ui-monospace, Menlo, monospace",
-                      background: `linear-gradient(90deg, ${pTheme.foilMidHex}33, ${pTheme.primaryHex}55, ${pTheme.foilMidHex}33)`,
-                      borderTop: `1px solid ${pTheme.lightHex}`,
-                      borderBottom: `1px solid ${pTheme.primaryHex}`,
-                      color: pTheme.lightHex,
-                      clipPath:
-                        'polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%)',
-                    }}
-                    className="inline-flex items-center gap-1.5 px-6 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] sm:text-[11px]"
-                  >
-                    {activePreviewCert.isGrandCertificate ? (
-                      <Crown className="h-3.5 w-3.5 shrink-0" />
-                    ) : (
-                      <Award className="h-3.5 w-3.5 shrink-0" />
-                    )}
-                    <span>{pTheme.ribbonLabel}</span>
-                  </span>
-                  <span
-                    style={{
-                      background: `linear-gradient(90deg, ${pTheme.lightHex}, ${pTheme.primaryHex}, transparent)`,
-                    }}
-                    className="h-[1.5px] flex-1"
-                  />
-                </div>
-
-                {/* Recipient Block */}
-                <p className="mt-5 font-mono-code text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400">
-                  THIS IS PROUDLY PRESENTED TO
-                </p>
-                <p
-                  style={{
-                    color: pTheme.lightHex,
-                    borderBottomColor: `${pTheme.primaryHex}88`,
-                    fontFamily: "'Cormorant Garamond', Georgia, serif",
-                  }}
-                  className="mx-auto mt-1.5 inline-block border-b px-4 pb-1 text-3xl font-bold italic break-words sm:px-9 sm:text-5xl"
-                >
-                  {activePreviewCert.studentName}
-                </p>
-                <p className="mt-2 font-mono-code text-xs text-slate-300">
-                  Roll ID: <strong>{activePreviewCert.rollId}</strong>
-                </p>
-
-                {/* Achievement Statement */}
-                <p className="mx-auto mt-3.5 max-w-2xl break-words text-xs leading-relaxed text-slate-200 sm:text-sm">
-                  For successfully completing <strong>{activePreviewCert.rankDisplay}</strong> (
-                  {activePreviewCert.rangeLabel}), fulfilling all Deep 8-Part UPSC Notes, Prelims
-                  MCQs, Mains Practice, and{' '}
-                  <strong>
-                    {activePreviewCert.unlocked
-                      ? `${activePreviewCert.totalTopicsTarget} / ${activePreviewCert.totalTopicsTarget}`
-                      : `${activePreviewCert.totalTopicsCompleted} / ${activePreviewCert.totalTopicsTarget}`}
-                  </strong>{' '}
-                  verified academic units.
-                </p>
-
-                {/* 3-Column Bottom Strip */}
-                <div
-                  style={{ borderTopColor: `${pTheme.primaryHex}3A` }}
-                  className="mt-5 grid grid-cols-1 items-end gap-5 border-t pt-4 sm:grid-cols-3"
-                >
-                  <div className="pb-1 text-center sm:text-left">
-                    <span className="font-mono-code block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                      DATE OF COMPLETION
-                    </span>
-                    <span className="mt-0.5 block text-xs font-bold text-white sm:text-sm">
-                      {activePreviewCert.unlocked
-                        ? activePreviewCert.completionDateLabel
-                        : 'Pending Completion'}
-                    </span>
-
-                    <span className="font-mono-code mt-2.5 block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                      TOTAL TOPICS
-                    </span>
-                    <span className="mt-0.5 block text-xs font-bold text-slate-100">
-                      {activePreviewCert.totalTopicsCompleted} UNITS · {activePreviewCert.completedLevels}/{activePreviewCert.totalLevels} Levels
-                    </span>
-                  </div>
-
-                  <div>
-                    <ScallopedRibbonSealSvg
-                      certId={activePreviewCert.id}
-                      primaryHex={pTheme.primaryHex}
-                      foilMidHex={pTheme.foilMidHex}
-                      lightHex={pTheme.lightHex}
-                    />
-                  </div>
-
-                  {/* Digital Signature Only */}
-                  <div className="flex flex-col items-center pb-1 sm:items-end">
-                    <div
-                      style={{ borderBottomColor: `${pTheme.primaryHex}AA` }}
-                      className="inline-flex min-w-[200px] items-end justify-center border-b pb-1.5 sm:justify-end"
-                    >
-                      <span
-                        style={{
-                          color: pTheme.lightHex,
-                          fontFamily: "'Cormorant Garamond', Georgia, serif",
-                        }}
-                        className="text-2xl font-bold italic leading-none tracking-wide sm:text-3xl"
-                      >
-                        NS Sohel Mahiniyaz
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-[10px] font-medium text-slate-300">
-                      Founder &amp; Academic Director, M.R.S.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Centered Verification ID above bottom inner rule */}
-                <div
-                  style={{ borderTopColor: `${pTheme.primaryHex}33` }}
-                  className="mt-4 border-t pt-2.5 text-center font-mono-code text-[10px] tracking-[0.14em] text-slate-300"
-                >
-                  VERIFICATION ID:{' '}
-                  <strong style={{ color: pTheme.lightHex }} className="break-all">
-                    {activePreviewCert.verificationId}
-                  </strong>
-                </div>
-              </div>
-
-              {/* Brand Tagline & Philosophy inside bottom diamond-lattice plaque */}
-              <div className="relative z-10 mt-1 text-center">
-                <span
-                  style={{
-                    backgroundColor: pTheme.bgBase,
-                    borderColor: `${pTheme.primaryHex}77`,
-                    color: pTheme.lightHex,
-                  }}
-                  className="inline-block rounded-full border px-4 py-0.5 font-mono-code text-[9px] tracking-wider sm:text-[10px]"
-                >
-                  &ldquo;{BRAND_TAGLINE}&rdquo; · {BRAND_PHILOSOPHY}
-                </span>
-              </div>
-            </div>
-          </section>
         </div>
       </div>
     </div>
   );
 
-  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
+  const previewOverlayNode =
+    renderPreviewOverlay && previewCert
+      ? (() => {
+          const pTheme = previewCert.theme;
+          const toolbarTitle = previewCert.isGrandCertificate
+            ? 'Grand Scholar Certificate'
+            : `${previewCert.rankDisplay} Credential`;
+
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${toolbarTitle} Landscape Preview`}
+              className={`${
+                previewClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'
+              } fixed inset-0 z-[10000] flex flex-col bg-slate-950/90 text-white backdrop-blur-sm`}
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) closePreview();
+              }}
+            >
+              {/* Compact Top Toolbar */}
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-950/95 px-4 py-3 sm:px-6">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+                    {previewCert.isGrandCertificate ? (
+                      <Crown className="h-4 w-4 text-amber-300" strokeWidth={1.75} />
+                    ) : (
+                      <Award className="h-4 w-4" strokeWidth={1.75} />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-white sm:text-base">
+                      {toolbarTitle}
+                    </h3>
+                    {!previewCert.unlocked && (
+                      <p className="truncate font-mono-code text-[10px] text-amber-300/90">
+                        Locked Preview · {previewCert.totalLevels - previewCert.completedLevels} level(s) remaining to unlock
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!previewCert.unlocked || downloadingId === `${previewCert.id}-png`}
+                    onClick={() => {
+                      void handlePngDownload(previewCert);
+                    }}
+                    title={
+                      previewCert.unlocked
+                        ? 'Download high-resolution PNG certificate'
+                        : 'Complete required levels to unlock Download'
+                    }
+                    className="btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>
+                      {downloadingId === `${previewCert.id}-png` ? 'Preparing…' : 'Download'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={closePreview}
+                    aria-label="Close certificate preview"
+                    className="btn-press inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+              </header>
+
+              {/* Scaled Horizontal Landscape Stage */}
+              <div
+                ref={previewStageRef}
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) closePreview();
+                }}
+                className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto p-3 sm:p-6"
+              >
+                <div
+                  className={`${
+                    previewClosing ? 'animate-modal-exit' : 'animate-modal-enter'
+                  } flex flex-col items-center gap-3`}
+                >
+                  {/* Scaled Fixed-Aspect (960x620) Landscape Frame */}
+                  <div
+                    style={{
+                      width: `${Math.round(CERT_CANVAS_W * previewScale)}px`,
+                      height: `${Math.round(CERT_CANVAS_H * previewScale)}px`,
+                    }}
+                    className="relative shrink-0 shadow-2xl"
+                  >
+                    <div
+                      key={previewCert.id}
+                      style={{
+                        width: `${CERT_CANVAS_W}px`,
+                        height: `${CERT_CANVAS_H}px`,
+                        transform: `scale(${previewScale})`,
+                        transformOrigin: 'top left',
+                        background: `radial-gradient(circle at 50% 24%, ${pTheme.glowRgba}, transparent 66%), linear-gradient(145deg, ${pTheme.bgBase} 0%, ${pTheme.bgEdge} 100%)`,
+                        borderColor: `${pTheme.primaryHex}CC`,
+                      }}
+                      className="anim-sheen relative flex flex-col justify-between overflow-hidden rounded-2xl border p-4 text-center text-white shadow-2xl"
+                    >
+                      {/* Diamond-Lattice Geometric Border Frame */}
+                      <svg
+                        viewBox="0 0 1000 680"
+                        preserveAspectRatio="none"
+                        className="pointer-events-none absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)]"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <pattern
+                            id={`previewLattice-${previewCert.id}`}
+                            width="14"
+                            height="14"
+                            patternUnits="userSpaceOnUse"
+                          >
+                            <path
+                              d="M 0,7 L 7,0 L 14,7 L 7,14 Z"
+                              fill="none"
+                              stroke={pTheme.primaryHex}
+                              strokeWidth="0.9"
+                              strokeOpacity="0.48"
+                            />
+                            <circle cx="7" cy="7" r="1" fill={pTheme.lightHex} fillOpacity="0.55" />
+                          </pattern>
+                          <mask id={`previewLatticeMask-${previewCert.id}`}>
+                            <rect x="0" y="0" width="1000" height="680" fill="white" />
+                            <rect x="16" y="16" width="968" height="648" fill="black" />
+                          </mask>
+                        </defs>
+                        <rect
+                          x="0"
+                          y="0"
+                          width="1000"
+                          height="680"
+                          fill={`url(#previewLattice-${previewCert.id})`}
+                          mask={`url(#previewLatticeMask-${previewCert.id})`}
+                        />
+                        <rect
+                          x="1"
+                          y="1"
+                          width="998"
+                          height="678"
+                          fill="none"
+                          stroke={pTheme.lightHex}
+                          strokeWidth="1"
+                          strokeOpacity="0.55"
+                        />
+                        <rect
+                          x="15.5"
+                          y="15.5"
+                          width="969"
+                          height="649"
+                          fill="none"
+                          stroke={pTheme.primaryHex}
+                          strokeWidth="1.1"
+                          strokeOpacity="0.72"
+                        />
+                      </svg>
+
+                      <div
+                        style={{ borderColor: `${pTheme.lightHex}66` }}
+                        className="relative z-10 flex flex-1 flex-col justify-between overflow-hidden rounded-md border px-10 py-5"
+                      >
+                        {/* Guilloché Concentric Watermark Rings */}
+                        <svg
+                          viewBox="0 0 400 400"
+                          className={`pointer-events-none absolute left-1/2 top-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 ${
+                            previewCert.isGrandCertificate ? 'opacity-[0.07]' : 'opacity-[0.035]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <circle
+                            cx="200"
+                            cy="200"
+                            r="190"
+                            fill="none"
+                            stroke={pTheme.primaryHex}
+                            strokeWidth="1.2"
+                            strokeDasharray="6 4"
+                          />
+                          <circle cx="200" cy="200" r="158" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
+                          <circle
+                            cx="200"
+                            cy="200"
+                            r="126"
+                            fill="none"
+                            stroke={pTheme.primaryHex}
+                            strokeWidth="1.2"
+                            strokeDasharray="3 5"
+                          />
+                          <circle cx="200" cy="200" r="94" fill="none" stroke={pTheme.lightHex} strokeWidth="1" />
+                        </svg>
+
+                        {/* Ornate Scroll & Floral Corner Filigree */}
+                        <OrnateCornerFiligreeSvg position="tl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                        <OrnateCornerFiligreeSvg position="tr" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                        <OrnateCornerFiligreeSvg position="bl" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+                        <OrnateCornerFiligreeSvg position="br" primaryHex={pTheme.primaryHex} lightHex={pTheme.lightHex} />
+
+                        {/* Single Centered Website Logo Crest Above Institutional Lockup */}
+                        <div className="mx-auto flex flex-col items-center justify-center gap-1.5">
+                          <div
+                            style={{
+                              borderColor: `${pTheme.primaryHex}88`,
+                              background: `radial-gradient(circle, ${pTheme.glowRgba} 0%, #090A0E 78%)`,
+                            }}
+                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border p-1"
+                          >
+                            {!logoImgError && safeLogoUrl ? (
+                              <img
+                                src={safeLogoUrl}
+                                alt="BharatIAS OpenDesk"
+                                onError={() => setLogoImgError(true)}
+                                className="h-full w-full rounded-full object-contain"
+                              />
+                            ) : (
+                              <span
+                                style={{ color: pTheme.lightHex }}
+                                className="font-mono-code text-[10px] font-extrabold"
+                              >
+                                IAS
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-center">
+                            <p
+                              style={{
+                                color: pTheme.lightHex,
+                                fontFamily: "'Cinzel', Georgia, serif",
+                              }}
+                              className="text-xs font-extrabold uppercase tracking-[0.22em]"
+                            >
+                              {COMPANY_NAME}
+                            </p>
+                            <p className="mt-0.5 font-mono-code text-[9px] uppercase tracking-[0.16em] text-slate-300">
+                              BHARATIAS OPENDESK · OFFICIAL ACADEMIC CREDENTIAL
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Small-Caps Serif Metallic Foil Title */}
+                        <div>
+                          <h3
+                            style={{
+                              fontFamily: "'Cinzel', 'Cormorant Garamond', Georgia, serif",
+                              fontVariantCaps: 'small-caps',
+                              backgroundImage: `linear-gradient(180deg, #FFFFFF 0%, ${pTheme.lightHex} 48%, ${pTheme.primaryHex} 100%)`,
+                            }}
+                            className="mt-1 bg-clip-text text-3xl font-extrabold tracking-[0.11em] text-transparent"
+                          >
+                            {pTheme.heroTitle}
+                          </h3>
+
+                          {/* Tapered Metallic Ribbon Banner flanked by flourish lines */}
+                          <div className="mx-auto mt-2 flex max-w-xl items-center justify-center gap-3">
+                            <span
+                              style={{
+                                background: `linear-gradient(90deg, transparent, ${pTheme.primaryHex}, ${pTheme.lightHex})`,
+                              }}
+                              className="h-[1.5px] flex-1"
+                            />
+                            <span
+                              style={{
+                                fontFamily: "'Cinzel', ui-monospace, Menlo, monospace",
+                                background: `linear-gradient(90deg, ${pTheme.foilMidHex}33, ${pTheme.primaryHex}55, ${pTheme.foilMidHex}33)`,
+                                borderTop: `1px solid ${pTheme.lightHex}`,
+                                borderBottom: `1px solid ${pTheme.primaryHex}`,
+                                color: pTheme.lightHex,
+                                clipPath:
+                                  'polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%)',
+                              }}
+                              className="inline-flex items-center gap-1.5 px-6 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em]"
+                            >
+                              {previewCert.isGrandCertificate ? (
+                                <Crown className="h-3.5 w-3.5 shrink-0" />
+                              ) : (
+                                <Award className="h-3.5 w-3.5 shrink-0" />
+                              )}
+                              <span>{pTheme.ribbonLabel}</span>
+                            </span>
+                            <span
+                              style={{
+                                background: `linear-gradient(90deg, ${pTheme.lightHex}, ${pTheme.primaryHex}, transparent)`,
+                              }}
+                              className="h-[1.5px] flex-1"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Recipient Block */}
+                        <div>
+                          <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400">
+                            THIS IS PROUDLY PRESENTED TO
+                          </p>
+                          <p
+                            style={{
+                              color: pTheme.lightHex,
+                              borderBottomColor: `${pTheme.primaryHex}88`,
+                              fontFamily: "'Cormorant Garamond', Georgia, serif",
+                            }}
+                            className="mx-auto mt-1 inline-block border-b px-8 pb-0.5 text-4xl font-bold italic"
+                          >
+                            {previewCert.studentName}
+                          </p>
+                          <p className="mt-1.5 font-mono-code text-xs text-slate-300">
+                            Roll ID: <strong>{previewCert.rollId}</strong>
+                          </p>
+                          <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-slate-200">
+                            For successfully completing <strong>{previewCert.rankDisplay}</strong> (
+                            {previewCert.rangeLabel}), fulfilling all Deep 8-Part UPSC Notes, Prelims
+                            MCQs, Mains Practice, and{' '}
+                            <strong>
+                              {previewCert.unlocked
+                                ? `${previewCert.totalTopicsTarget} / ${previewCert.totalTopicsTarget}`
+                                : `${previewCert.totalTopicsCompleted} / ${previewCert.totalTopicsTarget}`}
+                            </strong>{' '}
+                            verified academic units.
+                          </p>
+                        </div>
+
+                        {/* Always-Horizontal 3-Column Bottom Strip */}
+                        <div>
+                          <div
+                            style={{ borderTopColor: `${pTheme.primaryHex}3A` }}
+                            className="grid grid-cols-3 items-end gap-4 border-t pt-3"
+                          >
+                            <div className="pb-1 text-left">
+                              <span className="font-mono-code block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                DATE OF COMPLETION
+                              </span>
+                              <span className="mt-0.5 block text-xs font-bold text-white">
+                                {previewCert.unlocked
+                                  ? previewCert.completionDateLabel
+                                  : 'Pending Completion'}
+                              </span>
+
+                              <span className="font-mono-code mt-2 block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                TOTAL TOPICS
+                              </span>
+                              <span className="mt-0.5 block text-xs font-bold text-slate-100">
+                                {previewCert.totalTopicsCompleted} UNITS · {previewCert.completedLevels}/{previewCert.totalLevels} Levels
+                              </span>
+                            </div>
+
+                            <div>
+                              <ScallopedRibbonSealSvg
+                                certId={previewCert.id}
+                                primaryHex={pTheme.primaryHex}
+                                foilMidHex={pTheme.foilMidHex}
+                                lightHex={pTheme.lightHex}
+                              />
+                            </div>
+
+                            {/* Digital Signature Only */}
+                            <div className="flex flex-col items-end pb-1">
+                              <div
+                                style={{ borderBottomColor: `${pTheme.primaryHex}AA` }}
+                                className="inline-flex min-w-[200px] items-end justify-end border-b pb-1"
+                              >
+                                <span
+                                  style={{
+                                    color: pTheme.lightHex,
+                                    fontFamily: "'Cormorant Garamond', Georgia, serif",
+                                  }}
+                                  className="text-2xl font-bold italic leading-none tracking-wide"
+                                >
+                                  NS Sohel Mahiniyaz
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[10px] font-medium text-slate-300">
+                                Founder &amp; Academic Director, M.R.S.
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Centered Verification ID */}
+                          <div
+                            style={{ borderTopColor: `${pTheme.primaryHex}33` }}
+                            className="mt-2.5 border-t pt-2 text-center font-mono-code text-[10px] tracking-[0.14em] text-slate-300"
+                          >
+                            VERIFICATION ID:{' '}
+                            <strong style={{ color: pTheme.lightHex }}>
+                              {previewCert.verificationId}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Brand Tagline & Philosophy inside bottom diamond-lattice plaque */}
+                      <div className="relative z-10 mt-1 text-center">
+                        <span
+                          style={{
+                            backgroundColor: pTheme.bgBase,
+                            borderColor: `${pTheme.primaryHex}77`,
+                            color: pTheme.lightHex,
+                          }}
+                          className="inline-block rounded-full border px-4 py-0.5 font-mono-code text-[9px] tracking-wider"
+                        >
+                          &ldquo;{BRAND_TAGLINE}&rdquo; · {BRAND_PHILOSOPHY}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Subtle Landscape Hint & Quick Share Actions */}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <span className="rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1 font-mono-code text-[10px] text-slate-300 lg:hidden">
+                      Landscape view · Pinch to zoom
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleCopyVerificationId(previewCert.verificationId);
+                      }}
+                      className={`btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                        copiedId
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+                      }`}
+                    >
+                      {copiedId ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-400" strokeWidth={1.75} />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-indigo-300" strokeWidth={1.75} />
+                      )}
+                      <span>{copiedId ? 'ID Copied!' : 'Copy Verification ID'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleShareAchievement(previewCert);
+                      }}
+                      className="btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800"
+                    >
+                      <Share2 className="h-3.5 w-3.5 text-indigo-300" strokeWidth={1.75} />
+                      <span>Share</span>
+                    </button>
+
+                    {shareFeedback && (
+                      <span className="font-mono-code text-xs font-semibold text-emerald-300">
+                        {shareFeedback}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()
+      : null;
+
+  const combinedNode = (
+    <>
+      {modalNode}
+      {previewOverlayNode}
+    </>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(combinedNode, document.body) : combinedNode;
 }

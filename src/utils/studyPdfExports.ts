@@ -8,7 +8,12 @@ import { buildDeepUpscNotes } from './deepUpscNotes';
 import type { NotesExportTab, InterviewCoachingReportHtmlInput } from './downloadNotes';
 import { exportDocumentPdf, PdfSection } from './pdfExporter';
 import { computeSyllabusProgress } from './syllabusProgress';
-import type { VerifiedCurrentAffairsArticle } from './currentAffairsEngine';
+import {
+  extractKeyEntitiesAndTerms,
+  isDirectEnglishArticleUrl,
+  type VerifiedCurrentAffairsArticle,
+} from './currentAffairsEngine';
+import { buildDeterministicExamAngle, type StructuredExamAngle } from './examAngleEngine';
 
 function slugify(raw: string): string {
   return (
@@ -573,58 +578,149 @@ export async function exportCaseStudyPdf(params: {
   });
 }
 
+function buildSummaryTakeawaySentences(summary: string, headline: string): string[] {
+  const cleaned = summary.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [headline];
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 10);
+  return sentences.length > 0 ? sentences.slice(0, 5) : [cleaned];
+}
+
 export async function exportCurrentAffairsBriefPdf(
   article: VerifiedCurrentAffairsArticle,
   publishedDisplay: string,
-  angle?: {
+  angle?: Partial<StructuredExamAngle> & {
     whatHappened: string;
     whyImportant: string;
     possibleQuestions: { prelimsPossibility: string; mainsPossibility: string };
-    prelimsTrapAlerts?: string[];
-    mainsAnswerStarter?: { intro: string; keyPoints: string[]; wayForward: string };
     administrativePerspective: string;
   },
 ): Promise<void> {
+  const fallbackAngle = buildDeterministicExamAngle(article);
+  const resolvedAngle: StructuredExamAngle = {
+    ...fallbackAngle,
+    ...angle,
+    upscSyllabusMapping: angle?.upscSyllabusMapping ?? fallbackAngle.upscSyllabusMapping,
+    otherExamRelevance: angle?.otherExamRelevance ?? fallbackAngle.otherExamRelevance,
+    staticSubjectConnection:
+      angle?.staticSubjectConnection ?? fallbackAngle.staticSubjectConnection,
+    possibleQuestions: angle?.possibleQuestions ?? fallbackAngle.possibleQuestions,
+    prelimsTrapAlerts:
+      angle?.prelimsTrapAlerts && angle.prelimsTrapAlerts.length > 0
+        ? angle.prelimsTrapAlerts
+        : fallbackAngle.prelimsTrapAlerts,
+    mainsAnswerStarter: angle?.mainsAnswerStarter ?? fallbackAngle.mainsAnswerStarter,
+  };
+
+  const summaryParagraphs = article.summary
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (summaryParagraphs.length === 0) {
+    summaryParagraphs.push(resolvedAngle.whatHappened || article.headline);
+  } else if (
+    resolvedAngle.whatHappened &&
+    resolvedAngle.whatHappened.trim() !== article.summary.trim() &&
+    article.summary.trim().length < 180
+  ) {
+    summaryParagraphs.push(resolvedAngle.whatHappened.trim());
+  }
+
+  const takeawaySentences = buildSummaryTakeawaySentences(article.summary, article.headline);
+  const keyTerms = extractKeyEntitiesAndTerms(
+    article.headline,
+    article.summary,
+    article.primaryCategory,
+  );
+  const directRefUrl =
+    article.articleUrl ??
+    (article.canonicalUrl && isDirectEnglishArticleUrl(article.canonicalUrl)
+      ? article.canonicalUrl
+      : null);
+
+  const keyFactsItems: Array<{ lead?: string; text: string }> = takeawaySentences.map(
+    (sentence, idx) => ({
+      lead: takeawaySentences.length > 1 ? `Fact ${idx + 1}` : 'Core Development',
+      text: sentence,
+    }),
+  );
+  if (keyTerms.length > 0) {
+    keyFactsItems.push({
+      lead: 'Key Terms & Bodies',
+      text: keyTerms.join(' · '),
+    });
+  }
+  keyFactsItems.push({
+    lead: 'Verification & Attribution',
+    text: `${article.publisher} (${publishedDisplay}) · Status: ${article.verificationStatus.replace(/_/g, ' ')}`,
+  });
+
+  const gsPapersText =
+    resolvedAngle.upscSyllabusMapping.gsPapers.join(', ') || article.upscPapers.join(', ');
+  const prelimsSubjectsText =
+    resolvedAngle.upscSyllabusMapping.prelimsSubjects.join(', ') || article.primaryCategory;
+  const staticProvisions =
+    resolvedAngle.staticSubjectConnection.provisionsAndActs.join('; ') ||
+    'Review linked statutory and constitutional provisions';
+  const staticBodies =
+    resolvedAngle.staticSubjectConnection.institutions.join(', ') || article.publisher;
+
+  const mentorPromptBody = [
+    `Key AI Mentor Takeaways: ${resolvedAngle.whatHappened}`,
+    ...(resolvedAngle.prelimsTrapAlerts.length > 0
+      ? [`Prelims Trap Alerts:\n• ${resolvedAngle.prelimsTrapAlerts.join('\n• ')}`]
+      : []),
+    `150-Word Mains Answer Starter:\n• Intro: ${resolvedAngle.mainsAnswerStarter.intro}\n• Key Points: ${resolvedAngle.mainsAnswerStarter.keyPoints.join(' ; ')}\n• Way Forward: ${resolvedAngle.mainsAnswerStarter.wayForward}`,
+    `Quick Self-Check / Mains Practice Question:\n${resolvedAngle.possibleQuestions.mainsPossibility}`,
+    `Administrative Perspective: ${resolvedAngle.administrativePerspective}`,
+  ].join('\n\n');
+
   const sections: PdfSection[] = [
     {
       kind: 'paragraph',
       heading: 'Editorial Summary',
-      paragraphs: [article.summary],
+      paragraphs: summaryParagraphs,
+    },
+    {
+      kind: 'bullets',
+      heading: 'Key Facts & Takeaways',
+      items: keyFactsItems,
+    },
+    {
+      kind: 'bullets',
+      heading: 'UPSC Exam Relevance (Prelims & Mains Angle)',
+      items: [
+        {
+          lead: 'Syllabus Linkage',
+          text: `${gsPapersText} · Prelims Focus: ${prelimsSubjectsText} — ${resolvedAngle.upscSyllabusMapping.essayRelevance}`,
+        },
+        {
+          lead: 'Prelims Focus Areas',
+          text: `${resolvedAngle.possibleQuestions.prelimsPossibility} | Static Anchors: ${staticProvisions} (${staticBodies})`,
+        },
+        {
+          lead: 'Mains Analytical Angle',
+          text: resolvedAngle.whyImportant,
+        },
+      ],
+    },
+    {
+      kind: 'callout',
+      title: 'AI Mentor & Revision Practice Prompt',
+      body: mentorPromptBody,
+      tone: 'indigo',
+    },
+    {
+      kind: 'notes_box',
+      heading: 'My Offline Notes',
+      subtitle:
+        'Use this space for handwritten key points, constitutional articles, or revision triggers.',
+      lineCount: 5,
     },
   ];
 
-  if (angle) {
-    sections.push(
-      {
-        kind: 'paragraph',
-        heading: 'Examination Perspective',
-        paragraphs: [
-          `What Happened: ${angle.whatHappened}`,
-          `Why It Matters: ${angle.whyImportant}`,
-        ],
-      },
-      {
-        kind: 'callout',
-        title: 'AI Mentor — Prelims Traps & Mains Framing',
-        body: [
-          `Prelims Angle: ${angle.possibleQuestions.prelimsPossibility}`,
-          ...(angle.prelimsTrapAlerts?.length
-            ? [`Prelims Trap Alerts: ${angle.prelimsTrapAlerts.join(' | ')}`]
-            : []),
-          `Mains Angle: ${angle.possibleQuestions.mainsPossibility}`,
-          ...(angle.mainsAnswerStarter
-            ? [
-                `Mains 150-Word Starter — Intro: ${angle.mainsAnswerStarter.intro} | Key Points: ${angle.mainsAnswerStarter.keyPoints.join(' ; ')} | Way Forward: ${angle.mainsAnswerStarter.wayForward}`,
-              ]
-            : []),
-          `Administrative Perspective: ${angle.administrativePerspective}`,
-        ].join('\n\n'),
-        tone: 'indigo',
-      },
-    );
-  }
-
-  const directRefUrl = article.articleUrl ?? article.canonicalUrl;
   await exportDocumentPdf({
     filename: `BharatIAS_CurrentAffairs_${slugify(article.id)}.pdf`,
     eyebrow: `DAILY CURRENT AFFAIRS · ${article.primaryCategory.toUpperCase()}`,
@@ -632,9 +728,12 @@ export async function exportCurrentAffairsBriefPdf(
     subtitle: `Source: ${article.publisher}`,
     meta: [
       { label: 'Published', value: publishedDisplay },
-      { label: 'Syllabus & Exams', value: [...article.upscPapers, ...article.targetExams].slice(0, 4).join(', ') },
-      ...(directRefUrl ? [{ label: 'Reference URL', value: directRefUrl }] : []),
       { label: 'Exported On', value: formatTodayDate() },
+      {
+        label: 'Syllabus & Exams',
+        value: [...article.upscPapers, ...article.targetExams].slice(0, 5).join(', '),
+      },
+      ...(directRefUrl ? [{ label: 'Reference URL', value: directRefUrl }] : []),
     ],
     sections,
   });

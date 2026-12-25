@@ -159,11 +159,11 @@ export function StudentMarksCardModal({
           <div className="flex min-w-0 items-center gap-3">
             <img
               src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-              alt="M.R.S."
+              alt="M.R.S. — Minds Reimagining Society"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}
-              className="h-9 w-9 shrink-0 rounded-xl bg-black p-0.5 object-contain shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
+              className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
             />
             <div className="min-w-0">
               <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -457,11 +457,11 @@ export function StudentMarksCardModal({
                     <span className="h-6 w-px bg-slate-200" />
                     <img
                       src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-                      alt="M.R.S. Official Seal"
+                      alt="M.R.S. — Minds Reimagining Society"
                       onError={(event) => {
                         event.currentTarget.style.display = 'none';
                       }}
-                      className="h-9 w-9 rounded-xl bg-black p-0.5 object-contain"
+                      className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5"
                     />
                   </div>
                   <p className="font-mono-code text-[9px] font-bold uppercase tracking-widest text-indigo-600">

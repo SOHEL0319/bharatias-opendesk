@@ -990,7 +990,7 @@ export function App() {
                 <img
                   src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
                   alt="M.R.S. — Minds Reimagining Society"
-                  className="h-10 w-10 rounded-xl bg-black p-0.5 object-contain shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
+                  className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
                   onError={(event) => {
                     event.currentTarget.style.display = 'none';
                   }}

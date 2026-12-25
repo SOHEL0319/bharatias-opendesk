@@ -562,8 +562,8 @@ export function AboutUsView({ darkMode }: AboutUsViewProps) {
           <div className="flex items-center gap-3">
             <img
               src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-              alt="M.R.S."
-              className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover dark:border-slate-700"
+              alt="M.R.S. — Minds Reimagining Society"
+              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}

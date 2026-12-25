@@ -189,6 +189,9 @@ export function HomeLandingPage({
     for (const node of revealNodes) {
       observer.observe(node);
     }
+    if (metricsRef.current && !metricsRef.current.hasAttribute('data-reveal')) {
+      observer.observe(metricsRef.current);
+    }
 
     return () => observer.disconnect();
   }, []);
@@ -200,10 +203,19 @@ export function HomeLandingPage({
 
   return (
     <div
-      className={`min-h-screen transition-colors ${
+      className={`relative min-h-screen overflow-x-clip transition-colors ${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
+      {/* Calm Ambient Gradient Aura Layer (GPU-composited; motion-safe gated) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="aura-orb-a absolute -top-24 -left-24 h-72 w-72 rounded-full bg-indigo-400/15 blur-3xl sm:h-96 sm:w-96 dark:opacity-20" />
+        <div className="aura-orb-b absolute top-1/4 -right-24 h-72 w-72 rounded-full bg-violet-400/10 blur-3xl sm:h-96 sm:w-96 dark:opacity-20" />
+        <div className="aura-orb-c absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl sm:h-80 sm:w-80 dark:opacity-20" />
+      </div>
       {/* Slim Sticky PW-Style Navigation Header */}
       <header
         className={`sticky top-0 z-30 border-b backdrop-blur-md transition-shadow duration-300 ${
@@ -275,26 +287,37 @@ export function HomeLandingPage({
         </div>
       </header>
 
-      <main ref={mainRef} className="mx-auto max-w-6xl px-4 pt-6 pb-8 sm:px-6 sm:pt-12">
+      <main ref={mainRef} className="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-8 sm:px-6 sm:pt-12">
         {/* Executive Mobile-First Hero + Cadre Dossier Preview Card */}
         <section
-          className={`relative grid items-center gap-6 overflow-hidden rounded-2xl border p-5 shadow-xs sm:p-8 lg:grid-cols-12 ${
+          className={`landing-fade-up relative grid items-center gap-6 overflow-hidden rounded-2xl border p-5 shadow-xs sm:p-8 lg:grid-cols-12 ${
             darkMode
-              ? 'border-slate-800 bg-slate-900'
-              : 'border-slate-200/80 bg-white'
+              ? 'border-slate-800 bg-slate-900/95'
+              : 'border-slate-200/80 bg-white/95'
           }`}
         >
           <span
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-indigo-500/8 blur-3xl dark:bg-indigo-500/15"
           />
+          {/* Subtle Concentric Civil-Services Crest Watermark */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 240"
+            fill="none"
+            className="pointer-events-none absolute -top-14 -right-14 h-56 w-56 sm:-top-10 sm:-right-10 sm:h-72 sm:w-72"
+          >
+            <circle cx="120" cy="120" r="110" className="stroke-indigo-500/10 dark:stroke-indigo-400/10" strokeWidth="1" strokeDasharray="4 6" />
+            <circle cx="120" cy="120" r="82" className="stroke-indigo-500/10 dark:stroke-indigo-400/10" strokeWidth="1" />
+            <circle cx="120" cy="120" r="54" className="stroke-indigo-500/10 dark:stroke-indigo-400/10" strokeWidth="1" strokeDasharray="2 4" />
+          </svg>
 
           <div className="relative z-10 lg:col-span-7">
             <div className="hero-choreo-0 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                 <span
                   aria-hidden="true"
-                  className="live-beacon inline-block h-2 w-2 rounded-full bg-emerald-500"
+                  className="inline-block h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.55)] motion-safe:animate-pulse"
                 />
                 <span>LIVE · FREE 730-LEVEL ECOSYSTEM</span>
               </span>
@@ -313,7 +336,7 @@ export function HomeLandingPage({
                 type="button"
                 disabled={authLoading || isSigningIn}
                 onClick={() => onGoogleLogin('hero')}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
+                className="btn-cta-sheen inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
               >
                 {isSigningIn ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -441,9 +464,8 @@ export function HomeLandingPage({
         {/* 4-Card Stats Grid with Top Indigo Accent Strips */}
         <section
           ref={metricsRef}
-          data-reveal
           aria-label="Academy Structural Benchmarks"
-          className="reveal-on-scroll mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+          className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
         >
           {[
             {
@@ -469,7 +491,7 @@ export function HomeLandingPage({
           ].map((metric, idx) => (
             <div
               key={metric.label}
-              className={`anim-stagger-${idx + 1} relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40 sm:p-5`}
+              className={`landing-fade-up-${idx + 1} relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900/95 dark:hover:border-indigo-500/40 sm:p-5`}
             >
               <span
                 aria-hidden="true"

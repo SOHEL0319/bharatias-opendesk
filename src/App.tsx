@@ -22,8 +22,7 @@ import { AppView, Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
-import { checkAndFireDueReminder } from './utils/studyReminders';
-import { StudyReminderToast } from './components/StudyReminderToast';
+import { computeProfileCompletionPercent } from './utils/cadreProfile';
 import { LevelTransitionModal } from './components/LevelTransitionModal';
 import { readJustClearedCelebration } from './utils/levelGreetings';
 import type { SupportTicketPrefill } from './components/SupportAiChatbot';
@@ -483,13 +482,18 @@ export function App() {
     return subscribeBookmarks(() => setSavedBookmarksCount(countBookmarks(scope)));
   }, [studentProfile?.uid, studentProfile?.aspirantRollId]);
 
+  const cadreCompletionPercent = studentProfile
+    ? computeProfileCompletionPercent(studentProfile.cadre, studentProfile.displayName)
+    : 100;
+  const isProfileIncomplete = Boolean(
+    studentProfile && !authLoading && !cloudSyncing && cadreCompletionPercent < 100,
+  );
+
   useEffect(() => {
-    if (!studentProfile?.uid) return;
-    void checkAndFireDueReminder(
-      studentProfile.uid || studentProfile.aspirantRollId,
-      state.unlockedUpToDay,
-    );
-  }, [studentProfile?.uid, studentProfile?.aspirantRollId, state.unlockedUpToDay]);
+    if (isProfileIncomplete) {
+      setShowProfile(true);
+    }
+  }, [isProfileIncomplete]);
 
   const darkMode = state.darkMode;
 
@@ -1054,7 +1058,7 @@ export function App() {
         </Suspense>
       )}
 
-      {showProfile && (
+      {(showProfile || isProfileIncomplete) && (
         <StudentProfileModal
           uid={studentProfile.uid}
           displayName={studentProfile.displayName}
@@ -1066,7 +1070,14 @@ export function App() {
           userState={state}
           darkMode={state.darkMode}
           cadre={studentProfile.cadre}
-          onSave={updateCadreProfile}
+          forceComplete={isProfileIncomplete}
+          onSave={async (cleaned) => {
+            await updateCadreProfile(cleaned);
+            if (isProfileIncomplete) {
+              setShowProfile(false);
+              appHistory.closeModal('profile');
+            }
+          }}
           onClose={() => {
             setShowProfile(false);
             appHistory.closeModal('profile');
@@ -1204,7 +1215,6 @@ export function App() {
       )}
 
       </div>
-      <StudyReminderToast darkMode={darkMode} />
     </div>
     </AppHistoryProvider>
   );

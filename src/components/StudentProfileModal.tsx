@@ -56,6 +56,7 @@ interface StudentProfileModalProps {
   userState: AppUserState;
   darkMode: boolean;
   cadre: StudentCadreProfile;
+  forceComplete?: boolean;
   onSave: (cadre: StudentCadreProfile) => Promise<void> | void;
   onClose: () => void;
 }
@@ -78,6 +79,7 @@ export function StudentProfileModal({
   userState,
   darkMode,
   cadre,
+  forceComplete = false,
   onSave,
   onClose,
 }: StudentProfileModalProps) {
@@ -108,13 +110,32 @@ export function StudentProfileModal({
     );
   }, [cadre, displayName]);
 
+  const missingFieldEntries = useMemo(
+    () => getMissingRequiredCadreFields(form),
+    [form],
+  );
+  const missingFields = useMemo(
+    () => missingFieldEntries.map((f) => f.label),
+    [missingFieldEntries],
+  );
+  const missingFieldKeys = useMemo(
+    () => new Set<RequiredCadreFieldKey>(missingFieldEntries.map((f) => f.key)),
+    [missingFieldEntries],
+  );
+  const completionPercent = useMemo(
+    () => computeProfileCompletionPercent(form),
+    [form],
+  );
+  const isProfileComplete = completionPercent === 100 && missingFields.length === 0;
+  const lockDismissal = Boolean(forceComplete && !isProfileComplete);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape' && !lockDismissal) handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleClose]);
+  }, [handleClose, lockDismissal]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -153,24 +174,6 @@ export function StudentProfileModal({
     email,
   );
   const avatarInitials = getAspirantInitials(effectiveDisplayName, email);
-
-  const missingFieldEntries = useMemo(
-    () => getMissingRequiredCadreFields(form),
-    [form],
-  );
-  const missingFields = useMemo(
-    () => missingFieldEntries.map((f) => f.label),
-    [missingFieldEntries],
-  );
-  const missingFieldKeys = useMemo(
-    () => new Set<RequiredCadreFieldKey>(missingFieldEntries.map((f) => f.key)),
-    [missingFieldEntries],
-  );
-  const completionPercent = useMemo(
-    () => computeProfileCompletionPercent(form),
-    [form],
-  );
-  const isProfileComplete = completionPercent === 100 && missingFields.length === 0;
 
   useEffect(() => {
     if (isProfileComplete) {
@@ -249,8 +252,12 @@ export function StudentProfileModal({
       await onSave(cleaned);
       setForm(cleaned);
       setAttemptedIncompleteSave(false);
-      setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 2800);
+      if (forceComplete) {
+        handleClose();
+      } else {
+        setSavedNotice(true);
+        setTimeout(() => setSavedNotice(false), 2800);
+      }
     } catch {
       setErrorNotice('Unable to save profile changes. Please try again.');
     } finally {
@@ -288,7 +295,7 @@ export function StudentProfileModal({
         darkMode ? 'dark' : ''
       }`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        if (e.target === e.currentTarget && !lockDismissal) handleClose();
       }}
       role="dialog"
       aria-modal="true"
@@ -351,15 +358,24 @@ export function StudentProfileModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close student dossier"
-              className="btn-close-spin inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 transition hover:bg-slate-700 hover:text-white"
-            >
-              <X className="h-4 w-4" strokeWidth={1.75} />
-            </button>
+            {!lockDismissal && (
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close student dossier"
+                className="btn-close-spin inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            )}
           </div>
+
+          {forceComplete && (
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3 py-2 text-xs font-medium text-indigo-100">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-300" strokeWidth={1.75} />
+              <span>Welcome! Please complete your Student Cadre Dossier (100%) to continue.</span>
+            </div>
+          )}
 
           {/* Slim Dossier Completion Bar */}
           <div className="mt-3">

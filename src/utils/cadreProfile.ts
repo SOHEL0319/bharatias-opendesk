@@ -195,26 +195,60 @@ export function sanitizeCadreProfile(
   };
 }
 
+export type RequiredCadreFieldKey =
+  | 'displayName'
+  | 'academicStage'
+  | 'institutionName'
+  | 'streamOrClass'
+  | 'homeState'
+  | 'district'
+  | 'targetAttemptYear'
+  | 'optionalSubject'
+  | 'examMedium';
+
+export const REQUIRED_CADRE_FIELDS: Array<{
+  key: RequiredCadreFieldKey;
+  label: string;
+  inputId: string;
+}> = [
+  { key: 'displayName', label: 'Full Name', inputId: 'profile-display-name' },
+  { key: 'academicStage', label: 'Academic Cohort', inputId: 'profile-academic-cohort' },
+  { key: 'institutionName', label: 'Institution / College', inputId: 'profile-institution' },
+  { key: 'streamOrClass', label: 'Specific Stream / Degree', inputId: 'profile-stream' },
+  { key: 'homeState', label: 'Home State / UT', inputId: 'profile-state' },
+  { key: 'district', label: 'District / City', inputId: 'profile-district' },
+  { key: 'targetAttemptYear', label: 'Target UPSC Attempt Year', inputId: 'profile-target-year' },
+  { key: 'optionalSubject', label: 'Optional Subject Preference', inputId: 'profile-optional' },
+  { key: 'examMedium', label: 'Exam Medium', inputId: 'profile-exam-medium' },
+];
+
+export function getMissingRequiredCadreFields(
+  profile: StudentCadreProfile,
+  fallbackDisplayName = '',
+): Array<{ key: RequiredCadreFieldKey; label: string; inputId: string }> {
+  const effectiveName = (profile.displayName || fallbackDisplayName).trim();
+  const isFilled: Record<RequiredCadreFieldKey, boolean> = {
+    displayName: effectiveName.length >= 2 && effectiveName.length <= 80,
+    academicStage: Boolean(profile.academicStage),
+    institutionName: Boolean(profile.institutionName.trim()),
+    streamOrClass: Boolean((profile.streamOrClass ?? '').trim()),
+    homeState: Boolean(profile.homeState.trim()),
+    district: Boolean((profile.district ?? '').trim()),
+    targetAttemptYear: Boolean(String(profile.targetAttemptYear ?? '').trim()),
+    optionalSubject: Boolean(profile.optionalSubject.trim()),
+    examMedium: Boolean(profile.examMedium),
+  };
+  return REQUIRED_CADRE_FIELDS.filter((field) => !isFilled[field.key]);
+}
+
 export function computeProfileCompletionPercent(
   profile: StudentCadreProfile,
   fallbackDisplayName = '',
 ): number {
-  const effectiveName = (profile.displayName || fallbackDisplayName).trim();
-  const checks = [
-    effectiveName.length >= 2,
-    Boolean(profile.academicStage),
-    Boolean(profile.institutionName.trim()),
-    Boolean((profile.streamOrClass ?? '').trim()),
-    Boolean(profile.homeState.trim()),
-    Boolean((profile.district ?? '').trim()),
-    Boolean(profile.targetAttemptYear),
-    Boolean(profile.optionalSubject.trim()),
-    Boolean(profile.examMedium),
-    Boolean(profile.dailyTargetHours),
-    Boolean((profile.careerGoalNote ?? '').trim()),
-  ];
-  const filled = checks.filter(Boolean).length;
-  return Math.round((filled / checks.length) * 100);
+  const missing = getMissingRequiredCadreFields(profile, fallbackDisplayName);
+  const total = REQUIRED_CADRE_FIELDS.length;
+  const filled = total - missing.length;
+  return Math.round((filled / total) * 100);
 }
 
 /**

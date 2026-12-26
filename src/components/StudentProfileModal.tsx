@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
+  AlertTriangle,
   BookOpen,
   Calendar,
   Check,
@@ -31,8 +32,10 @@ import {
   EXAM_MEDIUMS,
   getAspirantInitials,
   getFilteredStreamOptions,
+  getMissingRequiredCadreFields,
   INDIAN_STATES_UTS,
   OPTIONAL_SUBJECTS,
+  RequiredCadreFieldKey,
   resolveAspirantDisplayName,
   sanitizeCadreProfile,
   syncStageForStream,
@@ -87,6 +90,7 @@ export function StudentProfileModal({
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [attemptedIncompleteSave, setAttemptedIncompleteSave] = useState(false);
   const [copiedRollId, setCopiedRollId] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
@@ -150,10 +154,36 @@ export function StudentProfileModal({
   );
   const avatarInitials = getAspirantInitials(effectiveDisplayName, email);
 
-  const completionPercent = useMemo(
-    () => computeProfileCompletionPercent(form, displayName),
-    [form, displayName],
+  const missingFieldEntries = useMemo(
+    () => getMissingRequiredCadreFields(form),
+    [form],
   );
+  const missingFields = useMemo(
+    () => missingFieldEntries.map((f) => f.label),
+    [missingFieldEntries],
+  );
+  const missingFieldKeys = useMemo(
+    () => new Set<RequiredCadreFieldKey>(missingFieldEntries.map((f) => f.key)),
+    [missingFieldEntries],
+  );
+  const completionPercent = useMemo(
+    () => computeProfileCompletionPercent(form),
+    [form],
+  );
+  const isProfileComplete = completionPercent === 100 && missingFields.length === 0;
+
+  useEffect(() => {
+    if (isProfileComplete) {
+      setAttemptedIncompleteSave(false);
+      setErrorNotice((prev) =>
+        prev && prev.startsWith('Please complete your profile to 100%') ? null : prev,
+      );
+    } else if (attemptedIncompleteSave) {
+      setErrorNotice(
+        `Please complete your profile to 100% before saving. Missing: ${missingFields.join(', ')}.`,
+      );
+    }
+  }, [isProfileComplete, attemptedIncompleteSave, missingFields]);
 
   const completedCount = useMemo(
     () => Object.values(userState.dayProgress || {}).filter((r) => r.completed).length,
@@ -183,7 +213,24 @@ export function StudentProfileModal({
     }
   };
 
-  const handleSave = async () => {
+  const handleSaveProfile = async () => {
+    if (!isProfileComplete) {
+      setAttemptedIncompleteSave(true);
+      setSavedNotice(false);
+      setErrorNotice(
+        `Please complete your profile to 100% before saving. Missing: ${missingFields.join(', ')}.`,
+      );
+      const firstMissing = missingFieldEntries[0];
+      if (firstMissing && typeof document !== 'undefined') {
+        const el = document.getElementById(firstMissing.inputId);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (el && typeof (el as HTMLElement).focus === 'function') {
+          (el as HTMLElement).focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
+
     setErrorNotice(null);
     const trimmedName = (form.displayName || '').trim();
     if (trimmedName.length < 2 || trimmedName.length > 80) {
@@ -201,6 +248,7 @@ export function StudentProfileModal({
       });
       await onSave(cleaned);
       setForm(cleaned);
+      setAttemptedIncompleteSave(false);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 2800);
     } catch {
@@ -212,7 +260,16 @@ export function StudentProfileModal({
 
   if (typeof document === 'undefined') return null;
 
-  const inputClass =
+  const getInputClass = (fieldKey: RequiredCadreFieldKey) => {
+    const isFieldMissing = attemptedIncompleteSave && missingFieldKeys.has(fieldKey);
+    return `h-10 w-full rounded-lg border px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 transition ${
+      isFieldMissing
+        ? 'border-amber-400 bg-amber-50/40 dark:border-amber-400/80 dark:bg-amber-950/25 focus:border-amber-500 focus:ring-amber-500/20'
+        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-indigo-500/20'
+    }`;
+  };
+
+  const optionalInputClass =
     'h-10 w-full rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition';
 
   const labelClass =
@@ -323,12 +380,6 @@ export function StudentProfileModal({
 
         {/* Clean Two-Section Form Body */}
         <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-          {errorNotice && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
-              {errorNotice}
-            </div>
-          )}
-
           {/* Section 1: Identity & Academic Background */}
           <section className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 sm:p-5 dark:border-slate-700/60 dark:bg-slate-800/40">
             <h3 className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
@@ -338,8 +389,15 @@ export function StudentProfileModal({
 
             {/* Academic Cohort Segmented Row */}
             <div className="mb-4">
-              <span className={labelClass}>Academic Cohort</span>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <span className={labelClass}>Academic Cohort *</span>
+              <div
+                id="profile-academic-cohort"
+                className={`grid grid-cols-1 gap-2 rounded-xl sm:grid-cols-3 ${
+                  attemptedIncompleteSave && missingFieldKeys.has('academicStage')
+                    ? 'p-1 ring-2 ring-amber-400/80'
+                    : ''
+                }`}
+              >
                 {COHORT_OPTIONS.map((cohort) => {
                   const active = form.academicStage === cohort.id;
                   return (
@@ -383,13 +441,13 @@ export function StudentProfileModal({
                   value={form.displayName ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))}
                   placeholder="Enter full name (2–80 characters)"
-                  className={inputClass}
+                  className={getInputClass('displayName')}
                 />
               </div>
 
               <div>
                 <label htmlFor="profile-institution" className={labelClass}>
-                  Institution / College
+                  Institution / College *
                 </label>
                 <input
                   id="profile-institution"
@@ -398,13 +456,13 @@ export function StudentProfileModal({
                   value={form.institutionName}
                   onChange={(e) => setForm((p) => ({ ...p, institutionName: e.target.value }))}
                   placeholder="e.g., Kendriya Vidyalaya, Delhi University..."
-                  className={inputClass}
+                  className={getInputClass('institutionName')}
                 />
               </div>
 
               <div>
                 <label htmlFor="profile-stream" className={labelClass}>
-                  Specific Stream / Degree
+                  Specific Stream / Degree *
                 </label>
                 <select
                   id="profile-stream"
@@ -417,7 +475,7 @@ export function StudentProfileModal({
                       academicStage: syncStageForStream(nextStream, p.academicStage),
                     }));
                   }}
-                  className={inputClass}
+                  className={getInputClass('streamOrClass')}
                 >
                   <option value="">
                     {form.academicStage === 'class-10-12'
@@ -435,13 +493,13 @@ export function StudentProfileModal({
               <div>
                 <label htmlFor="profile-state" className={labelClass}>
                   <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>Home State / UT</span>
+                  <span>Home State / UT *</span>
                 </label>
                 <select
                   id="profile-state"
                   value={form.homeState}
                   onChange={(e) => setForm((p) => ({ ...p, homeState: e.target.value }))}
-                  className={inputClass}
+                  className={getInputClass('homeState')}
                 >
                   <option value="">Select Home State / UT</option>
                   {INDIAN_STATES_UTS.map((st) => (
@@ -454,7 +512,7 @@ export function StudentProfileModal({
 
               <div className="sm:col-span-2">
                 <label htmlFor="profile-district" className={labelClass}>
-                  District / City
+                  District / City *
                 </label>
                 <input
                   id="profile-district"
@@ -463,7 +521,7 @@ export function StudentProfileModal({
                   value={form.district ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))}
                   placeholder="e.g., Bengaluru Urban, Patna, Jaipur"
-                  className={inputClass}
+                  className={getInputClass('district')}
                 />
               </div>
             </div>
@@ -480,13 +538,13 @@ export function StudentProfileModal({
               <div>
                 <label htmlFor="profile-target-year" className={labelClass}>
                   <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>Target UPSC Attempt Year</span>
+                  <span>Target UPSC Attempt Year *</span>
                 </label>
                 <select
                   id="profile-target-year"
                   value={form.targetAttemptYear}
                   onChange={(e) => setForm((p) => ({ ...p, targetAttemptYear: e.target.value }))}
-                  className={inputClass}
+                  className={getInputClass('targetAttemptYear')}
                 >
                   {TARGET_YEARS.map((y) => (
                     <option key={y} value={y}>
@@ -499,13 +557,13 @@ export function StudentProfileModal({
               <div>
                 <label htmlFor="profile-optional" className={labelClass}>
                   <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>Optional Subject Preference</span>
+                  <span>Optional Subject Preference *</span>
                 </label>
                 <select
                   id="profile-optional"
                   value={form.optionalSubject}
                   onChange={(e) => setForm((p) => ({ ...p, optionalSubject: e.target.value }))}
-                  className={inputClass}
+                  className={getInputClass('optionalSubject')}
                 >
                   {OPTIONAL_SUBJECTS.map((opt) => (
                     <option key={opt} value={opt}>
@@ -516,8 +574,15 @@ export function StudentProfileModal({
               </div>
 
               <div className="sm:col-span-2">
-                <span className={labelClass}>Exam Medium</span>
-                <div className="grid grid-cols-3 gap-2">
+                <span className={labelClass}>Exam Medium *</span>
+                <div
+                  id="profile-exam-medium"
+                  className={`grid grid-cols-3 gap-2 rounded-xl ${
+                    attemptedIncompleteSave && missingFieldKeys.has('examMedium')
+                      ? 'p-1 ring-2 ring-amber-400/80'
+                      : ''
+                  }`}
+                >
                   {EXAM_MEDIUMS.map((med) => (
                     <button
                       key={med}
@@ -586,12 +651,22 @@ export function StudentProfileModal({
                   value={form.careerGoalNote ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, careerGoalNote: e.target.value }))}
                   placeholder="e.g., IAS — Indian Administrative Service · First Attempt"
-                  className={inputClass}
+                  className={optionalInputClass}
                 />
               </div>
             </div>
           </section>
         </div>
+
+        {errorNotice && (
+          <div
+            role="alert"
+            className="flex shrink-0 items-start gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-xs font-semibold text-amber-800 sm:px-6 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
+            <span>{errorNotice}</span>
+          </div>
+        )}
 
         {/* Sticky Uncluttered Footer */}
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200/80 bg-white px-5 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-900">
@@ -619,11 +694,19 @@ export function StudentProfileModal({
             )}
             <button
               type="button"
-              onClick={handleSave}
+              onClick={handleSaveProfile}
               disabled={saving}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
+              className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-60 ${
+                isProfileComplete
+                  ? 'bg-indigo-600 shadow-sm hover:bg-indigo-700'
+                  : 'bg-slate-400 opacity-80 hover:bg-slate-500 dark:bg-slate-600 dark:hover:bg-slate-500'
+              }`}
             >
-              {saving ? 'Saving...' : 'Save Cadre Profile'}
+              {saving
+                ? 'Saving...'
+                : isProfileComplete
+                  ? 'Save Cadre Profile'
+                  : `Complete Profile (${completionPercent}%)`}
             </button>
           </div>
         </footer>

@@ -757,7 +757,7 @@ export function FullScreenCbtExam({
       aria-modal="true"
       aria-label={examTitle}
       className={`anim-exam-curtain fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden select-none ${
-        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#FAF8F5] text-[#0F172A]'
+        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
       {/* 1. Authentic Top UPSC/NTA CBT Header Bar (NO live score counter during active test) */}
@@ -814,12 +814,12 @@ export function FullScreenCbtExam({
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Questions Attempted
               </p>
-              <p className="font-mono-code text-sm font-extrabold text-[#0F172A] dark:text-white">
+              <p className="font-mono-code text-sm font-extrabold text-slate-900 dark:text-white">
                 {totalAttemptedCount}/{questions.length}
               </p>
               <div className="mt-1 h-[2px] w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div
-                  className="anim-progress-sweep h-full bg-blue-600"
+                  className="anim-progress-sweep h-full bg-indigo-600 dark:bg-indigo-400"
                   style={{ width: `${attemptedPercent}%` }}
                 />
               </div>
@@ -831,9 +831,9 @@ export function FullScreenCbtExam({
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Not Visited / Marked
               </p>
-              <p className="font-mono-code text-sm font-extrabold text-[#0F172A] dark:text-white">
+              <p className="font-mono-code text-sm font-extrabold text-slate-900 dark:text-white">
                 {notVisitedCount} <span className="text-slate-400">/</span>{' '}
-                <span className="text-purple-700 dark:text-purple-400">{reviewCount}</span>
+                <span className="text-indigo-600 dark:text-indigo-400">{reviewCount}</span>
               </p>
             </div>
 
@@ -868,7 +868,7 @@ export function FullScreenCbtExam({
 
           {/* Right: Aspirant Roll ID + End Practice */}
           <div className="flex items-center gap-2.5">
-            <span className="hidden rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 sm:inline-block">
+            <span className="hidden rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono-code text-[11px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300 sm:inline-block">
               {aspirantRollId}
             </span>
 
@@ -921,7 +921,7 @@ export function FullScreenCbtExam({
                 <button
                   type="button"
                   onClick={handleProceedNextDay}
-                  className="rounded-lg bg-[#0F172A] px-3.5 py-1.5 font-bold text-white hover:bg-[#1E293B] dark:bg-[#B45309]"
+                  className="rounded-xl bg-indigo-600 px-3.5 py-1.5 font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                 >
                   {masterLevel
                     ? `Proceed to Master Level ${masterLevel + 1} →`
@@ -933,7 +933,7 @@ export function FullScreenCbtExam({
                 <button
                   type="button"
                   onClick={handleExitToWorkspace}
-                  className="rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-200"
+                  className="rounded-xl bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
                 >
                   {masterLevel ? `Return to Master Level ${masterLevel}` : `Return to Level ${dayNumber} Briefing`}
                 </button>
@@ -951,14 +951,14 @@ export function FullScreenCbtExam({
               }`}
             >
               {/* Subject Section Tabs Strip */}
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-[#FAF9F6] px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
                 <button
                   type="button"
                   onClick={() => handleSubjectTabChange('ALL')}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                     activeSubjectTab === 'ALL'
-                      ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-[#B45309] dark:bg-[#B45309] dark:text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                   }`}
                 >
                   {allTabLabel}
@@ -968,10 +968,10 @@ export function FullScreenCbtExam({
                     key={subj}
                     type="button"
                     onClick={() => handleSubjectTabChange(subj)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                       activeSubjectTab === subj
-                        ? 'border-[#0F172A] bg-[#0F172A] text-amber-300 dark:border-[#B45309] dark:bg-[#B45309] dark:text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                     }`}
                   >
                     {subj}
@@ -986,27 +986,27 @@ export function FullScreenCbtExam({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
                     <div className="flex flex-wrap items-center gap-2">
                       {rankBadgeLabel && (
-                        <span className="font-mono-code rounded-md border border-[#B45309]/40 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-[#B45309] dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                        <span className="font-mono-code rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                           {rankBadgeLabel}
                         </span>
                       )}
                       {examTypeLabel && (
-                        <span className="font-mono-code rounded-md border border-slate-200 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-bold text-[#0F172A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <span className="font-mono-code rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                           {examTypeLabel}
                         </span>
                       )}
-                      <span className="font-mono-code rounded-md bg-[#0F172A] px-2.5 py-1 text-xs font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                      <span className="font-mono-code rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs">
                         Question No. {currentIdx + 1} of {questions.length}
                       </span>
                       {activeQuestion.subjectCategory && (
-                        <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 text-xs font-bold text-[#1E293B] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                           {activeQuestion.subjectCategory}
                         </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-code rounded-md border border-amber-700/30 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      <span className="font-mono-code rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         Marks: {isMegaExam ? '+1.0 / −0.33' : '+1.0 / 0'}
                       </span>
                       {!isSolutionReviewMode && markedForReview[currentIdx] && (
@@ -1018,8 +1018,8 @@ export function FullScreenCbtExam({
                     </div>
                   </div>
 
-                  {/* Merriweather Question Stem */}
-                  <h2 className="font-editorial mt-5 min-w-0 break-words whitespace-pre-line text-base font-bold leading-relaxed text-[#0F172A] dark:text-slate-100 sm:text-lg">
+                  {/* Crisp Multi-Statement Prelims Question Stem */}
+                  <h2 className="mt-5 min-w-0 break-words whitespace-pre-line font-sans text-base font-semibold leading-[1.65] text-slate-900 dark:text-slate-100 sm:text-lg">
                     {activeQuestion.question}
                   </h2>
 
@@ -1118,12 +1118,12 @@ export function FullScreenCbtExam({
               )}
 
               {/* Fixed Bottom CBT Action Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 bg-[#F8FAFC] px-4 py-3.5 sm:px-5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 bg-slate-50/80 px-4 py-3.5 sm:px-5 dark:border-slate-800 dark:bg-slate-950/60">
                 <button
                   type="button"
                   onClick={handlePrevQuestion}
                   disabled={currentIdx === 0 && filteredEntries[0]?.idx === currentIdx}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#0F172A] transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   <span>Previous</span>
@@ -1134,7 +1134,7 @@ export function FullScreenCbtExam({
                     <button
                       type="button"
                       onClick={handleMarkForReviewAndNext}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3.5 py-2 text-xs font-bold text-purple-800 transition hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-200"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-800 transition hover:bg-purple-100 dark:border-purple-500/30 dark:bg-purple-500/15 dark:text-purple-200"
                     >
                       <Bookmark className="h-3.5 w-3.5" />
                       <span>Mark for Review &amp; Next</span>
@@ -1144,7 +1144,7 @@ export function FullScreenCbtExam({
                   <button
                     type="button"
                     onClick={handleSaveAndNext}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F172A] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1E293B] dark:bg-[#B45309] dark:hover:bg-amber-700"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                   >
                     <span>{isSolutionReviewMode ? 'Next Question' : 'Save & Next'}</span>
                     <ChevronRight className="h-4 w-4" />
@@ -1160,30 +1160,30 @@ export function FullScreenCbtExam({
               }`}
             >
               {/* Candidate Avatar & Aspirant Roll ID Header */}
-              <div className="flex items-center gap-3 border-b border-slate-200 bg-[#0F172A] px-4 py-3 text-white rounded-t-xl">
+              <div className="flex items-center gap-3 rounded-t-xl border-b border-indigo-500/20 bg-gradient-to-r from-indigo-600 to-indigo-700 px-4 py-3 text-white">
                 {showStudentPhoto ? (
                   <img
                     src={safeStudentPhotoUrl ?? undefined}
                     alt={studentName}
                     referrerPolicy="no-referrer"
                     onError={() => setFailedPhotoUrl(safeStudentPhotoUrl)}
-                    className="h-9 w-9 rounded-lg object-cover ring-1 ring-amber-400/60"
+                    className="h-9 w-9 rounded-lg object-cover ring-2 ring-white/30"
                   />
                 ) : (
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#B45309] bg-[#1E293B] font-mono-code text-xs font-bold text-amber-300">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-white/15 font-mono-code text-xs font-bold text-white">
                     {studentInitials}
                   </span>
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-white">{studentName}</p>
-                  <p className="font-mono-code text-[11px] font-semibold text-amber-300">
+                  <p className="font-mono-code text-[11px] font-semibold text-indigo-100">
                     {aspirantRollId}
                   </p>
                 </div>
               </div>
 
               {/* Official 4-State Legend */}
-              <div className="grid grid-cols-2 gap-2 border-b border-slate-200 bg-[#F8FAFC] p-3 text-[11px] font-semibold dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="grid grid-cols-2 gap-2 border-b border-slate-200 bg-slate-50/80 p-3 text-[11px] font-semibold dark:border-slate-800 dark:bg-slate-950/60">
                 <div className="flex items-center gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-emerald-600 font-mono-code text-[10px] font-bold text-white">
                     {answeredOnlyCount}
@@ -1251,7 +1251,7 @@ export function FullScreenCbtExam({
                         }}
                         className={`font-mono-code relative flex h-9 items-center justify-center rounded-md text-xs transition ${paletteCls} ${
                           isCurrent
-                            ? 'ring-2 ring-blue-600 ring-offset-2 dark:ring-offset-slate-900'
+                            ? 'ring-2 ring-indigo-600 ring-offset-2 dark:ring-indigo-400 dark:ring-offset-slate-900'
                             : ''
                         } ${!inSection ? 'opacity-45' : ''}`}
                       >
@@ -1271,7 +1271,7 @@ export function FullScreenCbtExam({
                   <button
                     type="button"
                     onClick={triggerManualSubmit}
-                    className="btn-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-800"
+                    className="btn-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     <span>
@@ -1282,7 +1282,7 @@ export function FullScreenCbtExam({
                   <button
                     type="button"
                     onClick={() => setShowScorecardModal(true)}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#1E293B] dark:bg-[#B45309]"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700"
                   >
                     <span>Open Evaluation Dossier</span>
                   </button>
@@ -1305,7 +1305,7 @@ export function FullScreenCbtExam({
           <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
             <div
               aria-hidden="true"
-              className="h-1 w-full bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500"
+              className="h-1 w-full bg-gradient-to-r from-rose-500 to-rose-600"
             />
             <div className="p-6">
               <div className="flex items-center gap-3.5">
@@ -1370,8 +1370,10 @@ export function FullScreenCbtExam({
               aria-hidden="true"
               className={`h-1.5 w-full ${
                 scorecard.passed
-                  ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600'
-                  : 'bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500'
+                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-600'
+                  : scorecard.terminatedByMalpractice
+                    ? 'bg-gradient-to-r from-rose-500 to-rose-600'
+                    : 'bg-gradient-to-r from-indigo-600 to-indigo-500'
               }`}
             />
             <div className="border-b border-slate-200/80 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
@@ -1396,91 +1398,93 @@ export function FullScreenCbtExam({
               )}
 
               {/* 1. Score & Verdict Header */}
-              <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/50">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Assessment Verdict
                     </p>
                     <div className="mt-1 flex items-baseline gap-2.5">
                       <span
                         className={`font-mono-code text-3xl font-extrabold ${
-                          scorecard.passed ? 'text-emerald-700' : 'text-rose-600'
+                          scorecard.passed
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
                         {scorecardProgressPercent}%
                       </span>
-                      <span className="font-mono-code text-sm font-bold text-[#0F172A]">
+                      <span className="font-mono-code text-sm font-bold text-slate-900 dark:text-white">
                         ({scorecard.scoreDisplay})
                       </span>
                     </div>
                   </div>
 
-                  <div className="text-right">
+                  <div className="text-left sm:text-right">
                     {scorecard.terminatedByMalpractice ? (
-                      <span className="inline-flex items-center rounded-md border border-rose-400 bg-rose-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold tracking-wider text-rose-700">
+                      <span className="inline-flex items-center rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 font-mono-code text-[10px] font-bold tracking-wider text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
                         TERMINATED — PROCTORING VIOLATION
                       </span>
                     ) : scorecard.passed ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold tracking-wider text-emerald-800">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-mono-code text-[10px] font-bold tracking-wider text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         LEVEL {dayNumber} CLEARED
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 font-mono-code text-[10px] font-extrabold tracking-wider text-rose-700">
+                      <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 font-mono-code text-[10px] font-bold tracking-wider text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
                         BELOW 65% CUTOFF — REATTEMPT REQUIRED
                       </span>
                     )}
-                    <p className="mt-1.5 font-mono-code text-[10px] font-semibold text-slate-500">
+                    <p className="mt-1.5 font-mono-code text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                       Pass Cut-Off: {scorecard.passingScoreDisplay} •{' '}
                       {formatModalDuration(scorecard.timeTakenSec)}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                   <div
                     className={`anim-progress-sweep h-full rounded-full ${
-                      scorecard.passed ? 'bg-emerald-600' : 'bg-rose-600'
+                      scorecard.passed ? 'bg-emerald-600' : 'bg-indigo-600'
                     }`}
                     style={{ width: `${scorecardProgressPercent}%` }}
                   />
                 </div>
 
                 {/* Correct / Incorrect / Unattempted / UPSC Net Marks */}
-                <div className="mt-3 grid grid-cols-4 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white py-2 text-center text-xs">
-                  <div className="px-1">
-                    <span className="inline-flex items-center justify-center gap-1 font-mono-code font-bold text-emerald-700">
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-center shadow-2xs dark:border-slate-700/80 dark:bg-slate-900">
+                    <span className="inline-flex items-center justify-center gap-1 font-mono-code text-sm font-bold text-emerald-600 dark:text-emerald-400">
                       <Check className="h-3.5 w-3.5" />
                       <span>{scorecard.correctCount}</span>
                     </span>
-                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Correct
                     </p>
                   </div>
-                  <div className="px-1">
-                    <span className="inline-flex items-center justify-center gap-1 font-mono-code font-bold text-rose-600">
+                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-center shadow-2xs dark:border-slate-700/80 dark:bg-slate-900">
+                    <span className="inline-flex items-center justify-center gap-1 font-mono-code text-sm font-bold text-rose-600 dark:text-rose-400">
                       <XCircle className="h-3.5 w-3.5" />
                       <span>{scorecard.wrongCount}</span>
                     </span>
-                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Incorrect
                     </p>
                   </div>
-                  <div className="px-1">
-                    <span className="inline-flex items-center justify-center gap-1 font-mono-code font-bold text-slate-600">
+                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-center shadow-2xs dark:border-slate-700/80 dark:bg-slate-900">
+                    <span className="inline-flex items-center justify-center gap-1 font-mono-code text-sm font-bold text-slate-600 dark:text-slate-300">
                       <MinusCircle className="h-3.5 w-3.5" />
                       <span>{scorecard.unattemptedCount}</span>
                     </span>
-                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Unattempted
                     </p>
                   </div>
-                  <div className="px-1">
-                    <span className="font-mono-code font-bold text-[#0F172A]">
+                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-center shadow-2xs dark:border-slate-700/80 dark:bg-slate-900">
+                    <span className="font-mono-code text-sm font-bold text-slate-900 dark:text-white">
                       {upscNetMarks}/{scorecard.scoreDenominator}
                     </span>
-                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       {hasNegativeMarking ? 'Net (+1/−0.33)' : 'Score (+1.0 / 0)'}
                     </p>
                   </div>
@@ -1491,64 +1495,62 @@ export function FullScreenCbtExam({
               {scorecard.passed && levelGreeting && (
                 <div
                   className={`mt-3.5 rounded-xl border p-3.5 ${
-                    levelGreeting.accentTone === 'gold'
-                      ? 'border-amber-300 bg-gradient-to-br from-amber-50 via-[#FFFBEB] to-white'
-                      : levelGreeting.accentTone === 'emerald'
-                        ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-white'
-                        : 'border-indigo-300 bg-gradient-to-br from-indigo-50 to-white'
+                    levelGreeting.accentTone === 'emerald'
+                      ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-950/30'
+                      : 'border-indigo-200 bg-indigo-50/60 dark:border-indigo-500/30 dark:bg-indigo-950/30'
                   }`}
                 >
                   <div className="flex items-start gap-1.5">
-                    <Award className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
-                    <span className="font-mono-code text-[10px] font-extrabold uppercase leading-snug tracking-wider text-[#B45309]">
+                    <Award className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    <span className="font-mono-code text-[10px] font-extrabold uppercase leading-snug tracking-wider text-indigo-700 dark:text-indigo-300">
                       {levelGreeting.badgeTitle}
                     </span>
                   </div>
-                  <p className="font-editorial mt-1 text-sm font-bold leading-snug text-[#0F172A]">
+                  <p className="mt-1 text-sm font-bold leading-snug text-slate-900 dark:text-white">
                     {levelGreeting.headline}
                   </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-700">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     {levelGreeting.message}
                   </p>
-                  <p className="mt-1.5 flex items-start gap-1 text-[11px] font-semibold text-[#0F172A]">
-                    <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                  <p className="mt-1.5 flex items-start gap-1 text-xs font-semibold text-slate-900 dark:text-indigo-200">
+                    <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
                     <span>{levelGreeting.nextLevelHook}</span>
                   </p>
                 </div>
               )}
 
               {/* 3. Compact Subject-Wise Accuracy Breakdown */}
-              <div className="mt-3.5 rounded-xl border border-slate-200 bg-white">
-                <div className="flex items-center justify-between border-b border-slate-200 bg-[#F8FAFC] px-3.5 py-2 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="mt-3.5 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-3.5 py-2 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
                   <span>Subject-Wise Accuracy Breakdown</span>
                   <span className="inline-flex items-center gap-1 font-normal">
                     <Calendar className="h-3 w-3 text-slate-400" />
                     {scorecard.attemptedDateLabel}
                   </span>
                 </div>
-                <div className="divide-y divide-slate-100 p-2">
+                <div className="divide-y divide-slate-100 p-2 dark:divide-slate-800">
                   {scorecard.subjectScores.map((sb) => {
                     const subjPct =
                       sb.total > 0 ? Math.round((sb.correct / sb.total) * 100) : 0;
                     const barColor =
                       subjPct >= 65
-                        ? 'bg-emerald-600'
+                        ? 'bg-emerald-600 dark:bg-emerald-500'
                         : subjPct >= 50
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500';
+                          ? 'bg-indigo-500 dark:bg-indigo-400'
+                          : 'bg-rose-500 dark:bg-rose-400';
                     const pillColor =
                       subjPct >= 65
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
                         : subjPct >= 50
-                          ? 'border-amber-200 bg-amber-50 text-amber-800'
-                          : 'border-rose-200 bg-rose-50 text-rose-700';
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                          : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300';
 
                     return (
                       <div key={sb.subject} className="px-2 py-1.5">
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-[#1E293B]">{sb.subject}</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{sb.subject}</span>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono-code text-[11px] font-semibold text-slate-600">
+                            <span className="font-mono-code text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                               {sb.netMarks !== undefined
                                 ? `${sb.netMarks}/${sb.total}`
                                 : `${sb.correct}/${sb.total}`}
@@ -1560,7 +1562,7 @@ export function FullScreenCbtExam({
                             </span>
                           </div>
                         </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                           <div
                             className={`h-full rounded-full ${barColor}`}
                             style={{ width: `${Math.max(4, subjPct)}%` }}

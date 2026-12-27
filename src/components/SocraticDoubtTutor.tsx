@@ -212,7 +212,7 @@ RESPONSE RULES: Plain structured English; answer the doubt directly; show the re
 RECENT CONVERSATION:
 ${history || '(none)'}
 ASPIRANT DOUBT: ${studentQuestion}`;
-      const result = await generateGeminiText(prompt);
+      const result = await generateGeminiText(prompt, { sourceModule: 'AI Mentor Chat' });
       setMentorMode('live_ai');
       setMessages((previous) => [
         ...previous,

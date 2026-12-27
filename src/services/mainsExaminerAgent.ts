@@ -1,6 +1,13 @@
-import { callGeminiProxy, GEMINI_UNIFIED_MODELS } from '../config/aiConfig';
+import { callGeminiProxy, GEMINI_UNIFIED_MODELS, GeminiProxyError } from '../config/aiConfig';
 import { DailyMainsQuestionSpec } from '../data/mainsQuestionsGenerator';
 import { auth } from '../lib/firebase';
+import {
+  generateWithConnectedAI,
+  getConnectedAI,
+  hasReachedFreeDailyQuota,
+  recordDailyAIUsage,
+  triggerConnectAIModal,
+} from './aiConnectionService';
 import { recordMainsFeedbackMistakes } from './mistakeVaultService';
 import { sanitizeAssetUrl } from '../utils/security';
 
@@ -178,7 +185,11 @@ export function getConfiguredApiKeyPool(): ConfiguredApiKeyEntry[] {
 }
 
 export function isLiveGeminiAvailable(): boolean {
-  return Boolean(auth?.currentUser) || getConfiguredApiKeyPool().length > 0;
+  return (
+    Boolean(auth?.currentUser) ||
+    getConfiguredApiKeyPool().length > 0 ||
+    Boolean(getConnectedAI())
+  );
 }
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
@@ -671,9 +682,45 @@ export async function evaluateMainsAnswerWithAgent({
   }
 
   const failureCategories: string[] = [];
+  const connected = getConnectedAI();
+  const hasPdfUpload = sheets.some((s) => s.isPdf);
+  const canUseConnectedForUpload =
+    Boolean(connected) && (!hasPdfUpload || connected?.provider === 'gemini');
 
-  // 1. Primary path: authenticated server-side /api/gemini proxy
-  if (auth?.currentUser) {
+  if (canUseConnectedForUpload && connected) {
+    onStatusUpdate?.(
+      `Evaluating via ${connected.provider === 'openrouter' ? 'OpenRouter' : 'Gemini BYOK'} (${connected.model})...`,
+    );
+    try {
+      const customRes = await generateWithConnectedAI({
+        parts: proxyParts,
+        temperature: 0.25,
+        jsonResponse: true,
+      });
+      const evaluation = normalizeExaminerResponse(
+        customRes.text,
+        questionSpec,
+        customRes.model,
+        customRes.keySlot,
+      );
+      recordMainsFeedbackMistakes({
+        levelNumber: questionSpec.dayNumber,
+        gsPaper: questionSpec.gsPaper,
+        topic: questionSpec.anchorTopicFocus,
+        missingPoints: evaluation.missingPointsArticlesData,
+      });
+      return evaluation;
+    } catch (customErr) {
+      const rawMsg =
+        customErr instanceof Error ? sanitizeDiagnosticText(customErr.message) : 'Connected AI unavailable';
+      failureCategories.push(rawMsg || 'Connected AI unavailable');
+    }
+  } else if (!connected && hasReachedFreeDailyQuota()) {
+    triggerConnectAIModal('quota_exceeded', 'Mains Pad');
+    failureCategories.push('Free daily AI quota reached — connect OpenRouter or a free Gemini key to continue.');
+  }
+
+  if (auth?.currentUser && (connected || !hasReachedFreeDailyQuota())) {
     onStatusUpdate?.('Evaluating via BharatIAS Serverless AI Mentor (/api/gemini)...');
     try {
       const proxied = await callGeminiProxy({
@@ -682,6 +729,9 @@ export async function evaluateMainsAnswerWithAgent({
         jsonResponse: true,
         models: GEMINI_FREE_VISION_MODELS,
       });
+      if (!connected) {
+        recordDailyAIUsage('free');
+      }
       const evaluation = normalizeExaminerResponse(
         proxied.text,
         questionSpec,
@@ -696,6 +746,9 @@ export async function evaluateMainsAnswerWithAgent({
       });
       return evaluation;
     } catch (proxyErr) {
+      if (proxyErr instanceof GeminiProxyError && proxyErr.status === 429 && !connected) {
+        triggerConnectAIModal('rate_limited', 'Mains Pad');
+      }
       const rawMsg =
         proxyErr instanceof Error ? sanitizeDiagnosticText(proxyErr.message) : 'Proxy unavailable';
       failureCategories.push(rawMsg || 'Proxy unavailable');

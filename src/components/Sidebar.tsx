@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Compass,
+  Cpu,
   Headphones,
   Info,
   Landmark,
@@ -28,6 +29,7 @@ interface SidebarProps {
   onNavigate: (view: AppView) => void;
   onOpenFullMock?: () => void;
   onOpenLiveNews?: () => void;
+  onOpenConnectAi?: () => void;
   onOpenAdmin: () => void;
 }
 
@@ -46,6 +48,7 @@ export function Sidebar({
   onNavigate,
   onOpenFullMock,
   onOpenLiveNews,
+  onOpenConnectAi,
   onOpenAdmin,
 }: SidebarProps) {
   // Desktop starts expanded; tablet can toggle smoothly anytime
@@ -145,6 +148,16 @@ export function Sidebar({
     : [];
 
   const moreItems: SidebarNavItem[] = [
+    ...(onOpenConnectAi
+      ? [
+          {
+            id: 'connect_ai',
+            label: 'Connect AI',
+            icon: Cpu,
+            onClick: onOpenConnectAi,
+          },
+        ]
+      : []),
     {
       id: 'refer',
       label: 'Share',

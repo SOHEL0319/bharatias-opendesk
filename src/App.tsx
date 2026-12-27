@@ -23,6 +23,11 @@ import { Sidebar } from './components/Sidebar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { countBookmarks, subscribeBookmarks } from './utils/bookmarksStore';
 import { computeProfileCompletionPercent } from './utils/cadreProfile';
+import {
+  completeOpenRouterOAuthCallbackIfPresent,
+  ConnectAIReason,
+  subscribeConnectAIModalTrigger,
+} from './services/aiConnectionService';
 import { LevelTransitionModal } from './components/LevelTransitionModal';
 import { readJustClearedCelebration } from './utils/levelGreetings';
 import type { SupportTicketPrefill } from './components/SupportAiChatbot';
@@ -101,6 +106,11 @@ const PrivacyPolicyView = lazy(() =>
 const ProgressAnalyticsView = lazy(() =>
   import('./components/ProgressAnalyticsView').then((m) => ({
     default: m.ProgressAnalyticsView,
+  })),
+);
+const ConnectAIModal = lazy(() =>
+  import('./components/ConnectAIModal').then((m) => ({
+    default: m.ConnectAIModal,
   })),
 );
 
@@ -236,6 +246,15 @@ export function App() {
   const [showFullMock, setShowFullMock] = useState(false);
   const [savedBookmarksCount, setSavedBookmarksCount] = useState(0);
   const [showProfile, setShowProfile] = useState(false);
+  const [showConnectAi, setShowConnectAi] = useState(false);
+  const [connectAiTrigger, setConnectAiTrigger] = useState<{
+    reason: ConnectAIReason;
+    sourceModule?: string;
+  }>({ reason: 'manual' });
+  const [oauthFeedback, setOauthFeedback] = useState<{
+    status: 'connected' | 'error';
+    message: string;
+  } | null>(null);
   const [showStudentMailbox, setShowStudentMailbox] = useState(false);
   const [mailboxInitialTab, setMailboxInitialTab] = useState<'submit' | 'my_tickets'>('submit');
   const [mailboxPrefill, setMailboxPrefill] = useState<SupportTicketPrefill | null>(null);
@@ -302,23 +321,49 @@ export function App() {
   }>({ nonce: 0 });
   const [highlightedPaperId, setHighlightedPaperId] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    void completeOpenRouterOAuthCallbackIfPresent().then((result) => {
+      if (!active || result.status === 'none' || !result.message) return;
+      setOauthFeedback({ status: result.status, message: result.message });
+      setConnectAiTrigger({ reason: 'manual' });
+      setShowConnectAi(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    return subscribeConnectAIModalTrigger((detail) => {
+      setConnectAiTrigger({
+        reason: detail.reason,
+        sourceModule: detail.sourceModule,
+      });
+      setShowConnectAi(true);
+      appHistory.openModal('connect_ai');
+    });
+  }, []);
+
   const activeTopModal = showAdminDesk
     ? 'admin'
     : showStudentMailbox
       ? 'mailbox'
-      : showProfile
-        ? 'profile'
-        : showFullMock
-          ? 'full_mock'
-          : showSavedModal
-            ? 'saved'
-            : showLiveNews
-              ? 'live_news'
-              : showCertificates
-                ? 'certificates'
-                : showMarksCard
-                  ? 'marks_card'
-                  : null;
+      : showConnectAi
+        ? 'connect_ai'
+        : showProfile
+          ? 'profile'
+          : showFullMock
+            ? 'full_mock'
+            : showSavedModal
+              ? 'saved'
+              : showLiveNews
+                ? 'live_news'
+                : showCertificates
+                  ? 'certificates'
+                  : showMarksCard
+                    ? 'marks_card'
+                    : null;
 
   const appHistory = useAppHistory({
     view: activeView,
@@ -352,6 +397,7 @@ export function App() {
       setShowSavedModal(snapshot.modal === 'saved');
       setShowFullMock(snapshot.modal === 'full_mock');
       setShowProfile(snapshot.modal === 'profile');
+      setShowConnectAi(snapshot.modal === 'connect_ai');
       setShowStudentMailbox(snapshot.modal === 'mailbox');
       setShowAdminDesk(snapshot.modal === 'admin');
       if (snapshot.modal !== 'admin') setAdminTopicSelection(null);
@@ -426,6 +472,7 @@ export function App() {
       setShowSavedModal(targetModal === 'saved');
       setShowFullMock(targetModal === 'full_mock');
       setShowProfile(targetModal === 'profile');
+      setShowConnectAi(targetModal === 'connect_ai');
       setShowStudentMailbox(targetModal === 'mailbox');
       setShowAdminDesk(targetModal === 'admin' && isFounderAdmin);
       if (targetModal) {
@@ -624,6 +671,10 @@ export function App() {
             setShowLiveNews(true);
             appHistory.openModal('live_news');
           }}
+          onOpenConnectAi={() => {
+            setShowConnectAi(true);
+            appHistory.openModal('connect_ai');
+          }}
           onOpenAdmin={() => {
             setShowAdminDesk(true);
             appHistory.openModal('admin');
@@ -668,6 +719,10 @@ export function App() {
           onOpenFullMock={() => {
             setShowFullMock(true);
             appHistory.openModal('full_mock');
+          }}
+          onOpenConnectAi={() => {
+            setShowConnectAi(true);
+            appHistory.openModal('connect_ai');
           }}
           onOpenProfile={() => {
             setShowProfile(true);
@@ -1200,6 +1255,23 @@ export function App() {
             appHistory.closeModal('mailbox');
           }}
         />
+      )}
+
+      {showConnectAi && (
+        <Suspense fallback={<ModuleLoadingFallback label="Loading Connect AI…" darkMode={darkMode} modal />}>
+          <ConnectAIModal
+            open={showConnectAi}
+            reason={connectAiTrigger.reason}
+            sourceModule={connectAiTrigger.sourceModule}
+            oauthFeedback={oauthFeedback}
+            onClose={() => {
+              setShowConnectAi(false);
+              setConnectAiTrigger({ reason: 'manual' });
+              setOauthFeedback(null);
+              appHistory.closeModal('connect_ai');
+            }}
+          />
+        </Suspense>
       )}
 
       {!isExamOpen && (

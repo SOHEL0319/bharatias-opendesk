@@ -122,7 +122,10 @@ function getStoredGeminiUserKey(): string {
 
 async function generateInterviewAiJson(prompt: string): Promise<{ text: string; model: string }> {
   try {
-    const res = await generateGeminiText(prompt, { jsonResponse: true });
+    const res = await generateGeminiText(prompt, {
+      jsonResponse: true,
+      sourceModule: 'AI Interview Board',
+    });
     return { text: res.text, model: res.model };
   } catch (geminiErr) {
     const groqKey = getStoredGroqKey();

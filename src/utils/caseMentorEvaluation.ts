@@ -405,7 +405,10 @@ export async function evaluateCaseResolution(
     .join('\n');
 
   try {
-    const result = await generateGeminiText(prompt, { jsonResponse: true });
+    const result = await generateGeminiText(prompt, {
+      jsonResponse: true,
+      sourceModule: 'Governance Case Files',
+    });
     const parsed = extractJsonObject(result.text);
     if (!parsed) return fallback;
 

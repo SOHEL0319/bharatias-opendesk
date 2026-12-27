@@ -3,6 +3,14 @@ import {
   GEMINI_UNIFIED_MODELS,
   GeminiProxyError,
 } from '../config/aiConfig';
+import {
+  FreeDailyQuotaError,
+  generateWithConnectedAI,
+  getConnectedAI,
+  hasReachedFreeDailyQuota,
+  recordDailyAIUsage,
+  triggerConnectAIModal,
+} from './aiConnectionService';
 import { getConfiguredApiKeyPool } from './mainsExaminerAgent';
 
 export const GEMINI_TEXT_MODELS = GEMINI_UNIFIED_MODELS;
@@ -18,11 +26,30 @@ export interface GeminiTextResult {
 
 export async function generateGeminiText(
   prompt: string,
-  options: { jsonResponse?: boolean } = {},
+  options: { jsonResponse?: boolean; sourceModule?: string } = {},
 ): Promise<GeminiTextResult> {
   const notes: string[] = [];
+  const connected = getConnectedAI();
 
-  // 1. Primary path: authenticated server-side /api/gemini proxy
+  if (connected) {
+    try {
+      return await generateWithConnectedAI({
+        parts: [{ text: prompt }],
+        temperature: 0.35,
+        jsonResponse: Boolean(options.jsonResponse),
+      });
+    } catch (connectedErr) {
+      const msg =
+        connectedErr instanceof Error ? connectedErr.message : 'Connected AI unavailable';
+      notes.push(`Connected AI: ${msg}`);
+    }
+  } else if (hasReachedFreeDailyQuota()) {
+    triggerConnectAIModal('quota_exceeded', options.sourceModule);
+    throw new FreeDailyQuotaError(
+      'OpenDesk free daily AI quota reached. Connect OpenRouter or a free Gemini key to continue.',
+    );
+  }
+
   try {
     const proxied = await callGeminiProxy({
       parts: [{ text: prompt }],
@@ -30,10 +57,16 @@ export async function generateGeminiText(
       jsonResponse: Boolean(options.jsonResponse),
       models: GEMINI_TEXT_MODELS,
     });
+    if (!connected) {
+      recordDailyAIUsage('free');
+    }
     return proxied;
   } catch (proxyErr) {
     if (proxyErr instanceof GeminiProxyError && proxyErr.status === 429) {
       notes.push(`Proxy rate-limited (${proxyErr.message})`);
+      if (!connected) {
+        triggerConnectAIModal('rate_limited', options.sourceModule);
+      }
     } else {
       const msg = proxyErr instanceof Error ? proxyErr.message : 'Proxy unavailable';
       notes.push(`Proxy: ${msg}`);

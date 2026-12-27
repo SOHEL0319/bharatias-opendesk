@@ -477,14 +477,14 @@ export function Navbar({
               aria-label="Connect AI"
               className={`hidden h-9 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold shadow-xs transition-all duration-200 hover:-translate-y-[1px] active:scale-[0.97] md:inline-flex ${
                 connectedAi
-                  ? 'border-[#D4AF37]/60 bg-[#0B192C] text-[#D4AF37] hover:bg-[#102442]'
+                  ? 'border-emerald-200 bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100/80 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
                   : 'border-slate-200/80 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              <Cpu className={`h-4 w-4 shrink-0 ${connectedAi ? 'text-[#D4AF37]' : 'text-indigo-600 dark:text-indigo-400'}`} strokeWidth={1.75} />
+              <Cpu className={`h-4 w-4 shrink-0 ${connectedAi ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`} strokeWidth={1.75} />
               <span className="hidden lg:inline">Connect AI</span>
               {connectedAi && (
-                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               )}
             </button>
           )}

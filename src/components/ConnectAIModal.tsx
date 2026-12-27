@@ -2,18 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
+  Cpu,
   ExternalLink,
   Eye,
   EyeOff,
+  Infinity as InfinityIcon,
   KeyRound,
   Loader2,
-  ShieldCheck,
+  Lock,
   Sparkles,
   Unplug,
   X,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import { GEMINI_UNIFIED_MODELS } from '../config/aiConfig';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
@@ -35,6 +37,7 @@ import { sanitizeHttpsUrl } from '../utils/security';
 
 interface ConnectAIModalProps {
   open: boolean;
+  darkMode?: boolean;
   reason?: ConnectAIReason;
   sourceModule?: string;
   oauthFeedback?: { status: 'connected' | 'error'; message: string } | null;
@@ -44,13 +47,29 @@ interface ConnectAIModalProps {
 type ModalScreen = 1 | 2 | 3;
 
 const BENEFITS = [
-  'Continue Mains evaluation, Governance Case Files, Interview Board & AI Mentor beyond daily limits',
-  'Zero-trust local privacy: API keys stay strictly inside this browser localStorage',
-  'Instant OpenRouter OAuth PKCE or free Google AI Studio Gemini Flash / Flash-Lite support',
+  {
+    icon: InfinityIcon,
+    title: 'Uninterrupted practice',
+    description:
+      'Keep evaluating Mains answers, Case Files & Interviews past your daily limit.',
+  },
+  {
+    icon: KeyRound,
+    title: 'Your own free AI limits',
+    description:
+      'Connect OpenRouter or Google AI Studio Gemini in seconds.',
+  },
+  {
+    icon: Lock,
+    title: '100% private locally',
+    description:
+      'Keys stay strictly in your browser localStorage, never on our servers.',
+  },
 ];
 
 export function ConnectAIModal({
   open,
+  darkMode = false,
   reason = 'manual',
   sourceModule,
   oauthFeedback = null,
@@ -71,8 +90,7 @@ export function ConnectAIModal({
 
   useEffect(() => {
     const refresh = () => {
-      const nextConn = getConnectedAI();
-      setConnected(nextConn);
+      setConnected(getConnectedAI());
       setUsage(getDailyAIUsage());
     };
     refresh();
@@ -113,7 +131,7 @@ export function ConnectAIModal({
 
   const freePct = Math.min(
     100,
-    Math.round((usage.freeUsed / Math.max(1, usage.freeLimit)) * 100),
+    Math.round((usage.freeRemaining / Math.max(1, usage.freeLimit)) * 100),
   );
   const connectedQuotaCap = 100;
   const connectedPct = Math.min(
@@ -163,7 +181,10 @@ export function ConnectAIModal({
     disconnectAI();
     setConnected(null);
     setUsage(getDailyAIUsage());
-    setFeedback({ ok: true, text: 'Personal AI disconnected. Switched back to OpenDesk Free Quota.' });
+    setFeedback({
+      ok: true,
+      text: 'Personal AI disconnected. Switched back to OpenDesk Free Quota.',
+    });
     setScreen(1);
   };
 
@@ -172,35 +193,39 @@ export function ConnectAIModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="connect-ai-title"
-      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} fixed inset-0 z-[9999] flex items-end justify-center bg-[#060E1A]/80 p-2 backdrop-blur-sm sm:items-center sm:p-5`}
+      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/60 p-2 backdrop-blur-sm sm:items-center sm:p-5 ${
+        darkMode ? 'dark' : ''
+      }`}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
       <div
-        className={`${isClosing ? 'animate-modal-exit' : 'animate-modal-enter'} flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-[#0B192C] text-slate-100 shadow-[0_28px_70px_rgba(0,0,0,0.65)]`}
+        className={`${isClosing ? 'animate-modal-exit' : 'animate-modal-enter'} flex max-h-[92dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/95 dark:text-zinc-100`}
       >
-        <div
-          aria-hidden="true"
-          className="h-1 w-full bg-gradient-to-r from-[#A67C20] via-[#D4AF37] to-[#F3E3B3]"
-        />
-
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#D4AF37]/20 px-5 py-4 sm:px-6">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200/60 px-6 pb-4 pt-6 dark:border-white/10">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/45 bg-[#D4AF37]/15 text-[#D4AF37]">
-              <Sparkles className="h-5 w-5" strokeWidth={1.75} />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-indigo-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100">
+              <Cpu className="h-4 w-4" strokeWidth={1.75} />
             </div>
             <div>
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
-                BHARATIAS OPENDESK · AI ENGINE
-              </p>
-              <h2 id="connect-ai-title" className="text-lg font-bold tracking-tight text-white">
+              <h2
+                id="connect-ai-title"
+                className="text-base font-semibold tracking-tight text-slate-900 dark:text-zinc-100"
+              >
                 {screen === 1
-                  ? 'Free Quota & Connect AI'
+                  ? 'Connect your AI'
                   : screen === 2
-                    ? '1-Click AI Connection'
-                    : 'Connected AI Account'}
+                    ? 'Choose a provider'
+                    : 'Connected AI'}
               </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                {screen === 1
+                  ? 'Manage daily platform quota or use your own key'
+                  : screen === 2
+                    ? 'Link OpenRouter or validate a free Gemini key'
+                    : 'Active browser-local AI connection'}
+              </p>
             </div>
           </div>
 
@@ -208,22 +233,22 @@ export function ConnectAIModal({
             type="button"
             onClick={handleClose}
             aria-label="Close Connect AI modal"
-            className="btn-close-spin inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-[#07111F] text-slate-300 transition hover:border-[#D4AF37]/50 hover:text-[#D4AF37]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </header>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+        <div className="flex-1 space-y-5 overflow-y-auto p-6">
           {(reason === 'quota_exceeded' || reason === 'rate_limited') && !connected && (
-            <div className="rounded-xl border border-[#D4AF37]/45 bg-[#D4AF37]/10 px-4 py-3 text-xs leading-relaxed text-[#F5E6B3]">
-              <p className="font-bold text-[#D4AF37]">
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="font-semibold">
                 {reason === 'quota_exceeded'
-                  ? `Daily Free Quota Reached${sourceModule ? ` (${sourceModule})` : ''}`
-                  : `Shared AI Rate Limit Reached${sourceModule ? ` (${sourceModule})` : ''}`}
+                  ? `Daily free quota reached${sourceModule ? ` · ${sourceModule}` : ''}`
+                  : `Shared rate limit reached${sourceModule ? ` · ${sourceModule}` : ''}`}
               </p>
-              <p className="mt-1 text-slate-200">
-                Connect your free OpenRouter account or Google AI Studio Gemini key below to keep evaluating immediately with zero interruption.
+              <p className="mt-1 text-amber-800/90 dark:text-amber-200/80">
+                Connect OpenRouter or your free Google AI Studio key below to continue evaluating right away.
               </p>
             </div>
           )}
@@ -231,10 +256,10 @@ export function ConnectAIModal({
           {feedback && (
             <div
               role="status"
-              className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+              className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
                 feedback.ok
-                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
-                  : 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                  ? 'border-emerald-200/80 bg-emerald-50/80 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300'
+                  : 'border-rose-200/80 bg-rose-50/80 text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300'
               }`}
             >
               {feedback.ok ? (
@@ -247,62 +272,68 @@ export function ConnectAIModal({
           )}
 
           {screen === 1 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 rounded-xl border border-slate-700/80 bg-[#07111F] p-1">
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-zinc-900">
                 <button
                   type="button"
                   onClick={() => setScreen(1)}
-                  className="rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-bold text-[#0B192C] shadow-xs transition"
+                  className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-sm transition dark:bg-zinc-800 dark:text-zinc-100"
                 >
                   OpenDesk Free Quota
                 </button>
                 <button
                   type="button"
                   onClick={() => setScreen(connected ? 3 : 2)}
-                  className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 transition hover:text-[#D4AF37]"
+                  className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 >
                   Your Connected AI
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#0F223D] p-4">
+              <div className="rounded-xl border border-slate-200/60 bg-slate-50 p-4 dark:border-white/5 dark:bg-zinc-900/70">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Remaining Daily Count
+                  <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                    Remaining today
                   </span>
-                  <span
-                    className={`font-mono-code text-sm font-extrabold ${
-                      usage.freeRemaining > 0 ? 'text-[#D4AF37]' : 'text-rose-400'
-                    }`}
-                  >
-                    {usage.freeRemaining} / {usage.freeLimit} left today
+                  <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-zinc-100">
+                    {usage.freeRemaining} / {usage.freeLimit}
                   </span>
                 </div>
 
-                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#07111F]">
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      usage.freeRemaining > 0 ? 'bg-[#D4AF37]' : 'bg-rose-500'
+                      usage.freeRemaining > 0
+                        ? 'bg-indigo-600 dark:bg-emerald-400'
+                        : 'bg-rose-500'
                     }`}
                     style={{ width: `${freePct}%` }}
                   />
                 </div>
 
-                <p className="mt-2 text-[11px] text-slate-300">
-                  {usage.freeUsed} of {usage.freeLimit} shared daily mentor calls used on this device ({usage.date} IST).
+                <p className="mt-2.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                  <span className="tabular-nums">{usage.freeUsed}</span> of{' '}
+                  <span className="tabular-nums">{usage.freeLimit}</span> shared calls used ({usage.date} IST)
                 </p>
               </div>
 
-              <div className="space-y-2.5 rounded-2xl border border-slate-700/80 bg-[#07111F]/80 p-4">
-                <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">
-                  Why Connect Personal AI
-                </p>
-                {BENEFITS.map((item) => (
-                  <div key={item} className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-200">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
-                    <span>{item}</span>
-                  </div>
-                ))}
+              <div className="space-y-3">
+                {BENEFITS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={item.title} className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/70 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300">
+                        <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                        <strong className="font-semibold text-slate-900 dark:text-zinc-100">
+                          {item.title}
+                        </strong>{' '}
+                        — {item.description}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
 
               <button
@@ -311,10 +342,11 @@ export function ConnectAIModal({
                   setFeedback(null);
                   setScreen(2);
                 }}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-extrabold text-[#0B192C] shadow-md transition hover:bg-[#E4C152] active:scale-[0.99]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
-                <Zap className="h-4 w-4" strokeWidth={2} />
+                <Sparkles className="h-4 w-4" strokeWidth={1.75} />
                 <span>Connect AI now</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
           )}
@@ -327,63 +359,56 @@ export function ConnectAIModal({
                   setFeedback(null);
                   setScreen(connected ? 3 : 1);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 transition hover:text-[#D4AF37]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back</span>
               </button>
 
-              <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#0F223D] p-4">
+              <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-4 dark:border-white/10 dark:bg-zinc-900/70">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">
-                    Option 1 · 1-Click OAuth PKCE
+                  <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200">
+                    OpenRouter
                   </span>
-                  <span className="rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#F3E3B3]">
-                    Recommended
+                  <span className="text-[11px] font-medium text-indigo-600 dark:text-emerald-400">
+                    OAuth PKCE
                   </span>
                 </div>
-                <h3 className="mt-1.5 text-sm font-bold text-white">
-                  Connect with OpenRouter
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                  Authorizes directly in your browser using OAuth PKCE—no manual key copying needed, with free Gemini &amp; Llama models supported.
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                  1-click browser sign-in with OpenRouter—no key copying needed, with free Gemini &amp; Llama models supported.
                 </p>
                 <button
                   type="button"
                   onClick={() => void handleOpenRouterConnect()}
                   disabled={oauthRedirecting}
-                  className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-[#0B192C] transition hover:bg-[#E4C152] disabled:opacity-60"
+                  className="mt-3.5 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                 >
                   {oauthRedirecting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <KeyRound className="h-4 w-4" />
+                    <KeyRound className="h-3.5 w-3.5" />
                   )}
                   <span>
-                    {oauthRedirecting ? 'Redirecting to OpenRouter…' : 'Connect OpenRouter via OAuth'}
+                    {oauthRedirecting ? 'Redirecting to OpenRouter…' : 'Connect with OpenRouter'}
                   </span>
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-slate-700/80 bg-[#0F223D] p-4">
+              <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-4 dark:border-white/10 dark:bg-zinc-900/70">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">
-                    Option 2 · Gemini Free Key
+                  <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200">
+                    Google Gemini
                   </span>
                   <a
                     href={sanitizeHttpsUrl(GEMINI_KEY_PORTAL_URL) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF37]/35 bg-[#07111F] px-2.5 py-1 text-[11px] font-semibold text-[#F3E3B3] transition hover:border-[#D4AF37] hover:text-[#D4AF37]"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 transition hover:text-indigo-700 dark:text-zinc-300 dark:hover:text-white"
                   >
-                    <span>aistudio.google.com/app/apikey</span>
+                    <span>Get free API key</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
-
-                <p className="mt-1.5 text-xs text-slate-300">
-                  Paste your personal Google AI Studio key—validated automatically on Gemini Flash / Flash-Lite.
-                </p>
 
                 <div className="mt-3 space-y-2.5">
                   <div className="relative">
@@ -392,14 +417,14 @@ export function ConnectAIModal({
                       autoComplete="off"
                       value={geminiInput}
                       onChange={(e) => setGeminiInput(e.target.value)}
-                      placeholder="AIzaSy..."
-                      className="font-mono-code h-11 w-full rounded-xl border border-slate-700 bg-[#07111F] px-3.5 pr-10 text-sm text-white placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                      placeholder="Paste Gemini key (AIza...)"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/30 dark:focus:ring-white/10"
                     />
                     <button
                       type="button"
                       onClick={() => setShowGeminiKey((s) => !s)}
                       aria-label={showGeminiKey ? 'Hide API key' : 'Show API key'}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-[#D4AF37]"
+                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-700 dark:text-zinc-500 dark:hover:text-zinc-200"
                     >
                       {showGeminiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -409,7 +434,7 @@ export function ConnectAIModal({
                     value={selectedGeminiModel}
                     onChange={(e) => setSelectedGeminiModel(e.target.value)}
                     aria-label="Preferred Gemini model"
-                    className="h-10 w-full rounded-xl border border-slate-700 bg-[#07111F] px-3 text-xs font-semibold text-slate-200 focus:border-[#D4AF37] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
                   >
                     {GEMINI_UNIFIED_MODELS.map((model) => (
                       <option key={model} value={model}>
@@ -422,15 +447,15 @@ export function ConnectAIModal({
                     type="button"
                     onClick={() => void handleValidateAndSaveGemini()}
                     disabled={validating || geminiInput.trim().length < 16}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#07111F] px-4 py-2.5 text-xs font-bold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-[#0B192C] disabled:opacity-50"
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-900 shadow-2xs transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
                     {validating ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <ShieldCheck className="h-4 w-4" />
+                      <CheckCircle2 className="h-3.5 w-3.5" />
                     )}
                     <span>
-                      {validating ? 'Validating Gemini Key…' : 'Validate & Connect Gemini'}
+                      {validating ? 'Validating key…' : 'Validate & connect Gemini'}
                     </span>
                   </button>
                 </div>
@@ -439,94 +464,89 @@ export function ConnectAIModal({
           )}
 
           {screen === 3 && connected && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 rounded-xl border border-slate-700/80 bg-[#07111F] p-1">
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-zinc-900">
                 <button
                   type="button"
                   onClick={() => setScreen(1)}
-                  className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 transition hover:text-[#D4AF37]"
+                  className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 >
                   OpenDesk Free Quota
                 </button>
                 <button
                   type="button"
                   onClick={() => setScreen(3)}
-                  className="rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-bold text-[#0B192C] shadow-xs transition"
+                  className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-sm transition dark:bg-zinc-800 dark:text-zinc-100"
                 >
                   Your Connected AI
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#0F223D] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/45 bg-[#D4AF37]/15 px-3 py-1 font-mono-code text-[11px] font-bold uppercase text-[#F3E3B3]">
-                    <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-                    <span>
-                      {connected.provider === 'openrouter'
-                        ? `OpenRouter (${connected.connectionMethod.toUpperCase()})`
-                        : 'Google Gemini BYOK'}
-                    </span>
+              <div className="space-y-4 rounded-xl border border-slate-200/60 bg-slate-50 p-4 dark:border-white/10 dark:bg-zinc-900/70">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100">
+                    {connected.provider === 'openrouter' ? 'OpenRouter' : 'Gemini'}
                   </span>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase text-emerald-300">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     <span>Active</span>
                   </span>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-700/70 bg-[#07111F] p-3.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-400">
-                      Masked Key (Local Only)
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                      Local Key
                     </p>
-                    <p className="font-mono-code mt-1 text-sm font-bold text-white">
+                    <p className="mt-1 inline-block rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 font-mono-code text-xs font-medium text-slate-800 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200">
                       {maskApiKey(connected.apiKey)}
                     </p>
                   </div>
                   <div>
-                    <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-400">
-                      Active Model
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                      Model
                     </p>
-                    <p className="font-mono-code mt-1 truncate text-xs font-bold text-[#D4AF37]">
+                    <p className="mt-1 truncate text-xs font-semibold text-slate-900 dark:text-zinc-100">
                       {connected.model}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-4">
+                <div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                      Local Daily Usage ({usage.date} IST)
+                    <span className="text-slate-500 dark:text-zinc-400">
+                      Local daily usage
                     </span>
-                    <span className="font-mono-code font-bold text-[#D4AF37]">
+                    <span className="font-semibold tabular-nums text-slate-900 dark:text-zinc-100">
                       {usage.connectedUsed} calls today
                     </span>
                   </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#07111F]">
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#D4AF37] to-emerald-400 transition-all duration-300"
-                      style={{ width: `${Math.max(usage.connectedUsed > 0 ? 8 : 0, connectedPct)}%` }}
+                      className="h-full rounded-full bg-indigo-600 transition-all duration-300 dark:bg-emerald-400"
+                      style={{ width: `${Math.max(usage.connectedUsed > 0 ? 6 : 0, connectedPct)}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center justify-between gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setFeedback(null);
                     setScreen(2);
                   }}
-                  className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border border-slate-700 bg-[#07111F] px-4 text-xs font-semibold text-slate-200 transition hover:border-[#D4AF37]/50 hover:text-[#D4AF37]"
+                  className="text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 >
-                  Switch Key / Provider
+                  Switch provider
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDisconnect}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-white/10 dark:bg-zinc-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
                 >
                   <Unplug className="h-3.5 w-3.5" />
                   <span>Disconnect</span>

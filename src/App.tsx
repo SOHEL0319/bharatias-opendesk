@@ -1261,6 +1261,7 @@ export function App() {
         <Suspense fallback={<ModuleLoadingFallback label="Loading Connect AI…" darkMode={darkMode} modal />}>
           <ConnectAIModal
             open={showConnectAi}
+            darkMode={darkMode}
             reason={connectAiTrigger.reason}
             sourceModule={connectAiTrigger.sourceModule}
             oauthFeedback={oauthFeedback}

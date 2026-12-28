@@ -1,11 +1,10 @@
-import { callGeminiProxy, GEMINI_UNIFIED_MODELS, GeminiProxyError } from '../config/aiConfig';
+import { GEMINI_UNIFIED_MODELS } from '../config/aiConfig';
 import { DailyMainsQuestionSpec } from '../data/mainsQuestionsGenerator';
-import { auth } from '../lib/firebase';
 import {
+  BYOK_REQUIRED_MESSAGE,
+  ByokRequiredError,
   generateWithConnectedAI,
   getConnectedAI,
-  hasReachedFreeDailyQuota,
-  recordDailyAIUsage,
   triggerConnectAIModal,
 } from './aiConnectionService';
 import { recordMainsFeedbackMistakes } from './mistakeVaultService';
@@ -15,15 +14,12 @@ export const USER_GEMINI_KEY_STORAGE = 'bharatias_user_gemini_key';
 
 export const GEMINI_FREE_VISION_MODELS = GEMINI_UNIFIED_MODELS;
 
-const MAX_FALLBACK_ATTEMPTS = 12;
-const REQUEST_TIMEOUT_MS = 15_000;
-
 export const AI_STUDIO_SETUP_URL = 'https://aistudio.google.com/apikey';
 
 export const AI_STUDIO_SETUP_STEPS: string[] = [
-  'Signed-in students automatically use the platform /api/gemini serverless AI proxy when configured.',
-  'For personal backup quota, visit aistudio.google.com/apikey and sign in with any free Google account.',
-  'Click "Create API key" and paste it below (saved strictly in your browser localStorage under bharatias_user_gemini_key).',
+  'BharatIAS OpenDesk uses strict BYOK (Bring Your Own Key) mode so each student evaluates securely on their own free quota.',
+  'Visit aistudio.google.com/apikey or connect OpenRouter free tier in Connect AI.',
+  'Your key stays AES-GCM encrypted in your browser under your active account and is never uploaded to any server.',
 ];
 
 export interface ConfiguredApiKeyEntry {
@@ -88,108 +84,27 @@ export interface EvaluateMainsAnswerParams {
   onStatusUpdate?: (status: string) => void;
 }
 
-interface EnvAccessShape {
-  VITE_GEMINI_API_KEYS?: string;
-  VITE_GEMINI_API_KEY?: string;
-}
-
-const PLACEHOLDER_TOKENS = new Set([
-  'key_project_1',
-  'key_project_2',
-  'key_project_3',
-  'your_gemini_api_key',
-  'your_api_key',
-  '',
-]);
-
-function isValidCandidateKey(raw: string): boolean {
-  const clean = raw.trim();
-  if (!clean || clean.length < 16) return false;
-  if (PLACEHOLDER_TOKENS.has(clean.toLowerCase())) return false;
-  if (clean.startsWith('key_project_')) return false;
-  return true;
-}
-
 export function getSavedUserGeminiKey(): string {
-  try {
-    return (localStorage.getItem(USER_GEMINI_KEY_STORAGE) ?? '').trim();
-  } catch {
-    return '';
-  }
+  return getConnectedAI()?.maskedKey ?? '';
 }
 
-export function saveUserGeminiKey(rawKey: string): void {
-  const clean = rawKey.trim();
-  try {
-    if (!clean) {
-      localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
-    } else {
-      localStorage.setItem(USER_GEMINI_KEY_STORAGE, clean);
-    }
-  } catch {
-    // ignore storage failures in private browsing
-  }
+export function saveUserGeminiKey(_rawKey: string): void {
+  triggerConnectAIModal('manual', 'Mains Pad');
 }
 
 export function clearUserGeminiKey(): void {
   try {
     localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
   } catch {
-    // ignore
   }
 }
 
 export function getConfiguredApiKeyPool(): ConfiguredApiKeyEntry[] {
-  const entries: ConfiguredApiKeyEntry[] = [];
-  const seen = new Set<string>();
-
-  const studentKey = getSavedUserGeminiKey();
-  if (isValidCandidateKey(studentKey)) {
-    seen.add(studentKey);
-    entries.push({
-      slotLabel: 'Student Browser Key',
-      source: 'student_local',
-      key: studentKey,
-    });
-  }
-
-  const env = (import.meta.env ?? {}) as EnvAccessShape;
-  const poolRaw = typeof env.VITE_GEMINI_API_KEYS === 'string' ? env.VITE_GEMINI_API_KEYS : '';
-  if (poolRaw.trim()) {
-    const parts = poolRaw.split(',').map((s) => s.trim());
-    let idx = 1;
-    for (const part of parts) {
-      if (isValidCandidateKey(part) && !seen.has(part)) {
-        seen.add(part);
-        entries.push({
-          slotLabel: `Project Key #${idx}`,
-          source: 'env_pool',
-          key: part,
-        });
-        idx++;
-      }
-    }
-  }
-
-  const singleRaw = typeof env.VITE_GEMINI_API_KEY === 'string' ? env.VITE_GEMINI_API_KEY.trim() : '';
-  if (isValidCandidateKey(singleRaw) && !seen.has(singleRaw)) {
-    seen.add(singleRaw);
-    entries.push({
-      slotLabel: 'Project Fallback Key',
-      source: 'env_single',
-      key: singleRaw,
-    });
-  }
-
-  return entries;
+  return [];
 }
 
 export function isLiveGeminiAvailable(): boolean {
-  return (
-    Boolean(auth?.currentUser) ||
-    getConfiguredApiKeyPool().length > 0 ||
-    Boolean(getConnectedAI())
-  );
+  return Boolean(getConnectedAI());
 }
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
@@ -378,18 +293,9 @@ function stripBase64DataUrlPrefix(rawData: string): string {
 function sanitizeDiagnosticText(raw: string): string {
   return raw
     .replace(/AIza[0-9A-Za-z_-]+/g, '[redacted]')
+    .replace(/sk-or-v1-[0-9A-Za-z_-]+/g, '[redacted]')
     .replace(/([?&]key=)[^&\s]+/gi, '$1[redacted]')
     .trim();
-}
-
-function formatSanitizedHttpFailure(status: number): string {
-  if (status === 400) return 'HTTP 400 (Invalid API key)';
-  if (status === 401) return 'HTTP 401 (Unauthorized API key)';
-  if (status === 403) return 'HTTP 403 (API key referrer restriction)';
-  if (status === 404) return 'HTTP 404 (Model unavailable)';
-  if (status === 429) return 'HTTP 429 (Quota/rate limit)';
-  if (status >= 500) return `HTTP ${status} (Gemini service error)`;
-  return `HTTP ${status}`;
 }
 
 export function parseExaminerJson(rawText: string): Record<string, unknown> {
@@ -523,124 +429,6 @@ function normalizeExaminerResponse(
   };
 }
 
-function buildDeterministicOfflineMainsEvaluation(
-  spec: DailyMainsQuestionSpec,
-  sheets: PreparedAnswerSheet[],
-  typedAnswerText: string,
-  submittedWithinGrace: boolean,
-  reason: string,
-): MainsExaminerEvaluation {
-  const cleanText = typedAnswerText.trim();
-  const wordCount = cleanText ? cleanText.split(/\s+/).length : 0;
-  const textLower = cleanText.toLowerCase();
-
-  const matchedKeywords = spec.mandatoryRubricKeywords.filter((kw) =>
-    kw
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .some((tok) => tok.length >= 4 && textLower.includes(tok)),
-  );
-  const missingKeywords = spec.mandatoryRubricKeywords.filter(
-    (kw) => !matchedKeywords.includes(kw),
-  );
-
-  const maxIntro = spec.maxMarks === 10 ? 2 : 3;
-  const maxBody = spec.maxMarks === 10 ? 4 : 6;
-  const maxPres = spec.maxMarks === 10 ? 2 : 3;
-  const maxWay = spec.maxMarks === 10 ? 2 : 3;
-
-  const hasSheets = sheets.length > 0;
-  const isEmptyOrMinimal = !hasSheets && (wordCount < 5 || cleanText.length < 15);
-  const ratio = isEmptyOrMinimal
-    ? 0
-    : hasSheets
-      ? 0.35
-      : Math.min(0.7, 0.25 + (wordCount / spec.wordLimit) * 0.35 + matchedKeywords.length * 0.05);
-
-  const roundHalf = (val: number, cap: number) =>
-    isEmptyOrMinimal ? 0 : Math.min(cap, Math.max(0.5, Math.round(val * 2) / 2));
-
-  const introScore = roundHalf(maxIntro * ratio, maxIntro);
-  const bodyScore = roundHalf(maxBody * ratio, maxBody);
-  const presScore = isEmptyOrMinimal
-    ? 0
-    : roundHalf(maxPres * (hasSheets ? 0.45 : wordCount >= 35 ? 0.45 : 0.25), maxPres);
-  const wayScore = roundHalf(maxWay * ratio, maxWay);
-  const total = isEmptyOrMinimal
-    ? 0
-    : Math.min(
-        spec.maxMarks,
-        Math.round((introScore + bodyScore + presScore + wayScore) * 2) / 2,
-      );
-
-  const ocrSummary = hasSheets
-    ? `Offline Rubric Mode recorded ${sheets.length} handwritten sheet(s) (${sheets
-        .map((s) => s.fileName)
-        .join(', ')}) within ${submittedWithinGrace ? 'the official timer window' : 'post-timer submission'}. Live OCR transcription requires a valid Gemini Vision key; compare your pages against the Model Topper Framework below.`
-    : `Evaluated ${wordCount}-word typed response in Offline Rubric Mode (${matchedKeywords.length}/${spec.mandatoryRubricKeywords.length} key domain terms detected).`;
-
-  const evaluation: MainsExaminerEvaluation = {
-    marksAwarded: total,
-    maxMarks: spec.maxMarks,
-    rubricScores: {
-      introduction: {
-        score: introScore,
-        maxScore: maxIntro,
-        remark: `Verify that your opening defines "${spec.anchorTopicFocus}" or cites its primary constitutional/empirical anchor cleanly.`,
-      },
-      directiveAndContent: {
-        score: bodyScore,
-        maxScore: maxBody,
-        remark: `Ensure direct execution of the directive "${spec.directiveWord}" covering multi-dimensional GS linkages.`,
-      },
-      presentationAndDiagrams: {
-        score: presScore,
-        maxScore: maxPres,
-        remark: `Use underlined subheadings and the suggested flowchart: ${spec.modelTopperFramework.diagramsOrFlowcharts}`,
-      },
-      wayForwardAndConclusion: {
-        score: wayScore,
-        maxScore: maxWay,
-        remark: `Conclude cleanly with actionable governance reforms: ${spec.modelTopperFramework.wayForward}`,
-      },
-    },
-    ocrTranscriptionSummary: ocrSummary,
-    whatWentWell: [
-      hasSheets
-        ? `Completed ${sheets.length} handwritten answer page(s) targeting ${spec.anchorTopicFocus}.`
-        : `Submitted ${wordCount}-word structured attempt on ${spec.anchorTopicFocus}.`,
-      matchedKeywords.length > 0
-        ? `Included key domain concepts: ${matchedKeywords.slice(0, 3).join(', ')}.`
-        : `Addressed ${spec.gsPaper} (${spec.subject}) question prompt within practice flow.`,
-    ],
-    missingPointsArticlesData:
-      missingKeywords.length > 0
-        ? missingKeywords.slice(0, 4)
-        : [spec.prelimsToMainsTrap, ...spec.modelTopperFramework.bodyPillars.slice(0, 2)],
-    modelTopperFramework: {
-      intro: spec.modelTopperFramework.intro,
-      bodyPoints: spec.modelTopperFramework.bodyPillars,
-      diagramIdea: spec.modelTopperFramework.diagramsOrFlowcharts,
-      wayForward: spec.modelTopperFramework.wayForward,
-    },
-    examinerVerdict: `Offline Rubric Score: ${total}/${spec.maxMarks}. Self-audit handwritten pages against missing keywords & Prelims-to-Mains trap: ${spec.prelimsToMainsTrap}`,
-    evaluatedByModel: 'Offline UPSC Rubric Engine',
-    keySlotUsed: 'Local Deterministic Fallback',
-    evaluationMode: 'offline_rubric',
-    fallbackReason: reason,
-    evaluatedAt: new Date().toISOString(),
-  };
-
-  recordMainsFeedbackMistakes({
-    levelNumber: spec.dayNumber,
-    gsPaper: spec.gsPaper,
-    topic: spec.anchorTopicFocus,
-    missingPoints: evaluation.missingPointsArticlesData,
-  });
-
-  return evaluation;
-}
-
 export async function evaluateMainsAnswerWithAgent({
   questionSpec,
   sheets,
@@ -654,6 +442,19 @@ export async function evaluateMainsAnswerWithAgent({
     );
   }
 
+  const connected = getConnectedAI();
+  if (!connected) {
+    triggerConnectAIModal('byok_required', 'Mains Pad');
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+
+  const hasPdfUpload = sheets.some((s) => s.isPdf);
+  if (hasPdfUpload && connected.provider !== 'gemini') {
+    throw new Error(
+      'PDF handwritten sheet evaluation requires a connected Google AI Studio (Gemini) key. Upload JPEG/PNG photos or connect a free Gemini key in Connect AI.',
+    );
+  }
+
   const promptText = buildExaminerSystemPrompt(
     questionSpec,
     sheets.length > 0,
@@ -661,19 +462,12 @@ export async function evaluateMainsAnswerWithAgent({
     submittedWithinGrace,
   );
 
-  const proxyParts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [
+  const requestParts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [
     { text: promptText },
   ];
-  const parts: Array<Record<string, unknown>> = [{ text: promptText }];
   for (const sheet of sheets) {
     const cleanData = stripBase64DataUrlPrefix(sheet.base64Data);
-    proxyParts.push({
-      inlineData: {
-        mimeType: sheet.mimeType,
-        data: cleanData,
-      },
-    });
-    parts.push({
+    requestParts.push({
       inlineData: {
         mimeType: sheet.mimeType,
         data: cleanData,
@@ -681,185 +475,38 @@ export async function evaluateMainsAnswerWithAgent({
     });
   }
 
-  const failureCategories: string[] = [];
-  const connected = getConnectedAI();
-  const hasPdfUpload = sheets.some((s) => s.isPdf);
-  const canUseConnectedForUpload =
-    Boolean(connected) && (!hasPdfUpload || connected?.provider === 'gemini');
+  onStatusUpdate?.(
+    `Evaluating via ${connected.provider === 'openrouter' ? 'OpenRouter' : 'Gemini BYOK'} (${connected.model})...`,
+  );
 
-  if (canUseConnectedForUpload && connected) {
-    onStatusUpdate?.(
-      `Evaluating via ${connected.provider === 'openrouter' ? 'OpenRouter' : 'Gemini BYOK'} (${connected.model})...`,
-    );
-    try {
-      const customRes = await generateWithConnectedAI({
-        parts: proxyParts,
-        temperature: 0.25,
-        jsonResponse: true,
-      });
-      const evaluation = normalizeExaminerResponse(
-        customRes.text,
-        questionSpec,
-        customRes.model,
-        customRes.keySlot,
-      );
-      recordMainsFeedbackMistakes({
-        levelNumber: questionSpec.dayNumber,
-        gsPaper: questionSpec.gsPaper,
-        topic: questionSpec.anchorTopicFocus,
-        missingPoints: evaluation.missingPointsArticlesData,
-      });
-      return evaluation;
-    } catch (customErr) {
-      const rawMsg =
-        customErr instanceof Error ? sanitizeDiagnosticText(customErr.message) : 'Connected AI unavailable';
-      failureCategories.push(rawMsg || 'Connected AI unavailable');
-    }
-  } else if (!connected && hasReachedFreeDailyQuota()) {
-    triggerConnectAIModal('quota_exceeded', 'Mains Pad');
-    failureCategories.push('Free daily AI quota reached — connect OpenRouter or a free Gemini key to continue.');
-  }
-
-  if (auth?.currentUser && (connected || !hasReachedFreeDailyQuota())) {
-    onStatusUpdate?.('Evaluating via BharatIAS Serverless AI Mentor (/api/gemini)...');
-    try {
-      const proxied = await callGeminiProxy({
-        parts: proxyParts,
-        temperature: 0.25,
-        jsonResponse: true,
-        models: GEMINI_FREE_VISION_MODELS,
-      });
-      if (!connected) {
-        recordDailyAIUsage('free');
-      }
-      const evaluation = normalizeExaminerResponse(
-        proxied.text,
-        questionSpec,
-        proxied.model,
-        proxied.keySlot,
-      );
-      recordMainsFeedbackMistakes({
-        levelNumber: questionSpec.dayNumber,
-        gsPaper: questionSpec.gsPaper,
-        topic: questionSpec.anchorTopicFocus,
-        missingPoints: evaluation.missingPointsArticlesData,
-      });
-      return evaluation;
-    } catch (proxyErr) {
-      if (proxyErr instanceof GeminiProxyError && proxyErr.status === 429 && !connected) {
-        triggerConnectAIModal('rate_limited', 'Mains Pad');
-      }
-      const rawMsg =
-        proxyErr instanceof Error ? sanitizeDiagnosticText(proxyErr.message) : 'Proxy unavailable';
-      failureCategories.push(rawMsg || 'Proxy unavailable');
-    }
-  }
-
-  const keyPool = getConfiguredApiKeyPool();
-  if (keyPool.length === 0) {
-    onStatusUpdate?.('Live AI proxy unavailable — generating deterministic Offline Rubric scorecard...');
-    return buildDeterministicOfflineMainsEvaluation(
+  try {
+    const customRes = await generateWithConnectedAI({
+      parts: requestParts,
+      temperature: 0.25,
+      jsonResponse: true,
+    });
+    const evaluation = normalizeExaminerResponse(
+      customRes.text,
       questionSpec,
-      sheets,
-      typedAnswerText,
-      submittedWithinGrace,
-      failureCategories.length > 0
-        ? `${failureCategories[0]} · Configure server GEMINI_API_KEYS or add a free personal key at ${AI_STUDIO_SETUP_URL}.`
-        : `No free Gemini API key configured. Generate a free key at ${AI_STUDIO_SETUP_URL} for live Vision OCR.`,
+      customRes.model,
+      customRes.keySlot,
+    );
+    recordMainsFeedbackMistakes({
+      levelNumber: questionSpec.dayNumber,
+      gsPaper: questionSpec.gsPaper,
+      topic: questionSpec.anchorTopicFocus,
+      missingPoints: evaluation.missingPointsArticlesData,
+    });
+    return evaluation;
+  } catch (err) {
+    if (err instanceof ByokRequiredError) {
+      triggerConnectAIModal('byok_required', 'Mains Pad');
+      throw err;
+    }
+    const rawMsg =
+      err instanceof Error ? sanitizeDiagnosticText(err.message) : 'Connected AI unavailable';
+    throw new Error(
+      rawMsg || 'Your connected AI key could not complete this evaluation right now.',
     );
   }
-
-  const attemptPlan: Array<{ keyEntry: ConfiguredApiKeyEntry; modelName: string }> = [];
-  for (const modelName of GEMINI_FREE_VISION_MODELS) {
-    for (const keyEntry of keyPool) {
-      attemptPlan.push({ keyEntry, modelName });
-    }
-  }
-  const boundedPlan = attemptPlan.slice(
-    0,
-    Math.min(MAX_FALLBACK_ATTEMPTS, keyPool.length * GEMINI_FREE_VISION_MODELS.length),
-  );
-
-  for (const { keyEntry, modelName } of boundedPlan) {
-    onStatusUpdate?.(`Evaluating via ${modelName} (${keyEntry.slotLabel})...`);
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      modelName,
-    )}:generateContent?key=${encodeURIComponent(keyEntry.key)}`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.25,
-          },
-        }),
-      });
-
-      if (res.ok) {
-        const payload = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> };
-          }>;
-        };
-        const textOut =
-          payload.candidates?.[0]?.content?.parts
-            ?.map((p) => p.text ?? '')
-            .join('\n')
-            .trim() ?? '';
-        if (!textOut) {
-          failureCategories.push('Empty response from Gemini');
-          continue;
-        }
-        const evaluation = normalizeExaminerResponse(
-          textOut,
-          questionSpec,
-          modelName,
-          keyEntry.slotLabel,
-        );
-        recordMainsFeedbackMistakes({
-          levelNumber: questionSpec.dayNumber,
-          gsPaper: questionSpec.gsPaper,
-          topic: questionSpec.anchorTopicFocus,
-          missingPoints: evaluation.missingPointsArticlesData,
-        });
-        return evaluation;
-      }
-
-      // Log HTTP 429/403/400/404/5xx cleanly (never expose keys) and rotate to the next key/model slot
-      failureCategories.push(formatSanitizedHttpFailure(res.status));
-    } catch (err) {
-      const msg =
-        err instanceof DOMException && err.name === 'AbortError'
-          ? 'Network timeout'
-          : err instanceof Error
-            ? sanitizeDiagnosticText(err.message) || 'Network error'
-            : 'Network error';
-      failureCategories.push(msg.includes('JSON') ? 'JSON parse error' : msg);
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-
-  const uniqueReasons = Array.from(new Set(failureCategories));
-  const summaryReason =
-    uniqueReasons.length > 0
-      ? `${uniqueReasons.slice(0, 2).join(' · ')} (${boundedPlan.length} attempts)`
-      : `All ${boundedPlan.length} Gemini attempts failed`;
-
-  onStatusUpdate?.('Live Gemini unavailable — falling back to Offline Rubric Mode...');
-  return buildDeterministicOfflineMainsEvaluation(
-    questionSpec,
-    sheets,
-    typedAnswerText,
-    submittedWithinGrace,
-    summaryReason,
-  );
 }

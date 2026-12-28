@@ -1,15 +1,26 @@
-import type { GeminiProxyPart, GeminiProxyResponse } from '../config/aiConfig';
+import { onAuthStateChanged } from 'firebase/auth';
+import { type GeminiProxyPart, type GeminiProxyResponse } from '../config/aiConfig';
+import { auth } from '../lib/firebase';
 
 export type ConnectedAIProvider = 'openrouter' | 'gemini';
 export type ConnectionMethod = 'oauth' | 'byok';
-export type ConnectAIReason = 'manual' | 'quota_exceeded' | 'rate_limited';
+export type ConnectAIReason = 'manual' | 'quota_exceeded' | 'rate_limited' | 'byok_required';
 
-export interface ConnectedAIConfig {
+export interface ConnectedAIMetadata {
+  ownerUid: string;
   provider: ConnectedAIProvider;
   connectionMethod: ConnectionMethod;
-  apiKey: string;
   model: string;
-  connectedAt: string;
+  maskedKey: string;
+  updatedAt: string;
+}
+
+export type ConnectedAIConfig = ConnectedAIMetadata;
+
+interface StoredEncryptedAIRecord extends ConnectedAIMetadata {
+  iv: string;
+  ciphertext: string;
+  salt: string;
 }
 
 export interface DailyAIUsageSnapshot {
@@ -25,17 +36,24 @@ export interface ConnectAITriggerDetail {
   sourceModule?: string;
 }
 
-export class FreeDailyQuotaError extends Error {
-  constructor(message: string) {
+export const BYOK_REQUIRED_MESSAGE =
+  'Connect your own free Google AI Studio or OpenRouter key to continue. Your key stays encrypted locally in this browser and is used only for your account.';
+
+export class ByokRequiredError extends Error {
+  constructor(message: string = BYOK_REQUIRED_MESSAGE) {
     super(message);
-    this.name = 'FreeDailyQuotaError';
+    this.name = 'ByokRequiredError';
   }
 }
 
-export const CONNECTED_AI_STORAGE_KEY = 'bharatias_connected_ai_v1';
+export class FreeDailyQuotaError extends ByokRequiredError {}
+
+export const CONNECTED_AI_STORAGE_PREFIX = 'bharatias_connected_ai_v2_';
+export const LEGACY_CONNECTED_AI_STORAGE = 'bharatias_connected_ai_v1';
 export const LEGACY_GEMINI_KEY_STORAGE = 'bharatias_user_gemini_key';
-export const DAILY_AI_USAGE_STORAGE_KEY = 'bharatias_ai_daily_usage_v1';
-export const DAILY_FREE_QUOTA_LIMIT = 15;
+export const LEGACY_GROQ_KEY_STORAGE = 'bharatias_user_groq_key';
+export const DAILY_AI_USAGE_STORAGE_PREFIX = 'bharatias_ai_daily_usage_v2_';
+export const DAILY_FREE_QUOTA_LIMIT = 0;
 
 export const GEMINI_KEY_PORTAL_URL = 'https://aistudio.google.com/app/apikey';
 export const OPENROUTER_AUTH_URL = 'https://openrouter.ai/auth';
@@ -59,12 +77,287 @@ export const OPENROUTER_DEFAULT_MODEL = OPENROUTER_FREE_MODELS[0];
 export const GEMINI_DEFAULT_MODEL = GEMINI_FREE_BYOK_MODELS[0];
 export const GEMINI_VALIDATION_MODELS = GEMINI_FREE_BYOK_MODELS;
 
-const OPENROUTER_PENDING_MODEL_SESSION_KEY = 'bharatias_openrouter_pending_model_v1';
-
+const APP_ENCRYPTION_PEPPER = 'bharatias-opendesk-byok-aesgcm-256-v2';
+const PBKDF2_ITERATIONS = 100_000;
 const OPENROUTER_PKCE_SESSION_KEY = 'bharatias_openrouter_pkce_v1';
+const OPENROUTER_PENDING_MODEL_SESSION_KEY = 'bharatias_openrouter_pending_model_v1';
 const AI_CONNECTION_CHANGE_EVENT = 'bharatias:ai-connection-changed';
 const AI_USAGE_CHANGE_EVENT = 'bharatias:ai-usage-changed';
 const OPEN_CONNECT_AI_EVENT = 'bharatias:open-connect-ai';
+
+let inMemoryKeySession: { uid: string; apiKey: string } | null = null;
+let lastObservedAuthUid: string | null = null;
+let authWatcherInitialized = false;
+
+function getActiveAuthUid(): string | null {
+  const uid = auth?.currentUser?.uid;
+  return typeof uid === 'string' && uid.trim().length > 0 ? uid.trim() : null;
+}
+
+function getScopedStorageKey(uid: string): string {
+  return `${CONNECTED_AI_STORAGE_PREFIX}${uid}`;
+}
+
+function getScopedUsageKey(uid: string | null): string {
+  return `${DAILY_AI_USAGE_STORAGE_PREFIX}${uid ?? 'anon'}`;
+}
+
+function clearLegacyUnscopedKeys(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(LEGACY_GEMINI_KEY_STORAGE);
+    window.localStorage.removeItem(LEGACY_CONNECTED_AI_STORAGE);
+    window.localStorage.removeItem(LEGACY_GROQ_KEY_STORAGE);
+  } catch {
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function deriveAesGcmKey(uid: string, saltBytes: Uint8Array): Promise<CryptoKey> {
+  if (typeof window === 'undefined' || !window.crypto?.subtle) {
+    throw new Error('Browser Web Crypto API is required for encrypted key storage.');
+  }
+  const secretMaterial = new TextEncoder().encode(`${uid}::${APP_ENCRYPTION_PEPPER}`);
+  const baseKey = await window.crypto.subtle.importKey(
+    'raw',
+    secretMaterial,
+    'PBKDF2',
+    false,
+    ['deriveKey'],
+  );
+  const saltBuffer = new Uint8Array(saltBytes).buffer;
+  return window.crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: saltBuffer,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+async function encryptApiKeyForUid(
+  uid: string,
+  plainKey: string,
+): Promise<{ iv: string; ciphertext: string; salt: string }> {
+  if (typeof window === 'undefined' || !window.crypto?.subtle || !window.crypto?.getRandomValues) {
+    throw new Error('Web Crypto encryption is unavailable in this browser.');
+  }
+  const salt = new Uint8Array(16);
+  const iv = new Uint8Array(12);
+  window.crypto.getRandomValues(salt);
+  window.crypto.getRandomValues(iv);
+  const aesKey = await deriveAesGcmKey(uid, salt);
+  const encryptedBuf = await window.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: new Uint8Array(iv).buffer },
+    aesKey,
+    new TextEncoder().encode(plainKey),
+  );
+  return {
+    iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(new Uint8Array(encryptedBuf)),
+    salt: bytesToBase64(salt),
+  };
+}
+
+async function decryptApiKeyForUid(
+  uid: string,
+  record: StoredEncryptedAIRecord,
+): Promise<string> {
+  if (record.ownerUid !== uid) {
+    wipeScopedRecord(uid);
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+  const salt = base64ToBytes(record.salt);
+  const iv = base64ToBytes(record.iv);
+  const cipher = base64ToBytes(record.ciphertext);
+  const aesKey = await deriveAesGcmKey(uid, salt);
+  const decryptedBuf = await window.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: new Uint8Array(iv).buffer },
+    aesKey,
+    new Uint8Array(cipher).buffer,
+  );
+  const plainKey = new TextDecoder().decode(decryptedBuf).trim();
+  if (!plainKey) {
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+  return plainKey;
+}
+
+function wipeScopedRecord(uid: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(getScopedStorageKey(uid));
+  } catch {
+  }
+  if (inMemoryKeySession?.uid === uid) {
+    inMemoryKeySession = null;
+  }
+}
+
+function readStoredEncryptedRecord(uid: string): StoredEncryptedAIRecord | null {
+  if (typeof window === 'undefined' || !uid) return null;
+  try {
+    const raw = window.localStorage.getItem(getScopedStorageKey(uid));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredEncryptedAIRecord>;
+    if (parsed.ownerUid !== uid) {
+      wipeScopedRecord(uid);
+      return null;
+    }
+    if (
+      (parsed.provider !== 'openrouter' && parsed.provider !== 'gemini') ||
+      typeof parsed.iv !== 'string' ||
+      !parsed.iv ||
+      typeof parsed.ciphertext !== 'string' ||
+      !parsed.ciphertext ||
+      typeof parsed.salt !== 'string' ||
+      !parsed.salt
+    ) {
+      wipeScopedRecord(uid);
+      return null;
+    }
+    return {
+      ownerUid: uid,
+      provider: parsed.provider,
+      connectionMethod: parsed.connectionMethod === 'oauth' ? 'oauth' : 'byok',
+      model:
+        parsed.provider === 'openrouter'
+          ? normalizeFreeOpenRouterModel(parsed.model)
+          : normalizeFreeGeminiModel(parsed.model),
+      maskedKey: typeof parsed.maskedKey === 'string' ? parsed.maskedKey : '••••••',
+      updatedAt:
+        typeof parsed.updatedAt === 'string' && parsed.updatedAt
+          ? parsed.updatedAt
+          : new Date().toISOString(),
+      iv: parsed.iv,
+      ciphertext: parsed.ciphertext,
+      salt: parsed.salt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function normalizeFreeOpenRouterModel(model: string | undefined): string {
+  const clean = (model ?? '').trim();
+  if (clean === 'openrouter/free' || clean.endsWith(':free')) {
+    return clean;
+  }
+  return OPENROUTER_DEFAULT_MODEL;
+}
+
+function normalizeFreeGeminiModel(model: string | undefined): string {
+  const clean = (model ?? '').trim();
+  if ((GEMINI_FREE_BYOK_MODELS as readonly string[]).includes(clean)) {
+    return clean;
+  }
+  return GEMINI_DEFAULT_MODEL;
+}
+
+async function migrateLegacyUnscopedStorageForUid(uid: string): Promise<void> {
+  if (typeof window === 'undefined' || !uid) return;
+  const existing = readStoredEncryptedRecord(uid);
+  if (existing) {
+    clearLegacyUnscopedKeys();
+    return;
+  }
+  let candidateProvider: ConnectedAIProvider | null = null;
+  let candidateMethod: ConnectionMethod = 'byok';
+  let candidateKey = '';
+  let candidateModel = '';
+
+  try {
+    const legacyV1Raw = window.localStorage.getItem(LEGACY_CONNECTED_AI_STORAGE);
+    if (legacyV1Raw) {
+      const parsed = JSON.parse(legacyV1Raw) as {
+        provider?: string;
+        connectionMethod?: string;
+        apiKey?: string;
+        model?: string;
+      };
+      if (
+        (parsed.provider === 'openrouter' || parsed.provider === 'gemini') &&
+        typeof parsed.apiKey === 'string' &&
+        parsed.apiKey.trim().length >= 16
+      ) {
+        candidateProvider = parsed.provider;
+        candidateMethod = parsed.connectionMethod === 'oauth' ? 'oauth' : 'byok';
+        candidateKey = parsed.apiKey.trim();
+        candidateModel = parsed.model ?? '';
+      }
+    }
+    if (!candidateKey) {
+      const legacyGemini = (window.localStorage.getItem(LEGACY_GEMINI_KEY_STORAGE) ?? '').trim();
+      if (legacyGemini.length >= 16 && legacyGemini.startsWith('AIza')) {
+        candidateProvider = 'gemini';
+        candidateMethod = 'byok';
+        candidateKey = legacyGemini;
+        candidateModel = GEMINI_DEFAULT_MODEL;
+      }
+    }
+  } catch {
+  }
+
+  clearLegacyUnscopedKeys();
+
+  if (candidateProvider && candidateKey) {
+    await saveConnectedAIForUid(uid, {
+      provider: candidateProvider,
+      connectionMethod: candidateMethod,
+      apiKey: candidateKey,
+      model: candidateModel,
+    });
+  }
+}
+
+function ensureAuthWatcher(): void {
+  if (authWatcherInitialized || typeof window === 'undefined' || !auth) return;
+  authWatcherInitialized = true;
+  lastObservedAuthUid = getActiveAuthUid();
+  onAuthStateChanged(auth, (user) => {
+    const nextUid = user?.uid?.trim() || null;
+    if (nextUid !== lastObservedAuthUid) {
+      inMemoryKeySession = null;
+      lastObservedAuthUid = nextUid;
+      if (!nextUid) {
+        clearLegacyUnscopedKeys();
+      } else {
+        void migrateLegacyUnscopedStorageForUid(nextUid);
+      }
+      emitConnectionChanged();
+      emitUsageChanged();
+    }
+  });
+}
+
+if (typeof window !== 'undefined') {
+  ensureAuthWatcher();
+}
 
 function getTodayDateStamp(): string {
   try {
@@ -85,28 +378,6 @@ function redactSecret(raw: string): string {
     .replace(/sk-[0-9A-Za-z\-_]{12,}/g, '[REDACTED_KEY]');
 }
 
-function readLegacyGeminiKey(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return (window.localStorage.getItem(LEGACY_GEMINI_KEY_STORAGE) ?? '').trim();
-  } catch {
-    return '';
-  }
-}
-
-function syncLegacyGeminiKey(key: string): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const clean = key.trim();
-    if (!clean) {
-      window.localStorage.removeItem(LEGACY_GEMINI_KEY_STORAGE);
-    } else {
-      window.localStorage.setItem(LEGACY_GEMINI_KEY_STORAGE, clean);
-    }
-  } catch {
-  }
-}
-
 function emitConnectionChanged(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(AI_CONNECTION_CHANGE_EVENT));
@@ -117,22 +388,6 @@ function emitUsageChanged(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(AI_USAGE_CHANGE_EVENT));
   }
-}
-
-function normalizeFreeOpenRouterModel(model: string | undefined): string {
-  const clean = (model ?? '').trim();
-  if (clean === 'openrouter/free' || clean.endsWith(':free')) {
-    return clean;
-  }
-  return OPENROUTER_DEFAULT_MODEL;
-}
-
-function normalizeFreeGeminiModel(model: string | undefined): string {
-  const clean = (model ?? '').trim();
-  if ((GEMINI_FREE_BYOK_MODELS as readonly string[]).includes(clean)) {
-    return clean;
-  }
-  return GEMINI_DEFAULT_MODEL;
 }
 
 export function isGoogleAiStudioKeyFormat(rawKey: string): boolean {
@@ -146,99 +401,103 @@ export function maskApiKey(rawKey: string): string {
   return `${clean.slice(0, 6)}••••${clean.slice(-4)}`;
 }
 
-export function getConnectedAI(): ConnectedAIConfig | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(CONNECTED_AI_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ConnectedAIConfig>;
-      if (
-        (parsed.provider === 'openrouter' || parsed.provider === 'gemini') &&
-        typeof parsed.apiKey === 'string' &&
-        parsed.apiKey.trim().length >= 16
-      ) {
-        return {
-          provider: parsed.provider,
-          connectionMethod: parsed.connectionMethod === 'oauth' ? 'oauth' : 'byok',
-          apiKey: parsed.apiKey.trim(),
-          model:
-            parsed.provider === 'openrouter'
-              ? normalizeFreeOpenRouterModel(parsed.model)
-              : normalizeFreeGeminiModel(parsed.model),
-          connectedAt:
-            typeof parsed.connectedAt === 'string' && parsed.connectedAt
-              ? parsed.connectedAt
-              : new Date().toISOString(),
-        };
-      }
-    }
-  } catch {
-  }
-
-  const legacyGemini = readLegacyGeminiKey();
-  if (legacyGemini.length >= 16) {
-    return {
-      provider: 'gemini',
-      connectionMethod: 'byok',
-      apiKey: legacyGemini,
-      model: GEMINI_DEFAULT_MODEL,
-      connectedAt: new Date().toISOString(),
-    };
-  }
-
-  return null;
+export function getConnectedAI(): ConnectedAIMetadata | null {
+  ensureAuthWatcher();
+  const uid = getActiveAuthUid();
+  if (!uid) return null;
+  const rec = readStoredEncryptedRecord(uid);
+  if (!rec) return null;
+  return {
+    ownerUid: rec.ownerUid,
+    provider: rec.provider,
+    connectionMethod: rec.connectionMethod,
+    model: rec.model,
+    maskedKey: rec.maskedKey,
+    updatedAt: rec.updatedAt,
+  };
 }
 
-export function saveConnectedAI(
-  config: Omit<ConnectedAIConfig, 'connectedAt'> & { connectedAt?: string },
-): ConnectedAIConfig {
-  const normalized: ConnectedAIConfig = {
+async function saveConnectedAIForUid(
+  uid: string,
+  config: {
+    provider: ConnectedAIProvider;
+    connectionMethod: ConnectionMethod;
+    apiKey: string;
+    model: string;
+  },
+): Promise<ConnectedAIMetadata> {
+  const cleanKey = config.apiKey.trim();
+  if (cleanKey.length < 16) {
+    throw new Error('Invalid API key length.');
+  }
+  const normalizedModel =
+    config.provider === 'openrouter'
+      ? normalizeFreeOpenRouterModel(config.model)
+      : normalizeFreeGeminiModel(config.model);
+  const encrypted = await encryptApiKeyForUid(uid, cleanKey);
+  const record: StoredEncryptedAIRecord = {
+    ownerUid: uid,
     provider: config.provider,
     connectionMethod: config.connectionMethod,
-    apiKey: config.apiKey.trim(),
-    model:
-      config.provider === 'openrouter'
-        ? normalizeFreeOpenRouterModel(config.model)
-        : normalizeFreeGeminiModel(config.model),
-    connectedAt: config.connectedAt || new Date().toISOString(),
+    model: normalizedModel,
+    maskedKey: maskApiKey(cleanKey),
+    updatedAt: new Date().toISOString(),
+    iv: encrypted.iv,
+    ciphertext: encrypted.ciphertext,
+    salt: encrypted.salt,
   };
-
   if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(CONNECTED_AI_STORAGE_KEY, JSON.stringify(normalized));
-    } catch {
-    }
+    window.localStorage.setItem(getScopedStorageKey(uid), JSON.stringify(record));
   }
-
-  if (normalized.provider === 'gemini') {
-    syncLegacyGeminiKey(normalized.apiKey);
-  } else {
-    syncLegacyGeminiKey('');
-  }
-
+  clearLegacyUnscopedKeys();
+  inMemoryKeySession = { uid, apiKey: cleanKey };
   emitConnectionChanged();
-  return normalized;
+  return {
+    ownerUid: record.ownerUid,
+    provider: record.provider,
+    connectionMethod: record.connectionMethod,
+    model: record.model,
+    maskedKey: record.maskedKey,
+    updatedAt: record.updatedAt,
+  };
+}
+
+export async function saveConnectedAI(config: {
+  provider: ConnectedAIProvider;
+  connectionMethod: ConnectionMethod;
+  apiKey: string;
+  model: string;
+}): Promise<ConnectedAIMetadata> {
+  ensureAuthWatcher();
+  const uid = getActiveAuthUid();
+  if (!uid) {
+    throw new Error('Sign in with your Google student account before saving an AI key.');
+  }
+  return saveConnectedAIForUid(uid, config);
 }
 
 export function disconnectAI(): void {
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.removeItem(CONNECTED_AI_STORAGE_KEY);
-    } catch {
-    }
+  ensureAuthWatcher();
+  const uid = getActiveAuthUid();
+  if (uid) {
+    wipeScopedRecord(uid);
   }
-  syncLegacyGeminiKey('');
+  inMemoryKeySession = null;
+  clearLegacyUnscopedKeys();
   emitConnectionChanged();
 }
 
 export function subscribeAIConnectionChange(listener: () => void): () => void {
+  ensureAuthWatcher();
   if (typeof window === 'undefined') return () => {};
   const onStorage = (e: StorageEvent) => {
+    const uid = getActiveAuthUid();
     if (
-      e.key === CONNECTED_AI_STORAGE_KEY ||
-      e.key === LEGACY_GEMINI_KEY_STORAGE ||
-      e.key === DAILY_AI_USAGE_STORAGE_KEY
+      (uid && e.key === getScopedStorageKey(uid)) ||
+      (uid && e.key === getScopedUsageKey(uid)) ||
+      e.key === null
     ) {
+      inMemoryKeySession = null;
       listener();
     }
   };
@@ -254,23 +513,15 @@ export function subscribeAIConnectionChange(listener: () => void): () => void {
 
 export function getDailyAIUsage(): DailyAIUsageSnapshot {
   const today = getTodayDateStamp();
-  let freeUsed = 0;
+  const uid = getActiveAuthUid();
   let connectedUsed = 0;
 
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && uid) {
     try {
-      const raw = window.localStorage.getItem(DAILY_AI_USAGE_STORAGE_KEY);
+      const raw = window.localStorage.getItem(getScopedUsageKey(uid));
       if (raw) {
-        const parsed = JSON.parse(raw) as {
-          date?: string;
-          freeUsed?: number;
-          connectedUsed?: number;
-        };
+        const parsed = JSON.parse(raw) as { date?: string; connectedUsed?: number };
         if (parsed.date === today) {
-          freeUsed =
-            typeof parsed.freeUsed === 'number' && Number.isFinite(parsed.freeUsed)
-              ? Math.max(0, Math.floor(parsed.freeUsed))
-              : 0;
           connectedUsed =
             typeof parsed.connectedUsed === 'number' && Number.isFinite(parsed.connectedUsed)
               ? Math.max(0, Math.floor(parsed.connectedUsed))
@@ -283,45 +534,45 @@ export function getDailyAIUsage(): DailyAIUsageSnapshot {
 
   return {
     date: today,
-    freeUsed,
+    freeUsed: 0,
     freeLimit: DAILY_FREE_QUOTA_LIMIT,
-    freeRemaining: Math.max(0, DAILY_FREE_QUOTA_LIMIT - freeUsed),
+    freeRemaining: 0,
     connectedUsed,
   };
 }
 
 export function recordDailyAIUsage(channel: 'free' | 'connected'): DailyAIUsageSnapshot {
   const current = getDailyAIUsage();
-  const next = {
-    date: current.date,
-    freeUsed: channel === 'free' ? current.freeUsed + 1 : current.freeUsed,
-    connectedUsed: channel === 'connected' ? current.connectedUsed + 1 : current.connectedUsed,
-  };
+  const uid = getActiveAuthUid();
+  const nextConnected =
+    channel === 'connected' ? current.connectedUsed + 1 : current.connectedUsed;
 
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && uid) {
     try {
-      window.localStorage.setItem(DAILY_AI_USAGE_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(
+        getScopedUsageKey(uid),
+        JSON.stringify({ date: current.date, connectedUsed: nextConnected }),
+      );
     } catch {
     }
   }
 
   emitUsageChanged();
   return {
-    date: next.date,
-    freeUsed: next.freeUsed,
+    date: current.date,
+    freeUsed: 0,
     freeLimit: DAILY_FREE_QUOTA_LIMIT,
-    freeRemaining: Math.max(0, DAILY_FREE_QUOTA_LIMIT - next.freeUsed),
-    connectedUsed: next.connectedUsed,
+    freeRemaining: 0,
+    connectedUsed: nextConnected,
   };
 }
 
 export function hasReachedFreeDailyQuota(): boolean {
-  if (getConnectedAI()) return false;
-  return getDailyAIUsage().freeUsed >= DAILY_FREE_QUOTA_LIMIT;
+  return !getConnectedAI();
 }
 
 export function triggerConnectAIModal(
-  reason: ConnectAIReason = 'manual',
+  reason: ConnectAIReason = 'byok_required',
   sourceModule?: string,
 ): void {
   if (typeof window === 'undefined') return;
@@ -338,18 +589,10 @@ export function subscribeConnectAIModalTrigger(
   if (typeof window === 'undefined') return () => {};
   const listener = (event: Event) => {
     const custom = event as CustomEvent<ConnectAITriggerDetail>;
-    handler(custom.detail ?? { reason: 'manual' });
+    handler(custom.detail ?? { reason: 'byok_required' });
   };
   window.addEventListener(OPEN_CONNECT_AI_EVENT, listener);
   return () => window.removeEventListener(OPEN_CONNECT_AI_EVENT, listener);
-}
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 async function createPkcePair(): Promise<{ verifier: string; challenge: string }> {
@@ -367,9 +610,37 @@ async function createPkcePair(): Promise<{ verifier: string; challenge: string }
   return { verifier, challenge };
 }
 
+async function waitForActiveAuthUid(timeoutMs: number = 4000): Promise<string | null> {
+  const existing = getActiveAuthUid();
+  if (existing) return existing;
+  if (!auth) return null;
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        unsub();
+        resolve(getActiveAuthUid());
+      }
+    }, timeoutMs);
+    const unsub = onAuthStateChanged(auth!, (user) => {
+      const uid = user?.uid?.trim() || null;
+      if (uid && !settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        unsub();
+        resolve(uid);
+      }
+    });
+  });
+}
+
 export async function startOpenRouterOAuth(preferredFreeModel?: string): Promise<void> {
   if (typeof window === 'undefined') {
     throw new Error('OpenRouter OAuth requires a browser session.');
+  }
+  if (!getActiveAuthUid()) {
+    throw new Error('Sign in with your Google student account before connecting OpenRouter.');
   }
   const { verifier, challenge } = await createPkcePair();
   const callbackUrl = `${window.location.origin}${window.location.pathname}`;
@@ -414,7 +685,8 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
     window.sessionStorage.removeItem(OPENROUTER_PKCE_SESSION_KEY);
   }
 
-  const pendingModelRaw = window.sessionStorage.getItem(OPENROUTER_PENDING_MODEL_SESSION_KEY) ?? undefined;
+  const pendingModelRaw =
+    window.sessionStorage.getItem(OPENROUTER_PENDING_MODEL_SESSION_KEY) ?? undefined;
   window.sessionStorage.removeItem(OPENROUTER_PENDING_MODEL_SESSION_KEY);
 
   url.searchParams.delete('code');
@@ -424,6 +696,14 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
     return {
       status: 'error',
       message: 'OpenRouter OAuth state expired. Please click Connect with OpenRouter again.',
+    };
+  }
+
+  const activeUid = await waitForActiveAuthUid();
+  if (!activeUid) {
+    return {
+      status: 'error',
+      message: 'Please sign in first so your OpenRouter key can be encrypted for your account.',
     };
   }
 
@@ -446,7 +726,7 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       };
     }
 
-    saveConnectedAI({
+    await saveConnectedAIForUid(activeUid, {
       provider: 'openrouter',
       connectionMethod: 'oauth',
       apiKey: data.key.trim(),
@@ -455,7 +735,7 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
 
     return {
       status: 'connected',
-      message: 'OpenRouter connected via OAuth PKCE (free models only).',
+      message: 'OpenRouter connected and encrypted locally for your account.',
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Network error during OpenRouter OAuth.';
@@ -528,7 +808,10 @@ export async function validateGeminiApiKey(
       );
       if (response.status === 400 || response.status === 401 || response.status === 403) {
         if (/api key not valid|invalid api key|permission denied/i.test(errText)) {
-          return { ok: false, message: 'Google rejected this API key. Check the key in AI Studio and retry.' };
+          return {
+            ok: false,
+            message: 'Google rejected this API key. Check the key in AI Studio and retry.',
+          };
         }
       }
       lastError = errText;
@@ -542,13 +825,43 @@ export async function validateGeminiApiKey(
   return { ok: false, message: lastError };
 }
 
-async function callGeminiDirectWithConfig(
-  config: ConnectedAIConfig,
+async function resolveDecryptedSessionForActiveUser(): Promise<{
+  record: StoredEncryptedAIRecord;
+  apiKey: string;
+}> {
+  ensureAuthWatcher();
+  const uid = getActiveAuthUid();
+  if (!uid) {
+    inMemoryKeySession = null;
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+  const record = readStoredEncryptedRecord(uid);
+  if (!record || record.ownerUid !== uid) {
+    if (record) wipeScopedRecord(uid);
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+  if (inMemoryKeySession && inMemoryKeySession.uid === uid && inMemoryKeySession.apiKey) {
+    return { record, apiKey: inMemoryKeySession.apiKey };
+  }
+  try {
+    const apiKey = await decryptApiKeyForUid(uid, record);
+    inMemoryKeySession = { uid, apiKey };
+    return { record, apiKey };
+  } catch {
+    wipeScopedRecord(uid);
+    emitConnectionChanged();
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+}
+
+async function callGeminiDirectWithKey(
+  modelPreference: string,
+  apiKey: string,
   parts: GeminiProxyPart[],
   temperature: number,
   jsonResponse: boolean,
 ): Promise<GeminiProxyResponse> {
-  const primaryModel = normalizeFreeGeminiModel(config.model);
+  const primaryModel = normalizeFreeGeminiModel(modelPreference);
   const modelsToTry = [
     primaryModel,
     ...GEMINI_FREE_BYOK_MODELS.filter((m) => m !== primaryModel),
@@ -562,7 +875,7 @@ async function callGeminiDirectWithConfig(
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           model,
-        )}:generateContent?key=${encodeURIComponent(config.apiKey)}`,
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -589,7 +902,7 @@ async function callGeminiDirectWithConfig(
           .trim();
         if (text) {
           recordDailyAIUsage('connected');
-          return { text, model, keySlot: 'Connected Gemini BYOK' };
+          return { text, model, keySlot: 'Encrypted Gemini BYOK' };
         }
         lastError = `${model}: empty response`;
       } else {
@@ -605,8 +918,9 @@ async function callGeminiDirectWithConfig(
   throw new Error(lastError);
 }
 
-async function callOpenRouterWithConfig(
-  config: ConnectedAIConfig,
+async function callOpenRouterWithKey(
+  record: StoredEncryptedAIRecord,
+  apiKey: string,
   parts: GeminiProxyPart[],
   temperature: number,
   jsonResponse: boolean,
@@ -637,7 +951,7 @@ async function callOpenRouterWithConfig(
         .filter(Boolean)
     : parts.map((p) => p.text ?? '').join('\n').trim();
 
-  const primaryFreeModel = normalizeFreeOpenRouterModel(config.model);
+  const primaryFreeModel = normalizeFreeOpenRouterModel(record.model);
   const freeModelsToTry = [
     primaryFreeModel,
     ...OPENROUTER_FREE_MODELS.filter((m) => m !== primaryFreeModel),
@@ -652,7 +966,7 @@ async function callOpenRouterWithConfig(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
           'HTTP-Referer': origin,
           'X-Title': 'BharatIAS OpenDesk',
         },
@@ -694,7 +1008,10 @@ async function callOpenRouterWithConfig(
       return {
         text,
         model: data?.model || freeModel,
-        keySlot: config.connectionMethod === 'oauth' ? 'OpenRouter OAuth (Free)' : 'OpenRouter Free',
+        keySlot:
+          record.connectionMethod === 'oauth'
+            ? 'Encrypted OpenRouter OAuth'
+            : 'Encrypted OpenRouter BYOK',
       };
     } catch (err) {
       lastError = redactSecret(err instanceof Error ? err.message : 'Network error');
@@ -711,17 +1028,13 @@ export async function generateWithConnectedAI(params: {
   temperature?: number;
   jsonResponse?: boolean;
 }): Promise<GeminiProxyResponse> {
-  const connected = getConnectedAI();
-  if (!connected) {
-    throw new Error('No personal AI connection active.');
-  }
-
+  const { record, apiKey } = await resolveDecryptedSessionForActiveUser();
   const temperature = params.temperature ?? 0.35;
   const jsonResponse = Boolean(params.jsonResponse);
 
-  if (connected.provider === 'openrouter') {
-    return callOpenRouterWithConfig(connected, params.parts, temperature, jsonResponse);
+  if (record.provider === 'openrouter') {
+    return callOpenRouterWithKey(record, apiKey, params.parts, temperature, jsonResponse);
   }
 
-  return callGeminiDirectWithConfig(connected, params.parts, temperature, jsonResponse);
+  return callGeminiDirectWithKey(record.model, apiKey, params.parts, temperature, jsonResponse);
 }

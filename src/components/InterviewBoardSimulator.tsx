@@ -32,16 +32,21 @@ import {
   Volume2,
   VolumeX,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { auth, db, saveInterviewReportToCloud, StudentProfile } from '../lib/firebase';
+import {
+  BYOK_REQUIRED_MESSAGE,
+  ByokRequiredError,
+  ConnectedAIConfig,
+  getConnectedAI,
+  subscribeAIConnectionChange,
+  triggerConnectAIModal,
+} from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
-import { isLiveGeminiAvailable, USER_GEMINI_KEY_STORAGE } from '../services/mainsExaminerAgent';
 import { exportInterviewReportPdf } from '../utils/studyPdfExports';
 
 const INTERVIEW_REPORTS_STORAGE_PREFIX = 'bharatias_interview_reports_v1';
 const INTERVIEW_SESSION_STORAGE_PREFIX = 'bharatias_interview_session_v1';
-const USER_GROQ_KEY_STORAGE = 'bharatias_user_groq_key';
 
 interface SpeechRecognitionAlternativeLike {
   transcript?: string;
@@ -102,72 +107,12 @@ export function getScopedInterviewSessionKey(uid?: string | null): string {
   return `${INTERVIEW_SESSION_STORAGE_PREFIX}_${clean || 'local'}`;
 }
 
-function getStoredGroqKey(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return (window.localStorage.getItem(USER_GROQ_KEY_STORAGE) ?? '').trim();
-  } catch {
-    return '';
-  }
-}
-
-function getStoredGeminiUserKey(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return (window.localStorage.getItem(USER_GEMINI_KEY_STORAGE) ?? '').trim();
-  } catch {
-    return '';
-  }
-}
-
 async function generateInterviewAiJson(prompt: string): Promise<{ text: string; model: string }> {
-  try {
-    const res = await generateGeminiText(prompt, {
-      jsonResponse: true,
-      sourceModule: 'AI Interview Board',
-    });
-    return { text: res.text, model: res.model };
-  } catch (geminiErr) {
-    const groqKey = getStoredGroqKey();
-    if (!groqKey || groqKey.length < 16) {
-      throw geminiErr;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 14_000);
-    try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${groqKey}`,
-        },
-        body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
-          temperature: 0.35,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content: 'You are a UPSC Personality Test evaluator. Respond strictly in valid JSON.',
-            },
-            { role: 'user', content: prompt },
-          ],
-        }),
-      });
-      if (!response.ok) {
-        throw new Error(`Groq HTTP ${response.status}`);
-      }
-      const payload = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const content = payload.choices?.[0]?.message?.content?.trim();
-      if (!content) throw new Error('Empty response from Groq');
-      return { text: content, model: 'groq/llama-3.3-70b-versatile' };
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
+  const res = await generateGeminiText(prompt, {
+    jsonResponse: true,
+    sourceModule: 'AI Interview Board',
+  });
+  return { text: res.text, model: res.model };
 }
 
 export function getScopedInterviewReportsKey(uid?: string | null): string {
@@ -855,13 +800,20 @@ export function InterviewBoardSimulator({
   );
   const [boardMode, setBoardMode] = useState<'live_ai' | 'offline_rubric'>(() =>
     initialSessionSnapshot?.boardMode ??
-    (isLiveGeminiAvailable() || Boolean(getStoredGroqKey()) ? 'live_ai' : 'offline_rubric'),
+    (getConnectedAI() ? 'live_ai' : 'offline_rubric'),
   );
 
-  // BYOK Free API Key Settings & Saved History
-  const [showAiSettings, setShowAiSettings] = useState(false);
-  const [userGeminiKey, setUserGeminiKey] = useState(() => getStoredGeminiUserKey());
-  const [userGroqKey, setUserGroqKey] = useState(() => getStoredGroqKey());
+  const [connectedAi, setConnectedAi] = useState<ConnectedAIConfig | null>(() => getConnectedAI());
+  useEffect(() => {
+    const syncConnection = () => {
+      const next = getConnectedAI();
+      setConnectedAi(next);
+      setBoardMode(next ? 'live_ai' : 'offline_rubric');
+    };
+    syncConnection();
+    return subscribeAIConnectionChange(syncConnection);
+  }, []);
+
   const [savedHistory, setSavedHistory] = useState<SavedInterviewHistoryEntry[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -1616,6 +1568,13 @@ export function InterviewBoardSimulator({
     durationSec: number;
     tokens?: SpokenWordToken[];
   }) => {
+    if (!getConnectedAI()) {
+      setBoardMode('offline_rubric');
+      setStatusNotice(BYOK_REQUIRED_MESSAGE);
+      triggerConnectAIModal('byok_required', 'AI Interview Board');
+      return;
+    }
+
     setBusy(true);
     setStatusNotice(null);
     const totalTurns = activeDifficulty.turnsCount;
@@ -1723,6 +1682,13 @@ Return ONLY valid JSON with shape:
         stopAllHardware();
       }
     } catch (requestError) {
+      if (requestError instanceof ByokRequiredError) {
+        setBoardMode('offline_rubric');
+        setStatusNotice(requestError.message);
+        triggerConnectAIModal('byok_required', 'AI Interview Board');
+        return;
+      }
+
       setBoardMode('offline_rubric');
       const reason =
         requestError instanceof Error ? requestError.message : 'Live Gemini unavailable';
@@ -1784,6 +1750,11 @@ Return ONLY valid JSON with shape:
       setStatusNotice(
         `Complete all 730 curriculum levels to unlock the Official Final Graduation Board (current progress: ${progressCount} / 730).`,
       );
+      return;
+    }
+    if (!getConnectedAI()) {
+      setStatusNotice(BYOK_REQUIRED_MESSAGE);
+      triggerConnectAIModal('byok_required', 'AI Interview Board');
       return;
     }
     setStarted(true);
@@ -2099,7 +2070,7 @@ Return ONLY valid JSON with shape:
 
     void persistReport(finalReport, boardMode);
 
-    if (isLiveGeminiAvailable() || Boolean(getStoredGroqKey())) {
+    if (getConnectedAI()) {
       const compactTurns = finalReport.turnBreakdowns.map((tb) => ({
         turn: tb.turnNumber,
         q: tb.question,
@@ -2198,28 +2169,6 @@ Return ONLY valid JSON:
       .padStart(2, '0');
     const rem = (sec % 60).toString().padStart(2, '0');
     return `${mins}:${rem}`;
-  };
-
-  const handleSaveAiKeys = () => {
-    try {
-      const cleanGemini = userGeminiKey.trim();
-      const cleanGroq = userGroqKey.trim();
-      if (cleanGemini) window.localStorage.setItem(USER_GEMINI_KEY_STORAGE, cleanGemini);
-      else window.localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
-
-      if (cleanGroq) window.localStorage.setItem(USER_GROQ_KEY_STORAGE, cleanGroq);
-      else window.localStorage.removeItem(USER_GROQ_KEY_STORAGE);
-
-      if (cleanGemini || cleanGroq) {
-        setBoardMode('live_ai');
-        setStatusNotice('Saved local AI key(s). Live AI Board panelist is armed.');
-      } else {
-        setStatusNotice('Custom AI keys cleared.');
-      }
-      setShowAiSettings(false);
-    } catch {
-      setStatusNotice('Unable to persist keys to browser localStorage.');
-    }
   };
 
   const handleDownloadCoachingReport = async () => {
@@ -2334,14 +2283,14 @@ Return ONLY valid JSON:
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowAiSettings((s) => !s)}
-            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${showAiSettings
-              ? 'border-indigo-600 bg-indigo-600 text-white'
-              : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'AI Interview Board')}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${connectedAi
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
               }`}
           >
             <Settings2 className="h-3.5 w-3.5" />
-            <span>AI Settings</span>
+            <span>{connectedAi ? 'BYOK AI Connected' : 'Connect AI Key'}</span>
           </button>
 
           <span
@@ -2373,71 +2322,19 @@ Return ONLY valid JSON:
         </div>
       </header>
 
-      {/* Collapsible AI Settings Popover (Free Gemini AI Studio / Groq API Keys) */}
-      {showAiSettings && (
-        <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm dark:border-indigo-500/30 dark:bg-slate-900">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-            <div>
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                Optional Free Backup AI Quota (Stored Locally)
-              </p>
-              <h3 className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
-                AI Settings — Gemini Free Tier / Groq Key
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowAiSettings(false)}
-              aria-label="Close AI Settings"
-              className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Google AI Studio Free Key (Gemini)
-              <input
-                type="password"
-                value={userGeminiKey}
-                onChange={(e) => setUserGeminiKey(e.target.value)}
-                placeholder="AIza..."
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Groq Free API Key (Fallback Llama 3.3 70B)
-              <input
-                type="password"
-                value={userGroqKey}
-                onChange={(e) => setUserGroqKey(e.target.value)}
-                placeholder="gsk_..."
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </label>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Signed-in students use the built-in server proxy first. Custom keys stay strictly in browser localStorage.
-            </p>
-            <button
-              type="button"
-              onClick={handleSaveAiKeys}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Save AI Keys</span>
-            </button>
-          </div>
-        </section>
-      )}
-
       {!started ? (
-        /* PRE-INTERVIEW 4-TRACK SELECTOR & LINKED PROFILE CARD */
         <form
           onSubmit={startInterview}
           className="space-y-6 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900"
         >
+          {statusNotice && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
+            >
+              <span>{statusNotice}</span>
+            </div>
+          )}
           {/* Step 1: Balanced 4-Track Cards (Easy / Mid / Hard / Official Final Board) */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2880,11 +2777,11 @@ Return ONLY valid JSON:
                   </span>
                   <button
                     type="button"
-                    onClick={() => setShowAiSettings((s) => !s)}
+                    onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'AI Interview Board')}
                     className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <Settings2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                    <span>AI Settings</span>
+                    <span>{connectedAi ? 'BYOK Key' : 'Connect AI'}</span>
                   </button>
                   <button
                     type="button"
@@ -2918,48 +2815,6 @@ Return ONLY valid JSON:
               </div>
 
               <div className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
-                {showAiSettings && (
-                  <div className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm dark:border-indigo-500/30 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                      <span className="font-mono-code text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
-                        AI Settings (Free Gemini / Groq Backup Key)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowAiSettings(false)}
-                        className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400"
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <input
-                        type="password"
-                        value={userGeminiKey}
-                        onChange={(e) => setUserGeminiKey(e.target.value)}
-                        placeholder="Gemini Free Key (AIza...)"
-                        className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                      />
-                      <input
-                        type="password"
-                        value={userGroqKey}
-                        onChange={(e) => setUserGroqKey(e.target.value)}
-                        placeholder="Groq Free Key (gsk_...)"
-                        className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                      />
-                    </div>
-                    <div className="mt-2.5 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={handleSaveAiKeys}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
-                      >
-                        Save Keys
-                      </button>
-                    </div>
-                  </div>
-                )}
-
                 {statusNotice && (
                   <div
                     role="status"

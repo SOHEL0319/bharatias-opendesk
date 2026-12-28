@@ -2,8 +2,14 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpenCheck, LoaderCircle, Send, Sparkles, Trash2, WifiOff, X } from 'lucide-react';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
+import {
+  BYOK_REQUIRED_MESSAGE,
+  ByokRequiredError,
+  getConnectedAI,
+  subscribeAIConnectionChange,
+  triggerConnectAIModal,
+} from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
-import { isLiveGeminiAvailable } from '../services/mainsExaminerAgent';
 import { parseSafeJson } from '../utils/security';
 
 interface SocraticDoubtTutorProps {
@@ -150,10 +156,18 @@ export function SocraticDoubtTutor({
   const [busy, setBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [mentorMode, setMentorMode] = useState<'live_ai' | 'offline_rubric'>(() =>
-    isLiveGeminiAvailable() ? 'live_ai' : 'offline_rubric',
+    getConnectedAI() ? 'live_ai' : 'offline_rubric',
   );
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const syncConnection = () => {
+      setMentorMode(getConnectedAI() ? 'live_ai' : 'offline_rubric');
+    };
+    syncConnection();
+    return subscribeAIConnectionChange(syncConnection);
+  }, []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -275,6 +289,12 @@ export function SocraticDoubtTutor({
     event.preventDefault();
     const studentQuestion = question.trim();
     if (!studentQuestion || busy) return;
+    if (!getConnectedAI()) {
+      setMentorMode('offline_rubric');
+      setStatusNotice(BYOK_REQUIRED_MESSAGE);
+      triggerConnectAIModal('byok_required', 'AI Mentor Chat');
+      return;
+    }
     setQuestion('');
     setStatusNotice(null);
     setMessages((previous) => [...previous, { role: 'student', text: studentQuestion }]);
@@ -300,9 +320,15 @@ ASPIRANT DOUBT: ${studentQuestion}`;
         { role: 'mentor', text: result.text, mode: 'live_ai' },
       ]);
     } catch (requestError) {
+      if (requestError instanceof ByokRequiredError) {
+        setMentorMode('offline_rubric');
+        setStatusNotice(requestError.message);
+        triggerConnectAIModal('byok_required', 'AI Mentor Chat');
+        return;
+      }
       setMentorMode('offline_rubric');
       const reason =
-        requestError instanceof Error ? requestError.message : 'Live Gemini unavailable';
+        requestError instanceof Error ? requestError.message : 'Connected AI unavailable';
       setStatusNotice(`Switched to Offline Rubric Mode (${reason}).`);
       const fallbackText = buildOfflineSocraticReply(
         studentQuestion,

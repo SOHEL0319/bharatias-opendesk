@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
+  BYOK_REQUIRED_MESSAGE,
   ConnectAIReason,
   ConnectedAIConfig,
   DailyAIUsageSnapshot,
@@ -28,7 +29,6 @@ import {
   getConnectedAI,
   getDailyAIUsage,
   isGoogleAiStudioKeyFormat,
-  maskApiKey,
   OPENROUTER_DEFAULT_MODEL,
   OPENROUTER_FREE_MODELS,
   saveConnectedAI,
@@ -52,21 +52,21 @@ type ModalScreen = 1 | 2 | 3;
 const BENEFITS = [
   {
     icon: InfinityIcon,
-    title: 'Uninterrupted practice',
+    title: 'Direct student control',
     description:
-      'Keep evaluating Mains answers, Case Files & Interviews past your daily limit.',
+      'Power Mains Pad, Governance Case Files, Interview Board & AI Mentor directly with your personal quota.',
   },
   {
     icon: KeyRound,
-    title: 'Your own free AI limits',
+    title: '100% free tiers supported',
     description:
-      'Connect OpenRouter or Google AI Studio Gemini in seconds.',
+      'Connect OpenRouter ($0 :free models) or Google AI Studio Gemini in seconds—no credit card required.',
   },
   {
     icon: Lock,
-    title: '100% private locally',
+    title: 'AES-GCM encrypted per account',
     description:
-      'Keys stay strictly in your browser localStorage, never on our servers.',
+      'Keys stay encrypted client-side under your Firebase UID in localStorage, never on our servers.',
   },
 ];
 
@@ -117,12 +117,14 @@ export function ConnectAIModal({
       setScreen(2);
     } else if (current) {
       setScreen(3);
+    } else if (reason === 'byok_required' || reason === 'quota_exceeded' || reason === 'rate_limited') {
+      setScreen(2);
     } else {
       setScreen(1);
     }
     setGeminiInput('');
     setShowGeminiKey(false);
-  }, [open, oauthFeedback]);
+  }, [open, oauthFeedback, reason]);
 
   useEffect(() => {
     if (!open) return;
@@ -135,10 +137,6 @@ export function ConnectAIModal({
 
   if (!open || typeof document === 'undefined') return null;
 
-  const freePct = Math.min(
-    100,
-    Math.round((usage.freeRemaining / Math.max(1, usage.freeLimit)) * 100),
-  );
   const connectedQuotaCap = 100;
   const connectedPct = Math.min(
     100,
@@ -168,7 +166,7 @@ export function ConnectAIModal({
         setFeedback({ ok: false, text: result.message });
         return;
       }
-      const saved = saveConnectedAI({
+      const saved = await saveConnectedAI({
         provider: 'gemini',
         connectionMethod: 'byok',
         apiKey: geminiInput.trim(),
@@ -178,15 +176,15 @@ export function ConnectAIModal({
       setUsage(getDailyAIUsage());
       setFeedback({ ok: true, text: result.message });
       setScreen(3);
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Unable to encrypt and store API key.',
+      });
     } finally {
       setValidating(false);
     }
   };
-
-  const trimmedGeminiInput = geminiInput.trim();
-  const isGoogleKeyDetected = isGoogleAiStudioKeyFormat(trimmedGeminiInput);
-  const isNonGoogleInput =
-    trimmedGeminiInput.length >= 6 && !trimmedGeminiInput.startsWith('AIza');
 
   const handleDisconnect = () => {
     disconnectAI();
@@ -194,10 +192,19 @@ export function ConnectAIModal({
     setUsage(getDailyAIUsage());
     setFeedback({
       ok: true,
-      text: 'Personal AI disconnected. Switched back to OpenDesk Free Quota.',
+      text: 'Encrypted personal AI key removed from this browser account.',
     });
     setScreen(1);
   };
+
+  const trimmedGeminiInput = geminiInput.trim();
+  const isGoogleKeyDetected = isGoogleAiStudioKeyFormat(trimmedGeminiInput);
+  const isNonGoogleInput =
+    trimmedGeminiInput.length >= 6 && !trimmedGeminiInput.startsWith('AIza');
+
+  const showByokPromptBanner =
+    !connected &&
+    (reason === 'byok_required' || reason === 'quota_exceeded' || reason === 'rate_limited');
 
   const modalMarkup = (
     <div
@@ -232,10 +239,10 @@ export function ConnectAIModal({
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                 {screen === 1
-                  ? 'Manage daily platform quota or use your own key'
+                  ? 'Strict BYOK mode · Account-isolated AES-GCM'
                   : screen === 2
                     ? 'Link OpenRouter or validate a free Gemini key'
-                    : 'Active browser-local AI connection'}
+                    : 'Encrypted browser-local AI connection'}
               </p>
             </div>
           </div>
@@ -251,16 +258,14 @@ export function ConnectAIModal({
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
-          {(reason === 'quota_exceeded' || reason === 'rate_limited') && !connected && (
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-              <p className="font-semibold">
-                {reason === 'quota_exceeded'
-                  ? `Daily free quota reached${sourceModule ? ` · ${sourceModule}` : ''}`
-                  : `Shared rate limit reached${sourceModule ? ` · ${sourceModule}` : ''}`}
-              </p>
-              <p className="mt-1 text-amber-800/90 dark:text-amber-200/80">
-                Connect OpenRouter or your free Google AI Studio key below to continue evaluating right away.
-              </p>
+          {showByokPromptBanner && (
+            <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/80 px-4 py-3 text-xs leading-relaxed text-indigo-900 dark:border-indigo-500/25 dark:bg-indigo-500/10 dark:text-indigo-200">
+              {sourceModule && (
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  {sourceModule}
+                </p>
+              )}
+              <p>{BYOK_REQUIRED_MESSAGE}</p>
             </div>
           )}
 
@@ -290,7 +295,7 @@ export function ConnectAIModal({
                   onClick={() => setScreen(1)}
                   className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-sm transition dark:bg-zinc-800 dark:text-zinc-100"
                 >
-                  OpenDesk Free Quota
+                  OpenDesk BYOK Policy
                 </button>
                 <button
                   type="button"
@@ -304,27 +309,24 @@ export function ConnectAIModal({
               <div className="rounded-xl border border-slate-200/60 bg-slate-50 p-4 dark:border-white/5 dark:bg-zinc-900/70">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-                    Remaining today
+                    Personal key status
                   </span>
-                  <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-zinc-100">
-                    {usage.freeRemaining} / {usage.freeLimit}
+                  <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                    {connected ? 'Connected' : 'Required to run AI'}
                   </span>
                 </div>
 
                 <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      usage.freeRemaining > 0
-                        ? 'bg-indigo-600 dark:bg-emerald-400'
-                        : 'bg-rose-500'
+                      connected ? 'bg-indigo-600 dark:bg-emerald-400' : 'bg-slate-300 dark:bg-zinc-700'
                     }`}
-                    style={{ width: `${freePct}%` }}
+                    style={{ width: connected ? '100%' : '0%' }}
                   />
                 </div>
 
                 <p className="mt-2.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                  <span className="tabular-nums">{usage.freeUsed}</span> of{' '}
-                  <span className="tabular-nums">{usage.freeLimit}</span> shared calls used ({usage.date} IST)
+                  {BYOK_REQUIRED_MESSAGE}
                 </p>
               </div>
 
@@ -436,7 +438,7 @@ export function ConnectAIModal({
                 </div>
 
                 <p className="mt-2 text-[11px] text-slate-500 dark:text-zinc-400">
-                  Free models only — no credit card required.
+                  Free models only — no credit card required. Key is encrypted locally for your UID.
                 </p>
 
                 <div className="mt-2.5 space-y-2.5">
@@ -502,7 +504,7 @@ export function ConnectAIModal({
                       <CheckCircle2 className="h-3.5 w-3.5" />
                     )}
                     <span>
-                      {validating ? 'Validating key…' : 'Validate & connect Gemini'}
+                      {validating ? 'Validating & encrypting…' : 'Validate & connect Gemini'}
                     </span>
                   </button>
                 </div>
@@ -518,7 +520,7 @@ export function ConnectAIModal({
                   onClick={() => setScreen(1)}
                   className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 >
-                  OpenDesk Free Quota
+                  OpenDesk BYOK Policy
                 </button>
                 <button
                   type="button"
@@ -537,17 +539,17 @@ export function ConnectAIModal({
 
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span>Active</span>
+                    <span>AES-256 Encrypted</span>
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                      Local Key
+                      Masked Key (Account-Scoped)
                     </p>
                     <p className="mt-1 inline-block rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 font-mono-code text-xs font-medium text-slate-800 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200">
-                      {maskApiKey(connected.apiKey)}
+                      {connected.maskedKey}
                     </p>
                   </div>
                   <div>

@@ -1,4 +1,10 @@
 import { MysteryCaseItem } from '../data/mysteryCases350';
+import {
+  BYOK_REQUIRED_MESSAGE,
+  ByokRequiredError,
+  getConnectedAI,
+  triggerConnectAIModal,
+} from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
 
 export interface UploadedSheetSummary {
@@ -364,6 +370,11 @@ export async function evaluateCaseResolution(
     uploadedFile?: UploadedSheetSummary;
   },
 ): Promise<CaseMentorReview> {
+  if (!getConnectedAI()) {
+    triggerConnectAIModal('byok_required', 'Governance Case Files');
+    throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
+  }
+
   const trimmedMemo = input.writtenMemo.trim();
   const fallback = buildDeterministicMentorReview(caseItem, trimmedMemo, input.uploadedFile);
 
@@ -480,7 +491,10 @@ export async function evaluateCaseResolution(
         : undefined,
       generatedAt: new Date().toISOString(),
     };
-  } catch {
+  } catch (err) {
+    if (err instanceof ByokRequiredError) {
+      throw err;
+    }
     return fallback;
   }
 }

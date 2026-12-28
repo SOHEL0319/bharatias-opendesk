@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Clock,
   Download,
-  ExternalLink,
   FileText,
   FileUp,
   History,
@@ -30,18 +29,18 @@ import {
   MainsQuestionFormat,
 } from '../data/mainsQuestionsGenerator';
 import {
-  AI_STUDIO_SETUP_STEPS,
-  AI_STUDIO_SETUP_URL,
-  clearUserGeminiKey,
+  BYOK_REQUIRED_MESSAGE,
+  ByokRequiredError,
+  ConnectedAIConfig,
+  getConnectedAI,
+  subscribeAIConnectionChange,
+  triggerConnectAIModal,
+} from '../services/aiConnectionService';
+import {
   evaluateMainsAnswerWithAgent,
-  GEMINI_FREE_VISION_MODELS,
-  getConfiguredApiKeyPool,
-  getSavedUserGeminiKey,
-  isLiveGeminiAvailable,
   MainsExaminerEvaluation,
   PreparedAnswerSheet,
   prepareHandwrittenSheetFile,
-  saveUserGeminiKey,
 } from '../services/mainsExaminerAgent';
 import {
   isFirebaseConfigured,
@@ -51,7 +50,7 @@ import {
 } from '../lib/firebase';
 import { CanonicalLevelRecord } from '../types/curriculum';
 import { exportMainsDraftPdf, exportMainsEvalPdf } from '../utils/studyPdfExports';
-import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
+import { sanitizeAssetUrl } from '../utils/security';
 
 export interface SavedMainsSubmission {
   submissionId: string;
@@ -148,22 +147,18 @@ export function DailyMainsExamDesk({
   const [fileError, setFileError] = useState<string | null>(null);
 
   const [showRubricHints, setShowRubricHints] = useState(false);
-  const [showKeyConfig, setShowKeyConfig] = useState(false);
   const typedWordCount = useMemo(() => {
     const t = typedAnswer.trim();
     return t ? t.split(/\s+/).length : 0;
   }, [typedAnswer]);
 
-  const [userKeyDraft, setUserKeyDraft] = useState<string>(() => getSavedUserGeminiKey());
-  const [keyPoolVersion, setKeyPoolVersion] = useState(0);
-  const keyPool = useMemo(() => {
-    void keyPoolVersion;
-    return getConfiguredApiKeyPool();
-  }, [keyPoolVersion]);
-  const liveAiReady = useMemo(() => {
-    void keyPoolVersion;
-    return isLiveGeminiAvailable() || Boolean(uid);
-  }, [keyPoolVersion, uid]);
+  const [connectedAi, setConnectedAi] = useState<ConnectedAIConfig | null>(() => getConnectedAI());
+  useEffect(() => {
+    setConnectedAi(getConnectedAI());
+    return subscribeAIConnectionChange(() => {
+      setConnectedAi(getConnectedAI());
+    });
+  }, []);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<
     'idle' | 'syncing' | 'synced' | 'offline_local'
   >('idle');
@@ -374,20 +369,13 @@ export function DailyMainsExamDesk({
     setFileError(null);
   };
 
-  const handleSaveUserKey = () => {
-    saveUserGeminiKey(userKeyDraft);
-    setKeyPoolVersion((v) => v + 1);
-    setEvalError(null);
-  };
-
-  const handleClearUserKey = () => {
-    clearUserGeminiKey();
-    setUserKeyDraft('');
-    setKeyPoolVersion((v) => v + 1);
-  };
-
   const handleEvaluateSubmission = async () => {
     setEvalError(null);
+    if (!getConnectedAI()) {
+      setEvalError(BYOK_REQUIRED_MESSAGE);
+      triggerConnectAIModal('byok_required', 'Mains Pad');
+      return;
+    }
     setEvaluating(true);
     setEvalStatus('Preparing handwritten sheet scans & UPSC rubric...');
 
@@ -438,8 +426,11 @@ export function DailyMainsExamDesk({
           .catch(() => setCloudSyncStatus('offline_local'));
       }
     } catch (err) {
+      if (err instanceof ByokRequiredError) {
+        triggerConnectAIModal('byok_required', 'Mains Pad');
+      }
       setEvalError(
-        err instanceof Error ? err.message : 'Evaluation failed. Please verify your Gemini API key.',
+        err instanceof Error ? err.message : 'Evaluation failed. Please verify your connected AI key.',
       );
     } finally {
       setEvaluating(false);
@@ -515,98 +506,25 @@ export function DailyMainsExamDesk({
           </p>
         </div>
 
-        {/* Free Examiner Status & Drawer Trigger (Hidden clutter on mobile < lg) */}
-        <div className="hidden flex-wrap items-center gap-2 lg:flex">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowKeyConfig((v) => !v)}
+            onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'Mains Pad')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${
-              liveAiReady
+              connectedAi
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'border-amber-400 bg-amber-50 text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
             <span>
-              {keyPool.length > 0
-                ? `Live Examiner Ready (${keyPool.length})`
-                : liveAiReady
-                  ? 'Live Examiner Ready'
-                  : 'Standard Rubric Mode'}
+              {connectedAi
+                ? `BYOK Ready (${connectedAi.provider === 'openrouter' ? 'OpenRouter' : 'Gemini'})`
+                : 'Connect Free AI Key'}
             </span>
           </button>
         </div>
       </div>
-
-      {/* Collapsible Free Google AI Studio Key Pool Drawer */}
-      {showKeyConfig && (
-        <div
-          className={`mt-4 rounded-xl border p-4 ${
-            darkMode ? 'border-slate-700 bg-slate-950' : 'border-slate-200/80 bg-slate-50/80'
-          }`}
-        >
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-1.5 lg:max-w-xl">
-              <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                Free Multi-Key &amp; Vision Model Pool ({GEMINI_FREE_VISION_MODELS.join(' → ')})
-              </p>
-              <ol className="list-decimal space-y-1 pl-4 text-xs text-slate-700 dark:text-slate-300">
-                {AI_STUDIO_SETUP_STEPS.map((step, i) => (
-                  <li key={i}>{step}</li>
-                ))}
-              </ol>
-              <a
-                href={sanitizeHttpsUrl(AI_STUDIO_SETUP_URL) ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
-              >
-                <span>Open Google AI Studio Free API Keys</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-
-            <div className="flex-1 space-y-2 lg:max-w-md">
-              <label
-                htmlFor={`gemini-user-key-${dayData.day}`}
-                className="block font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
-              >
-                Optional Student Personal Free Key (localStorage)
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  id={`gemini-user-key-${dayData.day}`}
-                  type="password"
-                  value={userKeyDraft}
-                  onChange={(e) => setUserKeyDraft(e.target.value)}
-                  placeholder="AIzaSy... (stored locally on this device)"
-                  className={`flex-1 rounded-lg border px-3 py-2 font-mono-code text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                    darkMode
-                      ? 'border-slate-700 bg-slate-900 text-slate-100'
-                      : 'border-slate-300 bg-white text-slate-900'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveUserKey}
-                  className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
-                >
-                  Save Key
-                </button>
-                {userKeyDraft && (
-                  <button
-                    type="button"
-                    onClick={handleClearUserKey}
-                    className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Format Switcher & Question Prompt + Exam Timer */}
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">

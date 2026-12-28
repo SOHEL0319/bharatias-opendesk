@@ -36,6 +36,12 @@ import {
   TOTAL_MYSTERY_CASES,
 } from '../data/mysteryCases350';
 import {
+  BYOK_REQUIRED_MESSAGE,
+  ByokRequiredError,
+  getConnectedAI,
+  triggerConnectAIModal,
+} from '../services/aiConnectionService';
+import {
   buildDeterministicMentorReview,
   CaseMentorReview,
   evaluateCaseResolution,
@@ -166,6 +172,7 @@ export function CaseFilesView({
   const [showClues, setShowClues] = useState(false);
   const [revealedClueCount, setRevealedClueCount] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeMobileStep, setActiveMobileStep] = useState<
     'scenario' | 'dilemma' | 'decision' | 'model'
   >('scenario');
@@ -301,6 +308,12 @@ export function CaseFilesView({
 
   const handleSubmitMysteryCase = async () => {
     if (!canSubmit) return;
+    setSubmitError(null);
+    if (!getConnectedAI()) {
+      setSubmitError(BYOK_REQUIRED_MESSAGE);
+      triggerConnectAIModal('byok_required', 'Governance Case Files');
+      return;
+    }
     setSubmitting(true);
     const solvedCase = activeCase;
     const submittedNote = trimmedNote;
@@ -337,6 +350,15 @@ export function CaseFilesView({
       window.setTimeout(() => {
         revealSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);
+    } catch (err) {
+      if (err instanceof ByokRequiredError) {
+        setSubmitError(err.message);
+        triggerConnectAIModal('byok_required', 'Governance Case Files');
+        return;
+      }
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to evaluate case right now.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -344,6 +366,7 @@ export function CaseFilesView({
 
   const handleSelectCaseIndex = (targetIndex: number) => {
     if (targetIndex < 1 || targetIndex > maxUnlockedCase) return;
+    setSubmitError(null);
     setCasesProgress((prev) => ({
       ...prev,
       currentIndex: targetIndex,
@@ -757,6 +780,15 @@ export function CaseFilesView({
         <div className="lg:col-span-7">{renderWrittenMemoPane(false)}</div>
         <div className="lg:col-span-5">{renderHandwrittenUploadPane()}</div>
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          {submitError}
+        </div>
+      )}
 
       <div className="flex flex-col gap-2.5 border-t border-slate-200/70 pt-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
         <p

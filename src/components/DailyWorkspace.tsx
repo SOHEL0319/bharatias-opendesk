@@ -175,7 +175,7 @@ function getSubjectPillClasses(subject: string): string {
     case 'History & Culture':
       return 'border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300';
     case 'Geography':
-      return 'border-teal-200/80 bg-teal-50 text-teal-700 dark:border-teal-800/70 dark:bg-teal-950/50 dark:text-teal-300';
+      return 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300';
     case 'Indian Economy':
       return 'border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300';
     case 'Environment & Ecology':
@@ -734,7 +734,7 @@ export function DailyWorkspace({
       {!examActive && dueRevisions.length > 0 && (
         <section
           aria-label="Spaced Revision Reminders"
-          className={`min-w-0 rounded-2xl border border-t-4 border-t-indigo-600 p-3.5 shadow-xs sm:px-5 sm:py-4 ${
+          className={`mx-auto w-full max-w-3xl min-w-0 rounded-2xl border border-t-4 border-t-indigo-600 p-3.5 shadow-xs sm:px-5 sm:py-4 ${
             darkMode
               ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
               : 'border-slate-200 bg-white text-[#0F172A]'
@@ -838,13 +838,13 @@ export function DailyWorkspace({
 
       <div
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
-        className="anim-level-enter flex flex-col gap-4 lg:gap-5"
+        className="anim-level-enter mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4"
       >
       {!examActive && (
-        <div className="order-1 space-y-3 lg:hidden">
+        <div className="space-y-3">
           <section
-            className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm ${
-              darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+            className={`relative overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 ${
+              darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white'
             }`}
           >
             <div
@@ -854,10 +854,10 @@ export function DailyWorkspace({
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <span className="shrink-0 rounded-full border border-indigo-200/70 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                   {activeMasterLevel ? `Master ${activeMasterLevel}` : `Level ${dayData.day}`}
                 </span>
-                <span className="truncate font-mono-code text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                <span className="truncate font-mono-code text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
                   {activeRank.shortLabel}
                 </span>
               </div>
@@ -866,7 +866,7 @@ export function DailyWorkspace({
                 type="button"
                 onClick={() => setShowLevelInfo((prev) => !prev)}
                 aria-expanded={showLevelInfo}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
               >
                 <span>Level Overview</span>
                 <ChevronDown
@@ -876,13 +876,13 @@ export function DailyWorkspace({
               </button>
             </div>
 
-            <h2 className="mt-2 truncate font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100">
+            <h2 className="mt-2.5 truncate font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100 sm:text-xl">
               {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
             </h2>
 
             <div className="mt-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-600 dark:text-slate-300">
+                <span className="font-medium text-slate-600 dark:text-zinc-300">
                   {activeMasterLevel
                     ? `${activeExamSpec.questionCount}Q Full-Syllabus Simulation`
                     : `${completedRotationUnitsCount} / ${totalRotationUnitsCount} Units Complete`}
@@ -893,7 +893,7 @@ export function DailyWorkspace({
                     : `${totalRotationUnitsCount > 0 ? Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100) : 0}%`}
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
                   style={{
@@ -918,7 +918,7 @@ export function DailyWorkspace({
                   scrollToQuizGate();
                 }
               }}
-              className="btn-primary-lift btn-press mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
+              className="btn-primary-lift btn-press mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
             >
               <span>
                 {!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0
@@ -930,196 +930,188 @@ export function DailyWorkspace({
 
             <div className="anim-accordion" data-open={showLevelInfo ? 'true' : 'false'}>
               <div className="anim-accordion-inner">
-                <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-white/10 dark:bg-zinc-950/60">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    {isAdmin && (
+                      <span className="rounded-md border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        ADMIN ALL-ACCESS
+                      </span>
+                    )}
+                    <span className="rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                       {activeRank.name} Tier
                     </span>
-                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300">
                       {activeExamSpec.questionCount}Q • ≥{PASS_THRESHOLD_PERCENT}% Pass
                     </span>
                     {!activeMasterLevel && dayData.day <= 60 && (
-                      <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <span className="rounded-md border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                         NCERT Foundation
                       </span>
                     )}
                   </div>
-                  <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="leading-relaxed text-slate-600 dark:text-zinc-300">
                     {activeMasterLevel
                       ? activeExamSpec.topicScopeSummary
-                      : `${dayData.gsPaper} • ${dayData.subject} — Complete the ${totalRotationUnitsCount} core reading briefs below and clear the ${activeExamSpec.questionCount}-question Prelims Gate at ${PASS_THRESHOLD_PERCENT}%+ to unlock Level ${Math.min(730, dayData.day + 1)}.`}
+                      : `${dayData.gsPaper} • ${dayData.subject} — Complete the 3 reading units below and pass the ${activeExamSpec.questionCount}-question Prelims Gate at ${PASS_THRESHOLD_PERCENT}%+ to unlock Level ${Math.min(730, dayData.day + 1)}.`}
                   </p>
-                  <p className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Campaign Progress: {completedDaysCount}/730 Cleared ({totalCompletionPercent}%)
+                  <p className="font-mono-code text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                    Campaign: {completedDaysCount}/730 Cleared ({totalCompletionPercent}%)
+                    {effectiveUnlockedMaster > 0 && ` • Master ${effectiveUnlockedMaster}/5`}
                   </p>
+                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-slate-200/70 pt-2 dark:border-white/10">
+                    {[...RANK_TIERS, MASTER_RANK_META].map((tier) => {
+                      const isActiveTier = activeRank.id === tier.id;
+                      const isMasterLocked = tier.id === 'master' && effectiveUnlockedMaster === 0;
+                      const isTierUnlocked =
+                        tier.id === 'master'
+                          ? effectiveUnlockedMaster > 0
+                          : isAdmin || effectiveUnlockedDay >= tier.minLevel;
+
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          disabled={!isTierUnlocked}
+                          onClick={() => {
+                            if (tier.id === 'master') {
+                              onSelectMasterLevel?.(effectiveUnlockedMaster || 1);
+                            } else {
+                              onSelectMasterLevel?.(null);
+                              onSelectDay(
+                                Math.min(effectiveUnlockedDay, Math.max(tier.minLevel, tier.minLevel))
+                              );
+                            }
+                          }}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-mono-code text-[10px] font-bold transition ${
+                            isActiveTier
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : isTierUnlocked
+                                ? 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300'
+                                : 'cursor-not-allowed border-slate-200/70 bg-slate-100/80 text-slate-400 dark:border-white/5 dark:bg-zinc-900/50 dark:text-zinc-600'
+                          }`}
+                        >
+                          {isMasterLocked && <Lock className="h-2.5 w-2.5" />}
+                          <span>{tier.name}</span>
+                          <span className="opacity-75">({tier.levelRangeLabel})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
           </section>
-        </div>
-      )}
 
-      <section
-        className={`order-1 relative hidden overflow-hidden rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 lg:block ${
-          examActive ? '!hidden' : ''
-        } ${darkMode ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200/80 bg-white'}`}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500"
-        />
-        {/* Clean Single-Line Breadcrumb + Level Badge + Info Toggle */}
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <p className="min-w-0 truncate font-mono-code text-[11px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
-            {activeMasterLevel
-              ? 'MASTER RANK • CAPSTONE'
-              : `${dayData.gsPaper} • ${dayData.subject}`}
-          </p>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span className="rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-              {activeMasterLevel
-                ? `MASTER ${activeMasterLevel}/5`
-                : `LVL ${String(dayData.day).padStart(3, '0')}/730`}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowLevelInfo((prev) => !prev)}
-              aria-expanded={showLevelInfo}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-bold transition-transform active:scale-[0.97] ${
-                darkMode
-                  ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300'
-              }`}
-            >
-              <span>Level Info</span>
-              <ChevronDown
-                className={`h-3 w-3 transition-transform duration-200 ${showLevelInfo ? 'rotate-180' : ''}`}
-              />
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-2.5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-sans text-xl font-bold leading-snug tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
-              {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
-            </h2>
-
-            {/* Single-Line Animated Progress Bar + Concise Metadata */}
-            <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
-                  style={{
-                    width: `${Math.min(100, Math.max(4, Number(totalCompletionPercent) || 0))}%`,
-                  }}
-                />
-              </div>
-              <p className="shrink-0 font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {activeExamSpec.questionCount}Q •{' '}
-                {!activeMasterLevel && dayData.day <= 60
-                  ? 'NCERT Foundation'
-                  : activeExamSpec.examTypeLabel}{' '}
-                • {completedDaysCount}/730 ({totalCompletionPercent}%)
-              </p>
-            </div>
-
-            {/* Collapsible Level Info Accordion (Secondary Rank, Access & Threshold Badges) */}
-            <div className="anim-accordion" data-open={showLevelInfo ? 'true' : 'false'}>
-              <div className="anim-accordion-inner">
-                <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isAdmin && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wide text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        ADMIN ALL-ACCESS
-                      </span>
-                    )}
+          {!activeMasterLevel && totalRotationUnitsCount > 0 && (
+            <div className="space-y-2.5">
+              {effectiveRotationSubjects.map((unit, idx) => {
+                const isUnitComplete = isRotationUnitDone(unit);
+                const moduleNum = `0${idx + 1}`;
+                return (
+                  <button
+                    key={unit.unitId}
+                    type="button"
+                    onClick={() => openFocusReader({ unitIndex: idx, mode: 'detailed-notes' })}
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-2xs transition active:scale-[0.99] ${
+                      isUnitComplete
+                        ? 'border-emerald-200/80 bg-white hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-zinc-900'
+                        : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:hover:border-indigo-500/40'
+                    }`}
+                  >
                     <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 font-mono-code text-[11px] font-extrabold ${
-                        darkMode ? activeRank.darkBadgeClass : activeRank.badgeClass
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                        isUnitComplete
+                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                          : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
                       }`}
                     >
-                      <Award className="h-3 w-3" />
-                      <span>{activeRank.name.toUpperCase()} TIER</span>
+                      {isUnitComplete ? (
+                        <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
+                      ) : (
+                        <BookOpen className="h-4 w-4" strokeWidth={1.85} />
+                      )}
                     </span>
-                    {!activeMasterLevel && dayData.day <= 60 && (
-                      <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 font-mono-code text-[9px] font-extrabold tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        NCERT FOUNDATION • CLASS 10+ READY
-                      </span>
-                    )}
-                    <span className="rounded-md border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-                      {activeExamSpec.examTypeLabel}
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-sans text-sm font-bold text-[#0F172A] dark:text-zinc-100">
+                        {moduleNum} · {unit.topicFocus}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getSubjectPillClasses(
+                            unit.subject,
+                          )}`}
+                        >
+                          {unit.subject}
+                        </span>
+                        <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                          {unit.minutesAllocated}m
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      {isUnitComplete ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
+                      ) : (
+                        <PlayCircle className="h-4 w-4" strokeWidth={1.85} />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={scrollToQuizGate}
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-indigo-400 active:scale-[0.99] dark:border-indigo-500/30 dark:bg-zinc-900 dark:hover:border-indigo-400"
+              >
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    progress.completed
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-indigo-600 text-white'
+                  }`}
+                >
+                  {progress.completed ? (
+                    <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
+                  ) : (
+                    <Zap className="h-4 w-4" strokeWidth={2} />
+                  )}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-sans text-sm font-bold text-[#0F172A] dark:text-zinc-100">
+                    04 · Prelims Gate Quiz ({activeExamSpec.questionCount}Q)
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span
+                      className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
+                        progress.completed
+                          ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : isAdmin || dayData.day <= effectiveUnlockedDay
+                            ? 'border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                    >
+                      {progress.completed
+                        ? `Cleared · ${progress.bestScorePercent}%`
+                        : isAdmin || dayData.day <= effectiveUnlockedDay
+                          ? 'Unlocked'
+                          : 'Locked'}
+                    </span>
+                    <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                      {PASS_THRESHOLD_PERCENT}% Pass
                     </span>
                   </div>
-                  <p className="mt-2 font-mono-code text-[11px] text-slate-600 dark:text-slate-400">
-                    UNLOCKED: LEVEL {effectiveUnlockedDay} • CLEARED: {completedDaysCount}/730 (
-                    {totalCompletionPercent}%) • PASS THRESHOLD: ≥{PASS_THRESHOLD_PERCENT}%
-                    {effectiveUnlockedMaster > 0 && ` • MASTER UNLOCKED: ${effectiveUnlockedMaster}/5`}
-                  </p>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          <div className="hidden md:block">
-            <LevelNavigatorBar
-              dayData={dayData}
-              activeMasterLevel={activeMasterLevel}
-              activeRank={activeRank}
-              effectiveUnlockedDay={effectiveUnlockedDay}
-              effectiveUnlockedMaster={effectiveUnlockedMaster}
-              userState={userState}
-              isAdmin={isAdmin}
-              darkMode={darkMode}
-              canGoNext={canGoNext}
-              onSelectDay={onSelectDay}
-              onSelectMasterLevel={onSelectMasterLevel}
-            />
-          </div>
-        </div>
-
-        {/* Horizontal Scrollable 5-Rank Tier Chips */}
-        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-slate-100 pt-3 pb-1 dark:border-slate-800">
-          {[...RANK_TIERS, MASTER_RANK_META].map((tier) => {
-            const isActiveTier = activeRank.id === tier.id;
-            const isMasterLocked = tier.id === 'master' && effectiveUnlockedMaster === 0;
-            const isTierUnlocked =
-              tier.id === 'master'
-                ? effectiveUnlockedMaster > 0
-                : isAdmin || effectiveUnlockedDay >= tier.minLevel;
-
-            return (
-              <button
-                key={tier.id}
-                type="button"
-                disabled={!isTierUnlocked}
-                onClick={() => {
-                  if (tier.id === 'master') {
-                    onSelectMasterLevel?.(effectiveUnlockedMaster || 1);
-                  } else {
-                    onSelectMasterLevel?.(null);
-                    onSelectDay(
-                      Math.min(effectiveUnlockedDay, Math.max(tier.minLevel, tier.minLevel))
-                    );
-                  }
-                }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono-code text-[11px] font-bold transition-all active:scale-[0.98] ${
-                  isActiveTier
-                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                    : isTierUnlocked
-                      ? 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/60'
-                      : 'cursor-not-allowed border-slate-200/70 bg-slate-100/80 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-600'
-                }`}
-              >
-                {isMasterLocked && <Lock className="h-3 w-3" />}
-                <span>{tier.name}</span>
-                <span className="opacity-75">({tier.levelRangeLabel})</span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={2} />
               </button>
-            );
-          })}
+            </div>
+          )}
         </div>
-      </section>
+      )}
 
       {liveAnnouncement?.active &&
         liveAnnouncement.updatedAtIso !== dismissedAnnouncementIso && (
@@ -1209,7 +1201,7 @@ export function DailyWorkspace({
           );
         })()}
 
-      <div id="daily-quiz-gate" ref={quizGateRef} className="order-4 scroll-mt-4 lg:order-2">
+      <div id="daily-quiz-gate" ref={quizGateRef} className="order-4 scroll-mt-4">
       <QuizGateSection
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `quiz-day-${dayData.day}`}
         dayNumber={dayData.day}
@@ -1284,12 +1276,12 @@ export function DailyWorkspace({
       )}
 
       {!activeMasterLevel && !examActive && (
-      <section aria-label="Video Lecture, Policy Brief and Micro-Notes" className="order-3 space-y-3 lg:order-3">
+      <section aria-label="Video Lecture, Policy Brief and Micro-Notes" className="order-3 space-y-3">
         <button
           type="button"
           onClick={() => setShowMobileDeepTools((prev) => !prev)}
           aria-expanded={showMobileDeepTools}
-          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800/80"
+          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800/80"
         >
           <span className="truncate">
             Video Lecture, Policy Brief &amp; Micro-Notes
@@ -1302,7 +1294,7 @@ export function DailyWorkspace({
           />
         </button>
 
-        <div className={showMobileDeepTools ? 'space-y-5' : 'hidden space-y-5 lg:block'}>
+        <div className={showMobileDeepTools ? 'space-y-5' : 'hidden'}>
           {(dayData.subject.toLowerCase().includes('econom') ||
             dayData.topicTitle.toLowerCase().includes('budget') ||
             dayData.topicTitle.toLowerCase().includes('gdp') ||
@@ -1618,8 +1610,8 @@ export function DailyWorkspace({
 
         return (
         <section
-          className={`order-2 rounded-2xl border p-4 sm:p-6 lg:order-4 ${
-            darkMode ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200/90 bg-white shadow-xs'
+          className={`order-5 rounded-2xl border p-4 sm:p-6 ${
+            darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white shadow-xs'
           }`}
         >
           <div className="mb-5 flex flex-col gap-3 border-b border-slate-200/80 pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
@@ -2169,9 +2161,9 @@ export function DailyWorkspace({
       {/* Thumb-Friendly Sticky Mobile Level Switcher Dock (above Bottom Nav) */}
       {!examActive && (
         <div
-          className={`md:hidden sticky bottom-[76px] z-20 rounded-2xl border p-2 shadow-lg backdrop-blur-md ${
+          className={`sticky bottom-[76px] md:bottom-4 z-20 mx-auto w-full max-w-3xl rounded-2xl border p-2 shadow-lg backdrop-blur-md ${
             darkMode
-              ? 'border-slate-800/80 bg-slate-900/95'
+              ? 'border-white/10 bg-zinc-900/95'
               : 'border-slate-200/80 bg-white/95'
           }`}
         >

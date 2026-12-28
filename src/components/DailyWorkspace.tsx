@@ -548,7 +548,7 @@ export function DailyWorkspace({
   };
 
   return (
-    <div className="space-y-5 pb-28 md:pb-6">
+    <div className="space-y-5 pb-28 md:pb-12">
       {activePodcasts.length > 0 && (
         <section aria-label="IAS Officer podcast broadcasts" className="space-y-4">
           {activePodcasts.map((podcast) => {
@@ -732,9 +732,10 @@ export function DailyWorkspace({
         )}
 
       {!examActive && dueRevisions.length > 0 && (
+        <div className="mx-auto w-full max-w-3xl md:max-w-5xl lg:max-w-6xl md:px-6 lg:px-8">
         <section
           aria-label="Spaced Revision Reminders"
-          className={`mx-auto w-full max-w-3xl min-w-0 rounded-2xl border border-t-4 border-t-indigo-600 p-3.5 shadow-xs sm:px-5 sm:py-4 ${
+          className={`min-w-0 rounded-2xl border border-t-4 border-t-indigo-600 p-3.5 shadow-xs sm:px-5 sm:py-4 ${
             darkMode
               ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
               : 'border-slate-200 bg-white text-[#0F172A]'
@@ -834,16 +835,17 @@ export function DailyWorkspace({
             ))}
           </div>
         </section>
+        </div>
       )}
 
       <div
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
-        className="anim-level-enter mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4"
+        className="anim-level-enter mx-auto flex w-full max-w-3xl md:max-w-5xl lg:max-w-6xl md:px-6 lg:px-8 flex-col gap-3 sm:gap-4"
       >
       {!examActive && (
-        <div className="space-y-3">
+        <div className="space-y-3 md:space-y-4">
           <section
-            className={`relative overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 ${
+            className={`relative w-full overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 md:p-6 ${
               darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white'
             }`}
           >
@@ -876,57 +878,61 @@ export function DailyWorkspace({
               </button>
             </div>
 
-            <h2 className="mt-2.5 truncate font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100 sm:text-xl">
-              {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
-            </h2>
+            <div className="mt-2.5 md:mt-3 md:flex md:items-center md:justify-between md:gap-6">
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100 sm:text-xl">
+                  {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
+                </h2>
 
-            <div className="mt-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-600 dark:text-zinc-300">
-                  {activeMasterLevel
-                    ? `${activeExamSpec.questionCount}Q Full-Syllabus Simulation`
-                    : `${completedRotationUnitsCount} / ${totalRotationUnitsCount} Units Complete`}
-                </span>
-                <span className="font-mono-code font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
-                  {activeMasterLevel
-                    ? `${progress.bestScorePercent || 0}%`
-                    : `${totalRotationUnitsCount > 0 ? Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100) : 0}%`}
-                </span>
+                <div className="mt-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-600 dark:text-zinc-300">
+                      {activeMasterLevel
+                        ? `${activeExamSpec.questionCount}Q Full-Syllabus Simulation`
+                        : `${completedRotationUnitsCount} / ${totalRotationUnitsCount} Units Complete`}
+                    </span>
+                    <span className="font-mono-code font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                      {activeMasterLevel
+                        ? `${progress.bestScorePercent || 0}%`
+                        : `${totalRotationUnitsCount > 0 ? Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100) : 0}%`}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
+                      style={{
+                        width: `${
+                          activeMasterLevel
+                            ? Math.max(8, progress.bestScorePercent || 0)
+                            : totalRotationUnitsCount > 0
+                              ? Math.max(6, Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100))
+                              : 6
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
-                  style={{
-                    width: `${
-                      activeMasterLevel
-                        ? Math.max(8, progress.bestScorePercent || 0)
-                        : totalRotationUnitsCount > 0
-                          ? Math.max(6, Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100))
-                          : 6
-                    }%`,
-                  }}
-                />
-              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0) {
+                    openFocusReader({ unitIndex: firstIncompleteUnitIndex, mode: 'detailed-notes' });
+                  } else {
+                    scrollToQuizGate();
+                  }
+                }}
+                className="btn-primary-lift btn-press mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 md:mt-0 md:w-auto md:min-w-[220px] md:shrink-0"
+              >
+                <span>
+                  {!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0
+                    ? 'Resume Reading'
+                    : 'Start Level Quiz'}
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} />
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0) {
-                  openFocusReader({ unitIndex: firstIncompleteUnitIndex, mode: 'detailed-notes' });
-                } else {
-                  scrollToQuizGate();
-                }
-              }}
-              className="btn-primary-lift btn-press mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-            >
-              <span>
-                {!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0
-                  ? 'Resume Reading'
-                  : 'Start Level Quiz'}
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} />
-            </button>
 
             <div className="anim-accordion" data-open={showLevelInfo ? 'true' : 'false'}>
               <div className="anim-accordion-inner">
@@ -1003,7 +1009,7 @@ export function DailyWorkspace({
           </section>
 
           {!activeMasterLevel && totalRotationUnitsCount > 0 && (
-            <div className="space-y-2.5">
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-4">
               {effectiveRotationSubjects.map((unit, idx) => {
                 const isUnitComplete = isRotationUnitDone(unit);
                 const moduleNum = `0${idx + 1}`;
@@ -1012,7 +1018,7 @@ export function DailyWorkspace({
                     key={unit.unitId}
                     type="button"
                     onClick={() => openFocusReader({ unitIndex: idx, mode: 'detailed-notes' })}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-2xs transition active:scale-[0.99] ${
+                    className={`flex h-full min-h-[44px] w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-2xs transition active:scale-[0.99] lg:p-4 ${
                       isUnitComplete
                         ? 'border-emerald-200/80 bg-white hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-zinc-900'
                         : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:hover:border-indigo-500/40'
@@ -1064,7 +1070,7 @@ export function DailyWorkspace({
               <button
                 type="button"
                 onClick={scrollToQuizGate}
-                className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-indigo-400 active:scale-[0.99] dark:border-indigo-500/30 dark:bg-zinc-900 dark:hover:border-indigo-400"
+                className="flex h-full min-h-[44px] w-full items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-indigo-400 active:scale-[0.99] lg:p-4 dark:border-indigo-500/30 dark:bg-zinc-900 dark:hover:border-indigo-400"
               >
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
@@ -2161,7 +2167,7 @@ export function DailyWorkspace({
       {/* Thumb-Friendly Sticky Mobile Level Switcher Dock (above Bottom Nav) */}
       {!examActive && (
         <div
-          className={`sticky bottom-[76px] md:bottom-4 z-20 mx-auto w-full max-w-3xl rounded-2xl border p-2 shadow-lg backdrop-blur-md ${
+          className={`sticky bottom-[76px] md:bottom-4 z-20 mx-auto w-full max-w-3xl md:max-w-md md:mx-auto rounded-2xl border p-2 shadow-lg backdrop-blur-md ${
             darkMode
               ? 'border-white/10 bg-zinc-900/95'
               : 'border-slate-200/80 bg-white/95'

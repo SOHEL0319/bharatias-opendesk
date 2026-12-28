@@ -843,7 +843,6 @@ export function DailyWorkspace({
         className="anim-level-enter mx-auto flex w-full max-w-3xl md:max-w-5xl lg:max-w-6xl md:px-6 lg:px-8 flex-col gap-3 sm:gap-4"
       >
       {!examActive && (
-        <div className="space-y-3 md:space-y-4">
           <section
             className={`relative w-full overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 md:p-6 ${
               darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white'
@@ -1007,115 +1006,66 @@ export function DailyWorkspace({
               </div>
             </div>
           </section>
+      )}
 
-          {!activeMasterLevel && totalRotationUnitsCount > 0 && (
-            <div className="space-y-2.5 md:hidden">
-              {effectiveRotationSubjects.map((unit, idx) => {
-                const isUnitComplete = isRotationUnitDone(unit);
-                const moduleNum = `0${idx + 1}`;
-                return (
-                  <button
-                    key={unit.unitId}
-                    type="button"
-                    onClick={() => openFocusReader({ unitIndex: idx, mode: 'detailed-notes' })}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-2xs transition active:scale-[0.99] ${
-                      isUnitComplete
-                        ? 'border-emerald-200/80 bg-white hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-zinc-900'
-                        : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:hover:border-indigo-500/40'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                        isUnitComplete
-                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                          : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
-                      }`}
-                    >
-                      {isUnitComplete ? (
-                        <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
-                      ) : (
-                        <BookOpen className="h-4 w-4" strokeWidth={1.85} />
-                      )}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-sans text-sm font-bold text-[#0F172A] dark:text-zinc-100">
-                        {moduleNum} · {unit.topicFocus}
-                      </p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getSubjectPillClasses(
-                            unit.subject,
-                          )}`}
-                        >
-                          {unit.subject}
-                        </span>
-                        <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                          {unit.minutesAllocated}m
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-                      {isUnitComplete ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
-                      ) : (
-                        <PlayCircle className="h-4 w-4" strokeWidth={1.85} />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-
+      {!examActive && !activeMasterLevel && totalRotationUnitsCount > 0 && (
+        <div className="order-2 space-y-2.5 md:hidden">
+          {effectiveRotationSubjects.map((unit, idx) => {
+            const isUnitComplete = isRotationUnitDone(unit);
+            const moduleNum = `0${idx + 1}`;
+            return (
               <button
+                key={unit.unitId}
                 type="button"
-                onClick={scrollToQuizGate}
-                className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-indigo-400 active:scale-[0.99] dark:border-indigo-500/30 dark:bg-zinc-900 dark:hover:border-indigo-400"
+                onClick={() => openFocusReader({ unitIndex: idx, mode: 'detailed-notes' })}
+                className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-2xs transition active:scale-[0.99] ${
+                  isUnitComplete
+                    ? 'border-emerald-200/80 bg-white hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-zinc-900'
+                    : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:hover:border-indigo-500/40'
+                }`}
               >
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    progress.completed
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-indigo-600 text-white'
+                    isUnitComplete
+                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                      : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
                   }`}
                 >
-                  {progress.completed ? (
+                  {isUnitComplete ? (
                     <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
                   ) : (
-                    <Zap className="h-4 w-4" strokeWidth={2} />
+                    <BookOpen className="h-4 w-4" strokeWidth={1.85} />
                   )}
                 </span>
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-sans text-sm font-bold text-[#0F172A] dark:text-zinc-100">
-                    04 · Prelims Gate Quiz ({activeExamSpec.questionCount}Q)
+                    {moduleNum} · {unit.topicFocus}
                   </p>
                   <div className="mt-1 flex items-center gap-2">
                     <span
-                      className={`rounded-md border px-2 py-0.5 font-mono-code text-[10px] font-bold ${
-                        progress.completed
-                          ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : isAdmin || dayData.day <= effectiveUnlockedDay
-                            ? 'border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
-                            : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-400'
-                      }`}
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getSubjectPillClasses(
+                        unit.subject,
+                      )}`}
                     >
-                      {progress.completed
-                        ? `Cleared · ${progress.bestScorePercent}%`
-                        : isAdmin || dayData.day <= effectiveUnlockedDay
-                          ? 'Unlocked'
-                          : 'Locked'}
+                      {unit.subject}
                     </span>
                     <span className="font-mono-code text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                      {PASS_THRESHOLD_PERCENT}% Pass
+                      {unit.minutesAllocated}m
                     </span>
                   </div>
                 </div>
 
-                <ArrowRight className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={2} />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  {isUnitComplete ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
+                  ) : (
+                    <PlayCircle className="h-4 w-4" strokeWidth={1.85} />
+                  )}
+                </span>
               </button>
-            </div>
-          )}
+            );
+          })}
         </div>
       )}
 
@@ -1123,7 +1073,7 @@ export function DailyWorkspace({
         liveAnnouncement.updatedAtIso !== dismissedAnnouncementIso && (
           <div
             role="status"
-            className="order-1 flex items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs text-indigo-950 shadow-xs dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100"
+            className="flex items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs text-indigo-950 shadow-xs dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100"
           >
             <div className="min-w-0">
               <span className="mr-2 inline-flex items-center rounded-md bg-indigo-600 px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase text-white">
@@ -1142,7 +1092,6 @@ export function DailyWorkspace({
           </div>
         )}
 
-      {/* Dismissible Welcome-to-Next-Level Momentum Strip after clearing previous Level (Desktop lg+) */}
       {!examActive &&
         welcomeCelebration &&
         welcomeCelebration.nextLevel ===
@@ -1160,7 +1109,7 @@ export function DailyWorkspace({
           });
           return (
             <section
-              className={`order-1 hidden rounded-2xl border p-4 shadow-sm sm:p-5 lg:block ${
+              className={`hidden rounded-2xl border p-4 shadow-sm sm:p-5 lg:block ${
                 darkMode
                   ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
                   : 'border-slate-200/70 bg-white text-[#0F172A]'
@@ -1207,7 +1156,7 @@ export function DailyWorkspace({
           );
         })()}
 
-      <div id="daily-quiz-gate" ref={quizGateRef} className="order-4 scroll-mt-4">
+      <div id="daily-quiz-gate" ref={quizGateRef} className="order-1 scroll-mt-4">
       <QuizGateSection
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `quiz-day-${dayData.day}`}
         dayNumber={dayData.day}
@@ -1243,7 +1192,7 @@ export function DailyWorkspace({
       </div>
 
       {activeMasterOverride && !examActive && (
-        <section className="order-5 overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white shadow-xs lg:order-2 dark:border-zinc-800 dark:border-t-indigo-500 dark:bg-zinc-900">
+        <section className="order-4 overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white shadow-xs dark:border-zinc-800 dark:border-t-indigo-500 dark:bg-zinc-900">
           <div className="border-b border-slate-200 px-4 py-3 dark:border-zinc-800">
             <p className="font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Live Master Topic Override</p>
             <h2 className="mt-0.5 text-sm font-bold text-[#0F172A] dark:text-zinc-100">{activeMasterOverride.topicTitle}</h2>

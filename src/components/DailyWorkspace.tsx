@@ -548,7 +548,7 @@ export function DailyWorkspace({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-28 md:pb-6">
       {activePodcasts.length > 0 && (
         <section aria-label="IAS Officer podcast broadcasts" className="space-y-4">
           {activePodcasts.map((podcast) => {
@@ -931,7 +931,6 @@ export function DailyWorkspace({
               <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} />
             </button>
 
-            {/* Expandable "Level Overview" Accordion (Closed by default on mobile) */}
             <div className="anim-accordion" data-open={showLevelInfo ? 'true' : 'false'}>
               <div className="anim-accordion-inner">
                 <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
@@ -960,135 +959,6 @@ export function DailyWorkspace({
               </div>
             </div>
           </section>
-
-          {/* Numbered Coursera Lesson Stack (01..03 Units + 04 Gate Quiz) */}
-          {!activeMasterLevel && totalRotationUnitsCount > 0 && (
-            <div className="space-y-2.5">
-              {effectiveRotationSubjects.map((unit, idx) => {
-                const isUnitComplete = isRotationUnitDone(unit);
-                const moduleNum = `0${idx + 1}`;
-                return (
-                  <button
-                    key={unit.unitId}
-                    type="button"
-                    onClick={() => openFocusReader({ unitIndex: idx, mode: 'detailed-notes' })}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition active:scale-[0.99] ${
-                      isUnitComplete
-                        ? 'border-emerald-200/80 bg-white dark:border-emerald-800/60 dark:bg-slate-900'
-                        : 'border-slate-200/80 bg-white hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                        isUnitComplete
-                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                          : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
-                      }`}
-                    >
-                      {isUnitComplete ? (
-                        <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
-                      ) : (
-                        <BookOpen className="h-4 w-4" strokeWidth={2} />
-                      )}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                        {moduleNum} · {unit.topicFocus}
-                      </p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getSubjectPillClasses(
-                            unit.subject,
-                          )}`}
-                        >
-                          {unit.subject}
-                        </span>
-                        <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
-                          {unit.minutesAllocated}m
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className="shrink-0">
-                      {isUnitComplete ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
-                      ) : (
-                        <PlayCircle className="h-5 w-5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* 04 · Prelims Gate Quiz Card */}
-              <button
-                type="button"
-                onClick={scrollToQuizGate}
-                className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white px-4 py-3.5 text-left transition hover:border-indigo-400 active:scale-[0.99] dark:border-indigo-500/30 dark:bg-slate-900"
-              >
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                    progress.completed
-                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                      : 'bg-indigo-600 text-white'
-                  }`}
-                >
-                  {progress.completed ? (
-                    <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
-                  ) : (
-                    <Zap className="h-4 w-4" strokeWidth={2} />
-                  )}
-                </span>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                    04 · Prelims Gate ({activeExamSpec.questionCount} Questions)
-                  </p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-mono-code text-[10px] font-bold ${
-                        progress.completed
-                          ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : isAdmin || dayData.day <= effectiveUnlockedDay
-                            ? 'border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
-                            : 'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                      }`}
-                    >
-                      {progress.completed
-                        ? `Cleared · ${progress.bestScorePercent}%`
-                        : isAdmin || dayData.day <= effectiveUnlockedDay
-                          ? 'Unlocked'
-                          : 'Locked'}
-                    </span>
-                    <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
-                      {PASS_THRESHOLD_PERCENT}% Pass
-                    </span>
-                  </div>
-                </div>
-
-                <ArrowRight className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={2} />
-              </button>
-
-              {/* Collapsible Drawer Toggle for Video Lecture, Policy Brief & Micro-Notes */}
-              <button
-                type="button"
-                onClick={() => setShowMobileDeepTools((prev) => !prev)}
-                aria-expanded={showMobileDeepTools}
-                className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <span className="truncate">
-                  Video Lecture, Policy Brief &amp; Micro-Notes
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                    showMobileDeepTools ? 'rotate-180' : ''
-                  }`}
-                  strokeWidth={2}
-                />
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -1419,9 +1289,322 @@ export function DailyWorkspace({
         </section>
       )}
 
-      {!activeMasterLevel && (
-      <div className={examActive ? 'hidden' : showMobileDeepTools ? 'space-y-5' : 'hidden space-y-5 lg:block'}>
-      {/* 3-Subject Weekly Rotation Administrative Briefing Cards */}
+      {!activeMasterLevel && !examActive && (
+      <div className="space-y-5">
+      <section aria-label="Video Lecture, Policy Brief and Micro-Notes" className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowMobileDeepTools((prev) => !prev)}
+          aria-expanded={showMobileDeepTools}
+          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 lg:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800/80"
+        >
+          <span className="truncate">
+            Video Lecture, Policy Brief &amp; Micro-Notes
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+              showMobileDeepTools ? 'rotate-180' : ''
+            }`}
+            strokeWidth={2}
+          />
+        </button>
+
+        <div className={showMobileDeepTools ? 'space-y-5' : 'hidden space-y-5 lg:block'}>
+          {(dayData.subject.toLowerCase().includes('econom') ||
+            dayData.topicTitle.toLowerCase().includes('budget') ||
+            dayData.topicTitle.toLowerCase().includes('gdp') ||
+            dayData.rotationGroup === 'Group B (Tue/Thu/Sat)') && (
+            <IndiaMacroWidget darkMode={darkMode} />
+          )}
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <article
+              className={`flex flex-col justify-between space-y-4 rounded-2xl border p-4 shadow-xs transition-all sm:p-5 lg:p-6 ${
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+              }`}
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono-code text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <Newspaper className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                    <span>SLOT 01 · 45 MIN</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onToggleSlot(dayData.day, 'slot1')}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] ${
+                      progress.slotChecks.slot1
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{progress.slotChecks.slot1 ? 'Done' : 'Mark Done'}</span>
+                  </button>
+                </div>
+
+                <div>
+                  <h3 className="font-editorial text-lg font-bold leading-snug text-[#0F172A] dark:text-white sm:text-xl">
+                    {dayData.slots.editorial45m.headline}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {dayData.slots.editorial45m.brief}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200/60 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-slate-700/60 dark:bg-slate-800/50 dark:text-slate-200">
+                  <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    PIB / PRS Policy Synthesis
+                  </p>
+                  <p className="mt-1">{dayData.slots.editorial45m.pibPrsNote}</p>
+                </div>
+
+                <div>
+                  <h4 className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    3 Mains-Ready Takeaways
+                  </h4>
+                  <ul className="mt-2.5 space-y-2.5">
+                    {dayData.slots.editorial45m.mainsTakeaways.map((point, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200 sm:text-sm">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-mono-code text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                          {idx + 1}
+                        </span>
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </article>
+
+            <article
+              className={`flex flex-col justify-between space-y-4 rounded-2xl border p-4 shadow-xs transition-all sm:p-5 lg:p-6 ${
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+              }`}
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono-code text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <BookOpen className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                    <span>SLOT 02 · 90 MIN</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onToggleSlot(dayData.day, 'slot2')}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] ${
+                      progress.slotChecks.slot2
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{progress.slotChecks.slot2 ? 'Done' : 'Mark Done'}</span>
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-slate-200/60 bg-slate-50 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/50">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-lg font-bold leading-snug text-[#0F172A] dark:text-white sm:text-xl">
+                        {effectiveAnchorUnit?.freeBookChapter || dayData.slots.staticBook90m.bookTitle}
+                      </p>
+                      <p className="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                        Target:{' '}
+                        {effectiveAnchorUnit?.chapterProgressNote ||
+                          dayData.slots.staticBook90m.chapterAndPages}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const anchorIdx = Math.max(
+                            0,
+                            effectiveRotationSubjects.findIndex((u) => u.unitId === dayData.anchorUnitId)
+                          );
+                          openFocusReader({ unitIndex: anchorIdx, mode: 'textbook' });
+                        }}
+                        className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                        <span>Open Free Book Source</span>
+                      </button>
+                      {dayData.slots.staticBook90m.researchPaperLinkId && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenResearchPaper(dayData.slots.staticBook90m.researchPaperLinkId!)
+                          }
+                          className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 active:scale-[0.98] dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300 sm:w-auto"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                          <span>Open Policy Digest</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <ul className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
+                    {dayData.slots.staticBook90m.keyConcepts.map((concept, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300"
+                      >
+                        <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" strokeWidth={1.75} />
+                        <span>{concept}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor={`micronote-${dayData.day}`}
+                      className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                      <span>1-Page Micro-Note Editor (Auto-Saved)</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-code text-xs text-slate-500 dark:text-slate-400">
+                        {noteWordCount} words
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void handleDownloadMicroNote();
+                        }}
+                        className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      >
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>Download</span>
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id={`micronote-${dayData.day}`}
+                    value={microNote}
+                    onChange={(e) => onUpdateMicroNote(dayData.day, e.target.value, dayData.subject)}
+                    rows={7}
+                    placeholder={`Write your Level ${dayData.day} crisp 1-page micro-notes here (Articles, definitions, Prelims exceptions, flowcharts)... Saved automatically in your browser!`}
+                    className={`mt-2 w-full rounded-xl border p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
+                      darkMode
+                        ? 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-900 placeholder:text-slate-400'
+                    }`}
+                  />
+                </div>
+              </div>
+            </article>
+
+            <article
+              className={`space-y-4 rounded-2xl border p-4 shadow-xs sm:p-5 lg:col-span-2 lg:p-6 ${
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold text-white dark:bg-slate-800">
+                  <Youtube className="h-3.5 w-3.5 text-amber-400" />
+                  SLOT 03 • 30 MIN • LECTURE &amp; ATLAS DRILL
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onToggleSlot(dayData.day, 'slot3')}
+                  className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    progress.slotChecks.slot3
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>{progress.slotChecks.slot3 ? 'Completed' : 'Mark Done'}</span>
+                </button>
+              </div>
+
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-950 p-4 text-white dark:border-slate-700">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">
+                      {effectiveAnchorUnit?.youtubeChannel || dayData.slots.visualVideoAndMap30m.channel}
+                    </span>
+                    <h3 className="mt-1 text-base font-bold leading-snug">
+                      {effectiveAnchorUnit?.youtubeTitle || dayData.slots.visualVideoAndMap30m.youtubeTitle}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                      {dayData.slots.visualVideoAndMap30m.whyVisual}
+                    </p>
+                  </div>
+                  <PlayCircle className="h-10 w-10 shrink-0 text-rose-500" />
+                </div>
+
+                <div className="mt-3.5 space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Timestamped Concept Checkpoints
+                  </p>
+                  {dayData.slots.visualVideoAndMap30m.checkpoints.map((cp, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2.5 rounded-lg bg-slate-900/90 px-3 py-1.5 text-xs"
+                    >
+                      <span className="font-mono-code rounded bg-rose-500/20 px-1.5 py-0.5 font-semibold text-rose-300">
+                        {cp.time}
+                      </span>
+                      <span className="text-slate-200">{cp.label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {slot3YoutubeHref && (
+                    <a
+                      href={slot3YoutubeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        if (!progress.slotChecks.slot3) {
+                          onToggleSlot(dayData.day, 'slot3');
+                        }
+                      }}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700 sm:w-auto"
+                    >
+                      <Youtube className="h-4 w-4 shrink-0" />
+                      <span>Watch Concept Video</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Interactive Visual Map Drill
+                    </p>
+                    <p className="mt-1 text-sm font-medium">{dayData.slots.visualVideoAndMap30m.mapTask}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenMapLayer(
+                        dayData.slots.visualVideoAndMap30m.mapLayer,
+                        dayData.slots.visualVideoAndMap30m.mapTask
+                      )
+                    }
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    <Compass className="h-4 w-4" />
+                    <span>Open Visual Maps Studio</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
       {effectiveRotationSubjects.length > 0 && (() => {
         const isSubjectUnitComplete = (unit: RotationSubjectUnit) => {
           const unitKey = `${dayData.day}-${unit.subject}`;
@@ -1918,307 +2101,6 @@ export function DailyWorkspace({
         </section>
         );
       })()}
-
-      {/* World Bank Live India Economy Macro Card on Economy Study Days or Group B Rotation */}
-      {(dayData.subject.toLowerCase().includes('econom') ||
-        dayData.topicTitle.toLowerCase().includes('budget') ||
-        dayData.topicTitle.toLowerCase().includes('gdp') ||
-        dayData.rotationGroup === 'Group B (Tue/Thu/Sat)') && (
-        <IndiaMacroWidget darkMode={darkMode} />
-      )}
-
-      {/* 2-Column Study Grid on Desktop (lg:grid-cols-2), Stacked Clean Cards on Mobile */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* SLOT 01: Policy Brief */}
-        <article
-          className={`flex flex-col justify-between space-y-4 rounded-2xl border p-4 shadow-xs transition-all sm:p-5 lg:p-6 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
-          }`}
-        >
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono-code text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <Newspaper className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                <span>SLOT 01 · 45 MIN</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => onToggleSlot(dayData.day, 'slot1')}
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] ${
-                  progress.slotChecks.slot1
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>{progress.slotChecks.slot1 ? 'Done' : 'Mark Done'}</span>
-              </button>
-            </div>
-
-            <div>
-              <h3 className="font-editorial text-lg font-bold leading-snug text-[#0F172A] dark:text-white sm:text-xl">
-                {dayData.slots.editorial45m.headline}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {dayData.slots.editorial45m.brief}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-slate-200/60 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-slate-700/60 dark:bg-slate-800/50 dark:text-slate-200">
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                PIB / PRS Policy Synthesis
-              </p>
-              <p className="mt-1">{dayData.slots.editorial45m.pibPrsNote}</p>
-            </div>
-
-            <div>
-              <h4 className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                3 Mains-Ready Takeaways
-              </h4>
-              <ul className="mt-2.5 space-y-2.5">
-                {dayData.slots.editorial45m.mainsTakeaways.map((point, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200 sm:text-sm">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-mono-code text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                      {idx + 1}
-                    </span>
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </article>
-
-        {/* SLOT 02: Static Text & Micro-Note */}
-        <article
-          className={`flex flex-col justify-between space-y-4 rounded-2xl border p-4 shadow-xs transition-all sm:p-5 lg:p-6 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
-          }`}
-        >
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono-code text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <BookOpen className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                <span>SLOT 02 · 90 MIN</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => onToggleSlot(dayData.day, 'slot2')}
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] ${
-                  progress.slotChecks.slot2
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>{progress.slotChecks.slot2 ? 'Done' : 'Mark Done'}</span>
-              </button>
-            </div>
-
-            <div className="rounded-xl border border-slate-200/60 bg-slate-50 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/50">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-lg font-bold leading-snug text-[#0F172A] dark:text-white sm:text-xl">
-                    {effectiveAnchorUnit?.freeBookChapter || dayData.slots.staticBook90m.bookTitle}
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-                    Target:{' '}
-                    {effectiveAnchorUnit?.chapterProgressNote ||
-                      dayData.slots.staticBook90m.chapterAndPages}
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const anchorIdx = Math.max(
-                        0,
-                        effectiveRotationSubjects.findIndex((u) => u.unitId === dayData.anchorUnitId)
-                      );
-                      openFocusReader({ unitIndex: anchorIdx, mode: 'textbook' });
-                    }}
-                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 active:scale-[0.98] sm:w-auto"
-                  >
-                    <BookOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    <span>Open Free Book Source</span>
-                  </button>
-                  {dayData.slots.staticBook90m.researchPaperLinkId && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenResearchPaper(dayData.slots.staticBook90m.researchPaperLinkId!)
-                      }
-                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 active:scale-[0.98] dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300 sm:w-auto"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                      <span>Open Policy Digest</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <ul className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
-                {dayData.slots.staticBook90m.keyConcepts.map((concept, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300"
-                  >
-                    <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" strokeWidth={1.75} />
-                    <span>{concept}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Built-in 1-Page Micro-Note Editor */}
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor={`micronote-${dayData.day}`}
-                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
-                >
-                  <FileText className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                  <span>1-Page Micro-Note Editor (Auto-Saved)</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono-code text-xs text-slate-500 dark:text-slate-400">
-                    {noteWordCount} words
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleDownloadMicroNote();
-                    }}
-                    className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>Download</span>
-                  </button>
-                </div>
-              </div>
-              <textarea
-                id={`micronote-${dayData.day}`}
-                value={microNote}
-                onChange={(e) => onUpdateMicroNote(dayData.day, e.target.value, dayData.subject)}
-                rows={7}
-                placeholder={`Write your Level ${dayData.day} crisp 1-page micro-notes here (Articles, definitions, Prelims exceptions, flowcharts)... Saved automatically in your browser!`}
-                className={`mt-2 w-full rounded-xl border p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
-                  darkMode
-                    ? 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
-                    : 'border-slate-200 bg-slate-50/70 text-slate-900 placeholder:text-slate-400'
-                }`}
-              />
-            </div>
-          </div>
-        </article>
-
-        {/* SLOT 03: Visual Lecture & Atlas Drill */}
-        <article
-          className={`space-y-4 rounded-2xl border p-4 shadow-xs sm:p-5 lg:col-span-2 lg:p-6 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold text-white dark:bg-slate-800">
-              <Youtube className="h-3.5 w-3.5 text-amber-400" />
-              SLOT 03 • 30 MIN • LECTURE &amp; ATLAS DRILL
-            </span>
-            <button
-              type="button"
-              onClick={() => onToggleSlot(dayData.day, 'slot3')}
-              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                progress.slotChecks.slot3
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{progress.slotChecks.slot3 ? 'Completed' : 'Mark Done'}</span>
-            </button>
-          </div>
-
-          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-950 p-4 text-white dark:border-slate-700">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">
-                  {effectiveAnchorUnit?.youtubeChannel || dayData.slots.visualVideoAndMap30m.channel}
-                </span>
-                <h3 className="mt-1 text-base font-bold leading-snug">
-                  {effectiveAnchorUnit?.youtubeTitle || dayData.slots.visualVideoAndMap30m.youtubeTitle}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                  {dayData.slots.visualVideoAndMap30m.whyVisual}
-                </p>
-              </div>
-              <PlayCircle className="h-10 w-10 shrink-0 text-rose-500" />
-            </div>
-
-            {/* Timestamped Concept Checkpoints */}
-            <div className="mt-3.5 space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Timestamped Concept Checkpoints
-              </p>
-              {dayData.slots.visualVideoAndMap30m.checkpoints.map((cp, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center gap-2.5 rounded-lg bg-slate-900/90 px-3 py-1.5 text-xs"
-                >
-                  <span className="font-mono-code rounded bg-rose-500/20 px-1.5 py-0.5 font-semibold text-rose-300">
-                    {cp.time}
-                  </span>
-                  <span className="text-slate-200">{cp.label}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {slot3YoutubeHref && (
-                <a
-                  href={slot3YoutubeHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    if (!progress.slotChecks.slot3) {
-                      onToggleSlot(dayData.day, 'slot3');
-                    }
-                  }}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700 sm:w-auto"
-                >
-                  <Youtube className="h-4 w-4 shrink-0" />
-                  <span>Watch Concept Video</span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                </a>
-              )}
-            </div>
-          </div>
-
-          {/* Interactive Visual Map Task */}
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  Interactive Visual Map Drill
-                </p>
-                <p className="mt-1 text-sm font-medium">{dayData.slots.visualVideoAndMap30m.mapTask}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenMapLayer(
-                    dayData.slots.visualVideoAndMap30m.mapLayer,
-                    dayData.slots.visualVideoAndMap30m.mapTask
-                  )
-                }
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
-              >
-                <Compass className="h-4 w-4" />
-                <span>Open Visual Maps Studio</span>
-              </button>
-            </div>
-          </div>
-        </article>
-      </div>
       </div>
       )}
 

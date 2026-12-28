@@ -836,14 +836,12 @@ export function DailyWorkspace({
         </section>
       )}
 
-      {/* PW-Inspired Clean Level Card & Coursera Mobile Module Hierarchy */}
       <div
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
-        className="anim-level-enter space-y-4 lg:space-y-5"
+        className="anim-level-enter flex flex-col gap-4 lg:gap-5"
       >
-      {/* Mobile (< lg): Coursera-Style Slim Level Header Card + Numbered Module Cards */}
       {!examActive && (
-        <div className="space-y-3 lg:hidden">
+        <div className="order-1 space-y-3 lg:hidden">
           <section
             className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm ${
               darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
@@ -961,11 +959,10 @@ export function DailyWorkspace({
         </div>
       )}
 
-      {/* Desktop (lg+): Full Executive Level Header Card */}
       <section
-        className={`relative hidden overflow-hidden rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 lg:block ${
+        className={`order-1 relative hidden overflow-hidden rounded-2xl border p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 lg:block ${
           examActive ? '!hidden' : ''
-        } ${darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'}`}
+        } ${darkMode ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200/80 bg-white'}`}
       >
         <div
           aria-hidden="true"
@@ -1124,12 +1121,11 @@ export function DailyWorkspace({
         </div>
       </section>
 
-      {/* Live Founder Broadcast Banner (when active & not dismissed) */}
       {liveAnnouncement?.active &&
         liveAnnouncement.updatedAtIso !== dismissedAnnouncementIso && (
           <div
             role="status"
-            className="flex items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs text-indigo-950 shadow-xs dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100"
+            className="order-1 flex items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs text-indigo-950 shadow-xs dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100"
           >
             <div className="min-w-0">
               <span className="mr-2 inline-flex items-center rounded-md bg-indigo-600 px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase text-white">
@@ -1166,9 +1162,9 @@ export function DailyWorkspace({
           });
           return (
             <section
-              className={`hidden rounded-2xl border p-4 shadow-sm sm:p-5 lg:block ${
+              className={`order-1 hidden rounded-2xl border p-4 shadow-sm sm:p-5 lg:block ${
                 darkMode
-                  ? 'border-slate-800 bg-slate-900 text-slate-100'
+                  ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
                   : 'border-slate-200/70 bg-white text-[#0F172A]'
               }`}
             >
@@ -1213,8 +1209,7 @@ export function DailyWorkspace({
           );
         })()}
 
-      {/* Single Unified Assessment Gate Card (Daily 30Q / 10-Level Recap / 50-Level Recap / 250Q Tier Mock / Master 1-5) */}
-      <div id="daily-quiz-gate" ref={quizGateRef} className="scroll-mt-4">
+      <div id="daily-quiz-gate" ref={quizGateRef} className="order-4 scroll-mt-4 lg:order-2">
       <QuizGateSection
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `quiz-day-${dayData.day}`}
         dayNumber={dayData.day}
@@ -1250,7 +1245,7 @@ export function DailyWorkspace({
       </div>
 
       {activeMasterOverride && !examActive && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white shadow-xs dark:border-zinc-800 dark:border-t-indigo-500 dark:bg-zinc-900">
+        <section className="order-5 overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white shadow-xs lg:order-2 dark:border-zinc-800 dark:border-t-indigo-500 dark:bg-zinc-900">
           <div className="border-b border-slate-200 px-4 py-3 dark:border-zinc-800">
             <p className="font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Live Master Topic Override</p>
             <h2 className="mt-0.5 text-sm font-bold text-[#0F172A] dark:text-zinc-100">{activeMasterOverride.topicTitle}</h2>
@@ -1289,13 +1284,12 @@ export function DailyWorkspace({
       )}
 
       {!activeMasterLevel && !examActive && (
-      <div className="space-y-5">
-      <section aria-label="Video Lecture, Policy Brief and Micro-Notes" className="space-y-3">
+      <section aria-label="Video Lecture, Policy Brief and Micro-Notes" className="order-3 space-y-3 lg:order-3">
         <button
           type="button"
           onClick={() => setShowMobileDeepTools((prev) => !prev)}
           aria-expanded={showMobileDeepTools}
-          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 lg:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800/80"
+          className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800/80"
         >
           <span className="truncate">
             Video Lecture, Policy Brief &amp; Micro-Notes
@@ -1603,8 +1597,9 @@ export function DailyWorkspace({
           </div>
         </div>
       </section>
+      )}
 
-      {effectiveRotationSubjects.length > 0 && (() => {
+      {!activeMasterLevel && !examActive && effectiveRotationSubjects.length > 0 && (() => {
         const isSubjectUnitComplete = (unit: RotationSubjectUnit) => {
           const unitKey = `${dayData.day}-${unit.subject}`;
           const isUnitRead = Boolean(readUnits[unitKey]);
@@ -1623,8 +1618,8 @@ export function DailyWorkspace({
 
         return (
         <section
-          className={`rounded-2xl border p-4 sm:p-6 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/90 bg-white shadow-xs'
+          className={`order-2 rounded-2xl border p-4 sm:p-6 lg:order-4 ${
+            darkMode ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200/90 bg-white shadow-xs'
           }`}
         >
           <div className="mb-5 flex flex-col gap-3 border-b border-slate-200/80 pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
@@ -2100,13 +2095,11 @@ export function DailyWorkspace({
         </section>
         );
       })()}
-      </div>
-      )}
 
       {activeMasterLevel && !examActive && (
         <section
-          className={`rounded-2xl border border-l-4 border-l-indigo-600 p-5 ${
-            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white shadow-sm'
+          className={`order-5 rounded-2xl border border-l-4 border-l-indigo-600 p-5 ${
+            darkMode ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200/80 bg-white shadow-sm'
           }`}
         >
           <p className="font-mono-code text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -2161,14 +2154,16 @@ export function DailyWorkspace({
         </section>
       )}
 
-      <WeaknessRepairQueue
-        darkMode={darkMode}
-        uid={uid}
-        onOpenFlashcards={() => {
-          setShowFlashcards(true);
-          appHistory?.openModal('flashcards', () => setShowFlashcards(false));
-        }}
-      />
+      <div className="order-6">
+        <WeaknessRepairQueue
+          darkMode={darkMode}
+          uid={uid}
+          onOpenFlashcards={() => {
+            setShowFlashcards(true);
+            appHistory?.openModal('flashcards', () => setShowFlashcards(false));
+          }}
+        />
+      </div>
       </div>
 
       {/* Thumb-Friendly Sticky Mobile Level Switcher Dock (above Bottom Nav) */}

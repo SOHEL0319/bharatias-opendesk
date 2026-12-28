@@ -107,7 +107,7 @@ export function ReferEarnView({ studentProfile, darkMode }: ReferEarnViewProps) 
               <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Open-Access Aspirant Share
               </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+              <h2 className="mt-1 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
                 Share BharatIAS OpenDesk
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
@@ -150,7 +150,7 @@ export function ReferEarnView({ studentProfile, darkMode }: ReferEarnViewProps) 
             <button
               type="button"
               onClick={() => void handleCopyLink()}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
             >
               {copied ? (
                 <>
@@ -250,12 +250,6 @@ const SUPPORT_FAQS = [
       'Open Mains Pad in the sidebar for the A4 handwritten Mains Evaluator and the sequential 750 Mains Questions bank, or open Case Files for all 350 Real-World Mystery Cases. Both banks are open from Day 1 with zero level locking.',
   },
   {
-    id: 'faq-reminders',
-    question: "Why isn't my Daily Study Reminder notification showing?",
-    answer:
-      'Ensure browser Notifications are allowed for this site (click the address-bar site settings icon -> Notifications -> Allow), keep Focus Assist / Do Not Disturb off on your OS, and tap "Send Test Reminder" inside My Progress to verify delivery.',
-  },
-  {
     id: 'faq-install-pwa',
     question: 'How do I install BharatIAS OpenDesk on my phone or desktop?',
     answer:
@@ -290,7 +284,7 @@ function getTicketStatusChip(status: 'open' | 'in_progress' | 'resolved' | 'queu
   }
   return {
     label: 'Open',
-    cls: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300',
+    cls: 'border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300',
   };
 }
 
@@ -347,7 +341,7 @@ export function HelpSupportView({
             <Headphones className="h-5 w-5" strokeWidth={1.75} />
           </div>
           <div>
-            <h2 className="font-editorial text-xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+            <h2 className="font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100">
               Help &amp; Support
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -544,10 +538,10 @@ export function AboutUsView({ darkMode }: AboutUsViewProps) {
               }}
             />
             <div>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 {OFFICIAL_ATTRIBUTION}
               </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+              <h2 className="mt-1 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
                 About BharatIAS OpenDesk
               </h2>
               <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
@@ -569,15 +563,15 @@ export function AboutUsView({ darkMode }: AboutUsViewProps) {
               }}
             />
             <div>
-              <p className="text-sm font-bold text-[#0F172A] dark:text-white">
+              <p className="text-sm font-bold text-[#0F172A] dark:text-zinc-100">
                 {COMPANY_NAME}
               </p>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#C9A962]">
+              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 {BRAND_PHILOSOPHY}
               </p>
             </div>
           </div>
-          <p className="font-editorial text-sm font-bold italic text-[#0F172A] dark:text-slate-200">
+          <p className="font-sans text-sm font-semibold italic text-slate-700 dark:text-zinc-200">
             &ldquo;{BRAND_TAGLINE}&rdquo;
           </p>
         </div>
@@ -710,7 +704,7 @@ export function PrivacyPolicyView({
               <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Aspirant Data &amp; Privacy Standards
               </p>
-              <h2 className="font-editorial mt-1 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+              <h2 className="mt-1 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
                 Privacy Policy
               </h2>
               <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
@@ -731,7 +725,7 @@ export function PrivacyPolicyView({
             <button
               type="button"
               onClick={onOpenSupport}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
             >
               <Headphones className="h-4 w-4" strokeWidth={1.75} />
               <span>Request Data Removal</span>

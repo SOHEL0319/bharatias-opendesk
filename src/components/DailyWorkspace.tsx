@@ -731,23 +731,22 @@ export function DailyWorkspace({
           document.body,
         )}
 
-      {/* Compact Due for Revision Strip (Collapsible on mobile < lg, visible on lg+) */}
       {!examActive && dueRevisions.length > 0 && (
         <section
           aria-label="Spaced Revision Reminders"
-          className={`min-w-0 rounded-2xl border p-3.5 sm:px-5 sm:py-4 ${
+          className={`min-w-0 rounded-2xl border border-t-4 border-t-indigo-600 p-3.5 shadow-xs sm:px-5 sm:py-4 ${
             darkMode
-              ? 'border-amber-800/70 bg-amber-950/25 text-slate-100'
-              : 'border-amber-200 bg-amber-50/70 text-[#0F172A]'
+              ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
+              : 'border-slate-200 bg-white text-[#0F172A]'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B45309] px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-2.5 py-0.5 font-mono-code text-[10px] font-extrabold uppercase tracking-wider text-white">
                 <CalendarClock className="h-3 w-3 shrink-0" />
                 <span>Due for Revision</span>
               </span>
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <span className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
                 {dueRevisions.length} {dueRevisions.length === 1 ? 'subject' : 'subjects'} due
               </span>
             </div>
@@ -757,7 +756,7 @@ export function DailyWorkspace({
                 type="button"
                 onClick={() => setShowMobileRevisions((prev) => !prev)}
                 aria-expanded={showMobileRevisions}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 lg:hidden dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-indigo-200/70 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 lg:hidden dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
               >
                 <span>{showMobileRevisions ? 'Hide' : 'Review'}</span>
                 <ChevronDown
@@ -770,7 +769,7 @@ export function DailyWorkspace({
                 <button
                   type="button"
                   onClick={() => setShowAllDueRevisions((prev) => !prev)}
-                  className="hidden min-h-[36px] items-center rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-[#B45309] transition hover:bg-amber-50 lg:inline-flex dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                  className="hidden min-h-[36px] items-center rounded-xl border border-indigo-200/70 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 lg:inline-flex dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
                 >
                   {showAllDueRevisions ? 'Show Top 2' : `Show All (${dueRevisions.length})`}
                 </button>
@@ -784,20 +783,20 @@ export function DailyWorkspace({
                 key={item.record.key}
                 className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
                   darkMode
-                    ? 'border-slate-800 bg-slate-900/90'
-                    : 'border-amber-200/80 bg-white'
+                    ? 'border-zinc-800 bg-zinc-950/60'
+                    : 'border-slate-200/80 bg-slate-50/70'
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold text-amber-300 dark:bg-[#B45309] dark:text-white">
+                    <span className="rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                       Level {item.record.dayNumber} · {item.record.subject}
                     </span>
-                    <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
                       Day {item.dueIntervalDays} Review ({item.daysSinceLastReview}d elapsed)
                     </span>
                   </div>
-                  <p className="mt-1 break-words text-xs font-semibold text-slate-800 sm:text-sm dark:text-slate-100">
+                  <p className="mt-1 break-words text-xs font-semibold text-slate-800 sm:text-sm dark:text-zinc-100">
                     {item.record.topicFocus}
                   </p>
                 </div>
@@ -879,7 +878,7 @@ export function DailyWorkspace({
               </button>
             </div>
 
-            <h2 className="font-editorial mt-2 truncate text-lg font-bold leading-snug text-slate-900 dark:text-white">
+            <h2 className="mt-2 truncate font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100">
               {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
             </h2>
 
@@ -1006,7 +1005,7 @@ export function DailyWorkspace({
 
         <div className="mt-2.5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 flex-1">
-            <h2 className="font-editorial text-xl font-bold leading-snug tracking-tight sm:text-2xl">
+            <h2 className="font-sans text-xl font-bold leading-snug tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
               {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
             </h2>
 
@@ -1175,12 +1174,12 @@ export function DailyWorkspace({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0F172A] text-amber-400 dark:bg-[#B45309] dark:text-white">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
                     <Award className="h-4 w-4" />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-amber-300 dark:bg-[#B45309] dark:text-white">
+                      <span className="rounded-md bg-indigo-600 px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-white">
                         {activeMasterLevel
                           ? `Master Level ${activeMasterLevel} Active`
                           : `Level ${dayData.day} • Cadre Briefing Active`}
@@ -1189,7 +1188,7 @@ export function DailyWorkspace({
                         {greeting.badgeTitle}
                       </span>
                     </div>
-                    <p className="font-editorial mt-1 text-sm font-bold">{greeting.headline}</p>
+                    <p className="mt-1 font-sans text-sm font-bold">{greeting.headline}</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
                       {greeting.message}
                     </p>
@@ -1251,14 +1250,14 @@ export function DailyWorkspace({
       </div>
 
       {activeMasterOverride && !examActive && (
-        <section className="overflow-hidden rounded-xl border border-[#B45309]/40 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-900">
-          <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-            <p className="font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-[#B45309]">Live Master Topic Override</p>
-            <h2 className="mt-0.5 text-sm font-bold text-[#0F172A] dark:text-white">{activeMasterOverride.topicTitle}</h2>
+        <section className="overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white shadow-xs dark:border-zinc-800 dark:border-t-indigo-500 dark:bg-zinc-900">
+          <div className="border-b border-slate-200 px-4 py-3 dark:border-zinc-800">
+            <p className="font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Live Master Topic Override</p>
+            <h2 className="mt-0.5 text-sm font-bold text-[#0F172A] dark:text-zinc-100">{activeMasterOverride.topicTitle}</h2>
             {(activeMasterOverride.bookTitle || activeMasterOverride.bookAuthor || activeMasterOverride.bookChapter) && (
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <p className="mt-1 text-xs text-slate-600 dark:text-zinc-300">
                 {[activeMasterOverride.bookTitle, activeMasterOverride.bookAuthor, activeMasterOverride.bookChapter].filter(Boolean).join(' · ')}
-                {sanitizeHttpsUrl(activeMasterOverride.bookUrl) && <> · <a href={sanitizeHttpsUrl(activeMasterOverride.bookUrl) ?? undefined} target="_blank" rel="noopener noreferrer" className="font-bold text-[#B45309] underline">Reference</a></>}
+                {sanitizeHttpsUrl(activeMasterOverride.bookUrl) && <> · <a href={sanitizeHttpsUrl(activeMasterOverride.bookUrl) ?? undefined} target="_blank" rel="noopener noreferrer" className="font-bold text-indigo-600 underline dark:text-indigo-400">Reference</a></>}
               </p>
             )}
           </div>
@@ -1274,9 +1273,9 @@ export function DailyWorkspace({
                     href={masterWatchHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1E293B] dark:bg-[#B45309] dark:hover:bg-amber-700"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
                   >
-                    <Youtube className="h-4 w-4 text-amber-300 dark:text-white" />
+                    <Youtube className="h-4 w-4 text-white" />
                     <span>
                       Watch Concept Video{activeMasterOverride.videoTitle ? ` · ${activeMasterOverride.videoTitle}` : ''}
                     </span>
@@ -1344,7 +1343,7 @@ export function DailyWorkspace({
                 </div>
 
                 <div>
-                  <h3 className="font-editorial text-lg font-bold leading-snug text-[#0F172A] dark:text-white sm:text-xl">
+                  <h3 className="font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100 sm:text-xl">
                     {dayData.slots.editorial45m.headline}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
@@ -1505,9 +1504,9 @@ export function DailyWorkspace({
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-1 font-mono-code text-[11px] font-bold text-white dark:bg-slate-800">
-                  <Youtube className="h-3.5 w-3.5 text-amber-400" />
-                  SLOT 03 • 30 MIN • LECTURE &amp; ATLAS DRILL
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono-code text-[11px] font-bold text-slate-700 dark:bg-zinc-800 dark:text-zinc-200">
+                  <Youtube className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                  <span>SLOT 03 · 30 MIN · LECTURE &amp; ATLAS DRILL</span>
                 </span>
                 <button
                   type="button"
@@ -1647,7 +1646,7 @@ export function DailyWorkspace({
                   LEVEL {dayData.day} BRIEFING CAP: {dayData.totalDailyPages} PAGES
                 </span>
               </div>
-              <h3 className="font-editorial mt-2.5 text-base font-bold text-[#0F172A] sm:text-lg dark:text-white">
+              <h3 className="mt-2.5 font-sans text-base font-bold text-[#0F172A] sm:text-lg dark:text-zinc-100">
                 Level {dayData.day} Administrative Reading Briefs (3 Subjects × 5–7 Pages Each)
               </h3>
             </div>
@@ -1745,8 +1744,8 @@ export function DailyWorkspace({
                         isUnitComplete
                           ? 'border-emerald-600 bg-emerald-600 text-white'
                           : isExpanded
-                            ? 'border-slate-900 bg-slate-900 text-white dark:border-amber-400 dark:bg-amber-500/20 dark:text-amber-300'
-                            : 'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-slate-200 bg-white text-slate-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
                       }`}
                     >
                       {isUnitComplete ? <Check className="h-4 w-4" /> : `0${idx + 1}`}
@@ -1822,7 +1821,7 @@ export function DailyWorkspace({
 
                       {/* Bottom Row: Bold Title + Refined Show Details Button */}
                       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="font-editorial min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-slate-900 sm:text-[17px] dark:text-white">
+                        <p className="min-w-0 flex-1 break-words font-sans text-[15px] font-semibold leading-snug text-[#0F172A] sm:text-[17px] dark:text-zinc-100">
                           {unit.topicFocus}
                         </p>
                         <span
@@ -2070,7 +2069,7 @@ export function DailyWorkspace({
                                   markUnitComplete(true);
                                   setExpandedUnitKey(`${dayData.day}-${nextUnit.subject}`);
                                 }}
-                                className="btn-luxury btn-gold-sweep btn-icon-nudge inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 sm:w-auto"
+                                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 sm:w-auto"
                               >
                                 <span>Mark Complete &amp; Next: {nextUnit.subject}</span>
                                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -2082,7 +2081,7 @@ export function DailyWorkspace({
                                   markUnitComplete(true);
                                   setExpandedUnitKey(null);
                                 }}
-                                className="btn-luxury btn-gold-sweep inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 sm:w-auto"
+                                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 sm:w-auto"
                               >
                                 <Check className="h-3.5 w-3.5 shrink-0" />
                                 <span>Mark Complete &amp; Done</span>
@@ -2306,9 +2305,9 @@ export function DailyWorkspace({
       {downloadToast && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-4 right-4 z-[9998] inline-flex items-center gap-2 rounded-xl border border-emerald-400 bg-[#0F172A] px-4 py-2.5 font-mono-code text-xs font-bold text-emerald-300 shadow-lg"
+          className="fixed bottom-20 md:bottom-4 right-4 z-[9998] inline-flex items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50 px-4 py-2.5 font-mono-code text-xs font-semibold text-emerald-800 shadow-lg dark:border-emerald-500/30 dark:bg-zinc-900 dark:text-emerald-300"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span className="max-w-[calc(100vw-5rem)] truncate">{downloadToast}</span>
         </div>
       )}

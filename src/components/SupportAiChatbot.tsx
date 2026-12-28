@@ -45,18 +45,6 @@ function matchLocalSupportAnswer(query: string): {
     };
   }
 
-  if (q.includes('reminder') || q.includes('notification') || q.includes('popup')) {
-    return {
-      text:
-        'Go to Study -> My Progress and click "Send Test Reminder". You will always see an immediate in-app reminder banner at the top. For Windows/Chrome OS popups: click the site settings icon in Chrome address bar -> Notifications -> Allow, and check Windows Settings -> System -> Notifications -> Google Chrome (keep Do Not Disturb off).',
-      ticketPrefill: {
-        category: 'portal_bug',
-        subject: 'Daily Study Reminder notification issue',
-        description: `User asked: "${query}" — requesting assistance with reminder notifications.`,
-      },
-    };
-  }
-
   if (q.includes('download') || q.includes('notes') || q.includes('export') || q.includes('report')) {
     return {
       text:
@@ -208,10 +196,9 @@ export function SupportAiChatbot({
           role="dialog"
           aria-modal="false"
           aria-label="BharatIAS AI Assistant"
-          className="modal-fade-slide-in fixed inset-x-3 bottom-20 z-40 flex h-[72dvh] max-h-[72dvh] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 md:inset-x-auto md:right-6 md:bottom-24 md:h-[520px] md:max-h-[76dvh] md:w-[380px]"
+          className="modal-fade-slide-in fixed inset-x-3 bottom-20 z-40 flex h-[72dvh] max-h-[72dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 md:inset-x-auto md:right-6 md:bottom-24 md:h-[520px] md:max-h-[76dvh] md:w-[380px]"
         >
-          {/* Header */}
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
                 <Sparkles className="h-4 w-4" strokeWidth={1.75} />
@@ -242,8 +229,7 @@ export function SupportAiChatbot({
             </button>
           </header>
 
-          {/* Scrollable Message Thread */}
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-slate-950/50">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-zinc-950/60">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -255,7 +241,7 @@ export function SupportAiChatbot({
                   className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
                     msg.role === 'user'
                       ? 'rounded-br-sm bg-indigo-600 text-white'
-                      : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                      : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200'
                   }`}
                 >
                   <p>{msg.text}</p>

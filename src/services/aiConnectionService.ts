@@ -1,4 +1,4 @@
-import { GEMINI_UNIFIED_MODELS, type GeminiProxyPart, type GeminiProxyResponse } from '../config/aiConfig';
+import type { GeminiProxyPart, GeminiProxyResponse } from '../config/aiConfig';
 
 export type ConnectedAIProvider = 'openrouter' | 'gemini';
 export type ConnectionMethod = 'oauth' | 'byok';
@@ -41,8 +41,25 @@ export const GEMINI_KEY_PORTAL_URL = 'https://aistudio.google.com/app/apikey';
 export const OPENROUTER_AUTH_URL = 'https://openrouter.ai/auth';
 export const OPENROUTER_KEY_EXCHANGE_URL = 'https://openrouter.ai/api/v1/auth/keys';
 export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-export const OPENROUTER_DEFAULT_MODEL = 'google/gemini-2.0-flash-exp:free';
-export const GEMINI_VALIDATION_MODELS = GEMINI_UNIFIED_MODELS;
+
+export const OPENROUTER_FREE_MODELS = [
+  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'openrouter/free',
+] as const;
+
+export const GEMINI_FREE_BYOK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.6-flash',
+] as const;
+
+export const OPENROUTER_DEFAULT_MODEL = OPENROUTER_FREE_MODELS[0];
+export const GEMINI_DEFAULT_MODEL = GEMINI_FREE_BYOK_MODELS[0];
+export const GEMINI_VALIDATION_MODELS = GEMINI_FREE_BYOK_MODELS;
+
+const OPENROUTER_PENDING_MODEL_SESSION_KEY = 'bharatias_openrouter_pending_model_v1';
 
 const OPENROUTER_PKCE_SESSION_KEY = 'bharatias_openrouter_pkce_v1';
 const AI_CONNECTION_CHANGE_EVENT = 'bharatias:ai-connection-changed';
@@ -102,6 +119,26 @@ function emitUsageChanged(): void {
   }
 }
 
+function normalizeFreeOpenRouterModel(model: string | undefined): string {
+  const clean = (model ?? '').trim();
+  if (clean === 'openrouter/free' || clean.endsWith(':free')) {
+    return clean;
+  }
+  return OPENROUTER_DEFAULT_MODEL;
+}
+
+function normalizeFreeGeminiModel(model: string | undefined): string {
+  const clean = (model ?? '').trim();
+  if ((GEMINI_FREE_BYOK_MODELS as readonly string[]).includes(clean)) {
+    return clean;
+  }
+  return GEMINI_DEFAULT_MODEL;
+}
+
+export function isGoogleAiStudioKeyFormat(rawKey: string): boolean {
+  return /^AIza[0-9A-Za-z\-_]{20,}$/.test(rawKey.trim());
+}
+
 export function maskApiKey(rawKey: string): string {
   const clean = rawKey.trim();
   if (!clean) return 'Not Connected';
@@ -125,11 +162,9 @@ export function getConnectedAI(): ConnectedAIConfig | null {
           connectionMethod: parsed.connectionMethod === 'oauth' ? 'oauth' : 'byok',
           apiKey: parsed.apiKey.trim(),
           model:
-            typeof parsed.model === 'string' && parsed.model.trim()
-              ? parsed.model.trim()
-              : parsed.provider === 'openrouter'
-                ? OPENROUTER_DEFAULT_MODEL
-                : GEMINI_UNIFIED_MODELS[0],
+            parsed.provider === 'openrouter'
+              ? normalizeFreeOpenRouterModel(parsed.model)
+              : normalizeFreeGeminiModel(parsed.model),
           connectedAt:
             typeof parsed.connectedAt === 'string' && parsed.connectedAt
               ? parsed.connectedAt
@@ -146,7 +181,7 @@ export function getConnectedAI(): ConnectedAIConfig | null {
       provider: 'gemini',
       connectionMethod: 'byok',
       apiKey: legacyGemini,
-      model: GEMINI_UNIFIED_MODELS[0],
+      model: GEMINI_DEFAULT_MODEL,
       connectedAt: new Date().toISOString(),
     };
   }
@@ -162,8 +197,9 @@ export function saveConnectedAI(
     connectionMethod: config.connectionMethod,
     apiKey: config.apiKey.trim(),
     model:
-      config.model.trim() ||
-      (config.provider === 'openrouter' ? OPENROUTER_DEFAULT_MODEL : GEMINI_UNIFIED_MODELS[0]),
+      config.provider === 'openrouter'
+        ? normalizeFreeOpenRouterModel(config.model)
+        : normalizeFreeGeminiModel(config.model),
     connectedAt: config.connectedAt || new Date().toISOString(),
   };
 
@@ -331,7 +367,7 @@ async function createPkcePair(): Promise<{ verifier: string; challenge: string }
   return { verifier, challenge };
 }
 
-export async function startOpenRouterOAuth(): Promise<void> {
+export async function startOpenRouterOAuth(preferredFreeModel?: string): Promise<void> {
   if (typeof window === 'undefined') {
     throw new Error('OpenRouter OAuth requires a browser session.');
   }
@@ -344,6 +380,10 @@ export async function startOpenRouterOAuth(): Promise<void> {
       verifier,
       createdAt: Date.now(),
     }),
+  );
+  window.sessionStorage.setItem(
+    OPENROUTER_PENDING_MODEL_SESSION_KEY,
+    normalizeFreeOpenRouterModel(preferredFreeModel),
   );
 
   const authUrl = `${OPENROUTER_AUTH_URL}?callback_url=${encodeURIComponent(
@@ -373,6 +413,9 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
   } finally {
     window.sessionStorage.removeItem(OPENROUTER_PKCE_SESSION_KEY);
   }
+
+  const pendingModelRaw = window.sessionStorage.getItem(OPENROUTER_PENDING_MODEL_SESSION_KEY) ?? undefined;
+  window.sessionStorage.removeItem(OPENROUTER_PENDING_MODEL_SESSION_KEY);
 
   url.searchParams.delete('code');
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
@@ -407,12 +450,12 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       provider: 'openrouter',
       connectionMethod: 'oauth',
       apiKey: data.key.trim(),
-      model: OPENROUTER_DEFAULT_MODEL,
+      model: normalizeFreeOpenRouterModel(pendingModelRaw),
     });
 
     return {
       status: 'connected',
-      message: 'OpenRouter connected via OAuth PKCE.',
+      message: 'OpenRouter connected via OAuth PKCE (free models only).',
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Network error during OpenRouter OAuth.';
@@ -422,14 +465,35 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
 
 export async function validateGeminiApiKey(
   rawKey: string,
+  preferredModel?: string,
 ): Promise<{ ok: boolean; model?: string; message: string }> {
   const cleanKey = rawKey.trim();
-  if (cleanKey.length < 20) {
-    return { ok: false, message: 'Enter a valid Google AI Studio Gemini API key.' };
+  if (!cleanKey) {
+    return { ok: false, message: 'Please paste your Google AI Studio API key.' };
+  }
+  if (!cleanKey.startsWith('AIza')) {
+    return {
+      ok: false,
+      message:
+        'Invalid Google key format. Google AI Studio API keys start with "AIza..." (non-Google keys are not accepted here).',
+    };
+  }
+  if (!isGoogleAiStudioKeyFormat(cleanKey)) {
+    return {
+      ok: false,
+      message: 'Google AI Studio API key appears incomplete. Copy the full "AIza..." key and try again.',
+    };
   }
 
-  let lastError = 'Validation failed.';
-  for (const model of GEMINI_VALIDATION_MODELS) {
+  const orderedModels = preferredModel
+    ? [
+        normalizeFreeGeminiModel(preferredModel),
+        ...GEMINI_FREE_BYOK_MODELS.filter((m) => m !== normalizeFreeGeminiModel(preferredModel)),
+      ]
+    : [...GEMINI_FREE_BYOK_MODELS];
+
+  let lastError = 'Unable to validate key against Google AI Studio.';
+  for (const model of orderedModels) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 10_000);
     try {
@@ -452,14 +516,22 @@ export async function validateGeminiApiKey(
         return {
           ok: true,
           model,
-          message: `Verified cleanly on ${model}.`,
+          message: `Google AI Studio key verified cleanly on ${model}.`,
         };
       }
 
       const payload = (await response.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      lastError = redactSecret(payload?.error?.message || `HTTP ${response.status} on ${model}`);
+      const errText = redactSecret(
+        payload?.error?.message || `HTTP ${response.status} on ${model}`,
+      );
+      if (response.status === 400 || response.status === 401 || response.status === 403) {
+        if (/api key not valid|invalid api key|permission denied/i.test(errText)) {
+          return { ok: false, message: 'Google rejected this API key. Check the key in AI Studio and retry.' };
+        }
+      }
+      lastError = errText;
     } catch (err) {
       lastError = redactSecret(err instanceof Error ? err.message : 'Network error');
     } finally {
@@ -476,9 +548,10 @@ async function callGeminiDirectWithConfig(
   temperature: number,
   jsonResponse: boolean,
 ): Promise<GeminiProxyResponse> {
+  const primaryModel = normalizeFreeGeminiModel(config.model);
   const modelsToTry = [
-    config.model,
-    ...GEMINI_UNIFIED_MODELS.filter((m) => m !== config.model),
+    primaryModel,
+    ...GEMINI_FREE_BYOK_MODELS.filter((m) => m !== primaryModel),
   ];
   let lastError = 'Gemini BYOK request failed.';
 
@@ -538,8 +611,6 @@ async function callOpenRouterWithConfig(
   temperature: number,
   jsonResponse: boolean,
 ): Promise<GeminiProxyResponse> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 16_000);
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
@@ -566,54 +637,73 @@ async function callOpenRouterWithConfig(
         .filter(Boolean)
     : parts.map((p) => p.text ?? '').join('\n').trim();
 
-  try {
-    const response = await fetch(OPENROUTER_CHAT_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
-        'HTTP-Referer': origin,
-        'X-Title': 'BharatIAS OpenDesk',
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: config.model || OPENROUTER_DEFAULT_MODEL,
-        temperature,
-        ...(jsonResponse ? { response_format: { type: 'json_object' } } : {}),
-        messages: [{ role: 'user', content: contentPayload }],
-      }),
-    });
+  const primaryFreeModel = normalizeFreeOpenRouterModel(config.model);
+  const freeModelsToTry = [
+    primaryFreeModel,
+    ...OPENROUTER_FREE_MODELS.filter((m) => m !== primaryFreeModel),
+  ];
 
-    const data = (await response.json().catch(() => null)) as {
-      choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
-      model?: string;
-      error?: { message?: string };
-    } | null;
+  let lastError = 'OpenRouter free-model request failed.';
+  for (const freeModel of freeModelsToTry) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 16_000);
+    try {
+      const response = await fetch(OPENROUTER_CHAT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${config.apiKey}`,
+          'HTTP-Referer': origin,
+          'X-Title': 'BharatIAS OpenDesk',
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: freeModel,
+          temperature,
+          ...(jsonResponse ? { response_format: { type: 'json_object' } } : {}),
+          messages: [{ role: 'user', content: contentPayload }],
+        }),
+      });
 
-    if (!response.ok) {
-      throw new Error(redactSecret(data?.error?.message || `OpenRouter HTTP ${response.status}`));
+      const data = (await response.json().catch(() => null)) as {
+        choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+        model?: string;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok) {
+        lastError = redactSecret(
+          data?.error?.message || `OpenRouter HTTP ${response.status} on ${freeModel}`,
+        );
+        continue;
+      }
+
+      const rawContent = data?.choices?.[0]?.message?.content;
+      const text = Array.isArray(rawContent)
+        ? rawContent.map((c) => c.text ?? '').join('\n').trim()
+        : typeof rawContent === 'string'
+          ? rawContent.trim()
+          : '';
+
+      if (!text) {
+        lastError = `${freeModel}: empty response`;
+        continue;
+      }
+
+      recordDailyAIUsage('connected');
+      return {
+        text,
+        model: data?.model || freeModel,
+        keySlot: config.connectionMethod === 'oauth' ? 'OpenRouter OAuth (Free)' : 'OpenRouter Free',
+      };
+    } catch (err) {
+      lastError = redactSecret(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      window.clearTimeout(timer);
     }
-
-    const rawContent = data?.choices?.[0]?.message?.content;
-    const text = Array.isArray(rawContent)
-      ? rawContent.map((c) => c.text ?? '').join('\n').trim()
-      : typeof rawContent === 'string'
-        ? rawContent.trim()
-        : '';
-
-    if (!text) {
-      throw new Error('OpenRouter returned an empty response.');
-    }
-
-    recordDailyAIUsage('connected');
-    return {
-      text,
-      model: data?.model || config.model,
-      keySlot: config.connectionMethod === 'oauth' ? 'OpenRouter OAuth' : 'OpenRouter BYOK',
-    };
-  } finally {
-    window.clearTimeout(timer);
   }
+
+  throw new Error(lastError);
 }
 
 export async function generateWithConnectedAI(params: {

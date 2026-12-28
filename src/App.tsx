@@ -1179,6 +1179,7 @@ export function App() {
         <Suspense fallback={<ModuleLoadingFallback label="Loading Saved Revision Vault…" darkMode={darkMode} modal />}>
           <SavedRevisionModal
             open={showSavedModal}
+            darkMode={darkMode}
             scope={studentProfile.uid || studentProfile.aspirantRollId || 'local'}
             onJumpToLevel={(day) => {
               setShowSavedModal(false);
@@ -1193,6 +1194,17 @@ export function App() {
               setLiveNewsFocusId(headlineId ?? null);
               setShowLiveNews(true);
               appHistory.openModal('live_news');
+            }}
+            onOpenLevelDesk={() => {
+              setShowSavedModal(false);
+              setActiveView('daily');
+              appHistory.pushView('daily');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onPracticeMcqs={() => {
+              setShowSavedModal(false);
+              setShowFullMock(true);
+              appHistory.openModal('full_mock');
             }}
             onClose={() => {
               setShowSavedModal(false);

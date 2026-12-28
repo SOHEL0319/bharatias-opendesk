@@ -34,6 +34,7 @@ import {
   saveConnectedAI,
   startOpenRouterOAuth,
   subscribeAIConnectionChange,
+  syncConnectedAIStatus,
   validateGeminiApiKey,
 } from '../services/aiConnectionService';
 import { sanitizeHttpsUrl } from '../utils/security';
@@ -64,9 +65,9 @@ const BENEFITS = [
   },
   {
     icon: Lock,
-    title: 'AES-GCM encrypted per account',
+    title: 'AES-256-GCM server encryption',
     description:
-      'Keys stay encrypted client-side under your Firebase UID in localStorage, never on our servers.',
+      'Keys are encrypted server-side under your account with zero plaintext stored in browser storage.',
   },
 ];
 
@@ -124,6 +125,7 @@ export function ConnectAIModal({
     }
     setGeminiInput('');
     setShowGeminiKey(false);
+    void syncConnectedAIStatus();
   }, [open, oauthFeedback, reason]);
 
   useEffect(() => {
@@ -174,7 +176,10 @@ export function ConnectAIModal({
       });
       setConnected(saved);
       setUsage(getDailyAIUsage());
-      setFeedback({ ok: true, text: result.message });
+      setFeedback({
+        ok: true,
+        text: `Google AI Studio key verified cleanly on ${saved.model}.`,
+      });
       setScreen(3);
     } catch (err) {
       setFeedback({
@@ -186,13 +191,13 @@ export function ConnectAIModal({
     }
   };
 
-  const handleDisconnect = () => {
-    disconnectAI();
+  const handleDisconnect = async () => {
+    await disconnectAI();
     setConnected(null);
     setUsage(getDailyAIUsage());
     setFeedback({
       ok: true,
-      text: 'Encrypted personal AI key removed from this browser account.',
+      text: 'Encrypted personal AI key removed from your account.',
     });
     setScreen(1);
   };
@@ -242,7 +247,7 @@ export function ConnectAIModal({
                   ? 'Strict BYOK mode · Account-isolated AES-GCM'
                   : screen === 2
                     ? 'Link OpenRouter or validate a free Gemini key'
-                    : 'Encrypted browser-local AI connection'}
+                    : 'Encrypted server-side AI connection'}
               </p>
             </div>
           </div>
@@ -438,7 +443,7 @@ export function ConnectAIModal({
                 </div>
 
                 <p className="mt-2 text-[11px] text-slate-500 dark:text-zinc-400">
-                  Free models only — no credit card required. Key is encrypted locally for your UID.
+                  Free models only — no credit card required. Encrypted on server for your UID.
                 </p>
 
                 <div className="mt-2.5 space-y-2.5">
@@ -592,11 +597,11 @@ export function ConnectAIModal({
                   Switch provider
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleDisconnect}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-white/10 dark:bg-zinc-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                >
+                  <button
+                    type="button"
+                    onClick={() => void handleDisconnect()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-white/10 dark:bg-zinc-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                  >
                   <Unplug className="h-3.5 w-3.5" />
                   <span>Disconnect</span>
                 </button>

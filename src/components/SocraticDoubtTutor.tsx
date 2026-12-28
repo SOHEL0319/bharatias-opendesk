@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpenCheck, LoaderCircle, Send, Sparkles, Trash2, WifiOff, X } from 'lucide-react';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import { generateGeminiText } from '../services/geminiFreeTier';
@@ -151,6 +152,24 @@ export function SocraticDoubtTutor({
   const [mentorMode, setMentorMode] = useState<'live_ai' | 'offline_rubric'>(() =>
     isLiveGeminiAvailable() ? 'live_ai' : 'offline_rubric',
   );
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
 
   useEffect(() => {
     setMessages(loadStoredThread(storageKey));
@@ -173,9 +192,17 @@ export function SocraticDoubtTutor({
         localStorage.setItem(storageKey, JSON.stringify(messages.slice(-MAX_PERSISTED_MESSAGES)));
       }
     } catch {
-      // Ignore storage failures in restricted mode
     }
   }, [storageKey, messages]);
+
+  useEffect(() => {
+    const scrollEl = messagesContainerRef.current;
+    if (!scrollEl) return;
+    scrollEl.scrollTo({
+      top: scrollEl.scrollHeight,
+      behavior: 'smooth',
+    });
+  }, [messages.length, busy, statusNotice]);
 
   const handleClearThread = () => {
     if (busy) return;
@@ -184,7 +211,6 @@ export function SocraticDoubtTutor({
     try {
       localStorage.removeItem(storageKey);
     } catch {
-      // Ignore
     }
   };
 
@@ -238,25 +264,33 @@ ASPIRANT DOUBT: ${studentQuestion}`;
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  const drawerContent = (
     <div
       className={`${
         darkMode ? 'dark ' : ''
-      }fixed inset-0 z-[9999] flex items-end justify-end bg-slate-950/45 backdrop-blur-[2px] sm:items-stretch`}
+      }fixed inset-0 z-[9999] overflow-hidden overscroll-none bg-slate-950/45 backdrop-blur-[2px]`}
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      onWheel={(event) => {
+        if (event.target === event.currentTarget) {
+          event.stopPropagation();
+        }
+      }}
+      onTouchMove={(event) => {
+        if (event.target === event.currentTarget) {
+          event.stopPropagation();
+        }
+      }}
     >
       <aside
-        className={`flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t shadow-2xl sm:h-full sm:max-h-full sm:max-w-[440px] sm:rounded-none sm:border-t-0 sm:border-l ${
-          darkMode
-            ? 'border-slate-800 bg-slate-950 text-slate-100'
-            : 'border-slate-200/80 bg-slate-50 text-slate-900'
-        }`}
+        className="fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-hidden border-l border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"
         role="dialog"
         aria-modal="true"
         aria-label="Ask Your Mentor"
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3.5 dark:border-white/10 dark:bg-zinc-950">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
               <BookOpenCheck className="h-4 w-4" strokeWidth={1.75} />
@@ -270,7 +304,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
                     mentorMode === 'live_ai'
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
-                      : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300'
                   }`}
                 >
                   {mentorMode === 'live_ai' ? (
@@ -286,7 +320,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                   )}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                 Level {dayNumber} · {unit.gsPaper} ·{' '}
                 {isFoundation ? 'Foundation mode (10–12)' : unit.subject}
               </p>
@@ -300,7 +334,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                 disabled={busy}
                 title="Clear conversation thread"
                 aria-label="Clear tutor conversation"
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>Clear</span>
@@ -310,15 +344,15 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               type="button"
               onClick={onClose}
               aria-label="Close tutor"
-              className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="btn-close-spin inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               <X className="h-4 w-4" strokeWidth={1.75} />
             </button>
           </div>
         </header>
 
-        <div className="p-3 sm:p-4 sm:pb-0">
-          <div className="rounded-xl border border-slate-200/80 border-l-4 border-l-indigo-500 bg-white px-3.5 py-2.5 shadow-xs dark:border-slate-800 dark:border-l-indigo-400 dark:bg-slate-900">
+        <div className="shrink-0 border-b border-slate-100 bg-slate-50/70 p-3 sm:px-4 dark:border-white/5 dark:bg-zinc-900/60">
+          <div className="rounded-xl border border-slate-200/80 border-l-4 border-l-indigo-500 bg-white px-3.5 py-2.5 shadow-xs dark:border-white/10 dark:border-l-indigo-400 dark:bg-zinc-900">
             <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Topic lock
             </p>
@@ -333,9 +367,13 @@ ASPIRANT DOUBT: ${studentQuestion}`;
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+        <div
+          ref={messagesContainerRef}
+          className="mentor-scrollbar flex-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain bg-slate-50/40 px-4 py-4 dark:bg-zinc-950"
+          aria-live="polite"
+        >
           {messages.length === 0 && (
-            <div className="rounded-xl border border-slate-200/80 border-l-4 border-l-indigo-500 bg-white p-3.5 text-xs leading-relaxed text-slate-600 shadow-xs dark:border-slate-800 dark:border-l-indigo-400 dark:bg-slate-900 dark:text-slate-300">
+            <div className="rounded-xl border border-slate-200/80 border-l-4 border-l-indigo-500 bg-white p-3.5 text-xs leading-relaxed text-slate-600 shadow-xs dark:border-white/10 dark:border-l-indigo-400 dark:bg-zinc-900 dark:text-zinc-300">
               Ask about this unit. I&apos;ll explain the concept clearly, flag a likely Prelims trap, and finish with two quick checks.
             </div>
           )}
@@ -345,7 +383,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               className={`animate-fade-in-up max-w-[92%] whitespace-pre-wrap rounded-2xl border p-3.5 text-xs leading-relaxed shadow-xs ${
                 message.role === 'student'
                   ? 'ml-auto rounded-br-sm border-indigo-600 bg-indigo-600 text-white'
-                  : 'rounded-bl-sm border-slate-200/80 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                  : 'rounded-bl-sm border-slate-200/80 bg-white text-slate-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200'
               }`}
             >
               <p
@@ -365,7 +403,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
             </article>
           ))}
           {busy && (
-            <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-300">
+            <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-zinc-300">
               <LoaderCircle className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
               Thinking through the topic…
             </p>
@@ -373,7 +411,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
           {statusNotice && (
             <p
               role="status"
-              className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+              className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200"
             >
               {statusNotice}
             </p>
@@ -382,7 +420,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
 
         <form
           onSubmit={askMentor}
-          className="shrink-0 border-t border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+          className="shrink-0 border-t border-slate-200/80 bg-white p-3.5 dark:border-white/10 dark:bg-zinc-950"
         >
           <label htmlFor="mentor-question" className="sr-only">
             Ask a question about this reading unit
@@ -395,7 +433,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               rows={2}
               maxLength={1200}
               placeholder="Ask a doubt about this topic…"
-              className="min-h-[56px] flex-1 resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
+              className="min-h-[56px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:bg-zinc-900"
             />
             <button
               type="submit"
@@ -407,7 +445,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
               <span>Send</span>
             </button>
           </div>
-          <p className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[10px] text-slate-500 dark:text-zinc-400">
             Questions stay topic-locked to this unit. AI responses can contain errors; verify
             constitutional details.
           </p>
@@ -415,4 +453,6 @@ ASPIRANT DOUBT: ${studentQuestion}`;
       </aside>
     </div>
   );
+
+  return createPortal(drawerContent, document.body);
 }

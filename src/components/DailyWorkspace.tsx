@@ -1615,8 +1615,9 @@ export function DailyWorkspace({
           totalSubjectsCount > 0 && completedSubjectsCount === totalSubjectsCount;
 
         return (
+        <div className="hidden md:block md:order-2">
         <section
-          className={`hidden md:block md:order-2 rounded-2xl border p-6 ${
+          className={`rounded-2xl border p-6 ${
             darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white shadow-xs'
           }`}
         >
@@ -2086,6 +2087,7 @@ export function DailyWorkspace({
             })}
           </div>
         </section>
+        </div>
         );
       })()}
 

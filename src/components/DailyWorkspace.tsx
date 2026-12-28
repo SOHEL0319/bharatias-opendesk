@@ -1009,7 +1009,7 @@ export function DailyWorkspace({
       )}
 
       {!examActive && !activeMasterLevel && totalRotationUnitsCount > 0 && (
-        <div className="order-2 space-y-2.5 md:hidden">
+        <div className="order-1 space-y-2.5 md:hidden">
           {effectiveRotationSubjects.map((unit, idx) => {
             const isUnitComplete = isRotationUnitDone(unit);
             const moduleNum = `0${idx + 1}`;
@@ -1156,7 +1156,7 @@ export function DailyWorkspace({
           );
         })()}
 
-      <div id="daily-quiz-gate" ref={quizGateRef} className="order-1 scroll-mt-4">
+      <div id="daily-quiz-gate" ref={quizGateRef} className="order-2 scroll-mt-4">
       <QuizGateSection
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `quiz-day-${dayData.day}`}
         dayNumber={dayData.day}
@@ -1564,7 +1564,7 @@ export function DailyWorkspace({
           totalSubjectsCount > 0 && completedSubjectsCount === totalSubjectsCount;
 
         return (
-        <div className="hidden md:block md:order-2">
+        <div className="hidden md:block md:order-1">
         <section
           className={`rounded-2xl border p-6 ${
             darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white shadow-xs'

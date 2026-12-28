@@ -152,13 +152,16 @@ export function SocraticDoubtTutor({
   const [mentorMode, setMentorMode] = useState<'live_ai' | 'offline_rubric'>(() =>
     isLiveGeminiAvailable() ? 'live_ai' : 'offline_rubric',
   );
+  const backdropRef = useRef<HTMLDivElement | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     document.documentElement.style.overscrollBehavior = 'none';
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -166,10 +169,62 @@ export function SocraticDoubtTutor({
     window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [onClose]);
+
+  useEffect(() => {
+    const backdropEl = backdropRef.current;
+    if (!backdropEl) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      const target = event.target as Node | null;
+      const messagesEl = messagesContainerRef.current;
+      if (messagesEl && target && messagesEl.contains(target)) {
+        const hasScrollableContent = messagesEl.scrollHeight > messagesEl.clientHeight;
+        if (!hasScrollableContent) {
+          event.preventDefault();
+          return;
+        }
+        const atTop = event.deltaY < 0 && messagesEl.scrollTop <= 0;
+        const atBottom =
+          event.deltaY > 0 &&
+          messagesEl.scrollTop + messagesEl.clientHeight >= messagesEl.scrollHeight - 1;
+        if (atTop || atBottom) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (target instanceof HTMLTextAreaElement && target.scrollHeight > target.clientHeight) {
+        return;
+      }
+      event.preventDefault();
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const target = event.target as Node | null;
+      const messagesEl = messagesContainerRef.current;
+      if (messagesEl && target && messagesEl.contains(target)) {
+        if (messagesEl.scrollHeight <= messagesEl.clientHeight) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (target instanceof HTMLTextAreaElement && target.scrollHeight > target.clientHeight) {
+        return;
+      }
+      event.preventDefault();
+    };
+
+    backdropEl.addEventListener('wheel', handleWheel, { passive: false });
+    backdropEl.addEventListener('touchmove', handleTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener('wheel', handleWheel);
+      backdropEl.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, []);
 
   useEffect(() => {
     setMessages(loadStoredThread(storageKey));
@@ -268,21 +323,12 @@ ASPIRANT DOUBT: ${studentQuestion}`;
 
   const drawerContent = (
     <div
+      ref={backdropRef}
       className={`${
         darkMode ? 'dark ' : ''
       }fixed inset-0 z-[9999] overflow-hidden overscroll-none bg-slate-950/45 backdrop-blur-[2px]`}
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-      onWheel={(event) => {
-        if (event.target === event.currentTarget) {
-          event.stopPropagation();
-        }
-      }}
-      onTouchMove={(event) => {
-        if (event.target === event.currentTarget) {
-          event.stopPropagation();
-        }
-      }}
     >
       <aside
         className="fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-hidden border-l border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"

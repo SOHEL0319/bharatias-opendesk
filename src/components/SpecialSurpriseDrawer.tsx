@@ -475,17 +475,7 @@ export function SpecialSurpriseDrawer({
                   className="pointer-events-none absolute -right-3 top-1/2 z-20 h-6 w-6 -translate-y-1/2 rounded-full border border-rose-300/35 bg-[#100914]"
                 />
 
-                <div className="relative z-10 flex min-h-[126px] flex-col items-center justify-center gap-2.5 px-2 text-center">
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-300/40 bg-rose-500/20 px-2.5 py-0.5 font-mono-code text-[10px] font-bold tracking-wider text-rose-200">
-                      <Gift className="special-heartbeat-pulse h-3 w-3 text-[#ff7eb3]" />
-                      <span>Gift #{currentGift.id} / 5,000+</span>
-                    </span>
-                    <span className="inline-flex items-center rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-[#7dd3fc]">
-                      {currentGift.category}
-                    </span>
-                  </div>
-
+                <div className="relative z-10 flex min-h-[126px] flex-col items-center justify-center gap-2 px-3 text-center">
                   <p className="text-sm font-bold text-rose-100">
                     {currentGift.title}
                   </p>
@@ -595,11 +585,9 @@ export function SpecialSurpriseDrawer({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-rose-200">
-                            Gift #{fav.id} · {fav.title}
+                            {fav.title}
                           </span>
-                          <span className="font-mono-code text-[10px] text-sky-300">
-                            {fav.category}
-                          </span>
+                          <Heart className="h-3 w-3 shrink-0 fill-[#ff4d8d] text-[#ff4d8d]" />
                         </div>
                         <p className="mt-1 leading-relaxed text-zinc-200">
                           {fav.message}

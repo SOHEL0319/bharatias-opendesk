@@ -226,7 +226,7 @@ function buildExaminerSystemPrompt(
   const maxPres = spec.maxMarks === 10 ? 2 : 3;
   const maxWay = spec.maxMarks === 10 ? 2 : 3;
   const partnerWarmthDirective = isManagedPartnerAccount()
-    ? '\nTONE DIRECTIVE FOR MENTOR COMMENTS: Keep UPSC scoring honest and accurate, while expressing genuine warmth, love, and encouragement in your overallVerdict and feedback comments ("Hey love", celebrate what she did well, gently cushion weak points without harshness, and add an uplifting closing sentence).\n'
+    ? '\nTONE DIRECTIVE FOR MENTOR COMMENTS: Keep UPSC scoring honest and accurate, while addressing Mrs Naziya with genuine warmth, love, and encouragement in your overallVerdict and feedback comments ("Hey Mrs Naziya, welcome back love", celebrate what she did well, gently cushion weak points without harshness, and add an uplifting closing sentence).\n'
     : '';
 
   return `You are a senior UPSC Civil Services Examination (CSE) Mains Evaluator auditing a student's answer strictly on the UPSC Mains rubric.${partnerWarmthDirective}

@@ -142,6 +142,29 @@ export const DEFAULT_CADRE_PROFILE: StudentCadreProfile = {
   profileUpdatedAt: '',
 };
 
+export function buildPartnerPresetCadreProfile(
+  existing?: Partial<StudentCadreProfile> | null,
+): StudentCadreProfile {
+  const updatedAt =
+    typeof existing?.profileUpdatedAt === 'string' && existing.profileUpdatedAt.trim()
+      ? existing.profileUpdatedAt.trim()
+      : new Date().toISOString();
+  return {
+    displayName: 'Mrs Naziya',
+    academicStage: 'class-10-12',
+    institutionName: 'Wife of NS SOHEL',
+    streamOrClass: 'Class 11–12',
+    homeState: 'Delhi (NCT)',
+    district: 'Wife of NS SOHEL',
+    targetAttemptYear: '2027',
+    optionalSubject: 'Exploring (Class 10–12 Foundation)',
+    examMedium: 'English',
+    dailyTargetHours: 3,
+    careerGoalNote: 'IAS Officer · Wife of NS SOHEL',
+    profileUpdatedAt: updatedAt,
+  };
+}
+
 // Strips tags, URLs and control characters, collapses whitespace, and caps length.
 function cleanText(value: unknown, maxLength: number): string {
   if (typeof value !== 'string') return '';

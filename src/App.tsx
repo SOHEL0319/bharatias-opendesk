@@ -328,17 +328,6 @@ export function App() {
   } | null>(null);
 
   useEffect(() => {
-    const key = studentProfile?.uid
-      ? `bharatias_school_foundation_mode_v1_${studentProfile.uid}`
-      : 'bharatias_school_foundation_mode_v1';
-    try {
-      setIsSchoolFoundationMode(localStorage.getItem(key) === 'true');
-    } catch {
-      setIsSchoolFoundationMode(false);
-    }
-  }, [studentProfile?.uid]);
-
-  useEffect(() => {
     if (!isFirebaseConfigured || !studentProfile || !auth?.currentUser || auth.currentUser.uid !== studentProfile.uid) {
       return;
     }
@@ -413,6 +402,20 @@ export function App() {
   const specialAdminActive = specialRole === 'admin';
   const specialPartnerActive =
     specialRole === 'partner' || (specialAdminActive && previewSpecialAsPartner);
+
+  useEffect(() => {
+    const key = studentProfile?.uid
+      ? `bharatias_school_foundation_mode_v1_${studentProfile.uid}`
+      : 'bharatias_school_foundation_mode_v1';
+    try {
+      const stored = localStorage.getItem(key);
+      setIsSchoolFoundationMode(
+        stored === null ? isStrictPartnerAccount : stored === 'true',
+      );
+    } catch {
+      setIsSchoolFoundationMode(isStrictPartnerAccount);
+    }
+  }, [studentProfile?.uid, isStrictPartnerAccount]);
 
   useEffect(() => {
     if (isStrictPartnerAccount) {
@@ -615,14 +618,18 @@ export function App() {
     ? computeProfileCompletionPercent(studentProfile.cadre, studentProfile.displayName)
     : 100;
   const isProfileIncomplete = Boolean(
-    studentProfile && !authLoading && !cloudSyncing && cadreCompletionPercent < 100,
+    studentProfile &&
+      !authLoading &&
+      !cloudSyncing &&
+      !isStrictPartnerAccount &&
+      cadreCompletionPercent < 100,
   );
 
   useEffect(() => {
-    if (isProfileIncomplete) {
+    if (isProfileIncomplete && !isStrictPartnerAccount) {
       setShowProfile(true);
     }
-  }, [isProfileIncomplete]);
+  }, [isProfileIncomplete, isStrictPartnerAccount]);
 
   useEffect(() => {
     const uid = studentProfile?.uid;
@@ -1250,7 +1257,7 @@ export function App() {
         </Suspense>
       )}
 
-      {(showProfile || isProfileIncomplete) && (
+      {!isStrictPartnerAccount && (showProfile || isProfileIncomplete) && (
         <StudentProfileModal
           uid={studentProfile.uid}
           displayName={studentProfile.displayName}

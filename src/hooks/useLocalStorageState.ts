@@ -39,7 +39,11 @@ import {
 import { parseSafeJson } from '../utils/security';
 import { clearAllResumeDraftsForScope } from '../utils/sessionResumeStore';
 import { getStudyHeatmapSummary } from '../utils/studyStreak';
-import { sanitizeCadreProfile } from '../utils/cadreProfile';
+import {
+  buildPartnerPresetCadreProfile,
+  sanitizeCadreProfile,
+} from '../utils/cadreProfile';
+import { isPartnerProfileAccount } from '../utils/specialMode';
 import { DailyStudyHoursOption, saveDailyStudyHours } from '../utils/paceEstimator';
 import {
   clearConnectedAIMemoryState,
@@ -580,18 +584,26 @@ export function useAppUserState() {
       } catch (err) {
         if (!mounted) return;
         console.warn('[BharatIAS Auth] Cloud hydration failed; continuing with verified Google session.', err);
+        const isPartnerPreset = isPartnerProfileAccount(
+          user.email,
+          user.emailVerified !== false,
+        );
         setStudentProfile((prev) =>
           prev ?? {
             uid: user.uid,
             aspirantRollId: `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`,
-            displayName: user.displayName?.trim() || user.email?.split('@')[0] || 'UPSC Aspirant',
+            displayName: isPartnerPreset
+              ? 'Mrs Naziya'
+              : user.displayName?.trim() || user.email?.split('@')[0] || 'UPSC Aspirant',
             email: user.email || '',
             photoURL: user.photoURL || '',
             unlockedUpToDay: 1,
             currentDay: 1,
             completedDays: [],
             totalStudyMinutes: 0,
-            cadre: sanitizeCadreProfile(undefined),
+            cadre: isPartnerPreset
+              ? buildPartnerPresetCadreProfile()
+              : sanitizeCadreProfile(undefined),
           },
         );
       } finally {

@@ -4,14 +4,14 @@ export interface CoupleDateReward {
 }
 
 const DAILY_GREETINGS = [
-  'Good morning, my love. Show up with calm focus today — every chapter brings you closer to LBSNAA.',
-  'Hey gorgeous, take a deep breath before you start. I already believe in the officer you are becoming.',
-  'One level at a time, my heart. You do not need to rush — your quiet consistency is pure magic.',
-  'Thinking of you while you revise today. Every small page you finish makes me fall in love with your strength.',
-  'Rise and shine, future Collector Sahib. Today is another beautiful step toward your dream.',
-  'Even on busy days, remember you never walk this UPSC marathon alone — my hand is always in yours.',
-  'You look so inspiring when you are focused. Let us conquer today’s three units gently together.',
-  'Proud of you for opening your desk today. Celebrate every small win along the way, love.',
+  'Good morning, Mrs Naziya. Show up with calm focus today — every chapter brings you closer to your IAS dream.',
+  'Hey Mrs Naziya, take a deep breath before you start. I already believe in the IAS officer you are becoming.',
+  'One level at a time, Mrs Naziya love. You do not need to rush — your quiet consistency is pure magic.',
+  'Thinking of you while you revise today, Mrs Naziya. Every small page you finish makes me so proud of you.',
+  'Rise and shine, Mrs Naziya — future IAS Officer. Today is another beautiful step toward your dream.',
+  'Even on busy days, remember you never walk this UPSC marathon alone — NS SOHEL is always right beside you.',
+  'You look so inspiring when you are focused, Mrs Naziya. Let us conquer today’s three units gently together.',
+  'Proud of you for opening your desk today, Mrs Naziya. Celebrate every small win along the way, love.',
 ];
 
 const UNIT2_SCRATCH_NOTES = [

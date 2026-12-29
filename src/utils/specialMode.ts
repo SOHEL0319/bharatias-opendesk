@@ -1,3 +1,5 @@
+import { getCoupleRole, isCouplePortalPath } from '../couple/coupleAuth';
+
 export type SpecialRole = 'admin' | 'partner' | 'none';
 
 function normalizeEmail(raw: string | null | undefined): string {
@@ -18,4 +20,16 @@ export function getSpecialRole(email: string | null | undefined): SpecialRole {
     return 'partner';
   }
   return 'none';
+}
+
+export function isPartnerProfileAccount(
+  email: string | null | undefined,
+  emailVerified = true,
+): boolean {
+  if (!emailVerified) return false;
+  if (getSpecialRole(email) === 'partner') return true;
+  const coupleRole = getCoupleRole(email);
+  if (coupleRole === 'partner') return true;
+  if (isCouplePortalPath() && coupleRole === 'admin') return false;
+  return false;
 }

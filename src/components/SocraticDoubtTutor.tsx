@@ -310,7 +310,7 @@ export function SocraticDoubtTutor({
         .map((message) => `${message.role === 'student' ? 'Aspirant' : 'Mentor'}: ${message.text}`)
         .join('\n');
       const partnerWarmthNote = isManagedPartnerAccount()
-        ? '\nTONE: Speak warmly, lovingly, and encouragingly to her ("Hey love", celebrate her focus, turn tricky points into joyful clarity, reassure gently without harshness, and close with a short sweet note of pride & encouragement).'
+        ? '\nTONE: Address her warmly as Mrs Naziya ("Hey Mrs Naziya, welcome back love"), celebrate her focus, turn tricky points into joyful clarity, reassure gently without harshness, and close with a short sweet note of pride & encouragement.'
         : '';
       const prompt = `You are Ask Your Mentor, a Socratic UPSC tutor. Stay strictly within this active Level and unit. If a requested point is not supported by the source context, say so and give only a clearly labeled constitutional/general clarification.${partnerWarmthNote}
 ACTIVE LEVEL: ${dayNumber}

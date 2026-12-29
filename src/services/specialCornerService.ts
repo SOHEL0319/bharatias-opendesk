@@ -29,7 +29,7 @@ const SPECIAL_CORNER_EVENT = 'bharatias:special-corner-updated';
 
 export const DEFAULT_SPECIAL_CORNER_CONTENT: SpecialCornerContent = {
   dailyGreeting:
-    'Good morning, my future IAS officer. One calm chapter at a time — I am cheering for you with my whole heart today.',
+    'Good morning, Mrs Naziya — one calm chapter at a time from Level 1. I am cheering for you with my whole heart today, love.',
   scratchNote:
     'Redeem anytime after study hours: a long evening walk, your favourite dinner, zero chores, and endless hugs.',
   scratchCouponTag: 'DATE COUPON · ALWAYS VALID',

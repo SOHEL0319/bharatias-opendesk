@@ -327,26 +327,30 @@ export function Navbar({
         >
           <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
             <p className="truncate text-xs font-bold text-[#0F172A] dark:text-white">
-              {resolvedDisplayName}
+              {specialPartnerActive ? 'Mrs Naziya' : resolvedDisplayName}
             </p>
             <p className="font-mono-code truncate text-[10px] text-slate-500 dark:text-slate-400">
-              {ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]} · {studentProfile.aspirantRollId}
+              {specialPartnerActive
+                ? 'Wife of NS SOHEL · IAS Officer · English'
+                : `${ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]} · ${studentProfile.aspirantRollId}`}
             </p>
           </div>
 
           <div className="py-1">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setUserMenuOpen(false);
-                onOpenProfile();
-              }}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <User className="h-4 w-4 text-slate-400" />
-              <span>Cadre Profile &amp; Preferences</span>
-            </button>
+            {!specialPartnerActive && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  onOpenProfile();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <User className="h-4 w-4 text-slate-400" />
+                <span>Cadre Profile &amp; Preferences</span>
+              </button>
+            )}
 
             {showConnectAi && (
               <button
@@ -609,9 +613,15 @@ export function Navbar({
           {/* Mobile Far-Right Student Profile Avatar Button */}
           <button
             type="button"
-            onClick={onOpenProfile}
-            aria-label="Open Student Profile"
-            title="Student Profile"
+            onClick={() => {
+              if (!specialPartnerActive) {
+                onOpenProfile();
+              } else {
+                onOpenSpecialSurprise?.();
+              }
+            }}
+            aria-label={specialPartnerActive ? 'Open Surprise Drawer' : 'Open Student Profile'}
+            title={specialPartnerActive ? 'Mrs Naziya · Wife of NS SOHEL' : 'Student Profile'}
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-indigo-500/20 transition active:scale-[0.96] md:hidden"
           >
             {showAvatarImage ? (

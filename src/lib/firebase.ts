@@ -24,11 +24,14 @@ import {
 } from 'firebase/firestore';
 import { DayProgressRecord, MalpracticeLogEntry, StudentCadreProfile, WeeklyMockRecord } from '../types/curriculum';
 import {
+  buildPartnerPresetCadreProfile,
+  computeProfileCompletionPercent,
   DEFAULT_CADRE_PROFILE,
   resolveAspirantDisplayName,
   sanitizeCadreProfile,
 } from '../utils/cadreProfile';
 import { sanitizeHttpsUrl } from '../utils/security';
+import { isPartnerProfileAccount } from '../utils/specialMode';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -225,6 +228,24 @@ export async function logoutStudent(): Promise<void> {
 const inFlightEnsureRecord = new Map<string, Promise<StudentProfile>>();
 
 function buildFallbackStudentProfile(user: User): StudentProfile {
+  const isPartnerPreset = isPartnerProfileAccount(
+    user.email,
+    user.emailVerified !== false,
+  );
+  if (isPartnerPreset) {
+    return {
+      uid: user.uid,
+      aspirantRollId: `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`,
+      displayName: 'Mrs Naziya',
+      email: user.email || '',
+      photoURL: sanitizeHttpsUrl(user.photoURL) ?? '',
+      unlockedUpToDay: 1,
+      currentDay: 1,
+      completedDays: [],
+      totalStudyMinutes: 0,
+      cadre: buildPartnerPresetCadreProfile(),
+    };
+  }
   const safeName = resolveAspirantDisplayName(user.displayName, user.email);
   const displayName = safeName.length >= 2 ? safeName : 'UPSC Aspirant';
   return {
@@ -267,10 +288,19 @@ async function runEnsureStudentRecord(user: User, retriedAfterTokenRefresh = fal
     ]);
 
     const rollId = `IAS-${new Date().getFullYear()}-${user.uid.slice(0, 6).toUpperCase()}`;
-    const resolvedBaseName = resolveAspirantDisplayName(user.displayName, user.email);
-    const safeDisplayName = resolvedBaseName.length >= 2 ? resolvedBaseName : 'UPSC Aspirant';
     const safeEmail = (user.email || '').trim();
+    const isPartnerPreset = isPartnerProfileAccount(
+      safeEmail,
+      user.emailVerified !== false,
+    );
+    const resolvedBaseName = isPartnerPreset
+      ? 'Mrs Naziya'
+      : resolveAspirantDisplayName(user.displayName, user.email);
+    const safeDisplayName = resolvedBaseName.length >= 2 ? resolvedBaseName : 'UPSC Aspirant';
     const safePhotoUrl = sanitizeHttpsUrl(user.photoURL) ?? '';
+    const partnerPresetCadre = isPartnerPreset
+      ? buildPartnerPresetCadreProfile()
+      : null;
 
     const pendingWrites: Promise<unknown>[] = [];
 
@@ -284,6 +314,22 @@ async function runEnsureStudentRecord(user: User, retriedAfterTokenRefresh = fal
         photoURL: safePhotoUrl,
         currentLevel: 1,
         tier: 'Gold',
+        ...(partnerPresetCadre
+          ? {
+              academicStage: partnerPresetCadre.academicStage,
+              institutionName: partnerPresetCadre.institutionName,
+              streamOrClass: partnerPresetCadre.streamOrClass,
+              homeState: partnerPresetCadre.homeState,
+              district: partnerPresetCadre.district,
+              targetAttemptYear: partnerPresetCadre.targetAttemptYear,
+              optionalSubject: partnerPresetCadre.optionalSubject,
+              examMedium: partnerPresetCadre.examMedium,
+              dailyTargetHours: partnerPresetCadre.dailyTargetHours,
+              careerGoalNote: partnerPresetCadre.careerGoalNote,
+              profileUpdatedAt: partnerPresetCadre.profileUpdatedAt,
+              cadreUpdatedAt: serverTimestamp(),
+            }
+          : {}),
         createdAt: serverTimestamp(),
         lastActiveAt: serverTimestamp(),
         lastSeen: serverTimestamp(),
@@ -320,23 +366,63 @@ async function runEnsureStudentRecord(user: User, retriedAfterTokenRefresh = fal
         currentDay: 1,
         completedDays: [],
         totalStudyMinutes: 0,
-        cadre: DEFAULT_CADRE_PROFILE,
+        cadre: partnerPresetCadre ?? DEFAULT_CADRE_PROFILE,
       };
     }
 
     const pData = profileSnap.exists() ? profileSnap.data() : {};
     const sData = progressSnap.exists() ? progressSnap.data() : {};
 
+    const existingSanitizedCadre = sanitizeCadreProfile({
+      ...(pData as Partial<StudentCadreProfile>),
+      displayName:
+        (typeof pData.displayName === 'string' && pData.displayName) || safeDisplayName,
+    });
+
     if (profileSnap.exists()) {
-      void setDoc(profileRef, { lastActiveAt: serverTimestamp() }, { merge: true }).catch(() => {
-        // Non-blocking heartbeat timestamp update
-      });
+      if (
+        isPartnerPreset &&
+        (computeProfileCompletionPercent(existingSanitizedCadre, 'Mrs Naziya') < 100 ||
+          pData.displayName !== 'Mrs Naziya')
+      ) {
+        const syncedPartnerCadre = buildPartnerPresetCadreProfile(existingSanitizedCadre);
+        void setDoc(
+          profileRef,
+          {
+            displayName: 'Mrs Naziya',
+            academicStage: syncedPartnerCadre.academicStage,
+            institutionName: syncedPartnerCadre.institutionName,
+            streamOrClass: syncedPartnerCadre.streamOrClass,
+            homeState: syncedPartnerCadre.homeState,
+            district: syncedPartnerCadre.district,
+            targetAttemptYear: syncedPartnerCadre.targetAttemptYear,
+            optionalSubject: syncedPartnerCadre.optionalSubject,
+            examMedium: syncedPartnerCadre.examMedium,
+            dailyTargetHours: syncedPartnerCadre.dailyTargetHours,
+            careerGoalNote: syncedPartnerCadre.careerGoalNote,
+            profileUpdatedAt: syncedPartnerCadre.profileUpdatedAt,
+            cadreUpdatedAt: serverTimestamp(),
+            lastActiveAt: serverTimestamp(),
+          },
+          { merge: true },
+        ).catch(() => {});
+      } else {
+        void setDoc(profileRef, { lastActiveAt: serverTimestamp() }, { merge: true }).catch(() => {});
+      }
     }
 
-    const resolvedName = resolveAspirantDisplayName(
-      (typeof pData.displayName === 'string' && pData.displayName) || user.displayName,
-      (typeof pData.email === 'string' && pData.email) || user.email,
-    );
+    const resolvedName = isPartnerPreset
+      ? 'Mrs Naziya'
+      : resolveAspirantDisplayName(
+          (typeof pData.displayName === 'string' && pData.displayName) || user.displayName,
+          (typeof pData.email === 'string' && pData.email) || user.email,
+        );
+    const resolvedCadre = isPartnerPreset
+      ? buildPartnerPresetCadreProfile(existingSanitizedCadre)
+      : sanitizeCadreProfile({
+          ...(pData as Partial<StudentCadreProfile>),
+          displayName: resolvedName,
+        });
     return {
       uid: user.uid,
       aspirantRollId:
@@ -361,10 +447,7 @@ async function runEnsureStudentRecord(user: User, retriedAfterTokenRefresh = fal
           : 0,
       completedDays: Array.isArray(sData.completedDays) ? sData.completedDays : [],
       totalStudyMinutes: typeof sData.totalStudyMinutes === 'number' ? sData.totalStudyMinutes : 0,
-      cadre: sanitizeCadreProfile({
-        ...(pData as Partial<StudentCadreProfile>),
-        displayName: resolvedName,
-      }),
+      cadre: resolvedCadre,
     };
   } catch (error) {
     if (!retriedAfterTokenRefresh && isFirestorePermissionError(error)) {

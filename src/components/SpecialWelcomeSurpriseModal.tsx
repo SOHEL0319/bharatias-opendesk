@@ -11,10 +11,10 @@ import {
 const WELCOME_SESSION_PREFIX = 'bharatias_special_welcome_shown_v1_';
 
 const ROTATING_WELCOME_NOTES = [
-  "Welcome back, my love — I'm cheering for you today.",
-  'Hey sweetheart, calm focus and one chapter at a time — you have got this.',
-  'So proud of you for showing up again today, my future IAS officer.',
-  'Take a gentle breath, my love — every study session brings your dream closer.',
+  "Hey Mrs Naziya, welcome back love — I'm cheering for you every step of the way today.",
+  'Welcome back, Mrs Naziya! Calm focus and one level at a time — your IAS dream is waiting.',
+  'So proud of you for showing up today, Mrs Naziya. Wife of NS SOHEL, future IAS Officer!',
+  'Take a gentle breath, Mrs Naziya love — every small study session brings us closer.',
 ];
 
 export function hasShownSpecialWelcomeInSession(uid: string): boolean {
@@ -85,7 +85,7 @@ export function SpecialWelcomeSurpriseModal({
 
   if (!shouldRender || typeof document === 'undefined') return null;
 
-  const firstName = displayName?.trim().split(/\s+/)[0] || '';
+  const greetingName = displayName?.trim() || 'Mrs Naziya';
 
   return createPortal(
     <div
@@ -159,7 +159,7 @@ export function SpecialWelcomeSurpriseModal({
             id="special-welcome-surprise-title"
             className="mt-3 text-xl font-extrabold tracking-tight text-white sm:text-2xl"
           >
-            Welcome Back{firstName ? `, ${firstName}` : ''}
+            Welcome Back, {greetingName}
           </h2>
 
           <p className="mt-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5 text-sm leading-relaxed text-zinc-200">

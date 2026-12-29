@@ -158,6 +158,8 @@ export function CouplePortalApp() {
 
   const darkMode = coupleState.darkMode;
   const dayData = getDayCurriculum(state.currentDay);
+  const partnerGreetingName =
+    coupleRole === 'partner' ? 'Mrs Naziya' : studentProfile.displayName || 'Mrs Naziya';
 
   const navItems: Array<{ id: CoupleTab; label: string; icon: typeof BookOpen }> = [
     { id: 'learn', label: 'Learn', icon: BookOpen },
@@ -189,9 +191,13 @@ export function CouplePortalApp() {
               <Heart className="h-5 w-5 fill-current" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold tracking-tight">Our IAS Desk</p>
+              <p className="truncate text-sm font-extrabold tracking-tight">
+                {coupleRole === 'partner' ? 'Mrs Naziya · IAS Desk' : 'Our IAS Desk'}
+              </p>
               <p className="truncate font-mono-code text-[10px] text-[#38bdf8]">
-                LEVEL {String(state.currentDay).padStart(3, '0')} / 730
+                {coupleRole === 'partner'
+                  ? `Wife of NS SOHEL · LVL ${String(state.currentDay).padStart(3, '0')}`
+                  : `LEVEL ${String(state.currentDay).padStart(3, '0')} / 730`}
               </p>
             </div>
           </div>
@@ -249,11 +255,13 @@ export function CouplePortalApp() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold tracking-tight sm:text-base">
-                    Our IAS Desk
+                    {coupleRole === 'partner' ? 'Mrs Naziya' : 'Our IAS Desk'}
                   </p>
                   <p className="truncate font-mono-code text-[10px] opacity-70">
                     {activeTab === 'learn'
-                      ? `Level ${dayData.day} · 3 Units`
+                      ? coupleRole === 'partner'
+                        ? `Wife of NS SOHEL · Level ${dayData.day}`
+                        : `Level ${dayData.day} · 3 Units`
                       : activeTab === 'milestones'
                         ? 'Love & Milestones'
                         : 'Our Notes'}
@@ -466,7 +474,7 @@ export function CouplePortalApp() {
 
       <SpecialWelcomeSurpriseModal
         open={showWelcomeSurprise}
-        displayName={studentProfile.displayName}
+        displayName={partnerGreetingName}
         onClose={() => setShowWelcomeSurprise(false)}
       />
 

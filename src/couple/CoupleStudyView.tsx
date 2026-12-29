@@ -200,7 +200,7 @@ export function CoupleStudyView({
     : 'border-rose-200/80 bg-white/85 text-slate-900 shadow-sm backdrop-blur-xl';
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 pb-28 md:pb-12">
+    <div className="mx-auto w-full max-w-3xl space-y-3.5 pb-36 md:space-y-4 md:pb-12">
       <div
         className={`rounded-2xl border p-4 backdrop-blur-xl ${
           darkMode

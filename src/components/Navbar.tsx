@@ -303,14 +303,15 @@ export function Navbar({
         {renderAvatarCircle('h-7 w-7')}
         <div className="hidden min-w-0 flex-col leading-tight sm:flex">
           <span
-            className="max-w-[120px] truncate whitespace-nowrap text-xs font-bold text-[#0F172A] dark:text-white lg:max-w-[150px]"
-            title={resolvedDisplayName}
+            className="max-w-[140px] truncate whitespace-nowrap text-xs font-bold text-[#0F172A] dark:text-white lg:max-w-[170px]"
+            title={specialPartnerActive ? 'Mrs Naziya 💋' : resolvedDisplayName}
           >
-            {resolvedDisplayName}
+            {specialPartnerActive ? 'Mrs Naziya 💋' : resolvedDisplayName}
           </span>
           <span className="font-mono-code whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-slate-400">
-            {studentProfile.aspirantRollId}
-            {cloudSyncing ? ' · Syncing' : ''}
+            {specialPartnerActive
+              ? 'Wife of NS SOHEL'
+              : `${studentProfile.aspirantRollId}${cloudSyncing ? ' · Syncing' : ''}`}
           </span>
         </div>
         <ChevronDown
@@ -327,11 +328,11 @@ export function Navbar({
         >
           <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
             <p className="truncate text-xs font-bold text-[#0F172A] dark:text-white">
-              {specialPartnerActive ? 'Mrs Naziya' : resolvedDisplayName}
+              {specialPartnerActive ? 'Mrs Naziya 💋' : resolvedDisplayName}
             </p>
             <p className="font-mono-code truncate text-[10px] text-slate-500 dark:text-slate-400">
               {specialPartnerActive
-                ? 'Wife of NS SOHEL · IAS Officer · English'
+                ? 'Wife of NS SOHEL'
                 : `${ACADEMIC_STAGE_SHORT_CHIPS[studentProfile.cadre.academicStage]} · ${studentProfile.aspirantRollId}`}
             </p>
           </div>
@@ -444,16 +445,14 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/90 text-[#0F172A] backdrop-blur-md transition-colors duration-200 dark:border-slate-800/80 dark:bg-slate-900/90 dark:text-slate-100">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
-        {/* Left: Mobile Hamburger + Logo OR Tablet/Desktop Current Page Title + Breadcrumb */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-          {/* Mobile-only Hamburger + Crest + Unclipped Brand */}
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 md:hidden">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 md:hidden">
             <button
               type="button"
               onClick={toggleMobileDrawer}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
-              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 sm:h-9 sm:w-9 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300`}
+              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300`}
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -462,7 +461,7 @@ export function Navbar({
               type="button"
               onClick={handleGoHome}
               aria-label="Go to BharatIAS Home"
-              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-xl py-1 pr-1 text-left transition active:scale-[0.98] sm:gap-2.5 sm:pr-1.5"
+              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-xl py-1 pr-1.5 text-left transition active:scale-[0.98]"
             >
               <img
                 src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
@@ -472,7 +471,7 @@ export function Navbar({
                   event.currentTarget.style.display = 'none';
                 }}
               />
-              <span className="whitespace-nowrap text-[15px] font-extrabold tracking-tight text-[#0F172A] sm:text-base dark:text-white">
+              <span className="truncate whitespace-nowrap text-[13px] font-extrabold tracking-tight text-[#0F172A] sm:text-base dark:text-white">
                 BharatIAS
               </span>
             </button>
@@ -496,8 +495,7 @@ export function Navbar({
           </div>
         </div>
 
-        {/* Right Controls: Strictly 2 minimal icons on Mobile (< md); compact PW cluster on md+ */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="relative hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 font-mono-code text-[11px] font-bold text-slate-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-amber-300">
             {specialPartnerActive && <SpecialNavbarFloraAccent variant="gold" />}
             <Flame className="h-3.5 w-3.5 shrink-0 text-[#B45309] dark:text-[#C9A962]" />
@@ -542,7 +540,7 @@ export function Navbar({
               onClick={handleSpecialHeartbeatTap}
               aria-label="Send heartbeat"
               title="Tap for a hug"
-              className="relative inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#ff4d8d]/35 bg-[#ff4d8d]/10 text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95"
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#ff4d8d]/35 bg-[#ff4d8d]/10 text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95"
             >
               <SpecialNavbarFloraAccent variant="rose" />
               <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" strokeWidth={1.9} />
@@ -555,7 +553,7 @@ export function Navbar({
               onClick={onOpenSpecialSurprise}
               aria-label="Open Surprise Drawer"
               title="Open When... Surprise Drawer"
-              className="relative inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#38bdf8]/40 bg-gradient-to-br from-[#ff4d8d]/15 to-[#38bdf8]/15 text-[#ff4d8d] shadow-xs transition hover:opacity-90 active:scale-95 dark:text-[#7dd3fc]"
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#38bdf8]/40 bg-gradient-to-br from-[#ff4d8d]/15 to-[#38bdf8]/15 text-[#ff4d8d] shadow-xs transition hover:opacity-90 active:scale-95 dark:text-[#7dd3fc]"
             >
               <SpecialNavbarFloraAccent variant="cyan" />
               <Gift className="h-4 w-4 shrink-0" strokeWidth={1.9} />
@@ -574,7 +572,7 @@ export function Navbar({
               title="Admin Surprise Studio"
               className={`${
                 specialPartnerActive ? 'hidden sm:inline-flex' : 'inline-flex'
-              } min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/10 px-2.5 text-xs font-semibold text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95`}
+              } min-h-[36px] min-w-[36px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/10 px-2.5 text-xs font-semibold text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95`}
             >
               <Sparkles className="h-4 w-4 shrink-0" strokeWidth={1.85} />
               <span className="hidden lg:inline">Surprise Studio</span>
@@ -587,7 +585,7 @@ export function Navbar({
               onClick={onOpenSaved}
               title="Saved Bookmarks & Revision Vault"
               aria-label={`Saved for revision (${savedBookmarksCount})`}
-              className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="relative hidden h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] md:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               {specialPartnerActive && <SpecialNavbarFloraAccent variant="rose" />}
               <Bookmark className="h-4 w-4 shrink-0 text-[#B45309] dark:text-[#C9A962]" />

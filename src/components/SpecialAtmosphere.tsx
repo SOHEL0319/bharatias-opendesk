@@ -135,31 +135,31 @@ export function SpecialNavbarFloraAccent({
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-1 z-10 overflow-visible"
+      className="pointer-events-none absolute inset-0 z-10 overflow-visible"
     >
       <span
-        className="special-nav-micro absolute -left-1 -top-1.5"
+        className="special-nav-micro absolute -left-0.5 -top-1"
         style={
           {
             color: blossomColor,
-            '--nx': '-3px',
-            '--ny': '-5px',
-            '--nr': '-18deg',
+            '--nx': '-2px',
+            '--ny': '-4px',
+            '--nr': '-16deg',
             '--nd': '3.4s',
             '--ndelay': '0s',
           } as CSSProperties
         }
       >
-        <CherryBlossomIcon size={10} />
+        <CherryBlossomIcon size={9} />
       </span>
       <span
-        className="special-nav-micro absolute -bottom-1 -right-1"
+        className="special-nav-micro absolute -bottom-0.5 -right-0.5"
         style={
           {
             color: petalColor,
-            '--nx': '3px',
-            '--ny': '-4px',
-            '--nr': '22deg',
+            '--nx': '2px',
+            '--ny': '-3px',
+            '--nr': '20deg',
             '--nd': '3.9s',
             '--ndelay': '-1.3s',
           } as CSSProperties
@@ -168,12 +168,12 @@ export function SpecialNavbarFloraAccent({
         <PetalIcon size={8} />
       </span>
       <span
-        className="special-nav-micro hidden sm:inline-flex absolute -right-1.5 -top-1.5"
+        className="special-nav-micro hidden sm:inline-flex absolute -right-1 -top-1"
         style={
           {
             color: '#ff4d8d',
             '--nx': '2px',
-            '--ny': '-5px',
+            '--ny': '-4px',
             '--nr': '14deg',
             '--nd': '4.2s',
             '--ndelay': '-2.1s',

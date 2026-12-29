@@ -3,6 +3,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
   ensureConnectedAI,
+  isManagedPartnerAccount,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
@@ -385,6 +386,9 @@ export async function evaluateCaseResolution(
   const redHerringClue = caseItem.evidenceClues.find((c) => c.isRedHerring);
   const prompt = [
     'You are a senior IAS/IPS Investigating Mentor evaluating an aspirant\'s mystery case solution.',
+    isManagedPartnerAccount()
+      ? 'Tone note: Speak warmly, affectionately, and encouragingly in evaluationSummary and feedback strings ("Hey love", celebrate her sharpness, gently guide any missed angle without harshness) while keeping JSON strictly valid and UPSC facts 100% accurate.'
+      : '',
     `Tier: ${caseItem.ladderTier} | Case Title: ${caseItem.title} | Role: ${caseItem.roleAssigned}`,
     `Incident Briefing: ${caseItem.mysteryBrief}`,
     `Core Crime / Hidden Link Benchmark: ${caseItem.coreCrimeSummary}`,

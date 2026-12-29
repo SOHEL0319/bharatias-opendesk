@@ -375,8 +375,43 @@ export function App() {
     };
   }, []);
 
+  const configuredAdminEmail = (
+    import.meta.env.VITE_ADMIN_EMAIL || 'sohelpersonal319@gmail.com'
+  )
+    .trim()
+    .toLowerCase();
+  const signedInCandidateEmail = (
+    auth?.currentUser?.email ||
+    studentProfile?.email ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  const isVerifiedSignedInEmail = auth?.currentUser
+    ? auth.currentUser.emailVerified !== false
+    : true;
+  const isFounderAdmin = Boolean(
+    configuredAdminEmail &&
+      signedInCandidateEmail === configuredAdminEmail &&
+      isVerifiedSignedInEmail,
+  );
+  const specialRole = isVerifiedSignedInEmail
+    ? getSpecialRole(signedInCandidateEmail)
+    : 'none';
+  const isStrictPartnerAccount = specialRole === 'partner';
+  const specialAdminActive = specialRole === 'admin';
+  const specialPartnerActive =
+    specialRole === 'partner' || (specialAdminActive && previewSpecialAsPartner);
+
+  useEffect(() => {
+    if (isStrictPartnerAccount) {
+      setShowConnectAi(false);
+    }
+  }, [isStrictPartnerAccount]);
+
   useEffect(() => {
     return subscribeConnectAIModalTrigger((detail) => {
+      if (isStrictPartnerAccount) return;
       setConnectAiTrigger({
         reason: detail.reason,
         sourceModule: detail.sourceModule,
@@ -384,7 +419,7 @@ export function App() {
       setShowConnectAi(true);
       appHistory.openModal('connect_ai');
     });
-  }, []);
+  }, [isStrictPartnerAccount]);
 
   const activeTopModal = showAdminDesk
     ? 'admin'
@@ -438,7 +473,7 @@ export function App() {
       setShowSavedModal(snapshot.modal === 'saved');
       setShowFullMock(snapshot.modal === 'full_mock');
       setShowProfile(snapshot.modal === 'profile');
-      setShowConnectAi(snapshot.modal === 'connect_ai');
+      setShowConnectAi(!isStrictPartnerAccount && snapshot.modal === 'connect_ai');
       setShowStudentMailbox(snapshot.modal === 'mailbox');
       setShowAdminDesk(snapshot.modal === 'admin');
       if (snapshot.modal !== 'admin') setAdminTopicSelection(null);
@@ -446,33 +481,6 @@ export function App() {
   });
 
   const restoredRouteUidRef = useRef<string | null>(null);
-
-  const configuredAdminEmail = (
-    import.meta.env.VITE_ADMIN_EMAIL || 'sohelpersonal319@gmail.com'
-  )
-    .trim()
-    .toLowerCase();
-  const signedInCandidateEmail = (
-    auth?.currentUser?.email ||
-    studentProfile?.email ||
-    ''
-  )
-    .trim()
-    .toLowerCase();
-  const isVerifiedSignedInEmail = auth?.currentUser
-    ? auth.currentUser.emailVerified !== false
-    : true;
-  const isFounderAdmin = Boolean(
-    configuredAdminEmail &&
-      signedInCandidateEmail === configuredAdminEmail &&
-      isVerifiedSignedInEmail,
-  );
-  const specialRole = isVerifiedSignedInEmail
-    ? getSpecialRole(signedInCandidateEmail)
-    : 'none';
-  const specialAdminActive = specialRole === 'admin';
-  const specialPartnerActive =
-    specialRole === 'partner' || (specialAdminActive && previewSpecialAsPartner);
 
   useEffect(() => {
     if (!studentProfile?.uid || specialRole === 'none') {
@@ -534,7 +542,7 @@ export function App() {
       setShowSavedModal(targetModal === 'saved');
       setShowFullMock(targetModal === 'full_mock');
       setShowProfile(targetModal === 'profile');
-      setShowConnectAi(targetModal === 'connect_ai');
+      setShowConnectAi(!isStrictPartnerAccount && targetModal === 'connect_ai');
       setShowStudentMailbox(targetModal === 'mailbox');
       setShowAdminDesk(targetModal === 'admin' && isFounderAdmin);
       if (targetModal) {
@@ -733,10 +741,14 @@ export function App() {
             setShowLiveNews(true);
             appHistory.openModal('live_news');
           }}
-          onOpenConnectAi={() => {
-            setShowConnectAi(true);
-            appHistory.openModal('connect_ai');
-          }}
+          onOpenConnectAi={
+            isStrictPartnerAccount
+              ? undefined
+              : () => {
+                  setShowConnectAi(true);
+                  appHistory.openModal('connect_ai');
+                }
+          }
           onOpenAdmin={() => {
             setShowAdminDesk(true);
             appHistory.openModal('admin');
@@ -786,10 +798,14 @@ export function App() {
             setShowFullMock(true);
             appHistory.openModal('full_mock');
           }}
-          onOpenConnectAi={() => {
-            setShowConnectAi(true);
-            appHistory.openModal('connect_ai');
-          }}
+          onOpenConnectAi={
+            isStrictPartnerAccount
+              ? undefined
+              : () => {
+                  setShowConnectAi(true);
+                  appHistory.openModal('connect_ai');
+                }
+          }
           onOpenProfile={() => {
             setShowProfile(true);
             appHistory.openModal('profile');
@@ -1365,7 +1381,7 @@ export function App() {
         />
       )}
 
-      {showConnectAi && (
+      {!isStrictPartnerAccount && showConnectAi && (
         <Suspense fallback={<ModuleLoadingFallback label="Loading Connect AI…" darkMode={darkMode} modal />}>
           <ConnectAIModal
             open={showConnectAi}

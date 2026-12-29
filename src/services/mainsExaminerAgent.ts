@@ -6,6 +6,7 @@ import {
   ensureConnectedAI,
   generateWithConnectedAI,
   getConnectedAI,
+  isManagedPartnerAccount,
   triggerConnectAIModal,
 } from './aiConnectionService';
 import { recordMainsFeedbackMistakes } from './mistakeVaultService';
@@ -224,8 +225,11 @@ function buildExaminerSystemPrompt(
   const maxBody = spec.maxMarks === 10 ? 4 : 6;
   const maxPres = spec.maxMarks === 10 ? 2 : 3;
   const maxWay = spec.maxMarks === 10 ? 2 : 3;
+  const partnerWarmthDirective = isManagedPartnerAccount()
+    ? '\nTONE DIRECTIVE FOR MENTOR COMMENTS: Keep UPSC scoring honest and accurate, while expressing genuine warmth, love, and encouragement in your overallVerdict and feedback comments ("Hey love", celebrate what she did well, gently cushion weak points without harshness, and add an uplifting closing sentence).\n'
+    : '';
 
-  return `You are a senior UPSC Civil Services Examination (CSE) Mains Evaluator auditing a student's answer strictly on the UPSC Mains rubric.
+  return `You are a senior UPSC Civil Services Examination (CSE) Mains Evaluator auditing a student's answer strictly on the UPSC Mains rubric.${partnerWarmthDirective}
 
 ACTIVE LEVEL & QUESTION CONTEXT:
 - Level: ${spec.dayNumber} (${spec.tierLabel}) | Paper: ${spec.gsPaper} | Subject: ${spec.subject}
@@ -450,7 +454,11 @@ export async function evaluateMainsAnswerWithAgent({
   }
 
   const hasPdfUpload = sheets.some((s) => s.isPdf);
-  if (hasPdfUpload && connected.provider !== 'gemini') {
+  if (
+    hasPdfUpload &&
+    connected.provider !== 'gemini' &&
+    connected.provider !== 'special-pool'
+  ) {
     throw new Error(
       'PDF handwritten sheet evaluation requires a connected Google AI Studio (Gemini) key. Upload JPEG/PNG photos or connect a free Gemini key in Connect AI.',
     );
@@ -477,7 +485,9 @@ export async function evaluateMainsAnswerWithAgent({
   }
 
   onStatusUpdate?.(
-    `Evaluating via ${connected.provider === 'openrouter' ? 'OpenRouter' : 'Gemini BYOK'} (${connected.model})...`,
+    connected.provider === 'special-pool'
+      ? 'Evaluating via VIP Auto-Failover...'
+      : `Evaluating via ${connected.provider === 'openrouter' ? 'OpenRouter' : 'Gemini BYOK'} (${connected.model})...`,
   );
 
   try {
@@ -500,7 +510,7 @@ export async function evaluateMainsAnswerWithAgent({
     });
     return evaluation;
   } catch (err) {
-    if (err instanceof ByokRequiredError) {
+    if (err instanceof ByokRequiredError && !isManagedPartnerAccount()) {
       triggerConnectAIModal('byok_required', 'Mains Pad');
       throw err;
     }

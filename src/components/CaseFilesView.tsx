@@ -39,6 +39,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
   ensureConnectedAI,
+  isManagedPartnerAccount,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
 import {
@@ -310,8 +311,10 @@ export function CaseFilesView({
     if (!canSubmit) return;
     setSubmitError(null);
     if (!(await ensureConnectedAI())) {
-      setSubmitError(BYOK_REQUIRED_MESSAGE);
-      triggerConnectAIModal('byok_required', 'Governance Case Files');
+      if (!isManagedPartnerAccount()) {
+        setSubmitError(BYOK_REQUIRED_MESSAGE);
+        triggerConnectAIModal('byok_required', 'Governance Case Files');
+      }
       return;
     }
     setSubmitting(true);
@@ -353,7 +356,9 @@ export function CaseFilesView({
     } catch (err) {
       if (err instanceof ByokRequiredError) {
         setSubmitError(err.message);
-        triggerConnectAIModal('byok_required', 'Governance Case Files');
+        if (!isManagedPartnerAccount()) {
+          triggerConnectAIModal('byok_required', 'Governance Case Files');
+        }
         return;
       }
       setSubmitError(

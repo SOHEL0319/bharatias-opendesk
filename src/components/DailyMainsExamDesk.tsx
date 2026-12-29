@@ -34,6 +34,7 @@ import {
   ConnectedAIConfig,
   ensureConnectedAI,
   getConnectedAI,
+  isManagedPartnerAccount,
   subscribeAIConnectionChange,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
@@ -374,8 +375,10 @@ export function DailyMainsExamDesk({
   const handleEvaluateSubmission = async () => {
     setEvalError(null);
     if (!(await ensureConnectedAI())) {
-      setEvalError(BYOK_REQUIRED_MESSAGE);
-      triggerConnectAIModal('byok_required', 'Mains Pad');
+      if (!isManagedPartnerAccount()) {
+        setEvalError(BYOK_REQUIRED_MESSAGE);
+        triggerConnectAIModal('byok_required', 'Mains Pad');
+      }
       return;
     }
     setEvaluating(true);
@@ -428,7 +431,7 @@ export function DailyMainsExamDesk({
           .catch(() => setCloudSyncStatus('offline_local'));
       }
     } catch (err) {
-      if (err instanceof ByokRequiredError) {
+      if (err instanceof ByokRequiredError && !isManagedPartnerAccount()) {
         triggerConnectAIModal('byok_required', 'Mains Pad');
       }
       setEvalError(
@@ -508,24 +511,26 @@ export function DailyMainsExamDesk({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'Mains Pad')}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${
-              connectedAi
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'border-amber-400 bg-amber-50 text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-            }`}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            <span>
-              {connectedAi
-                ? `BYOK Ready (${connectedAi.provider === 'openrouter' ? 'OpenRouter' : 'Gemini'})`
-                : 'Connect Free AI Key'}
-            </span>
-          </button>
-        </div>
+        {!connectedAi?.managed && !isManagedPartnerAccount() && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'Mains Pad')}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+                connectedAi
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-amber-400 bg-amber-50 text-[#B45309] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>
+                {connectedAi
+                  ? `BYOK Ready (${connectedAi.provider === 'openrouter' ? 'OpenRouter' : 'Gemini'})`
+                  : 'Connect Free AI Key'}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Format Switcher & Question Prompt + Exam Timer */}

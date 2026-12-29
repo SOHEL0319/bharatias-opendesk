@@ -40,6 +40,7 @@ import {
   ConnectedAIConfig,
   ensureConnectedAI,
   getConnectedAI,
+  isManagedPartnerAccount,
   subscribeAIConnectionChange,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
@@ -1572,8 +1573,10 @@ export function InterviewBoardSimulator({
   }) => {
     if (!(await ensureConnectedAI())) {
       setBoardMode('offline_rubric');
-      setStatusNotice(BYOK_REQUIRED_MESSAGE);
-      triggerConnectAIModal('byok_required', 'AI Interview Board');
+      if (!isManagedPartnerAccount()) {
+        setStatusNotice(BYOK_REQUIRED_MESSAGE);
+        triggerConnectAIModal('byok_required', 'AI Interview Board');
+      }
       return;
     }
 
@@ -1684,7 +1687,7 @@ Return ONLY valid JSON with shape:
         stopAllHardware();
       }
     } catch (requestError) {
-      if (requestError instanceof ByokRequiredError) {
+      if (requestError instanceof ByokRequiredError && !isManagedPartnerAccount()) {
         setBoardMode('offline_rubric');
         setStatusNotice(requestError.message);
         triggerConnectAIModal('byok_required', 'AI Interview Board');
@@ -1755,9 +1758,11 @@ Return ONLY valid JSON with shape:
       return;
     }
     if (!(await ensureConnectedAI())) {
-      setStatusNotice(BYOK_REQUIRED_MESSAGE);
-      triggerConnectAIModal('byok_required', 'AI Interview Board');
-      return;
+      if (!isManagedPartnerAccount()) {
+        setStatusNotice(BYOK_REQUIRED_MESSAGE);
+        triggerConnectAIModal('byok_required', 'AI Interview Board');
+        return;
+      }
     }
     setStarted(true);
     setTurns([]);
@@ -2283,17 +2288,19 @@ Return ONLY valid JSON:
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'AI Interview Board')}
-            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${connectedAi
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-              }`}
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-            <span>{connectedAi ? 'BYOK AI Connected' : 'Connect AI Key'}</span>
-          </button>
+          {!connectedAi?.managed && !isManagedPartnerAccount() && (
+            <button
+              type="button"
+              onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'AI Interview Board')}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${connectedAi
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                }`}
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              <span>{connectedAi ? 'BYOK AI Connected' : 'Connect AI Key'}</span>
+            </button>
+          )}
 
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono-code text-[11px] font-bold ${graduationUnlocked
@@ -2777,14 +2784,16 @@ Return ONLY valid JSON:
                     <Clock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                     {formatClock(sessionSeconds)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'AI Interview Board')}
-                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <Settings2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                    <span>{connectedAi ? 'BYOK Key' : 'Connect AI'}</span>
-                  </button>
+                  {!connectedAi?.managed && !isManagedPartnerAccount() && (
+                    <button
+                      type="button"
+                      onClick={() => triggerConnectAIModal(connectedAi ? 'manual' : 'byok_required', 'AI Interview Board')}
+                      className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <Settings2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>{connectedAi ? 'BYOK Key' : 'Connect AI'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

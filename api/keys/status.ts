@@ -135,11 +135,36 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     let uid = '';
+    let isPartnerAccount = false;
     try {
       const decoded = await getAuth(app).verifyIdToken(match[1].trim());
       uid = decoded.uid;
+      const partnerEmail = unwrapQuotedValue(
+        process.env.SPECIAL_PARTNER_EMAIL || process.env.VITE_SPECIAL_PARTNER_EMAIL || '',
+      ).toLowerCase();
+      const decodedEmail =
+        typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
+      isPartnerAccount = Boolean(
+        partnerEmail && decodedEmail && decodedEmail === partnerEmail && decoded.email_verified === true,
+      );
     } catch {
       res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
+      return;
+    }
+
+    if (isPartnerAccount) {
+      const nowIso = new Date().toISOString();
+      res.status(200).json({
+        connected: true,
+        managed: true,
+        ownerUid: uid,
+        provider: 'special-pool',
+        connectionMethod: 'byok',
+        model: 'VIP · Auto-Failover',
+        maskedKey: 'VIP · Auto-Failover',
+        connectedAt: nowIso,
+        updatedAt: nowIso,
+      });
       return;
     }
 

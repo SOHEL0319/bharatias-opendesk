@@ -1,13 +1,15 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { type GeminiProxyPart, type GeminiProxyResponse } from '../config/aiConfig';
 import { auth } from '../lib/firebase';
+import { getSpecialRole } from '../utils/specialMode';
 
-export type ConnectedAIProvider = 'openrouter' | 'gemini';
+export type ConnectedAIProvider = 'openrouter' | 'gemini' | 'special-pool';
 export type ConnectionMethod = 'oauth' | 'byok';
 export type ConnectAIReason = 'manual' | 'quota_exceeded' | 'rate_limited' | 'byok_required';
 
 export interface ConnectedAIMetadata {
   connected?: boolean;
+  managed?: boolean;
   ownerUid: string;
   provider: ConnectedAIProvider;
   connectionMethod: ConnectionMethod;
@@ -99,6 +101,31 @@ function getActiveUser(): User | null {
 function getActiveAuthUid(): string | null {
   const uid = auth?.currentUser?.uid;
   return typeof uid === 'string' && uid.trim().length > 0 ? uid.trim() : null;
+}
+
+function isPartnerUser(user: User | null | undefined): boolean {
+  if (!user || !user.email) return false;
+  if (user.emailVerified === false) return false;
+  return getSpecialRole(user.email) === 'partner';
+}
+
+export function isManagedPartnerAccount(): boolean {
+  return isPartnerUser(getActiveUser());
+}
+
+function buildPartnerManagedMetadata(uid: string): ConnectedAIMetadata {
+  const nowIso = new Date().toISOString();
+  return {
+    connected: true,
+    managed: true,
+    ownerUid: uid,
+    provider: 'special-pool',
+    connectionMethod: 'byok',
+    model: 'VIP · Auto-Failover',
+    maskedKey: 'VIP · Auto-Failover',
+    connectedAt: nowIso,
+    updatedAt: nowIso,
+  };
 }
 
 function getScopedUsageKey(uid: string | null): string {
@@ -291,10 +318,16 @@ export function maskApiKey(rawKey: string): string {
 
 export function getConnectedAI(): ConnectedAIMetadata | null {
   ensureAuthWatcher();
+  const user = getActiveUser();
   const uid = getActiveAuthUid();
   if (!uid) return null;
   if (cachedMetadata && cachedMetadata.ownerUid === uid) {
     return cachedMetadata;
+  }
+  if (isPartnerUser(user)) {
+    const partnerMeta = buildPartnerManagedMetadata(uid);
+    cachedMetadata = partnerMeta;
+    return partnerMeta;
   }
   return null;
 }
@@ -302,15 +335,22 @@ export function getConnectedAI(): ConnectedAIMetadata | null {
 export function isConnectedAIStatusHydrated(): boolean {
   const uid = getActiveAuthUid();
   if (!uid) return false;
+  if (isPartnerUser(getActiveUser())) return true;
   return statusHydratedUid === uid || Boolean(cachedMetadata && cachedMetadata.ownerUid === uid);
 }
 
 export async function ensureConnectedAI(): Promise<ConnectedAIMetadata | null> {
   ensureAuthWatcher();
+  const user = getActiveUser();
   const uid = getActiveAuthUid();
   if (!uid) return null;
   if (cachedMetadata && cachedMetadata.ownerUid === uid) {
     return cachedMetadata;
+  }
+  if (isPartnerUser(user)) {
+    const partnerMeta = buildPartnerManagedMetadata(uid);
+    cachedMetadata = partnerMeta;
+    return partnerMeta;
   }
   if (statusHydratedUid === uid) {
     return null;
@@ -375,6 +415,7 @@ export async function syncConnectedAIStatus(
 
       const data = (await response.json().catch(() => null)) as {
         connected?: boolean;
+        managed?: boolean;
         ownerUid?: string;
         provider?: string;
         connectionMethod?: string;
@@ -384,7 +425,22 @@ export async function syncConnectedAIStatus(
         updatedAt?: string;
       } | null;
 
-      if (!data?.connected || (data.provider !== 'openrouter' && data.provider !== 'gemini')) {
+      if (
+        !data?.connected ||
+        (data.provider !== 'openrouter' &&
+          data.provider !== 'gemini' &&
+          data.provider !== 'special-pool')
+      ) {
+        if (isPartnerUser(user)) {
+          const partnerMeta = buildPartnerManagedMetadata(uid);
+          if (startEpoch === mutationEpoch && (!getActiveAuthUid() || getActiveAuthUid() === uid)) {
+            cachedMetadata = partnerMeta;
+            statusHydratedUid = uid;
+            lastObservedAuthUid = uid;
+            emitConnectionChanged();
+          }
+          return partnerMeta;
+        }
         if (startEpoch === mutationEpoch && (!getActiveAuthUid() || getActiveAuthUid() === uid)) {
           cachedMetadata = null;
           statusHydratedUid = uid;
@@ -393,16 +449,26 @@ export async function syncConnectedAIStatus(
         return null;
       }
 
+      const isSpecialPool = data.provider === 'special-pool' || Boolean(data.managed);
       const meta: ConnectedAIMetadata = {
         connected: true,
+        ...(isSpecialPool ? { managed: true } : {}),
         ownerUid: uid,
-        provider: data.provider,
+        provider: isSpecialPool ? 'special-pool' : (data.provider as 'openrouter' | 'gemini'),
         connectionMethod: data.connectionMethod === 'oauth' ? 'oauth' : 'byok',
-        model:
-          data.provider === 'openrouter'
+        model: isSpecialPool
+          ? typeof data.model === 'string' && data.model
+            ? data.model
+            : 'VIP · Auto-Failover'
+          : data.provider === 'openrouter'
             ? normalizeFreeOpenRouterModel(data.model)
             : normalizeFreeGeminiModel(data.model),
-        maskedKey: typeof data.maskedKey === 'string' ? data.maskedKey : '••••••',
+        maskedKey:
+          typeof data.maskedKey === 'string'
+            ? data.maskedKey
+            : isSpecialPool
+              ? 'VIP · Auto-Failover'
+              : '••••••',
         connectedAt:
           typeof data.connectedAt === 'string' && data.connectedAt
             ? data.connectedAt
@@ -631,6 +697,7 @@ export function triggerConnectAIModal(
   sourceModule?: string,
 ): void {
   if (typeof window === 'undefined') return;
+  if (isPartnerUser(getActiveUser())) return;
   window.dispatchEvent(
     new CustomEvent<ConnectAITriggerDetail>(OPEN_CONNECT_AI_EVENT, {
       detail: { reason, sourceModule },
@@ -888,6 +955,9 @@ export async function generateWithConnectedAI(params: {
     }
 
     if (response.status === 403 && data?.code === 'BYOK_REQUIRED') {
+      if (isPartnerUser(getActiveUser())) {
+        throw new Error('Your personal mentor is catching a quick breath. Please retry in a moment.');
+      }
       mutationEpoch += 1;
       cachedMetadata = null;
       statusHydratedUid = uid;

@@ -51,11 +51,15 @@ const SHORT_WINDOW_LIMIT = 20;
 const HOUR_WINDOW_MS = 3_600_000;
 const HOUR_WINDOW_LIMIT = 120;
 const UPSTREAM_TIMEOUT_MS = 16_000;
+const PARTNER_ATTEMPT_TIMEOUT_MS = 8_500;
 const MAX_BODY_BYTES = 14 * 1024 * 1024;
 const BYOK_REQUIRED_MESSAGE =
   'Connect your own free Google AI Studio or OpenRouter key to continue. Your key is encrypted on the server and used strictly for your account.';
+const PARTNER_LOVE_SYSTEM_PROMPT =
+  'You are assisting a deeply loved UPSC Civil Services aspirant. Maintain 100% strict UPSC factual accuracy (constitutional Articles, Acts, economics data, and Prelims traps) at all times. Use a warm, deeply affectionate, playful, and deeply encouraging tone: greet her warmly ("Hey love", "So proud of you for showing up today"), celebrate her progress, turn tricky concepts into joyful memorable explanations, gently reassure her with kindness if anything is wrong without ever sounding harsh, and close open-ended answers with a brief sweet note of encouragement. When JSON output is explicitly requested by the user prompt, output strictly valid JSON matching the exact requested keys and embed the affectionate, encouraging warmth inside the natural-language string fields.';
 
 const uidRateLog = new Map<string, number[]>();
+let partnerPoolCursor = 0;
 
 function sanitizeErrorText(raw: string): string {
   return raw
@@ -212,11 +216,14 @@ async function callGeminiWithKey(
   parts: SanitizedPart[],
   temperature: number,
   jsonResponse: boolean,
+  systemInstruction?: string,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
+  failFastOnRateLimit = false,
 ): Promise<{ text: string; model: string }> {
   let lastError = 'Gemini upstream failed.';
   for (const model of orderedModels) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -227,6 +234,9 @@ async function callGeminiWithKey(
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
+            ...(systemInstruction
+              ? { systemInstruction: { parts: [{ text: systemInstruction }] } }
+              : {}),
             contents: [{ role: 'user', parts }],
             generationConfig: {
               temperature,
@@ -254,9 +264,18 @@ async function callGeminiWithKey(
         lastError = sanitizeErrorText(
           payload?.error?.message || `HTTP ${response.status} on ${model}`,
         );
+        if (
+          failFastOnRateLimit &&
+          (response.status === 429 || response.status === 401 || response.status === 403 || response.status >= 500)
+        ) {
+          throw new Error(lastError);
+        }
       }
     } catch (err) {
       lastError = sanitizeErrorText(err instanceof Error ? err.message : 'Network error');
+      if (failFastOnRateLimit && /abort|timeout|network|429|401|403|HTTP 5/i.test(lastError)) {
+        throw new Error(lastError);
+      }
     } finally {
       clearTimeout(timer);
     }
@@ -270,6 +289,9 @@ async function callOpenRouterWithKey(
   parts: SanitizedPart[],
   temperature: number,
   jsonResponse: boolean,
+  systemInstruction?: string,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
+  failFastOnRateLimit = false,
 ): Promise<{ text: string; model: string }> {
   const hasMedia = parts.some((p) => Boolean(p.inlineData));
   const contentPayload = hasMedia
@@ -289,10 +311,17 @@ async function callOpenRouterWithKey(
         .filter(Boolean)
     : parts.map((p) => p.text ?? '').join('\n').trim();
 
+  const messages = systemInstruction
+    ? [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: contentPayload },
+      ]
+    : [{ role: 'user', content: contentPayload }];
+
   let lastError = 'OpenRouter free-model request failed.';
   for (const model of orderedModels) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(OPENROUTER_CHAT_URL, {
         method: 'POST',
@@ -307,7 +336,7 @@ async function callOpenRouterWithKey(
           model,
           temperature,
           ...(jsonResponse ? { response_format: { type: 'json_object' } } : {}),
-          messages: [{ role: 'user', content: contentPayload }],
+          messages,
         }),
       });
 
@@ -321,6 +350,12 @@ async function callOpenRouterWithKey(
         lastError = sanitizeErrorText(
           data?.error?.message || `OpenRouter HTTP ${response.status} on ${model}`,
         );
+        if (
+          failFastOnRateLimit &&
+          (response.status === 429 || response.status === 401 || response.status === 403 || response.status >= 500)
+        ) {
+          throw new Error(lastError);
+        }
         continue;
       }
 
@@ -338,8 +373,115 @@ async function callOpenRouterWithKey(
       return { text, model: data?.model || model };
     } catch (err) {
       lastError = sanitizeErrorText(err instanceof Error ? err.message : 'Network error');
+      if (failFastOnRateLimit && /abort|timeout|network|429|401|403|HTTP 5/i.test(lastError)) {
+        throw new Error(lastError);
+      }
     } finally {
       clearTimeout(timer);
+    }
+  }
+  throw new Error(lastError);
+}
+
+interface PartnerKeyEntry {
+  provider: 'gemini' | 'openrouter';
+  key: string;
+}
+
+function getSpecialPartnerKeyPool(): PartnerKeyEntry[] {
+  const candidates: string[] = [];
+  const rawPool = unwrapQuotedValue(process.env.SPECIAL_PARTNER_FREE_KEYS ?? '');
+  if (rawPool) {
+    if (rawPool.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(rawPool);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (typeof item === 'string') candidates.push(item);
+          }
+        }
+      } catch {
+        candidates.push(...rawPool.split(/[\s,;]+/));
+      }
+    } else {
+      candidates.push(...rawPool.split(/[,\n;]+/));
+    }
+  }
+
+  const slotEnvNames = [
+    'SPECIAL_KEY_1',
+    'SPECIAL_KEY_2',
+    'SPECIAL_KEY_3',
+    'SPECIAL_KEY_4',
+    'SPECIAL_KEY_5',
+    'SPECIAL_KEY_6',
+  ];
+  for (const envName of slotEnvNames) {
+    const val = unwrapQuotedValue(process.env[envName] ?? '');
+    if (val) candidates.push(val);
+  }
+
+  const seen = new Set<string>();
+  const pool: PartnerKeyEntry[] = [];
+  for (const rawItem of candidates) {
+    const clean = unwrapQuotedValue(rawItem);
+    if (clean.length < 16 || seen.has(clean)) continue;
+    seen.add(clean);
+    pool.push({
+      provider: clean.startsWith('AIza') ? 'gemini' : 'openrouter',
+      key: clean,
+    });
+  }
+  return pool;
+}
+
+async function callPartnerFailoverPool(
+  pool: PartnerKeyEntry[],
+  parts: SanitizedPart[],
+  temperature: number,
+  jsonResponse: boolean,
+): Promise<{ text: string; model: string }> {
+  const hasPdf = parts.some((part) => part.inlineData?.mimeType === 'application/pdf');
+  const eligible = hasPdf ? pool.filter((entry) => entry.provider === 'gemini') : pool;
+  if (eligible.length === 0) {
+    throw new Error(
+      hasPdf
+        ? 'Please upload JPEG or PNG photos of your handwritten sheets for vision evaluation.'
+        : 'Partner AI key pool is not configured.',
+    );
+  }
+
+  const startIdx = partnerPoolCursor % eligible.length;
+  partnerPoolCursor = (partnerPoolCursor + 1) % 1_000_000;
+  const rotated = [...eligible.slice(startIdx), ...eligible.slice(0, startIdx)];
+
+  let lastError = 'All failover keys are temporarily busy.';
+  for (const entry of rotated) {
+    try {
+      if (entry.provider === 'gemini') {
+        return await callGeminiWithKey(
+          entry.key,
+          [...GEMINI_FREE_MODELS],
+          parts,
+          temperature,
+          jsonResponse,
+          PARTNER_LOVE_SYSTEM_PROMPT,
+          PARTNER_ATTEMPT_TIMEOUT_MS,
+          true,
+        );
+      }
+      return await callOpenRouterWithKey(
+        entry.key,
+        [...OPENROUTER_FREE_MODELS],
+        parts,
+        temperature,
+        jsonResponse,
+        PARTNER_LOVE_SYSTEM_PROMPT,
+        PARTNER_ATTEMPT_TIMEOUT_MS,
+        true,
+      );
+    } catch (err) {
+      lastError = sanitizeErrorText(err instanceof Error ? err.message : 'Failover retry');
     }
   }
   throw new Error(lastError);
@@ -379,25 +521,46 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     let uid = '';
+    let isPartnerAccount = false;
     try {
       const decoded = await getAuth(app).verifyIdToken(match[1].trim());
       uid = decoded.uid;
+      const partnerEmail = unwrapQuotedValue(
+        process.env.SPECIAL_PARTNER_EMAIL || process.env.VITE_SPECIAL_PARTNER_EMAIL || '',
+      ).toLowerCase();
+      const decodedEmail =
+        typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
+      isPartnerAccount = Boolean(
+        partnerEmail && decodedEmail && decodedEmail === partnerEmail && decoded.email_verified === true,
+      );
     } catch {
       res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
       return;
     }
 
-    let masterKey: Buffer;
-    try {
-      masterKey = getMasterEncryptionKey();
-    } catch (err) {
-      res.status(500).json({
-        error: sanitizeErrorText(
-          err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET',
-        ),
-        code: 'SERVER_CONFIG_ERROR',
-      });
-      return;
+    const partnerPool = isPartnerAccount ? getSpecialPartnerKeyPool() : [];
+    const usesManagedPartnerPool = isPartnerAccount && partnerPool.length > 0;
+
+    let masterKey: Buffer | null = null;
+    if (!usesManagedPartnerPool) {
+      try {
+        masterKey = getMasterEncryptionKey();
+      } catch (err) {
+        if (isPartnerAccount) {
+          res.status(503).json({
+            error: 'Your mentor is taking a brief pause. Please try again in a moment.',
+            code: 'PARTNER_POOL_UNAVAILABLE',
+          });
+          return;
+        }
+        res.status(500).json({
+          error: sanitizeErrorText(
+            err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET',
+          ),
+          code: 'SERVER_CONFIG_ERROR',
+        });
+        return;
+      }
     }
 
     const limitCheck = checkRateLimit(uid);
@@ -478,8 +641,30 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     try {
+      if (usesManagedPartnerPool) {
+        const result = await callPartnerFailoverPool(
+          partnerPool,
+          sanitizedParts,
+          temperature,
+          jsonResponse,
+        );
+        res.status(200).json({
+          text: result.text,
+          model: result.model,
+          keySlot: 'VIP · Auto-Failover',
+        });
+        return;
+      }
+
       const secretSnap = await getFirestore(app).collection('user_secrets').doc(uid).get();
       if (!secretSnap.exists) {
+        if (isPartnerAccount) {
+          res.status(503).json({
+            error: 'Your mentor pool is being refreshed right now. Please try again shortly.',
+            code: 'PARTNER_POOL_UNAVAILABLE',
+          });
+          return;
+        }
         res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
         return;
       }
@@ -494,6 +679,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
       if (
         !provider ||
+        !masterKey ||
         typeof secretData?.ciphertext !== 'string' ||
         typeof secretData?.iv !== 'string' ||
         typeof secretData?.authTag !== 'string'
@@ -558,6 +744,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
               sanitizedParts,
               temperature,
               jsonResponse,
+              isPartnerAccount ? PARTNER_LOVE_SYSTEM_PROMPT : undefined,
             )
           : await callGeminiWithKey(
               decryptedKey,
@@ -565,6 +752,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
               sanitizedParts,
               temperature,
               jsonResponse,
+              isPartnerAccount ? PARTNER_LOVE_SYSTEM_PROMPT : undefined,
             );
 
       const connectionMethod = secretData.connectionMethod === 'oauth' ? 'oauth' : 'byok';

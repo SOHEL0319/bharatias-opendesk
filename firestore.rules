@@ -431,6 +431,10 @@ service cloud.firestore {
       allow write: if isVerifiedAdmin();
     }
 
+    match /couple_state/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

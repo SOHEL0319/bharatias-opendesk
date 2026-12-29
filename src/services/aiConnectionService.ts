@@ -2,6 +2,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { type GeminiProxyPart, type GeminiProxyResponse } from '../config/aiConfig';
 import { auth } from '../lib/firebase';
 import { getSpecialRole } from '../utils/specialMode';
+import { isAuthorizedCoupleEmail, isCouplePortalPath } from '../couple/coupleAuth';
 
 export type ConnectedAIProvider = 'openrouter' | 'gemini' | 'special-pool';
 export type ConnectionMethod = 'oauth' | 'byok';
@@ -106,7 +107,9 @@ function getActiveAuthUid(): string | null {
 function isPartnerUser(user: User | null | undefined): boolean {
   if (!user || !user.email) return false;
   if (user.emailVerified === false) return false;
-  return getSpecialRole(user.email) === 'partner';
+  if (getSpecialRole(user.email) === 'partner') return true;
+  if (isCouplePortalPath() && isAuthorizedCoupleEmail(user.email)) return true;
+  return false;
 }
 
 export function isManagedPartnerAccount(): boolean {

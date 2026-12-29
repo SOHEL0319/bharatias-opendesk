@@ -525,13 +525,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     try {
       const decoded = await getAuth(app).verifyIdToken(match[1].trim());
       uid = decoded.uid;
-      const partnerEmail = unwrapQuotedValue(
-        process.env.SPECIAL_PARTNER_EMAIL || process.env.VITE_SPECIAL_PARTNER_EMAIL || '',
-      ).toLowerCase();
+      const privilegedEmails = [
+        process.env.SPECIAL_PARTNER_EMAIL,
+        process.env.VITE_SPECIAL_PARTNER_EMAIL,
+        process.env.COUPLE_ADMIN_EMAIL,
+        process.env.VITE_COUPLE_ADMIN_EMAIL,
+        process.env.COUPLE_PARTNER_EMAIL,
+        process.env.VITE_COUPLE_PARTNER_EMAIL,
+      ]
+        .map((val) => unwrapQuotedValue(val ?? '').toLowerCase())
+        .filter(Boolean);
       const decodedEmail =
         typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
       isPartnerAccount = Boolean(
-        partnerEmail && decodedEmail && decodedEmail === partnerEmail && decoded.email_verified === true,
+        decodedEmail && decoded.email_verified === true && privilegedEmails.includes(decodedEmail),
       );
     } catch {
       res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });

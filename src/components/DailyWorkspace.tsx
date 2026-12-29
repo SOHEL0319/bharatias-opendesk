@@ -237,7 +237,6 @@ export function DailyWorkspace({
   const readUnitsStorageKey = `bharatias_read_units_v1_${aspirantRollId || 'local'}`;
   const spacedRevisionStorageKey = getSpacedRevisionStorageKey(aspirantRollId || 'local');
 
-  const [dismissedSurpriseBanner, setDismissedSurpriseBanner] = useState(false);
   const [showBreakWhisper, setShowBreakWhisper] = useState(false);
   const [breakWhisperDismissed, setBreakWhisperDismissed] = useState(false);
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
@@ -865,11 +864,11 @@ export function DailyWorkspace({
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
         className="anim-level-enter mx-auto flex w-full max-w-3xl flex-col gap-3.5 md:max-w-5xl md:gap-4 md:px-6 lg:max-w-6xl lg:px-8"
       >
-      {!examActive && specialPartnerActive && !dismissedSurpriseBanner && (
+      {!examActive && specialPartnerActive && (
         <div
           role="region"
           aria-label="Surprise Corner"
-          className="relative flex items-center justify-between gap-2.5 overflow-hidden rounded-2xl border border-rose-400/25 bg-gradient-to-r from-[#1a0b16]/95 via-zinc-950/95 to-[#0b1622]/95 px-4 py-3 text-zinc-100 shadow-lg backdrop-blur-xl"
+          className="relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-rose-400/25 bg-gradient-to-r from-[#1a0b16]/95 via-zinc-950/95 to-[#0b1622]/95 px-4 py-3 text-zinc-100 shadow-lg backdrop-blur-xl"
         >
           <span
             aria-hidden="true"
@@ -891,39 +890,29 @@ export function DailyWorkspace({
               />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-white sm:text-sm">
+              <p className="text-xs font-bold leading-snug text-white sm:text-sm">
                 A little surprise awaits you 💋
               </p>
-              <p className="truncate text-[11px] font-medium text-rose-200/85">
+              <p className="text-[11px] font-medium leading-snug text-rose-200/85">
                 Tap to open today&apos;s love note
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 flex shrink-0 items-center gap-1.5">
-            {onOpenSpecialSurprise && (
-              <button
-                type="button"
-                onClick={onOpenSpecialSurprise}
-                className="relative inline-flex min-h-[34px] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:opacity-95 active:scale-95"
-              >
-                <span
-                  aria-hidden="true"
-                  className="special-coupon-shimmer pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-transparent"
-                />
-                <Sparkles className="relative z-10 h-3 w-3 shrink-0" />
-                <span className="relative z-10">Open Surprises</span>
-              </button>
-            )}
+          {onOpenSpecialSurprise && (
             <button
               type="button"
-              onClick={() => setDismissedSurpriseBanner(true)}
-              aria-label="Dismiss surprise banner"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
+              onClick={onOpenSpecialSurprise}
+              className="relative z-10 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8] px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:opacity-95 active:scale-95"
             >
-              <X className="h-3.5 w-3.5" />
+              <span
+                aria-hidden="true"
+                className="special-coupon-shimmer pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-transparent"
+              />
+              <Sparkles className="relative z-10 h-3 w-3 shrink-0" />
+              <span className="relative z-10">Open Surprises</span>
             </button>
-          </div>
+          )}
         </div>
       )}
 

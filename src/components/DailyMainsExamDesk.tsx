@@ -32,6 +32,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
   ConnectedAIConfig,
+  ensureConnectedAI,
   getConnectedAI,
   subscribeAIConnectionChange,
   triggerConnectAIModal,
@@ -155,6 +156,7 @@ export function DailyMainsExamDesk({
   const [connectedAi, setConnectedAi] = useState<ConnectedAIConfig | null>(() => getConnectedAI());
   useEffect(() => {
     setConnectedAi(getConnectedAI());
+    void ensureConnectedAI();
     return subscribeAIConnectionChange(() => {
       setConnectedAi(getConnectedAI());
     });
@@ -371,7 +373,7 @@ export function DailyMainsExamDesk({
 
   const handleEvaluateSubmission = async () => {
     setEvalError(null);
-    if (!getConnectedAI()) {
+    if (!(await ensureConnectedAI())) {
       setEvalError(BYOK_REQUIRED_MESSAGE);
       triggerConnectAIModal('byok_required', 'Mains Pad');
       return;

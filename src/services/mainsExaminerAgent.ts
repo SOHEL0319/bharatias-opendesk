@@ -3,6 +3,7 @@ import { DailyMainsQuestionSpec } from '../data/mainsQuestionsGenerator';
 import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
+  ensureConnectedAI,
   generateWithConnectedAI,
   getConnectedAI,
   triggerConnectAIModal,
@@ -442,7 +443,7 @@ export async function evaluateMainsAnswerWithAgent({
     );
   }
 
-  const connected = getConnectedAI();
+  const connected = await ensureConnectedAI();
   if (!connected) {
     triggerConnectAIModal('byok_required', 'Mains Pad');
     throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);

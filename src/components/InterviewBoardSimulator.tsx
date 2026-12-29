@@ -38,6 +38,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
   ConnectedAIConfig,
+  ensureConnectedAI,
   getConnectedAI,
   subscribeAIConnectionChange,
   triggerConnectAIModal,
@@ -811,6 +812,7 @@ export function InterviewBoardSimulator({
       setBoardMode(next ? 'live_ai' : 'offline_rubric');
     };
     syncConnection();
+    void ensureConnectedAI();
     return subscribeAIConnectionChange(syncConnection);
   }, []);
 
@@ -1568,7 +1570,7 @@ export function InterviewBoardSimulator({
     durationSec: number;
     tokens?: SpokenWordToken[];
   }) => {
-    if (!getConnectedAI()) {
+    if (!(await ensureConnectedAI())) {
       setBoardMode('offline_rubric');
       setStatusNotice(BYOK_REQUIRED_MESSAGE);
       triggerConnectAIModal('byok_required', 'AI Interview Board');
@@ -1752,7 +1754,7 @@ Return ONLY valid JSON with shape:
       );
       return;
     }
-    if (!getConnectedAI()) {
+    if (!(await ensureConnectedAI())) {
       setStatusNotice(BYOK_REQUIRED_MESSAGE);
       triggerConnectAIModal('byok_required', 'AI Interview Board');
       return;

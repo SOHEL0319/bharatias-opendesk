@@ -5,6 +5,7 @@ import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
+  ensureConnectedAI,
   getConnectedAI,
   subscribeAIConnectionChange,
   triggerConnectAIModal,
@@ -166,6 +167,7 @@ export function SocraticDoubtTutor({
       setMentorMode(getConnectedAI() ? 'live_ai' : 'offline_rubric');
     };
     syncConnection();
+    void ensureConnectedAI();
     return subscribeAIConnectionChange(syncConnection);
   }, []);
 
@@ -289,7 +291,7 @@ export function SocraticDoubtTutor({
     event.preventDefault();
     const studentQuestion = question.trim();
     if (!studentQuestion || busy) return;
-    if (!getConnectedAI()) {
+    if (!(await ensureConnectedAI())) {
       setMentorMode('offline_rubric');
       setStatusNotice(BYOK_REQUIRED_MESSAGE);
       triggerConnectAIModal('byok_required', 'AI Mentor Chat');

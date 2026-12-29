@@ -2,8 +2,8 @@ import { GEMINI_UNIFIED_MODELS } from '../config/aiConfig';
 import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
+  ensureConnectedAI,
   generateWithConnectedAI,
-  getConnectedAI,
   triggerConnectAIModal,
 } from './aiConnectionService';
 
@@ -19,7 +19,7 @@ export async function generateGeminiText(
   prompt: string,
   options: { jsonResponse?: boolean; sourceModule?: string } = {},
 ): Promise<GeminiTextResult> {
-  const connected = getConnectedAI();
+  const connected = await ensureConnectedAI();
   if (!connected) {
     triggerConnectAIModal('byok_required', options.sourceModule);
     throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);

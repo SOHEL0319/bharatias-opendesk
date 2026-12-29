@@ -13,6 +13,7 @@ export interface ConnectedAIMetadata {
   connectionMethod: ConnectionMethod;
   model: string;
   maskedKey: string;
+  connectedAt?: string;
   updatedAt: string;
 }
 
@@ -84,9 +85,12 @@ const AI_USAGE_CHANGE_EVENT = 'bharatias:ai-usage-changed';
 const OPEN_CONNECT_AI_EVENT = 'bharatias:open-connect-ai';
 
 let cachedMetadata: ConnectedAIMetadata | null = null;
+let statusHydratedUid: string | null = null;
 let lastObservedAuthUid: string | null = null;
 let authWatcherInitialized = false;
 let inFlightStatusSync: Promise<ConnectedAIMetadata | null> | null = null;
+let inFlightStatusSyncUid: string | null = null;
+let mutationEpoch = 0;
 
 function getActiveUser(): User | null {
   return auth?.currentUser ?? null;
@@ -95,10 +99,6 @@ function getActiveUser(): User | null {
 function getActiveAuthUid(): string | null {
   const uid = auth?.currentUser?.uid;
   return typeof uid === 'string' && uid.trim().length > 0 ? uid.trim() : null;
-}
-
-function getScopedMetaKey(uid: string): string {
-  return `${CONNECTED_AI_META_PREFIX}${uid}`;
 }
 
 function getScopedUsageKey(uid: string | null): string {
@@ -114,7 +114,11 @@ function purgeAllLegacySecretKeys(): void {
     const toDelete: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i);
-      if (key && key.startsWith(LEGACY_CONNECTED_AI_V2_PREFIX)) {
+      if (
+        key &&
+        (key.startsWith(LEGACY_CONNECTED_AI_V2_PREFIX) ||
+          key.startsWith(CONNECTED_AI_META_PREFIX))
+      ) {
         toDelete.push(key);
       }
     }
@@ -139,61 +143,6 @@ function normalizeFreeGeminiModel(model: string | undefined): string {
     return clean;
   }
   return GEMINI_DEFAULT_MODEL;
-}
-
-function readUiMetadataCache(uid: string): ConnectedAIMetadata | null {
-  if (typeof window === 'undefined' || !uid) return null;
-  try {
-    const raw = window.localStorage.getItem(getScopedMetaKey(uid));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ConnectedAIMetadata>;
-    if (
-      parsed.ownerUid !== uid ||
-      parsed.connected !== true ||
-      (parsed.provider !== 'openrouter' && parsed.provider !== 'gemini')
-    ) {
-      window.localStorage.removeItem(getScopedMetaKey(uid));
-      return null;
-    }
-    return {
-      connected: true,
-      ownerUid: uid,
-      provider: parsed.provider,
-      connectionMethod: parsed.connectionMethod === 'oauth' ? 'oauth' : 'byok',
-      model:
-        parsed.provider === 'openrouter'
-          ? normalizeFreeOpenRouterModel(parsed.model)
-          : normalizeFreeGeminiModel(parsed.model),
-      maskedKey: typeof parsed.maskedKey === 'string' ? parsed.maskedKey : '••••••',
-      updatedAt:
-        typeof parsed.updatedAt === 'string' && parsed.updatedAt
-          ? parsed.updatedAt
-          : new Date().toISOString(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeUiMetadataCache(uid: string, meta: ConnectedAIMetadata | null): void {
-  if (typeof window === 'undefined' || !uid) return;
-  try {
-    if (!meta) {
-      window.localStorage.removeItem(getScopedMetaKey(uid));
-    } else {
-      const safeMeta: ConnectedAIMetadata = {
-        connected: true,
-        ownerUid: uid,
-        provider: meta.provider,
-        connectionMethod: meta.connectionMethod,
-        model: meta.model,
-        maskedKey: meta.maskedKey,
-        updatedAt: meta.updatedAt,
-      };
-      window.localStorage.setItem(getScopedMetaKey(uid), JSON.stringify(safeMeta));
-    }
-  } catch {
-  }
 }
 
 function getTodayDateStamp(): string {
@@ -255,7 +204,7 @@ async function getBearerToken(): Promise<string> {
   }
 }
 
-async function waitForActiveUser(timeoutMs: number = 4000): Promise<User | null> {
+async function waitForActiveUser(timeoutMs: number = 8000): Promise<User | null> {
   const existing = getActiveUser();
   if (existing) return existing;
   if (!auth) return null;
@@ -279,31 +228,47 @@ async function waitForActiveUser(timeoutMs: number = 4000): Promise<User | null>
   });
 }
 
+export function clearConnectedAIMemoryState(): void {
+  mutationEpoch += 1;
+  cachedMetadata = null;
+  statusHydratedUid = null;
+  lastObservedAuthUid = null;
+  inFlightStatusSync = null;
+  inFlightStatusSyncUid = null;
+  purgeAllLegacySecretKeys();
+  emitConnectionChanged();
+  emitUsageChanged();
+}
+
 function ensureAuthWatcher(): void {
   if (authWatcherInitialized || typeof window === 'undefined' || !auth) return;
   authWatcherInitialized = true;
   purgeAllLegacySecretKeys();
-  const initialUid = getActiveAuthUid();
+  const initialUser = getActiveUser();
+  const initialUid = initialUser?.uid?.trim() || null;
   lastObservedAuthUid = initialUid;
-  cachedMetadata = initialUid ? readUiMetadataCache(initialUid) : null;
-  if (initialUid) {
-    void syncConnectedAIStatus();
+  cachedMetadata = null;
+  statusHydratedUid = null;
+  if (initialUser && initialUid) {
+    void syncConnectedAIStatus(initialUser);
   }
 
   onAuthStateChanged(auth, (user) => {
     const nextUid = user?.uid?.trim() || null;
     if (nextUid !== lastObservedAuthUid) {
-      lastObservedAuthUid = nextUid;
       purgeAllLegacySecretKeys();
-      if (!nextUid) {
-        cachedMetadata = null;
-        emitConnectionChanged();
-        emitUsageChanged();
+      if (!nextUid || !user) {
+        clearConnectedAIMemoryState();
       } else {
-        cachedMetadata = readUiMetadataCache(nextUid);
+        mutationEpoch += 1;
+        lastObservedAuthUid = nextUid;
+        cachedMetadata = null;
+        statusHydratedUid = null;
+        inFlightStatusSync = null;
+        inFlightStatusSyncUid = null;
         emitConnectionChanged();
         emitUsageChanged();
-        void syncConnectedAIStatus();
+        void syncConnectedAIStatus(user);
       }
     }
   });
@@ -331,37 +296,78 @@ export function getConnectedAI(): ConnectedAIMetadata | null {
   if (cachedMetadata && cachedMetadata.ownerUid === uid) {
     return cachedMetadata;
   }
-  const fromCache = readUiMetadataCache(uid);
-  cachedMetadata = fromCache;
-  return fromCache;
+  return null;
 }
 
-export async function syncConnectedAIStatus(): Promise<ConnectedAIMetadata | null> {
+export function isConnectedAIStatusHydrated(): boolean {
+  const uid = getActiveAuthUid();
+  if (!uid) return false;
+  return statusHydratedUid === uid || Boolean(cachedMetadata && cachedMetadata.ownerUid === uid);
+}
+
+export async function ensureConnectedAI(): Promise<ConnectedAIMetadata | null> {
+  ensureAuthWatcher();
+  const uid = getActiveAuthUid();
+  if (!uid) return null;
+  if (cachedMetadata && cachedMetadata.ownerUid === uid) {
+    return cachedMetadata;
+  }
+  if (statusHydratedUid === uid) {
+    return null;
+  }
+  return await syncConnectedAIStatus();
+}
+
+export async function syncConnectedAIStatus(
+  targetUser?: User | null,
+): Promise<ConnectedAIMetadata | null> {
   if (typeof window === 'undefined') return null;
-  const user = getActiveUser();
-  if (!user) {
+  const user = targetUser ?? getActiveUser();
+  const uid = user?.uid?.trim() || null;
+  if (!user || !uid) {
     cachedMetadata = null;
+    statusHydratedUid = null;
     emitConnectionChanged();
     return null;
   }
 
-  if (inFlightStatusSync) {
+  if (inFlightStatusSync && inFlightStatusSyncUid === uid) {
     return inFlightStatusSync;
   }
 
-  inFlightStatusSync = (async () => {
-    const uid = user.uid.trim();
+  const startEpoch = mutationEpoch;
+  inFlightStatusSyncUid = uid;
+  let currentPromise: Promise<ConnectedAIMetadata | null> | null = null;
+  currentPromise = (async () => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 10_000);
     try {
-      const token = await user.getIdToken();
-      const response = await fetch(API_KEY_STATUS_URL, {
+      let token = await user.getIdToken();
+      let response = await fetch(API_KEY_STATUS_URL, {
         method: 'GET',
+        cache: 'no-store',
         headers: {
           Authorization: `Bearer ${token}`,
         },
         signal: controller.signal,
       });
+
+      if (response.status === 401) {
+        token = await user.getIdToken(true);
+        response = await fetch(API_KEY_STATUS_URL, {
+          method: 'GET',
+          cache: 'no-store',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          signal: controller.signal,
+        });
+      }
+
+      const activeUidNow = getActiveAuthUid();
+      if (startEpoch !== mutationEpoch || (activeUidNow && activeUidNow !== uid)) {
+        return getConnectedAI();
+      }
 
       if (!response.ok) {
         return cachedMetadata?.ownerUid === uid ? cachedMetadata : null;
@@ -374,13 +380,14 @@ export async function syncConnectedAIStatus(): Promise<ConnectedAIMetadata | nul
         connectionMethod?: string;
         model?: string;
         maskedKey?: string;
+        connectedAt?: string;
         updatedAt?: string;
       } | null;
 
       if (!data?.connected || (data.provider !== 'openrouter' && data.provider !== 'gemini')) {
-        if (getActiveAuthUid() === uid) {
+        if (startEpoch === mutationEpoch && (!getActiveAuthUid() || getActiveAuthUid() === uid)) {
           cachedMetadata = null;
-          writeUiMetadataCache(uid, null);
+          statusHydratedUid = uid;
           emitConnectionChanged();
         }
         return null;
@@ -396,15 +403,22 @@ export async function syncConnectedAIStatus(): Promise<ConnectedAIMetadata | nul
             ? normalizeFreeOpenRouterModel(data.model)
             : normalizeFreeGeminiModel(data.model),
         maskedKey: typeof data.maskedKey === 'string' ? data.maskedKey : '••••••',
+        connectedAt:
+          typeof data.connectedAt === 'string' && data.connectedAt
+            ? data.connectedAt
+            : typeof data.updatedAt === 'string' && data.updatedAt
+              ? data.updatedAt
+              : new Date().toISOString(),
         updatedAt:
           typeof data.updatedAt === 'string' && data.updatedAt
             ? data.updatedAt
             : new Date().toISOString(),
       };
 
-      if (getActiveAuthUid() === uid) {
+      if (startEpoch === mutationEpoch && (!getActiveAuthUid() || getActiveAuthUid() === uid)) {
         cachedMetadata = meta;
-        writeUiMetadataCache(uid, meta);
+        statusHydratedUid = uid;
+        lastObservedAuthUid = uid;
         emitConnectionChanged();
       }
       return meta;
@@ -412,11 +426,15 @@ export async function syncConnectedAIStatus(): Promise<ConnectedAIMetadata | nul
       return cachedMetadata?.ownerUid === uid ? cachedMetadata : null;
     } finally {
       window.clearTimeout(timer);
-      inFlightStatusSync = null;
+      if (inFlightStatusSync === currentPromise) {
+        inFlightStatusSync = null;
+        inFlightStatusSyncUid = null;
+      }
     }
   })();
 
-  return inFlightStatusSync;
+  inFlightStatusSync = currentPromise;
+  return currentPromise;
 }
 
 export async function saveConnectedAI(config: {
@@ -462,6 +480,7 @@ export async function saveConnectedAI(config: {
       connectionMethod?: ConnectionMethod;
       model?: string;
       maskedKey?: string;
+      connectedAt?: string;
       updatedAt?: string;
     } | null;
 
@@ -471,6 +490,7 @@ export async function saveConnectedAI(config: {
       );
     }
 
+    const updatedAt = data.updatedAt || new Date().toISOString();
     const meta: ConnectedAIMetadata = {
       connected: true,
       ownerUid: uid,
@@ -481,12 +501,17 @@ export async function saveConnectedAI(config: {
           ? normalizeFreeOpenRouterModel(data.model)
           : normalizeFreeGeminiModel(data.model),
       maskedKey: data.maskedKey || maskApiKey(config.apiKey),
-      updatedAt: data.updatedAt || new Date().toISOString(),
+      connectedAt: data.connectedAt || updatedAt,
+      updatedAt,
     };
 
+    mutationEpoch += 1;
+    inFlightStatusSync = null;
+    inFlightStatusSyncUid = null;
     purgeAllLegacySecretKeys();
     cachedMetadata = meta;
-    writeUiMetadataCache(uid, meta);
+    statusHydratedUid = uid;
+    lastObservedAuthUid = uid;
     emitConnectionChanged();
     return meta;
   } catch (err) {
@@ -500,10 +525,11 @@ export async function saveConnectedAI(config: {
 export async function disconnectAI(): Promise<void> {
   ensureAuthWatcher();
   const uid = getActiveAuthUid();
-  if (uid) {
-    writeUiMetadataCache(uid, null);
-  }
+  mutationEpoch += 1;
+  inFlightStatusSync = null;
+  inFlightStatusSyncUid = null;
   cachedMetadata = null;
+  statusHydratedUid = uid;
   purgeAllLegacySecretKeys();
   emitConnectionChanged();
 
@@ -526,12 +552,7 @@ export function subscribeAIConnectionChange(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const onStorage = (e: StorageEvent) => {
     const uid = getActiveAuthUid();
-    if (
-      (uid && e.key === getScopedMetaKey(uid)) ||
-      (uid && e.key === getScopedUsageKey(uid)) ||
-      e.key === null
-    ) {
-      cachedMetadata = uid ? readUiMetadataCache(uid) : null;
+    if ((uid && e.key === getScopedUsageKey(uid)) || e.key === null) {
       listener();
     }
   };
@@ -740,6 +761,7 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       connected?: boolean;
       maskedKey?: string;
       model?: string;
+      connectedAt?: string;
       updatedAt?: string;
     } | null = null;
     if (rawText.trim()) {
@@ -749,6 +771,7 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
           connected?: boolean;
           maskedKey?: string;
           model?: string;
+          connectedAt?: string;
           updatedAt?: string;
         };
       } catch {
@@ -765,6 +788,7 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       };
     }
 
+    const updatedAt = data.updatedAt || new Date().toISOString();
     const meta: ConnectedAIMetadata = {
       connected: true,
       ownerUid: activeUser.uid,
@@ -772,10 +796,15 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       connectionMethod: 'oauth',
       model: normalizeFreeOpenRouterModel(data.model || model),
       maskedKey: data.maskedKey || '••••••',
-      updatedAt: data.updatedAt || new Date().toISOString(),
+      connectedAt: data.connectedAt || updatedAt,
+      updatedAt,
     };
+    mutationEpoch += 1;
+    inFlightStatusSync = null;
+    inFlightStatusSyncUid = null;
     cachedMetadata = meta;
-    writeUiMetadataCache(activeUser.uid, meta);
+    statusHydratedUid = activeUser.uid;
+    lastObservedAuthUid = activeUser.uid;
     emitConnectionChanged();
 
     return {
@@ -859,8 +888,9 @@ export async function generateWithConnectedAI(params: {
     }
 
     if (response.status === 403 && data?.code === 'BYOK_REQUIRED') {
+      mutationEpoch += 1;
       cachedMetadata = null;
-      writeUiMetadataCache(uid, null);
+      statusHydratedUid = uid;
       emitConnectionChanged();
       triggerConnectAIModal('byok_required');
       throw new ByokRequiredError(data?.error || BYOK_REQUIRED_MESSAGE);

@@ -321,7 +321,7 @@ async function exchangeOpenRouterPkce(
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, no-cache, private');
 
   try {
     if (req.method !== 'POST') {
@@ -454,20 +454,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const encrypted = encryptApiKey(plainKey, masterKey);
     const maskedKey = maskApiKey(plainKey);
     const updatedAt = new Date().toISOString();
+    const secretDocRef = getFirestore(app).collection('user_secrets').doc(uid);
+    const existingSnap = await secretDocRef.get();
+    const existingData = existingSnap.exists
+      ? (existingSnap.data() as Record<string, unknown> | undefined)
+      : undefined;
+    const connectedAt =
+      typeof existingData?.connectedAt === 'string' && existingData.connectedAt.trim()
+        ? existingData.connectedAt.trim()
+        : updatedAt;
 
-    await getFirestore(app)
-      .collection('user_secrets')
-      .doc(uid)
-      .set({
-        ciphertext: encrypted.ciphertext,
-        iv: encrypted.iv,
-        authTag: encrypted.authTag,
-        provider,
-        connectionMethod,
-        model: validatedModel,
-        maskedKey,
-        updatedAt,
-      });
+    await secretDocRef.set({
+      ciphertext: encrypted.ciphertext,
+      iv: encrypted.iv,
+      authTag: encrypted.authTag,
+      provider,
+      connectionMethod,
+      model: validatedModel,
+      maskedKey,
+      connectedAt,
+      updatedAt,
+    });
 
     res.status(200).json({
       connected: true,
@@ -476,6 +483,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       connectionMethod,
       model: validatedModel,
       maskedKey,
+      connectedAt,
       updatedAt,
     });
   } catch (err) {

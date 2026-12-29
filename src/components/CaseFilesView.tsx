@@ -38,7 +38,7 @@ import {
 import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
-  getConnectedAI,
+  ensureConnectedAI,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
 import {
@@ -309,7 +309,7 @@ export function CaseFilesView({
   const handleSubmitMysteryCase = async () => {
     if (!canSubmit) return;
     setSubmitError(null);
-    if (!getConnectedAI()) {
+    if (!(await ensureConnectedAI())) {
       setSubmitError(BYOK_REQUIRED_MESSAGE);
       triggerConnectAIModal('byok_required', 'Governance Case Files');
       return;

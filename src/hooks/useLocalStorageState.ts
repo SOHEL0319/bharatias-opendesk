@@ -41,6 +41,10 @@ import { clearAllResumeDraftsForScope } from '../utils/sessionResumeStore';
 import { getStudyHeatmapSummary } from '../utils/studyStreak';
 import { sanitizeCadreProfile } from '../utils/cadreProfile';
 import { DailyStudyHoursOption, saveDailyStudyHours } from '../utils/paceEstimator';
+import {
+  clearConnectedAIMemoryState,
+  syncConnectedAIStatus,
+} from '../services/aiConnectionService';
 
 const BASE_STORAGE_KEY = 'bharatias_opendesk_state_v2';
 
@@ -493,6 +497,7 @@ export function useAppUserState() {
       if (!mounted) return;
       if (!user) {
         activeUidRef.current = null;
+        clearConnectedAIMemoryState();
         setActiveMistakeVaultUid(null);
         setMistakeVaultCloudSyncHandler(null);
         setStudentProfile(null);
@@ -524,6 +529,7 @@ export function useAppUserState() {
         const [cloud, cloudMistakeEntries] = await Promise.all([
           loadStudentHydration(user),
           loadMistakeVaultFromCloud(user.uid).catch(() => []),
+          syncConnectedAIStatus(user).catch(() => null),
         ]);
         if (!mounted) return;
         const localBeforeMerge = getMistakeVaultEntries(user.uid);
@@ -685,6 +691,7 @@ export function useAppUserState() {
       await markStudentOffline(uid).catch(() => {});
     }
     await logoutStudent();
+    clearConnectedAIMemoryState();
     activeUidRef.current = null;
     setActiveMistakeVaultUid(null);
     setMistakeVaultCloudSyncHandler(null);

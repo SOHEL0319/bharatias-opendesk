@@ -102,7 +102,7 @@ function getFirebaseAdminApp(): App {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, no-cache, private');
 
   try {
     if (req.method !== 'DELETE' && req.method !== 'POST') {

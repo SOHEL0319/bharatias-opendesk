@@ -28,6 +28,7 @@ import {
   GEMINI_KEY_PORTAL_URL,
   getConnectedAI,
   getDailyAIUsage,
+  isConnectedAIStatusHydrated,
   isGoogleAiStudioKeyFormat,
   OPENROUTER_DEFAULT_MODEL,
   OPENROUTER_FREE_MODELS,
@@ -82,6 +83,8 @@ export function ConnectAIModal({
   const [connected, setConnected] = useState<ConnectedAIConfig | null>(() => getConnectedAI());
   const [usage, setUsage] = useState<DailyAIUsageSnapshot>(() => getDailyAIUsage());
   const [screen, setScreen] = useState<ModalScreen>(() => (getConnectedAI() ? 3 : 1));
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [allowSetupWhileConnected, setAllowSetupWhileConnected] = useState(false);
   const [geminiInput, setGeminiInput] = useState('');
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<string>(GEMINI_FREE_BYOK_MODELS[0]);
   const [selectedOpenRouterModel, setSelectedOpenRouterModel] = useState<string>(
@@ -106,27 +109,81 @@ export function ConnectAIModal({
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
     const current = getConnectedAI();
     setConnected(current);
     setUsage(getDailyAIUsage());
+    setAllowSetupWhileConnected(false);
     setFeedback(
       oauthFeedback
         ? { ok: oauthFeedback.status === 'connected', text: oauthFeedback.message }
         : null,
     );
-    if (oauthFeedback?.status === 'error') {
-      setScreen(2);
-    } else if (current) {
-      setScreen(3);
-    } else if (reason === 'byok_required' || reason === 'quota_exceeded' || reason === 'rate_limited') {
-      setScreen(2);
-    } else {
-      setScreen(1);
-    }
     setGeminiInput('');
     setShowGeminiKey(false);
-    void syncConnectedAIStatus();
+
+    if (oauthFeedback?.status === 'error') {
+      setCheckingStatus(false);
+      setScreen(2);
+      void syncConnectedAIStatus();
+      return () => {
+        active = false;
+      };
+    }
+
+    if (current) {
+      setCheckingStatus(false);
+      setScreen(3);
+      void syncConnectedAIStatus();
+      return () => {
+        active = false;
+      };
+    }
+
+    const fallbackScreen: ModalScreen =
+      reason === 'byok_required' || reason === 'quota_exceeded' || reason === 'rate_limited'
+        ? 2
+        : 1;
+
+    if (isConnectedAIStatusHydrated()) {
+      setCheckingStatus(false);
+      setScreen(fallbackScreen);
+      void syncConnectedAIStatus();
+    } else {
+      setCheckingStatus(true);
+      void syncConnectedAIStatus()
+        .then((synced) => {
+          if (!active) return;
+          if (synced) {
+            setConnected(synced);
+            setScreen(3);
+          } else {
+            setScreen(fallbackScreen);
+          }
+        })
+        .finally(() => {
+          if (active) setCheckingStatus(false);
+        });
+    }
+
+    return () => {
+      active = false;
+    };
   }, [open, oauthFeedback, reason]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (connected && !allowSetupWhileConnected && oauthFeedback?.status !== 'error') {
+      setScreen(3);
+    } else if (!connected && screen === 3) {
+      setAllowSetupWhileConnected(false);
+      setScreen(
+        reason === 'byok_required' || reason === 'quota_exceeded' || reason === 'rate_limited'
+          ? 2
+          : 1,
+      );
+    }
+  }, [open, connected, allowSetupWhileConnected, oauthFeedback, reason, screen]);
 
   useEffect(() => {
     if (!open) return;
@@ -174,6 +231,7 @@ export function ConnectAIModal({
         apiKey: geminiInput.trim(),
         model: result.model || selectedGeminiModel,
       });
+      setAllowSetupWhileConnected(false);
       setConnected(saved);
       setUsage(getDailyAIUsage());
       setFeedback({
@@ -193,13 +251,14 @@ export function ConnectAIModal({
 
   const handleDisconnect = async () => {
     await disconnectAI();
+    setAllowSetupWhileConnected(false);
     setConnected(null);
     setUsage(getDailyAIUsage());
     setFeedback({
       ok: true,
       text: 'Encrypted personal AI key removed from your account.',
     });
-    setScreen(1);
+    setScreen(2);
   };
 
   const trimmedGeminiInput = geminiInput.trim();
@@ -263,6 +322,15 @@ export function ConnectAIModal({
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
+          {checkingStatus && !connected ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-indigo-600 dark:text-zinc-300" />
+              <p className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+                Restoring your encrypted AI connection…
+              </p>
+            </div>
+          ) : (
+            <>
           {showByokPromptBanner && (
             <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/80 px-4 py-3 text-xs leading-relaxed text-indigo-900 dark:border-indigo-500/25 dark:bg-indigo-500/10 dark:text-indigo-200">
               {sourceModule && (
@@ -358,12 +426,17 @@ export function ConnectAIModal({
                 type="button"
                 onClick={() => {
                   setFeedback(null);
-                  setScreen(2);
+                  if (connected) {
+                    setAllowSetupWhileConnected(false);
+                    setScreen(3);
+                  } else {
+                    setScreen(2);
+                  }
                 }}
                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
                 <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-                <span>Connect AI now</span>
+                <span>{connected ? 'View Connected AI' : 'Connect AI now'}</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
@@ -375,6 +448,7 @@ export function ConnectAIModal({
                 type="button"
                 onClick={() => {
                   setFeedback(null);
+                  setAllowSetupWhileConnected(false);
                   setScreen(connected ? 3 : 1);
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -544,7 +618,7 @@ export function ConnectAIModal({
 
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span>AES-256 Encrypted</span>
+                    <span>Connected · AES-256 Encrypted</span>
                   </span>
                 </div>
 
@@ -590,6 +664,7 @@ export function ConnectAIModal({
                   type="button"
                   onClick={() => {
                     setFeedback(null);
+                    setAllowSetupWhileConnected(true);
                     setScreen(2);
                   }}
                   className="text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -607,6 +682,8 @@ export function ConnectAIModal({
                 </button>
               </div>
             </div>
+          )}
+            </>
           )}
         </div>
       </div>

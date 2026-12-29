@@ -102,7 +102,7 @@ function getFirebaseAdminApp(): App {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, no-cache, private');
 
   try {
     if (req.method !== 'GET') {
@@ -166,6 +166,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    const fallbackTimestamp = new Date().toISOString();
+    const updatedAt =
+      typeof data.updatedAt === 'string' && data.updatedAt ? data.updatedAt : fallbackTimestamp;
+    const connectedAt =
+      typeof data.connectedAt === 'string' && data.connectedAt ? data.connectedAt : updatedAt;
+
     res.status(200).json({
       connected: true,
       ownerUid: uid,
@@ -173,8 +179,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       connectionMethod: data.connectionMethod === 'oauth' ? 'oauth' : 'byok',
       model: typeof data.model === 'string' ? data.model : '',
       maskedKey: typeof data.maskedKey === 'string' ? data.maskedKey : '••••••',
-      updatedAt:
-        typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
+      connectedAt,
+      updatedAt,
     });
   } catch (err) {
     res.status(500).json({

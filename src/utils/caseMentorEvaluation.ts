@@ -2,7 +2,7 @@ import { MysteryCaseItem } from '../data/mysteryCases350';
 import {
   BYOK_REQUIRED_MESSAGE,
   ByokRequiredError,
-  getConnectedAI,
+  ensureConnectedAI,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
@@ -370,7 +370,7 @@ export async function evaluateCaseResolution(
     uploadedFile?: UploadedSheetSummary;
   },
 ): Promise<CaseMentorReview> {
-  if (!getConnectedAI()) {
+  if (!(await ensureConnectedAI())) {
     triggerConnectAIModal('byok_required', 'Governance Case Files');
     throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
   }

@@ -5,9 +5,16 @@ import { useAppUserState } from '../hooks/useLocalStorageState';
 import { auth } from '../lib/firebase';
 import {
   SpecialAtmosphere,
+  SpecialNavbarFloraAccent,
   triggerSpecialHeartBurst,
 } from '../components/SpecialAtmosphere';
 import { SpecialLoveLetterModal } from '../components/SpecialLoveLetterModal';
+import {
+  clearSpecialWelcomeSessionFlag,
+  hasShownSpecialWelcomeInSession,
+  markSpecialWelcomeShownInSession,
+  SpecialWelcomeSurpriseModal,
+} from '../components/SpecialWelcomeSurpriseModal';
 import { getCoupleRole } from './coupleAuth';
 import { CoupleLoginScreen } from './CoupleLoginScreen';
 import { CoupleMilestonesView } from './CoupleMilestonesView';
@@ -42,6 +49,7 @@ export function CouplePortalApp() {
   const [activeTab, setActiveTab] = useState<CoupleTab>('learn');
   const [isExamOpen, setIsExamOpen] = useState(false);
   const [showSecretLetter, setShowSecretLetter] = useState(false);
+  const [showWelcomeSurprise, setShowWelcomeSurprise] = useState(false);
   const [proudTrophy, setProudTrophy] = useState<CoupleMemoryTrophy | null>(null);
   const [coupleState, setCoupleState] = useState<CouplePortalState>(() =>
     loadCouplePortalState(studentProfile?.uid),
@@ -63,6 +71,15 @@ export function CouplePortalApp() {
       setCoupleState(remote);
     });
   }, [studentProfile?.uid, isAuthorized]);
+
+  useEffect(() => {
+    const uid = studentProfile?.uid;
+    if (authLoading || !uid || !isAuthorized) return;
+    if (!hasShownSpecialWelcomeInSession(uid)) {
+      markSpecialWelcomeShownInSession(uid);
+      setShowWelcomeSurprise(true);
+    }
+  }, [authLoading, studentProfile?.uid, isAuthorized]);
 
   const updateCoupleState = useCallback(
     (updater: (prev: CouplePortalState) => CouplePortalState) => {
@@ -203,7 +220,11 @@ export function CouplePortalApp() {
 
           <button
             type="button"
-            onClick={() => void handleSignOut()}
+            onClick={() => {
+              clearSpecialWelcomeSessionFlag(studentProfile.uid);
+              setShowWelcomeSurprise(false);
+              void handleSignOut();
+            }}
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-current/15 bg-current/5 px-3 text-xs font-semibold opacity-80 transition hover:opacity-100"
           >
             <LogOut className="h-4 w-4" />
@@ -246,8 +267,9 @@ export function CouplePortalApp() {
                   onClick={handleHeartbeatTap}
                   aria-label="Send heartbeat"
                   title="Tap for a hug"
-                  className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/15 text-[#ff4d8d] transition hover:bg-[#ff4d8d]/25 active:scale-95"
+                  className="relative inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/15 text-[#ff4d8d] transition hover:bg-[#ff4d8d]/25 active:scale-95"
                 >
+                  <SpecialNavbarFloraAccent variant="rose" />
                   <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" />
                 </button>
 
@@ -257,18 +279,23 @@ export function CouplePortalApp() {
                     updateCoupleState((prev) => ({ ...prev, darkMode: !prev.darkMode }))
                   }
                   aria-label={darkMode ? 'Switch to soft blush light mode' : 'Switch to matte dark mode'}
-                  className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-95 ${
+                  className={`relative inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-95 ${
                     darkMode
                       ? 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/10'
                       : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
                   }`}
                 >
+                  <SpecialNavbarFloraAccent variant="cyan" />
                   {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => void handleSignOut()}
+                  onClick={() => {
+                    clearSpecialWelcomeSessionFlag(studentProfile.uid);
+                    setShowWelcomeSurprise(false);
+                    void handleSignOut();
+                  }}
                   aria-label="Sign out"
                   title="Sign out"
                   className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-95 md:hidden ${
@@ -435,6 +462,12 @@ export function CouplePortalApp() {
         open={showSecretLetter}
         letter={COUPLE_SECRET_LETTER}
         onClose={() => setShowSecretLetter(false)}
+      />
+
+      <SpecialWelcomeSurpriseModal
+        open={showWelcomeSurprise}
+        displayName={studentProfile.displayName}
+        onClose={() => setShowWelcomeSurprise(false)}
       />
 
       <CoupleQuizProudModal

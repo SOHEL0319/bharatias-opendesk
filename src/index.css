@@ -1668,6 +1668,17 @@ textarea:focus-visible,
   }
 }
 
+@keyframes specialNavMicroFloat {
+  0%, 100% {
+    opacity: 0.45;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.92);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(var(--nx, 3px), var(--ny, -5px), 0) rotate(var(--nr, 18deg)) scale(1.08);
+  }
+}
+
 .special-float-heart {
   will-change: transform, opacity;
   animation: specialFloatUp var(--heart-duration, 16s) linear var(--heart-delay, 0s) infinite;
@@ -1681,6 +1692,11 @@ textarea:focus-visible,
 .special-petal-fall {
   will-change: transform, opacity;
   animation: specialPetalFall var(--petal-duration, 19s) linear var(--petal-delay, 0s) infinite;
+}
+
+.special-nav-micro {
+  will-change: transform, opacity;
+  animation: specialNavMicroFloat var(--nd, 3.6s) ease-in-out var(--ndelay, 0s) infinite;
 }
 
 .special-orb-drift {
@@ -1702,6 +1718,7 @@ textarea:focus-visible,
   .special-float-heart,
   .special-float-blossom,
   .special-petal-fall,
+  .special-nav-micro,
   .special-orb-drift,
   .special-heartbeat-pulse,
   .special-particle-fly {

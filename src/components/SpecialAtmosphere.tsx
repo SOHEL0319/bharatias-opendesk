@@ -27,28 +27,35 @@ interface BurstParticle {
 const SPECIAL_BURST_EVENT = 'bharatias:special-burst';
 
 const AMBIENT_HEARTS = [
-  { left: '8%', size: 15, delay: '0s', duration: '19s', drift: '14px', opacity: 0.14, color: '#ff4d8d', desktopOnly: false },
-  { left: '24%', size: 12, delay: '-6s', duration: '22s', drift: '-14px', opacity: 0.12, color: '#38bdf8', desktopOnly: true },
-  { left: '44%', size: 14, delay: '-11s', duration: '20s', drift: '16px', opacity: 0.13, color: '#ff4d8d', desktopOnly: false },
-  { left: '68%', size: 13, delay: '-4s', duration: '21s', drift: '-16px', opacity: 0.12, color: '#38bdf8', desktopOnly: true },
-  { left: '86%', size: 15, delay: '-9s', duration: '18s', drift: '12px', opacity: 0.15, color: '#ff4d8d', desktopOnly: false },
+  { left: '5%', size: 15, delay: '0s', duration: '18s', drift: '14px', opacity: 0.16, color: '#ff4d8d', desktopOnly: false },
+  { left: '17%', size: 12, delay: '-6s', duration: '21s', drift: '-14px', opacity: 0.13, color: '#38bdf8', desktopOnly: true },
+  { left: '29%', size: 16, delay: '-11s', duration: '19s', drift: '16px', opacity: 0.15, color: '#ff4d8d', desktopOnly: false },
+  { left: '43%', size: 13, delay: '-3s', duration: '22s', drift: '-12px', opacity: 0.13, color: '#f472b6', desktopOnly: true },
+  { left: '58%', size: 15, delay: '-14s', duration: '20s', drift: '16px', opacity: 0.14, color: '#38bdf8', desktopOnly: false },
+  { left: '72%', size: 14, delay: '-8s', duration: '18s', drift: '-16px', opacity: 0.15, color: '#ff4d8d', desktopOnly: true },
+  { left: '84%', size: 16, delay: '-4s', duration: '19s', drift: '12px', opacity: 0.16, color: '#ff4d8d', desktopOnly: false },
+  { left: '95%', size: 12, delay: '-12s', duration: '21s', drift: '-14px', opacity: 0.13, color: '#38bdf8', desktopOnly: true },
 ];
 
 const AMBIENT_BLOSSOMS = [
-  { left: '14%', size: 18, delay: '-2s', duration: '24s', drift: '28px', opacity: 0.18, color: '#ff7eb3', desktopOnly: false },
-  { left: '34%', size: 15, delay: '-10s', duration: '26s', drift: '-26px', opacity: 0.16, color: '#ffc2d4', desktopOnly: true },
-  { left: '54%', size: 19, delay: '-5s', duration: '23s', drift: '30px', opacity: 0.18, color: '#fdf2f8', desktopOnly: false },
-  { left: '76%', size: 16, delay: '-14s', duration: '25s', drift: '-24px', opacity: 0.17, color: '#ff7eb3', desktopOnly: true },
-  { left: '92%', size: 17, delay: '-8s', duration: '22s', drift: '-22px', opacity: 0.19, color: '#ffc2d4', desktopOnly: false },
+  { left: '9%', size: 19, delay: '-2s', duration: '23s', drift: '28px', opacity: 0.21, color: '#ff7eb3', desktopOnly: false },
+  { left: '22%', size: 16, delay: '-10s', duration: '25s', drift: '-24px', opacity: 0.18, color: '#ffc2d4', desktopOnly: true },
+  { left: '36%', size: 20, delay: '-5s', duration: '22s', drift: '30px', opacity: 0.2, color: '#fdf2f8', desktopOnly: false },
+  { left: '51%', size: 17, delay: '-15s', duration: '24s', drift: '-26px', opacity: 0.18, color: '#ff7eb3', desktopOnly: true },
+  { left: '64%', size: 19, delay: '-7s', duration: '23s', drift: '24px', opacity: 0.21, color: '#ffc2d4', desktopOnly: false },
+  { left: '77%', size: 16, delay: '-12s', duration: '25s', drift: '-22px', opacity: 0.18, color: '#fdf2f8', desktopOnly: true },
+  { left: '89%', size: 18, delay: '-4s', duration: '21s', drift: '-20px', opacity: 0.22, color: '#ff7eb3', desktopOnly: false },
 ];
 
 const AMBIENT_PETALS = [
-  { left: '11%', size: 13, delay: '-1s', duration: '17s', sway: '32px', opacity: 0.22, color: '#ffc2d4', desktopOnly: false },
-  { left: '29%', size: 11, delay: '-7s', duration: '20s', sway: '-28px', opacity: 0.2, color: '#ff7eb3', desktopOnly: true },
-  { left: '49%', size: 12, delay: '-12s', duration: '18s', sway: '30px', opacity: 0.21, color: '#fdf2f8', desktopOnly: false },
-  { left: '63%', size: 13, delay: '-4s', duration: '21s', sway: '-32px', opacity: 0.19, color: '#ffc2d4', desktopOnly: true },
-  { left: '81%', size: 12, delay: '-9s', duration: '19s', sway: '26px', opacity: 0.22, color: '#ff7eb3', desktopOnly: false },
-  { left: '94%', size: 11, delay: '-15s', duration: '17s', sway: '-24px', opacity: 0.2, color: '#fdf2f8', desktopOnly: true },
+  { left: '7%', size: 13, delay: '-1s', duration: '16s', sway: '30px', opacity: 0.24, color: '#ffc2d4', desktopOnly: false },
+  { left: '19%', size: 11, delay: '-7s', duration: '19s', sway: '-26px', opacity: 0.21, color: '#ff7eb3', desktopOnly: true },
+  { left: '31%', size: 12, delay: '-12s', duration: '17s', sway: '28px', opacity: 0.23, color: '#fdf2f8', desktopOnly: false },
+  { left: '46%', size: 13, delay: '-4s', duration: '20s', sway: '-30px', opacity: 0.2, color: '#ffc2d4', desktopOnly: true },
+  { left: '60%', size: 12, delay: '-9s', duration: '18s', sway: '26px', opacity: 0.24, color: '#ff7eb3', desktopOnly: false },
+  { left: '74%', size: 11, delay: '-15s', duration: '17s', sway: '-24px', opacity: 0.21, color: '#fdf2f8', desktopOnly: true },
+  { left: '85%', size: 13, delay: '-3s', duration: '19s', sway: '22px', opacity: 0.23, color: '#ffc2d4', desktopOnly: false },
+  { left: '94%', size: 11, delay: '-11s', duration: '16s', sway: '-22px', opacity: 0.21, color: '#ff7eb3', desktopOnly: true },
 ];
 
 const BURST_PALETTE = [
@@ -60,7 +67,7 @@ const BURST_PALETTE = [
   '#f59e0b',
 ];
 
-function CherryBlossomIcon({ size }: { size: number }) {
+export function CherryBlossomIcon({ size }: { size: number }) {
   return (
     <svg
       width={size}
@@ -99,7 +106,7 @@ function CherryBlossomIcon({ size }: { size: number }) {
   );
 }
 
-function PetalIcon({ size }: { size: number }) {
+export function PetalIcon({ size }: { size: number }) {
   return (
     <svg
       width={size}
@@ -114,6 +121,68 @@ function PetalIcon({ size }: { size: number }) {
         fillOpacity="0.92"
       />
     </svg>
+  );
+}
+
+export function SpecialNavbarFloraAccent({
+  variant = 'rose',
+}: {
+  variant?: 'rose' | 'cyan' | 'gold';
+}) {
+  const petalColor =
+    variant === 'cyan' ? '#38bdf8' : variant === 'gold' ? '#ff7eb3' : '#ffc2d4';
+  const blossomColor = variant === 'cyan' ? '#ffc2d4' : '#ff7eb3';
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-1 z-10 overflow-visible"
+    >
+      <span
+        className="special-nav-micro absolute -left-1 -top-1.5"
+        style={
+          {
+            color: blossomColor,
+            '--nx': '-3px',
+            '--ny': '-5px',
+            '--nr': '-18deg',
+            '--nd': '3.4s',
+            '--ndelay': '0s',
+          } as CSSProperties
+        }
+      >
+        <CherryBlossomIcon size={10} />
+      </span>
+      <span
+        className="special-nav-micro absolute -bottom-1 -right-1"
+        style={
+          {
+            color: petalColor,
+            '--nx': '3px',
+            '--ny': '-4px',
+            '--nr': '22deg',
+            '--nd': '3.9s',
+            '--ndelay': '-1.3s',
+          } as CSSProperties
+        }
+      >
+        <PetalIcon size={8} />
+      </span>
+      <span
+        className="special-nav-micro hidden sm:inline-flex absolute -right-1.5 -top-1.5"
+        style={
+          {
+            color: '#ff4d8d',
+            '--nx': '2px',
+            '--ny': '-5px',
+            '--nr': '14deg',
+            '--nd': '4.2s',
+            '--ndelay': '-2.1s',
+          } as CSSProperties
+        }
+      >
+        <Heart size={7} fill="currentColor" strokeWidth={1.5} />
+      </span>
+    </span>
   );
 }
 

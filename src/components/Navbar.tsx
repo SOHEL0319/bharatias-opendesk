@@ -47,7 +47,10 @@ import {
   resolveAspirantDisplayName,
 } from '../utils/cadreProfile';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
-import { triggerSpecialHeartBurst } from './SpecialAtmosphere';
+import {
+  SpecialNavbarFloraAccent,
+  triggerSpecialHeartBurst,
+} from './SpecialAtmosphere';
 
 export type AppView =
   | 'daily'
@@ -285,6 +288,7 @@ export function Navbar({
     });
   };
 
+  const showConnectAi = Boolean(onOpenConnectAi) && !specialPartnerActive;
   const pageTitle = VIEW_HEADER_TITLES[activeView] || 'Level Desk';
 
   const userDropdown = (
@@ -344,13 +348,13 @@ export function Navbar({
               <span>Cadre Profile &amp; Preferences</span>
             </button>
 
-            {onOpenConnectAi && (
+            {showConnectAi && (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setUserMenuOpen(false);
-                  onOpenConnectAi();
+                  onOpenConnectAi?.();
                 }}
                 className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
               >
@@ -490,7 +494,8 @@ export function Navbar({
 
         {/* Right Controls: Strictly 2 minimal icons on Mobile (< md); compact PW cluster on md+ */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 font-mono-code text-[11px] font-bold text-slate-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-amber-300">
+          <div className="relative hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 font-mono-code text-[11px] font-bold text-slate-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-amber-300">
+            {specialPartnerActive && <SpecialNavbarFloraAccent variant="gold" />}
             <Flame className="h-3.5 w-3.5 shrink-0 text-[#B45309] dark:text-[#C9A962]" />
             <span className="whitespace-nowrap">
               {rankLabel} • {levelLabel}
@@ -507,7 +512,7 @@ export function Navbar({
             </span>
           )}
 
-          {onOpenConnectAi && (
+          {showConnectAi && (
             <button
               type="button"
               onClick={onOpenConnectAi}
@@ -533,8 +538,9 @@ export function Navbar({
               onClick={handleSpecialHeartbeatTap}
               aria-label="Send heartbeat"
               title="Tap for a hug"
-              className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#ff4d8d]/35 bg-[#ff4d8d]/10 text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95"
+              className="relative inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#ff4d8d]/35 bg-[#ff4d8d]/10 text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95"
             >
+              <SpecialNavbarFloraAccent variant="rose" />
               <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" strokeWidth={1.9} />
             </button>
           )}
@@ -547,6 +553,7 @@ export function Navbar({
               title="Open When... Surprise Drawer"
               className="relative inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#38bdf8]/40 bg-gradient-to-br from-[#ff4d8d]/15 to-[#38bdf8]/15 text-[#ff4d8d] shadow-xs transition hover:opacity-90 active:scale-95 dark:text-[#7dd3fc]"
             >
+              <SpecialNavbarFloraAccent variant="cyan" />
               <Gift className="h-4 w-4 shrink-0" strokeWidth={1.9} />
               <span
                 aria-hidden="true"
@@ -578,6 +585,7 @@ export function Navbar({
               aria-label={`Saved for revision (${savedBookmarksCount})`}
               className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
+              {specialPartnerActive && <SpecialNavbarFloraAccent variant="rose" />}
               <Bookmark className="h-4 w-4 shrink-0 text-[#B45309] dark:text-[#C9A962]" />
               <span className="hidden lg:inline">Saved</span>
               {savedBookmarksCount > 0 && (
@@ -764,11 +772,11 @@ export function Navbar({
             </button>
           )}
 
-          {onOpenConnectAi && (
+          {showConnectAi && (
             <button
               type="button"
               onClick={() => {
-                onOpenConnectAi();
+                onOpenConnectAi?.();
                 setDrawerOpen(false);
               }}
               className="btn-press flex h-10 w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"

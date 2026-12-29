@@ -158,7 +158,7 @@ export function Sidebar({
     : [];
 
   const moreItems: SidebarNavItem[] = [
-    ...(onOpenConnectAi
+    ...(onOpenConnectAi && !specialPartnerActive
       ? [
           {
             id: 'connect_ai',

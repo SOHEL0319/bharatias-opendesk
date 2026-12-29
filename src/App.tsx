@@ -46,6 +46,11 @@ import {
   SpecialAtmosphere,
   triggerSpecialHeartBurst,
 } from './components/SpecialAtmosphere';
+import {
+  clearSpecialWelcomeSessionFlag,
+  hasShownSpecialWelcomeInSession,
+  markSpecialWelcomeShownInSession,
+} from './components/SpecialWelcomeSurpriseModal';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -141,6 +146,11 @@ const SpecialQuizCelebrationModal = lazy(() =>
 const AdminSurpriseStudio = lazy(() =>
   import('./components/AdminSurpriseStudio').then((m) => ({
     default: m.AdminSurpriseStudio,
+  })),
+);
+const SpecialWelcomeSurpriseModal = lazy(() =>
+  import('./components/SpecialWelcomeSurpriseModal').then((m) => ({
+    default: m.SpecialWelcomeSurpriseModal,
   })),
 );
 
@@ -311,6 +321,7 @@ export function App() {
   const [showSpecialSurprise, setShowSpecialSurprise] = useState(false);
   const [showSpecialLetter, setShowSpecialLetter] = useState(false);
   const [showAdminSurpriseStudio, setShowAdminSurpriseStudio] = useState(false);
+  const [showSpecialWelcome, setShowSpecialWelcome] = useState(false);
   const [specialQuizCelebration, setSpecialQuizCelebration] = useState<{
     levelLabel: string;
     scorePercent: number;
@@ -487,6 +498,7 @@ export function App() {
       setShowSpecialSurprise(false);
       setShowSpecialLetter(false);
       setShowAdminSurpriseStudio(false);
+      setShowSpecialWelcome(false);
       setSpecialQuizCelebration(null);
       setPreviewSpecialAsPartner(false);
       return;
@@ -611,6 +623,17 @@ export function App() {
       setShowProfile(true);
     }
   }, [isProfileIncomplete]);
+
+  useEffect(() => {
+    const uid = studentProfile?.uid;
+    if (authLoading || !uid || !isStrictPartnerAccount || isProfileIncomplete) {
+      return;
+    }
+    if (!hasShownSpecialWelcomeInSession(uid)) {
+      markSpecialWelcomeShownInSession(uid);
+      setShowSpecialWelcome(true);
+    }
+  }, [authLoading, studentProfile?.uid, isStrictPartnerAccount, isProfileIncomplete]);
 
   const darkMode = state.darkMode;
 
@@ -815,6 +838,8 @@ export function App() {
             appHistory.openModal('mailbox');
           }}
           onSignOut={() => {
+            clearSpecialWelcomeSessionFlag(studentProfile.uid);
+            setShowSpecialWelcome(false);
             clearPersistedModalState(studentProfile.uid);
             restoredRouteUidRef.current = null;
             void handleSignOut();
@@ -1429,6 +1454,17 @@ export function App() {
             open={showSpecialLetter}
             letter={specialContent.easterEggLetter}
             onClose={() => setShowSpecialLetter(false)}
+          />
+        </Suspense>
+      )}
+
+      {isStrictPartnerAccount && showSpecialWelcome && (
+        <Suspense fallback={null}>
+          <SpecialWelcomeSurpriseModal
+            open={showSpecialWelcome}
+            displayName={studentProfile.displayName}
+            customNote={specialContent.dailyGreeting}
+            onClose={() => setShowSpecialWelcome(false)}
           />
         </Suspense>
       )}

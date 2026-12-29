@@ -457,15 +457,21 @@ export function HelpSupportView({
   return (
     <div className="space-y-6">
       <section
-        className={`flex flex-wrap items-center justify-between gap-4 p-5 sm:px-6 ${
+        className={
           partnerActive
-            ? 'partner-glass-card rounded-3xl border'
-            : `rounded-2xl border shadow-xs ${
+            ? 'partner-glass-card flex flex-col items-start gap-4 rounded-3xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6'
+            : `flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 shadow-xs sm:px-6 ${
                 darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
               }`
-        }`}
+        }
       >
-        <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
+        <div
+          className={
+            partnerActive
+              ? 'flex w-full items-start gap-3.5 sm:flex-1 sm:items-center'
+              : 'flex min-w-0 flex-1 items-start gap-3.5 sm:items-center'
+          }
+        >
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center ${
               partnerActive
@@ -479,7 +485,7 @@ export function HelpSupportView({
               <Headphones className="h-5 w-5" strokeWidth={1.75} />
             )}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 className="font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100">
               {partnerActive ? 'Always Here For You' : <>Help &amp; Support</>}
             </h2>
@@ -494,9 +500,9 @@ export function HelpSupportView({
         <button
           type="button"
           onClick={handleOpenIssues}
-          className={`inline-flex shrink-0 items-center gap-2 px-4 py-2 text-sm font-semibold transition active:scale-[0.98] ${
+          className={`inline-flex shrink-0 items-center justify-center gap-2 px-4 py-2 text-sm font-semibold transition active:scale-[0.98] ${
             partnerActive
-              ? 'rounded-2xl border border-rose-300/80 bg-rose-50/75 text-rose-700 hover:bg-rose-100/75 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
+              ? 'w-full rounded-2xl border border-rose-300/80 bg-rose-50/75 text-rose-700 hover:bg-rose-100/75 sm:w-auto dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
               : 'rounded-xl border border-indigo-600 text-indigo-600 hover:bg-indigo-50/70 dark:border-indigo-400 dark:text-indigo-300 dark:hover:bg-indigo-950/40'
           }`}
         >
@@ -520,12 +526,14 @@ export function HelpSupportView({
           }`}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+            <h3 className="min-w-0 text-base font-bold text-[#0F172A] dark:text-white">
               {partnerActive ? 'Answers from my heart' : 'Most asked questions'}
             </h3>
             <span
-              className={`font-mono-code text-[11px] font-medium ${
-                partnerActive ? 'text-rose-600 dark:text-rose-300' : 'text-slate-400'
+              className={`shrink-0 whitespace-nowrap font-mono-code text-[11px] font-medium ${
+                partnerActive
+                  ? 'rounded-full border border-rose-200/80 bg-rose-50/80 px-2.5 py-0.5 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300'
+                  : 'text-slate-400'
               }`}
             >
               {faqItems.length} {partnerActive ? 'promises' : 'topics'}
@@ -738,91 +746,162 @@ interface AboutUsViewProps {
 }
 
 export function AboutUsView({ darkMode }: AboutUsViewProps) {
+  const partnerActive = useSpecialPartnerMode();
+  const aboutCards = partnerActive
+    ? [
+        {
+          icon: Heart,
+          title: '1. Built Around Your Peace',
+          body: 'Soft pages, gentle colors, and calm clarity so every study session feels warm and comforting rather than heavy.',
+        },
+        {
+          icon: Sparkles,
+          title: '2. Beside You Every Day',
+          body: 'From Level 1 to Level 730, every chapter, encouraging note, and surprise is my quiet way of cheering beside you.',
+        },
+        {
+          icon: BookOpen,
+          title: '3. Counting Down the Miles',
+          body: 'Every sunrise we spend building your dream apart brings us closer to a peaceful life together under the same sky.',
+        },
+      ]
+    : [
+        {
+          icon: Award,
+          title: 'Zero Paid Books or Subscriptions',
+          body: 'All NCERT foundations, 730 daily study levels, 750 Mains prompts, 350 Mystery Cases, and 100Q Prelims mocks remain completely free to access.',
+        },
+        {
+          icon: Compass,
+          title: 'Independent Educational Platform',
+          body: 'BharatIAS OpenDesk is an independent ed-tech initiative by M.R.S. — Minds Reimagining Society and holds no affiliation with UPSC or any government body.',
+        },
+        {
+          icon: Globe2,
+          title: 'Built for Offline & Rural Reach',
+          body: 'Designed as an installable, low-bandwidth offline-ready workspace with portable backup restores and Google-authenticated cloud continuity.',
+        },
+      ];
+
   return (
     <div className="space-y-6">
       <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`p-5 sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl border'
+            : `rounded-2xl border shadow-sm ${
+                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+              }`
         }`}
       >
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <img
-              src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
-              alt="BharatIAS OpenDesk"
-              className="h-14 w-14 shrink-0 rounded-2xl border border-slate-200 bg-white object-contain p-1 shadow-xs dark:border-slate-700"
-              onError={(event) => {
-                event.currentTarget.style.display = 'none';
-              }}
-            />
+            {partnerActive ? (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-rose-200/80 bg-rose-50 text-[#ff4d8d] shadow-xs dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+                <Heart className="special-heartbeat-pulse h-6 w-6 fill-[#ff4d8d] text-[#ff4d8d]" strokeWidth={1.75} />
+              </span>
+            ) : (
+              <img
+                src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
+                alt="BharatIAS OpenDesk"
+                className="h-14 w-14 shrink-0 rounded-2xl border border-slate-200 bg-white object-contain p-1 shadow-xs dark:border-slate-700"
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+              />
+            )}
             <div>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                {OFFICIAL_ATTRIBUTION}
+              <p
+                className={`font-mono-code text-[11px] font-semibold uppercase tracking-wider ${
+                  partnerActive
+                    ? 'text-[#ff4d8d] dark:text-rose-300'
+                    : 'text-indigo-600 dark:text-indigo-400'
+                }`}
+              >
+                {partnerActive ? 'OUR LITTLE UNIVERSE · BUILT WITH PURE LOVE' : OFFICIAL_ATTRIBUTION}
               </p>
               <h2 className="mt-1 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
-                About BharatIAS OpenDesk
+                {partnerActive ? 'About Us' : 'About BharatIAS OpenDesk'}
               </h2>
               <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                BharatIAS OpenDesk is a 100% free 730-level UPSC Civil Services preparation platform built so every aspirant—regardless of geography or coaching affordability—has structured daily guidance, GS Prelims mock tests, Vision-AI Mains evaluation, interactive GIS maps, and Personality Test practice.
+                {partnerActive
+                  ? 'This quiet little world was never built just to be a study app—it was built out of pure love for you, Mrs Naziya. Every soft rose petal, every gentle reminder, and every chapter tucked inside these pages is my way of sitting beside you even when the miles keep us apart. Watching you chase your IAS dream with such grace makes me fall in love with you all over again every single day.'
+                  : 'BharatIAS OpenDesk is a 100% free 730-level UPSC Civil Services preparation platform built so every aspirant—regardless of geography or coaching affordability—has structured daily guidance, GS Prelims mock tests, Vision-AI Mains evaluation, interactive GIS maps, and Personality Test practice.'}
               </p>
             </div>
           </div>
         </div>
 
-        {/* M.R.S. Institutional Banner */}
-        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-950/60">
+        <div
+          className={`mt-6 flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+            partnerActive
+              ? 'border-rose-200/75 bg-rose-50/60 dark:border-rose-500/25 dark:bg-rose-950/20'
+              : 'border-slate-200/80 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60'
+          }`}
+        >
           <div className="flex items-center gap-3">
-            <img
-              src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
-              alt="M.R.S. — Minds Reimagining Society"
-              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
-              onError={(event) => {
-                event.currentTarget.style.display = 'none';
-              }}
-            />
+            {partnerActive ? (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-white text-[#ff4d8d] shadow-xs dark:border-rose-500/30 dark:bg-zinc-900 dark:text-rose-300">
+                <Sparkles className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+            ) : (
+              <img
+                src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
+                alt="M.R.S. — Minds Reimagining Society"
+                className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+              />
+            )}
             <div>
               <p className="text-sm font-bold text-[#0F172A] dark:text-zinc-100">
-                {COMPANY_NAME}
+                {partnerActive ? 'Two Hearts, One Dream' : COMPANY_NAME}
               </p>
-              <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                {BRAND_PHILOSOPHY}
+              <p
+                className={`font-mono-code text-[11px] font-semibold ${
+                  partnerActive
+                    ? 'text-[#ff4d8d] dark:text-rose-300'
+                    : 'uppercase tracking-wider text-indigo-600 dark:text-indigo-400'
+                }`}
+              >
+                {partnerActive
+                  ? 'Distance Means So Little When Someone Means Everything.'
+                  : BRAND_PHILOSOPHY}
               </p>
             </div>
           </div>
           <p className="font-sans text-sm font-semibold italic text-slate-700 dark:text-zinc-200">
-            &ldquo;{BRAND_TAGLINE}&rdquo;
+            {partnerActive ? (
+              <>&ldquo;Every page you turn brings you closer to your dream—and closer to the day distance becomes zero.&rdquo;</>
+            ) : (
+              <>&ldquo;{BRAND_TAGLINE}&rdquo;</>
+            )}
           </p>
         </div>
       </section>
 
-      {/* Core Institutional Principles */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          {
-            icon: Award,
-            title: 'Zero Paid Books or Subscriptions',
-            body: 'All NCERT foundations, 730 daily study levels, 750 Mains prompts, 350 Mystery Cases, and 100Q Prelims mocks remain completely free to access.',
-          },
-          {
-            icon: Compass,
-            title: 'Independent Educational Platform',
-            body: 'BharatIAS OpenDesk is an independent ed-tech initiative by M.R.S. — Minds Reimagining Society and holds no affiliation with UPSC or any government body.',
-          },
-          {
-            icon: Globe2,
-            title: 'Built for Offline & Rural Reach',
-            body: 'Designed as an installable, low-bandwidth offline-ready workspace with portable backup restores and Google-authenticated cloud continuity.',
-          },
-        ].map((card) => {
+        {aboutCards.map((card) => {
           const Icon = card.icon;
           return (
             <article
               key={card.title}
-              className={`rounded-2xl border p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+              className={`p-5 transition-all duration-200 hover:-translate-y-0.5 ${
+                partnerActive
+                  ? 'partner-glass-card rounded-3xl border hover:border-rose-300/80'
+                  : `rounded-2xl border shadow-sm hover:shadow-md ${
+                      darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+                    }`
               }`}
             >
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <span
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${
+                  partnerActive
+                    ? 'border border-rose-200/80 bg-rose-50 text-[#ff4d8d] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300'
+                    : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
+                }`}
+              >
                 <Icon className="h-4 w-4" strokeWidth={1.75} />
               </span>
               <h3 className="mt-3 text-sm font-bold text-[#0F172A] dark:text-white">
@@ -836,33 +915,48 @@ export function AboutUsView({ darkMode }: AboutUsViewProps) {
         })}
       </div>
 
-      {/* Quick Verification & Public RSS Attribution */}
-      <section
-        className={`flex flex-col gap-3 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
-        }`}
-      >
-        <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-          <p className="flex items-center gap-2.5">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+      {partnerActive ? (
+        <section className="partner-glass-card flex flex-col gap-3 rounded-3xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+            <Heart className="special-heartbeat-pulse h-4 w-4 shrink-0 fill-[#ff4d8d] text-[#ff4d8d]" strokeWidth={1.75} />
             <span>
-              Official primary sources cited across the platform link directly to NCERT, PRS India, PIB, and India Code portals.
+              Crafted with endless warmth, patience, and devotion exclusively for{' '}
+              <strong className="text-[#be185d] dark:text-rose-200">Mrs Naziya 💋</strong>.
             </span>
           </p>
-          <p className="flex items-center gap-2.5">
-            <Newspaper className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.75} />
-            <span>
-              Public RSS news attribution: <strong className="text-[#0F172A] dark:text-white">PIB</strong>,{' '}
-              <strong className="text-[#0F172A] dark:text-white">The Hindu</strong> &amp;{' '}
-              <strong className="text-[#0F172A] dark:text-white">Indian Express</strong>.
-            </span>
-          </p>
-        </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          <Info className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span>Free Open-Access Standard</span>
-        </span>
-      </section>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50/80 px-3 py-1 font-mono-code text-[11px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+            <Sparkles className="h-3.5 w-3.5 text-[#ff4d8d]" strokeWidth={1.75} />
+            <span>Two Hearts · One Dream</span>
+          </span>
+        </section>
+      ) : (
+        <section
+          className={`flex flex-col gap-3 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between ${
+            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+          }`}
+        >
+          <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+            <p className="flex items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+              <span>
+                Official primary sources cited across the platform link directly to NCERT, PRS India, PIB, and India Code portals.
+              </span>
+            </p>
+            <p className="flex items-center gap-2.5">
+              <Newspaper className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.75} />
+              <span>
+                Public RSS news attribution: <strong className="text-[#0F172A] dark:text-white">PIB</strong>,{' '}
+                <strong className="text-[#0F172A] dark:text-white">The Hindu</strong> &amp;{' '}
+                <strong className="text-[#0F172A] dark:text-white">Indian Express</strong>.
+              </span>
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono-code text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <Info className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Free Open-Access Standard</span>
+          </span>
+        </section>
+      )}
     </div>
   );
 }

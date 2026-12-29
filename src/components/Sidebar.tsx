@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Compass,
   Cpu,
+  Gift,
   Headphones,
   Info,
   Landmark,
@@ -19,6 +20,7 @@ import {
   Share2,
   Shield,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { sanitizeAssetUrl } from '../utils/security';
 import { AppView } from './Navbar';
@@ -31,6 +33,10 @@ interface SidebarProps {
   onOpenLiveNews?: () => void;
   onOpenConnectAi?: () => void;
   onOpenAdmin: () => void;
+  specialPartnerActive?: boolean;
+  specialAdminActive?: boolean;
+  onOpenSpecialSurprise?: () => void;
+  onOpenSpecialStudio?: () => void;
 }
 
 interface SidebarNavItem {
@@ -50,6 +56,10 @@ export function Sidebar({
   onOpenLiveNews,
   onOpenConnectAi,
   onOpenAdmin,
+  specialPartnerActive = false,
+  specialAdminActive = false,
+  onOpenSpecialSurprise,
+  onOpenSpecialStudio,
 }: SidebarProps) {
   // Desktop starts expanded; tablet can toggle smoothly anytime
   const [collapsed, setCollapsed] = useState<boolean>(() =>
@@ -311,6 +321,22 @@ export function Sidebar({
       {/* Bottom MORE Group & Compact Admin Link */}
       <div className="shrink-0 space-y-2 border-t border-slate-200/70 px-3 py-3 dark:border-slate-800">
         {renderGroup('MORE', moreItems)}
+        {specialPartnerActive &&
+          onOpenSpecialSurprise &&
+          renderNavButton({
+            id: 'special_surprise',
+            label: 'Open When...',
+            icon: Gift,
+            onClick: onOpenSpecialSurprise,
+          })}
+        {specialAdminActive &&
+          onOpenSpecialStudio &&
+          renderNavButton({
+            id: 'special_studio',
+            label: 'Surprise Studio',
+            icon: Sparkles,
+            onClick: onOpenSpecialStudio,
+          })}
         {admin &&
           renderNavButton({
             id: 'admin',

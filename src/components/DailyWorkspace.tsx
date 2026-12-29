@@ -15,6 +15,8 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Gift,
+  Heart,
   Lock,
   Maximize2,
   Newspaper,
@@ -52,6 +54,7 @@ import {
   saveReaderDraft,
 } from '../utils/sessionResumeStore';
 import { QuizGateSection } from './QuizGateSection';
+import { triggerSpecialHeartBurst } from './SpecialAtmosphere';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
 import { SubjectQuickExamCheck } from './SubjectQuickExamCheck';
@@ -160,6 +163,9 @@ interface DailyWorkspaceProps {
   academicStage?: import('../types/curriculum').AcademicStage;
   isAdmin?: boolean;
   onEditTopicOverride?: (selection: { levelId: string; topicId: string; topicTitle: string }) => void;
+  specialPartnerActive?: boolean;
+  specialDailyGreeting?: string;
+  onOpenSpecialSurprise?: () => void;
 }
 
 function countWords(text: string): number {
@@ -219,12 +225,16 @@ export function DailyWorkspace({
   academicStage,
   isAdmin = false,
   onEditTopicOverride,
+  specialPartnerActive = false,
+  specialDailyGreeting = '',
+  onOpenSpecialSurprise,
 }: DailyWorkspaceProps) {
   const bulletsStorageKey = `bharatias_checked_bullets_v1_${aspirantRollId || 'local'}`;
   const subheadingsStorageKey = `bharatias_checked_subheadings_v1_${aspirantRollId || 'local'}`;
   const readUnitsStorageKey = `bharatias_read_units_v1_${aspirantRollId || 'local'}`;
   const spacedRevisionStorageKey = getSpacedRevisionStorageKey(aspirantRollId || 'local');
 
+  const [dismissedSpecialGreeting, setDismissedSpecialGreeting] = useState<string | null>(null);
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
   const [expandedPodcastId, setExpandedPodcastId] = useState<string | null>(null);
   const {
@@ -842,6 +852,46 @@ export function DailyWorkspace({
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
         className="anim-level-enter mx-auto flex w-full max-w-3xl md:max-w-5xl lg:max-w-6xl md:px-6 lg:px-8 flex-col gap-3 sm:gap-4"
       >
+      {!examActive &&
+        specialPartnerActive &&
+        specialDailyGreeting &&
+        dismissedSpecialGreeting !== specialDailyGreeting && (
+          <div
+            role="status"
+            className="flex items-start justify-between gap-3 rounded-2xl border border-[#ff4d8d]/35 bg-[#09090b]/92 px-4 py-3 text-white shadow-sm ring-1 ring-[#38bdf8]/20 backdrop-blur-xl"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#ff4d8d]/20 text-[#ff4d8d]">
+                <Heart className="special-heartbeat-pulse h-3.5 w-3.5 fill-current" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs leading-relaxed text-zinc-100 sm:text-[13px]">
+                  {specialDailyGreeting}
+                </p>
+                {onOpenSpecialSurprise && (
+                  <button
+                    type="button"
+                    onClick={onOpenSpecialSurprise}
+                    className="mt-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#38bdf8]/35 bg-[#38bdf8]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#7dd3fc] transition hover:bg-[#38bdf8]/25 active:scale-95"
+                  >
+                    <Gift className="h-3 w-3" />
+                    <span>Open Surprises</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDismissedSpecialGreeting(specialDailyGreeting)}
+              aria-label="Dismiss daily note"
+              className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
       {!examActive && (
           <section
             className={`relative w-full overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 md:p-6 ${
@@ -1647,6 +1697,12 @@ export function DailyWorkspace({
                     recordSubjectRevisionCompletion(prev, dayData.day, unit),
                   );
                   recordStudyActivity(uid || aspirantRollId, 'reading');
+                  if (specialPartnerActive && !isUnitRead) {
+                    triggerSpecialHeartBurst({
+                      kind: 'unit',
+                      message: 'One step closer, my love — so proud of you',
+                    });
+                  }
                 } else {
                   setSpacedRevisions((prev) =>
                     removeSubjectRevisionRecord(prev, dayData.day, unit.subject),
@@ -2179,6 +2235,12 @@ export function DailyWorkspace({
                   recordSubjectRevisionCompletion(prev, dayData.day, matchedUnit),
                 );
                 recordStudyActivity(uid || aspirantRollId, 'reading');
+                if (specialPartnerActive) {
+                  triggerSpecialHeartBurst({
+                    kind: 'unit',
+                    message: 'One step closer, my love — so proud of you',
+                  });
+                }
               } else {
                 setSpacedRevisions((prev) =>
                   removeSubjectRevisionRecord(prev, dayData.day, matchedUnit.subject),

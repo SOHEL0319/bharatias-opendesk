@@ -36,6 +36,16 @@ import {
   loadActiveRouteState,
   saveActiveRouteState,
 } from './utils/sessionResumeStore';
+import { getSpecialRole } from './utils/specialMode';
+import {
+  DEFAULT_SPECIAL_CORNER_CONTENT,
+  SpecialCornerContent,
+  subscribeSpecialCornerContent,
+} from './services/specialCornerService';
+import {
+  SpecialAtmosphere,
+  triggerSpecialHeartBurst,
+} from './components/SpecialAtmosphere';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -111,6 +121,26 @@ const ProgressAnalyticsView = lazy(() =>
 const ConnectAIModal = lazy(() =>
   import('./components/ConnectAIModal').then((m) => ({
     default: m.ConnectAIModal,
+  })),
+);
+const SpecialSurpriseDrawer = lazy(() =>
+  import('./components/SpecialSurpriseDrawer').then((m) => ({
+    default: m.SpecialSurpriseDrawer,
+  })),
+);
+const SpecialLoveLetterModal = lazy(() =>
+  import('./components/SpecialLoveLetterModal').then((m) => ({
+    default: m.SpecialLoveLetterModal,
+  })),
+);
+const SpecialQuizCelebrationModal = lazy(() =>
+  import('./components/SpecialQuizCelebrationModal').then((m) => ({
+    default: m.SpecialQuizCelebrationModal,
+  })),
+);
+const AdminSurpriseStudio = lazy(() =>
+  import('./components/AdminSurpriseStudio').then((m) => ({
+    default: m.AdminSurpriseStudio,
   })),
 );
 
@@ -274,6 +304,17 @@ export function App() {
     nextLevelTheme?: string;
     masterLevel?: number;
   } | null>(null);
+  const [previewSpecialAsPartner, setPreviewSpecialAsPartner] = useState(false);
+  const [specialContent, setSpecialContent] = useState<SpecialCornerContent>(
+    DEFAULT_SPECIAL_CORNER_CONTENT,
+  );
+  const [showSpecialSurprise, setShowSpecialSurprise] = useState(false);
+  const [showSpecialLetter, setShowSpecialLetter] = useState(false);
+  const [showAdminSurpriseStudio, setShowAdminSurpriseStudio] = useState(false);
+  const [specialQuizCelebration, setSpecialQuizCelebration] = useState<{
+    levelLabel: string;
+    scorePercent: number;
+  } | null>(null);
 
   useEffect(() => {
     const key = studentProfile?.uid
@@ -418,11 +459,32 @@ export function App() {
   )
     .trim()
     .toLowerCase();
+  const isVerifiedSignedInEmail = auth?.currentUser
+    ? auth.currentUser.emailVerified !== false
+    : true;
   const isFounderAdmin = Boolean(
     configuredAdminEmail &&
       signedInCandidateEmail === configuredAdminEmail &&
-      (auth?.currentUser ? auth.currentUser.emailVerified !== false : true),
+      isVerifiedSignedInEmail,
   );
+  const specialRole = isVerifiedSignedInEmail
+    ? getSpecialRole(signedInCandidateEmail)
+    : 'none';
+  const specialAdminActive = specialRole === 'admin';
+  const specialPartnerActive =
+    specialRole === 'partner' || (specialAdminActive && previewSpecialAsPartner);
+
+  useEffect(() => {
+    if (!studentProfile?.uid || specialRole === 'none') {
+      setShowSpecialSurprise(false);
+      setShowSpecialLetter(false);
+      setShowAdminSurpriseStudio(false);
+      setSpecialQuizCelebration(null);
+      setPreviewSpecialAsPartner(false);
+      return;
+    }
+    return subscribeSpecialCornerContent(setSpecialContent);
+  }, [studentProfile?.uid, specialRole]);
 
   // Restore exact active view, open modal, and active level after auth resolves (unless explicit ?view= URL override)
   useEffect(() => {
@@ -679,6 +741,10 @@ export function App() {
             setShowAdminDesk(true);
             appHistory.openModal('admin');
           }}
+          specialPartnerActive={specialPartnerActive}
+          specialAdminActive={specialAdminActive}
+          onOpenSpecialSurprise={() => setShowSpecialSurprise(true)}
+          onOpenSpecialStudio={() => setShowAdminSurpriseStudio(true)}
         />
       )}
 
@@ -738,6 +804,11 @@ export function App() {
             void handleSignOut();
           }}
           onToggleTheme={toggleDarkMode}
+          specialPartnerActive={specialPartnerActive}
+          specialAdminActive={specialAdminActive}
+          onOpenSpecialSurprise={() => setShowSpecialSurprise(true)}
+          onTriggerSpecialSecretLetter={() => setShowSpecialLetter(true)}
+          onOpenSpecialStudio={() => setShowAdminSurpriseStudio(true)}
         />
       )}
 
@@ -808,12 +879,27 @@ export function App() {
               });
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onMasterEvaluated={recordMasterAttempt}
+            onMasterEvaluated={(masterLevel, scorePercent, passed, terminatedByMalpractice, exactPercent) => {
+              recordMasterAttempt(
+                masterLevel,
+                scorePercent,
+                passed,
+                terminatedByMalpractice,
+                exactPercent,
+              );
+              if (passed && specialPartnerActive) {
+                triggerSpecialHeartBurst({ kind: 'quiz' });
+                setSpecialQuizCelebration({
+                  levelLabel: `Master ${masterLevel}`,
+                  scorePercent,
+                });
+              }
+            }}
             onToggleSlot={toggleSlotCheck}
             onSubjectRevisionSynced={recordSubjectCompletionTimestamp}
             onUpdateMicroNote={updateMicroNote}
             onUpdateMainsAnswer={updateMainsAnswer}
-            onQuizEvaluated={(scorePercent, passed, nextUnlockedDay, weakConcepts, details) =>
+            onQuizEvaluated={(scorePercent, passed, nextUnlockedDay, weakConcepts, details) => {
               recordQuizAttempt(
                 dayData.day,
                 scorePercent,
@@ -821,8 +907,15 @@ export function App() {
                 nextUnlockedDay,
                 weakConcepts,
                 details
-              )
-            }
+              );
+              if (passed && specialPartnerActive) {
+                triggerSpecialHeartBurst({ kind: 'quiz' });
+                setSpecialQuizCelebration({
+                  levelLabel: `Level ${dayData.day}`,
+                  scorePercent,
+                });
+              }
+            }}
             onMegaTestSubmitted={recordWeeklyMockAttempt}
             onAddStudyMinutes={addStudyMinutes}
             onOpenMapLayer={handleOpenMapLayer}
@@ -834,6 +927,9 @@ export function App() {
             onExamOpenChange={setIsExamOpen}
             isSchoolFoundationMode={isSchoolFoundationMode}
             academicStage={studentProfile.cadre.academicStage}
+            specialPartnerActive={specialPartnerActive}
+            specialDailyGreeting={specialContent.dailyGreeting}
+            onOpenSpecialSurprise={() => setShowSpecialSurprise(true)}
           />
         )}
 
@@ -1297,6 +1393,56 @@ export function App() {
             appHistory.openModal('full_mock');
           }}
         />
+      )}
+
+      <SpecialAtmosphere active={specialPartnerActive} />
+
+      {specialPartnerActive && showSpecialSurprise && (
+        <Suspense fallback={null}>
+          <SpecialSurpriseDrawer
+            open={showSpecialSurprise}
+            content={specialContent}
+            onClose={() => setShowSpecialSurprise(false)}
+          />
+        </Suspense>
+      )}
+
+      {specialPartnerActive && showSpecialLetter && (
+        <Suspense fallback={null}>
+          <SpecialLoveLetterModal
+            open={showSpecialLetter}
+            letter={specialContent.easterEggLetter}
+            onClose={() => setShowSpecialLetter(false)}
+          />
+        </Suspense>
+      )}
+
+      {specialPartnerActive && specialQuizCelebration && (
+        <Suspense fallback={null}>
+          <SpecialQuizCelebrationModal
+            open={Boolean(specialQuizCelebration)}
+            levelLabel={specialQuizCelebration.levelLabel}
+            scorePercent={specialQuizCelebration.scorePercent}
+            dailyGreeting={specialContent.dailyGreeting}
+            onOpenSurprises={() => setShowSpecialSurprise(true)}
+            onClose={() => setSpecialQuizCelebration(null)}
+          />
+        </Suspense>
+      )}
+
+      {specialAdminActive && showAdminSurpriseStudio && (
+        <Suspense fallback={null}>
+          <AdminSurpriseStudio
+            open={showAdminSurpriseStudio}
+            content={specialContent}
+            adminEmail={signedInCandidateEmail}
+            previewAsPartner={previewSpecialAsPartner}
+            onTogglePreviewAsPartner={() =>
+              setPreviewSpecialAsPartner((prev) => !prev)
+            }
+            onClose={() => setShowAdminSurpriseStudio(false)}
+          />
+        </Suspense>
       )}
 
       </div>

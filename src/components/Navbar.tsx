@@ -15,8 +15,10 @@ import {
   Compass,
   Cpu,
   Flame,
+  Gift,
   GraduationCap,
   Headphones,
+  Heart,
   Info,
   Landmark,
   LayoutDashboard,
@@ -28,6 +30,7 @@ import {
   Share2,
   Shield,
   ShieldCheck,
+  Sparkles,
   Sun,
   User,
   WifiOff,
@@ -44,6 +47,7 @@ import {
   resolveAspirantDisplayName,
 } from '../utils/cadreProfile';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
+import { triggerSpecialHeartBurst } from './SpecialAtmosphere';
 
 export type AppView =
   | 'daily'
@@ -82,6 +86,11 @@ interface NavbarProps {
   onReportIssue: () => void;
   onSignOut: () => void;
   onToggleTheme: () => void;
+  specialPartnerActive?: boolean;
+  specialAdminActive?: boolean;
+  onOpenSpecialSurprise?: () => void;
+  onTriggerSpecialSecretLetter?: () => void;
+  onOpenSpecialStudio?: () => void;
 }
 
 const VIEW_HEADER_TITLES: Record<AppView, string> = {
@@ -138,10 +147,16 @@ export function Navbar({
   onReportIssue: _onReportIssue,
   onSignOut,
   onToggleTheme,
+  specialPartnerActive = false,
+  specialAdminActive = false,
+  onOpenSpecialSurprise,
+  onTriggerSpecialSecretLetter,
+  onOpenSpecialStudio,
 }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const heartTapTimesRef = useRef<number[]>([]);
   const appHistory = useOptionalAppHistory();
   const { shouldRender: renderDrawer, isClosing: drawerClosing } = useAnimatedPresence(
     drawerOpen,
@@ -245,6 +260,29 @@ export function Navbar({
     setUserMenuOpen(false);
     onNavigate('daily');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSpecialHeartbeatTap = (event: { currentTarget: HTMLButtonElement }) => {
+    const now = Date.now();
+    const recent = [...heartTapTimesRef.current.filter((t) => now - t < 2800), now];
+    const rect = event.currentTarget.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+
+    if (recent.length >= 5) {
+      heartTapTimesRef.current = [];
+      triggerSpecialHeartBurst({ kind: 'quiz', originX, originY });
+      onTriggerSpecialSecretLetter?.();
+      return;
+    }
+
+    heartTapTimesRef.current = recent;
+    triggerSpecialHeartBurst({
+      kind: 'hug',
+      message: 'Sending you a big hug right now',
+      originX,
+      originY,
+    });
   };
 
   const pageTitle = VIEW_HEADER_TITLES[activeView] || 'Level Desk';
@@ -397,17 +435,17 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/90 text-[#0F172A] backdrop-blur-md transition-colors duration-200 dark:border-slate-800/80 dark:bg-slate-900/90 dark:text-slate-100">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
         {/* Left: Mobile Hamburger + Logo OR Tablet/Desktop Current Page Title + Breadcrumb */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           {/* Mobile-only Hamburger + Crest + Unclipped Brand */}
-          <div className="flex min-w-0 items-center gap-2.5 md:hidden">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 md:hidden">
             <button
               type="button"
               onClick={toggleMobileDrawer}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
-              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300`}
+              className={`${drawerOpen ? 'btn-close-spin' : ''} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 sm:h-9 sm:w-9 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300`}
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -416,17 +454,17 @@ export function Navbar({
               type="button"
               onClick={handleGoHome}
               aria-label="Go to BharatIAS Home"
-              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-1 pr-1.5 text-left transition active:scale-[0.98]"
+              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-xl py-1 pr-1 text-left transition active:scale-[0.98] sm:gap-2.5 sm:pr-1.5"
             >
               <img
                 src={sanitizeAssetUrl('/ias-opendesk-logo.png') ?? undefined}
                 alt="BharatIAS OpenDesk"
-                className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs dark:border-slate-700"
+                className="h-7 w-7 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs sm:h-8 sm:w-8 dark:border-slate-700"
                 onError={(event) => {
                   event.currentTarget.style.display = 'none';
                 }}
               />
-              <span className="whitespace-nowrap text-base font-extrabold tracking-tight text-[#0F172A] dark:text-white">
+              <span className="whitespace-nowrap text-[15px] font-extrabold tracking-tight text-[#0F172A] sm:text-base dark:text-white">
                 BharatIAS
               </span>
             </button>
@@ -451,7 +489,7 @@ export function Navbar({
         </div>
 
         {/* Right Controls: Strictly 2 minimal icons on Mobile (< md); compact PW cluster on md+ */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 font-mono-code text-[11px] font-bold text-slate-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-amber-300">
             <Flame className="h-3.5 w-3.5 shrink-0 text-[#B45309] dark:text-[#C9A962]" />
             <span className="whitespace-nowrap">
@@ -486,6 +524,49 @@ export function Navbar({
               {connectedAi && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               )}
+            </button>
+          )}
+
+          {specialPartnerActive && (
+            <button
+              type="button"
+              onClick={handleSpecialHeartbeatTap}
+              aria-label="Send heartbeat"
+              title="Tap for a hug"
+              className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#ff4d8d]/35 bg-[#ff4d8d]/10 text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95"
+            >
+              <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" strokeWidth={1.9} />
+            </button>
+          )}
+
+          {specialPartnerActive && onOpenSpecialSurprise && (
+            <button
+              type="button"
+              onClick={onOpenSpecialSurprise}
+              aria-label="Open Surprise Drawer"
+              title="Open When... Surprise Drawer"
+              className="relative inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#38bdf8]/40 bg-gradient-to-br from-[#ff4d8d]/15 to-[#38bdf8]/15 text-[#ff4d8d] shadow-xs transition hover:opacity-90 active:scale-95 dark:text-[#7dd3fc]"
+            >
+              <Gift className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+              <span
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff4d8d] ring-2 ring-white dark:ring-slate-900"
+              />
+            </button>
+          )}
+
+          {specialAdminActive && onOpenSpecialStudio && (
+            <button
+              type="button"
+              onClick={onOpenSpecialStudio}
+              aria-label="Open Surprise Studio"
+              title="Admin Surprise Studio"
+              className={`${
+                specialPartnerActive ? 'hidden sm:inline-flex' : 'inline-flex'
+              } min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/10 px-2.5 text-xs font-semibold text-[#ff4d8d] shadow-xs transition hover:bg-[#ff4d8d]/20 active:scale-95`}
+            >
+              <Sparkles className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+              <span className="hidden lg:inline">Surprise Studio</span>
             </button>
           )}
 
@@ -763,6 +844,32 @@ export function Navbar({
                           </button>
                         );
                       })}
+                      {specialPartnerActive && onOpenSpecialSurprise && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenSpecialSurprise();
+                            setDrawerOpen(false);
+                          }}
+                          className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-[#ff4d8d] transition hover:bg-[#ff4d8d]/10 active:scale-[0.98]"
+                        >
+                          <Gift className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                          <span>Open When Surprises</span>
+                        </button>
+                      )}
+                      {specialAdminActive && onOpenSpecialStudio && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenSpecialStudio();
+                            setDrawerOpen(false);
+                          }}
+                          className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-[#ff4d8d] transition hover:bg-[#ff4d8d]/10 active:scale-[0.98]"
+                        >
+                          <Sparkles className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                          <span>Surprise Studio</span>
+                        </button>
+                      )}
                       {admin && (
                         <button
                           type="button"

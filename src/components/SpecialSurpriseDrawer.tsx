@@ -6,7 +6,6 @@ import {
   Heart,
   Mail,
   MailOpen,
-  RefreshCw,
   RotateCcw,
   Sparkles,
   X,
@@ -17,7 +16,6 @@ import {
   SpecialCornerContent,
 } from '../services/specialCornerService';
 import {
-  advanceToNextSpecialGift,
   getSpecialGiftById,
   hydrateSpecialGiftDeckFromCloud,
   loadOrRotateSessionGiftDeck,
@@ -355,13 +353,6 @@ export function SpecialSurpriseDrawer({
     lastPointRef.current = { x, y };
   };
 
-  const handleNextSurprise = () => {
-    const nextDeck = advanceToNextSpecialGift(uid);
-    setDeck(nextDeck);
-    setScratchedRevealed(false);
-    setScratchVersion((v) => v + 1);
-  };
-
   const handleToggleFavorite = () => {
     const nextDeck = toggleFavoriteSpecialGift(uid, currentGift.id);
     setDeck(nextDeck);
@@ -442,22 +433,6 @@ export function SpecialSurpriseDrawer({
             )}
 
             <section aria-label="Scratch-to-Reveal Card" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/15 px-3 py-1 font-mono-code text-[10px] font-bold tracking-wide text-rose-200">
-                  <Sparkles className="h-3 w-3 text-[#ff7eb3]" />
-                  <span>Gift #{currentGift.id} of 5,000+</span>
-                </span>
-
-                <button
-                  type="button"
-                  onClick={handleNextSurprise}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-[11px] font-semibold text-rose-100 transition hover:border-rose-400/40 hover:bg-rose-500/15 active:scale-95"
-                >
-                  <RefreshCw className="h-3 w-3 text-rose-300" />
-                  <span>Next Surprise</span>
-                </button>
-              </div>
-
               <div
                 ref={containerRef}
                 className="relative min-h-[168px] w-full overflow-hidden rounded-3xl border border-rose-300/35 bg-gradient-to-br from-rose-950/65 via-[#1c0f1e]/92 to-slate-900/95 p-5 shadow-xl"

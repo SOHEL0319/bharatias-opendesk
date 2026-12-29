@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { cert, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -59,6 +59,7 @@ const uidRateLog = new Map<string, number[]>();
 
 function sanitizeErrorText(raw: string): string {
   return raw
+    .replace(/-----BEGIN[^-]+PRIVATE KEY-----[\s\S]*?-----END[^-]+PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
     .replace(/AIza[0-9A-Za-z\-_]{16,}/g, '[REDACTED]')
     .replace(/sk-[0-9A-Za-z\-_]{12,}/g, '[REDACTED]')
     .replace(/Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
@@ -66,33 +67,71 @@ function sanitizeErrorText(raw: string): string {
     .trim();
 }
 
+function unwrapQuotedValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function getFirebaseAdminApp(): App {
-  const existing = getApps();
-  if (existing.length > 0) {
-    return existing[0];
+  if (getApps().length > 0) {
+    return getApp();
   }
 
-  const projectId = (
-    process.env.FIREBASE_PROJECT_ID ||
-    process.env.VITE_FIREBASE_PROJECT_ID ||
-    'bharatias-opendesk'
-  ).trim();
-
-  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '').trim();
+  const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
   if (rawJson) {
-    const jsonText = rawJson.startsWith('{')
-      ? rawJson
-      : Buffer.from(rawJson, 'base64').toString('utf8');
-    const parsed = JSON.parse(jsonText) as ServiceAccount;
+    let parsedRaw: unknown;
+    try {
+      const jsonText = rawJson.startsWith('{')
+        ? rawJson
+        : Buffer.from(rawJson, 'base64').toString('utf8');
+      parsedRaw = JSON.parse(jsonText);
+    } catch {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is malformed JSON.');
+    }
+
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object.');
+    }
+
+    const sa = parsedRaw as Record<string, unknown>;
+    const projectId = (
+      (typeof sa.project_id === 'string' && sa.project_id.trim()) ||
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
+    const clientEmail = typeof sa.client_email === 'string' ? sa.client_email.trim() : '';
+    const privateKeyRaw = typeof sa.private_key === 'string' ? sa.private_key : '';
+    const privateKey = privateKeyRaw.replace(/\\n/g, '\n').trim();
+
+    if (!clientEmail || !privateKey) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+    }
+
     return initializeApp({
-      credential: cert(parsed),
+      credential: cert({
+        projectId,
+        clientEmail,
+        privateKey,
+      }),
       projectId,
     });
   }
 
-  const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL ?? '').trim();
-  const privateKeyRaw = (process.env.FIREBASE_PRIVATE_KEY ?? '').trim();
+  const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
+  const privateKeyRaw = unwrapQuotedValue(process.env.FIREBASE_PRIVATE_KEY ?? '');
   if (clientEmail && privateKeyRaw) {
+    const projectId = (
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
     return initializeApp({
       credential: cert({
         projectId,
@@ -103,13 +142,13 @@ function getFirebaseAdminApp(): App {
     });
   }
 
-  return initializeApp({ projectId });
+  throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
 }
 
 function getMasterEncryptionKey(): Buffer {
-  const raw = (process.env.KEY_ENCRYPTION_SECRET ?? '').trim();
+  const raw = unwrapQuotedValue(process.env.KEY_ENCRYPTION_SECRET ?? '');
   if (!raw) {
-    throw new Error('Server encryption secret (KEY_ENCRYPTION_SECRET) is not configured.');
+    throw new Error('Server configuration missing: KEY_ENCRYPTION_SECRET');
   }
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
     return Buffer.from(raw, 'hex');
@@ -119,7 +158,7 @@ function getMasterEncryptionKey(): Buffer {
     return maybeBase64;
   }
   if (raw.length < 32) {
-    throw new Error('KEY_ENCRYPTION_SECRET must be at least 32 characters.');
+    throw new Error('Server configuration invalid: KEY_ENCRYPTION_SECRET must be at least 32 characters.');
   }
   return crypto.createHash('sha256').update(raw, 'utf8').digest();
 }
@@ -309,234 +348,254 @@ async function callOpenRouterWithKey(
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
-
-  const rawAuth = req.headers.authorization;
-  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-  if (!match) {
-    res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.', code: 'AUTH_REQUIRED' });
-    return;
-  }
-
-  let app: App;
   try {
-    app = getFirebaseAdminApp();
-  } catch {
-    res.status(503).json({ error: 'Server Firebase Admin configuration is unavailable.' });
-    return;
-  }
-
-  let uid = '';
-  try {
-    const decoded = await getAuth(app).verifyIdToken(match[1].trim(), true);
-    uid = decoded.uid;
-  } catch {
-    res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
-    return;
-  }
-
-  let masterKey: Buffer;
-  try {
-    masterKey = getMasterEncryptionKey();
-  } catch (err) {
-    res.status(503).json({
-      error: err instanceof Error ? err.message : 'Server encryption configuration error.',
-    });
-    return;
-  }
-
-  const limitCheck = checkRateLimit(uid);
-  if (!limitCheck.allowed) {
-    res.setHeader('Retry-After', String(limitCheck.retryAfterSec ?? 60));
-    res.status(429).json({
-      error: 'Rate limit exceeded. Please wait briefly before sending another AI request.',
-      code: 'RATE_LIMITED',
-    });
-    return;
-  }
-
-  let body: Record<string, unknown>;
-  try {
-    if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-      res.status(413).json({ error: 'Payload exceeds server size cap.' });
-      return;
-    }
-    const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-      res.status(400).json({ error: 'Invalid JSON request body.' });
-      return;
-    }
-    if (
-      typeof req.body !== 'string' &&
-      Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
-    ) {
-      res.status(413).json({ error: 'Payload exceeds server size cap.' });
-      return;
-    }
-    body = rawBody as Record<string, unknown>;
-  } catch {
-    res.status(400).json({ error: 'Malformed JSON body.' });
-    return;
-  }
-
-  const rawParts = Array.isArray(body.parts) ? body.parts : [];
-  if (rawParts.length === 0 || rawParts.length > 6) {
-    res.status(400).json({ error: 'Request must include 1 to 6 content parts.' });
-    return;
-  }
-
-  const sanitizedParts: SanitizedPart[] = [];
-  for (const part of rawParts) {
-    if (!part || typeof part !== 'object') continue;
-    const p = part as Record<string, unknown>;
-    if (typeof p.text === 'string' && p.text.trim()) {
-      sanitizedParts.push({ text: p.text.slice(0, 28_000) });
-    } else if (p.inlineData && typeof p.inlineData === 'object') {
-      const inline = p.inlineData as Record<string, unknown>;
-      const mimeType = typeof inline.mimeType === 'string' ? inline.mimeType : '';
-      const data = typeof inline.data === 'string' ? inline.data : '';
-      if (ALLOWED_MIME_TYPES.has(mimeType) && data.length > 0) {
-        sanitizedParts.push({ inlineData: { mimeType, data } });
-      }
-    }
-  }
-
-  if (sanitizedParts.length === 0) {
-    res.status(400).json({ error: 'No valid text or media parts provided.' });
-    return;
-  }
-
-  const rawTemp = typeof body.temperature === 'number' ? body.temperature : 0.35;
-  const temperature = Math.max(0, Math.min(1, rawTemp));
-  const jsonResponse = Boolean(body.jsonResponse);
-
-  const requestedModels: string[] = [];
-  if (typeof body.model === 'string' && body.model.trim()) {
-    requestedModels.push(body.model.trim());
-  }
-  if (Array.isArray(body.models)) {
-    for (const item of body.models) {
-      if (typeof item === 'string' && item.trim()) {
-        requestedModels.push(item.trim());
-      }
-    }
-  }
-
-  try {
-    const secretSnap = await getFirestore(app).collection('user_secrets').doc(uid).get();
-    if (!secretSnap.exists) {
-      res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
+      res.status(405).json({ error: 'Method not allowed' });
       return;
     }
 
-    const secretData = secretSnap.data() as Record<string, unknown> | undefined;
-    const provider =
-      secretData?.provider === 'openrouter'
-        ? 'openrouter'
-        : secretData?.provider === 'gemini'
-          ? 'gemini'
-          : null;
-
-    if (
-      !provider ||
-      typeof secretData?.ciphertext !== 'string' ||
-      typeof secretData?.iv !== 'string' ||
-      typeof secretData?.authTag !== 'string'
-    ) {
-      res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+    const rawAuth = req.headers?.authorization;
+    const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (!match) {
+      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.', code: 'AUTH_REQUIRED' });
       return;
     }
 
-    const allowSet = provider === 'openrouter' ? OPENROUTER_MODEL_SET : GEMINI_MODEL_SET;
-    const freePool = provider === 'openrouter' ? OPENROUTER_FREE_MODELS : GEMINI_FREE_MODELS;
-
-    for (const requested of requestedModels) {
-      if (!allowSet.has(requested)) {
-        res.status(400).json({
-          error: 'Requested model is not permitted. Only approved free-tier models are allowed.',
-          code: 'MODEL_NOT_ALLOWED',
-        });
-        return;
-      }
-    }
-
-    if (
-      provider === 'openrouter' &&
-      sanitizedParts.some((part) => part.inlineData?.mimeType === 'application/pdf')
-    ) {
-      res.status(400).json({
-        error: 'OpenRouter browser connection accepts image uploads rather than PDFs.',
+    let app: App;
+    try {
+      app = getFirebaseAdminApp();
+    } catch (err) {
+      res.status(500).json({
+        error: sanitizeErrorText(
+          err instanceof Error
+            ? err.message
+            : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+        ),
+        code: 'SERVER_CONFIG_ERROR',
       });
       return;
     }
 
-    let decryptedKey = '';
+    let uid = '';
     try {
-      decryptedKey = decryptApiKey(
-        {
-          ciphertext: secretData.ciphertext,
-          iv: secretData.iv,
-          authTag: secretData.authTag,
-        },
-        masterKey,
-      );
+      const decoded = await getAuth(app).verifyIdToken(match[1].trim());
+      uid = decoded.uid;
     } catch {
-      res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
       return;
     }
 
-    const storedModel =
-      typeof secretData.model === 'string' && allowSet.has(secretData.model.trim())
-        ? secretData.model.trim()
-        : freePool[0];
-    const primaryModel = requestedModels[0] || storedModel;
-    const orderedModels = [
-      primaryModel,
-      ...freePool.filter((m) => m !== primaryModel),
-    ];
+    let masterKey: Buffer;
+    try {
+      masterKey = getMasterEncryptionKey();
+    } catch (err) {
+      res.status(500).json({
+        error: sanitizeErrorText(
+          err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET',
+        ),
+        code: 'SERVER_CONFIG_ERROR',
+      });
+      return;
+    }
 
-    const result =
-      provider === 'openrouter'
-        ? await callOpenRouterWithKey(
-            decryptedKey,
-            orderedModels,
-            sanitizedParts,
-            temperature,
-            jsonResponse,
-          )
-        : await callGeminiWithKey(
-            decryptedKey,
-            orderedModels,
-            sanitizedParts,
-            temperature,
-            jsonResponse,
-          );
+    const limitCheck = checkRateLimit(uid);
+    if (!limitCheck.allowed) {
+      res.setHeader('Retry-After', String(limitCheck.retryAfterSec ?? 60));
+      res.status(429).json({
+        error: 'Rate limit exceeded. Please wait briefly before sending another AI request.',
+        code: 'RATE_LIMITED',
+      });
+      return;
+    }
 
-    const connectionMethod = secretData.connectionMethod === 'oauth' ? 'oauth' : 'byok';
-    const keySlot =
-      provider === 'openrouter'
-        ? connectionMethod === 'oauth'
-          ? 'Server Encrypted OpenRouter OAuth'
-          : 'Server Encrypted OpenRouter BYOK'
-        : 'Server Encrypted Gemini BYOK';
+    let body: Record<string, unknown>;
+    try {
+      if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+        res.status(413).json({ error: 'Payload exceeds server size cap.' });
+        return;
+      }
+      const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+        res.status(400).json({ error: 'Invalid JSON request body.' });
+        return;
+      }
+      if (
+        typeof req.body !== 'string' &&
+        Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
+      ) {
+        res.status(413).json({ error: 'Payload exceeds server size cap.' });
+        return;
+      }
+      body = rawBody as Record<string, unknown>;
+    } catch {
+      res.status(400).json({ error: 'Malformed JSON body.' });
+      return;
+    }
 
-    res.status(200).json({
-      text: result.text,
-      model: result.model,
-      keySlot,
-    });
+    const rawParts = Array.isArray(body.parts) ? body.parts : [];
+    if (rawParts.length === 0 || rawParts.length > 6) {
+      res.status(400).json({ error: 'Request must include 1 to 6 content parts.' });
+      return;
+    }
+
+    const sanitizedParts: SanitizedPart[] = [];
+    for (const part of rawParts) {
+      if (!part || typeof part !== 'object') continue;
+      const p = part as Record<string, unknown>;
+      if (typeof p.text === 'string' && p.text.trim()) {
+        sanitizedParts.push({ text: p.text.slice(0, 28_000) });
+      } else if (p.inlineData && typeof p.inlineData === 'object') {
+        const inline = p.inlineData as Record<string, unknown>;
+        const mimeType = typeof inline.mimeType === 'string' ? inline.mimeType : '';
+        const data = typeof inline.data === 'string' ? inline.data : '';
+        if (ALLOWED_MIME_TYPES.has(mimeType) && data.length > 0) {
+          sanitizedParts.push({ inlineData: { mimeType, data } });
+        }
+      }
+    }
+
+    if (sanitizedParts.length === 0) {
+      res.status(400).json({ error: 'No valid text or media parts provided.' });
+      return;
+    }
+
+    const rawTemp = typeof body.temperature === 'number' ? body.temperature : 0.35;
+    const temperature = Math.max(0, Math.min(1, rawTemp));
+    const jsonResponse = Boolean(body.jsonResponse);
+
+    const requestedModels: string[] = [];
+    if (typeof body.model === 'string' && body.model.trim()) {
+      requestedModels.push(body.model.trim());
+    }
+    if (Array.isArray(body.models)) {
+      for (const item of body.models) {
+        if (typeof item === 'string' && item.trim()) {
+          requestedModels.push(item.trim());
+        }
+      }
+    }
+
+    try {
+      const secretSnap = await getFirestore(app).collection('user_secrets').doc(uid).get();
+      if (!secretSnap.exists) {
+        res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+        return;
+      }
+
+      const secretData = secretSnap.data() as Record<string, unknown> | undefined;
+      const provider =
+        secretData?.provider === 'openrouter'
+          ? 'openrouter'
+          : secretData?.provider === 'gemini'
+            ? 'gemini'
+            : null;
+
+      if (
+        !provider ||
+        typeof secretData?.ciphertext !== 'string' ||
+        typeof secretData?.iv !== 'string' ||
+        typeof secretData?.authTag !== 'string'
+      ) {
+        res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+        return;
+      }
+
+      const allowSet = provider === 'openrouter' ? OPENROUTER_MODEL_SET : GEMINI_MODEL_SET;
+      const freePool = provider === 'openrouter' ? OPENROUTER_FREE_MODELS : GEMINI_FREE_MODELS;
+
+      for (const requested of requestedModels) {
+        if (!allowSet.has(requested)) {
+          res.status(400).json({
+            error: 'Requested model is not permitted. Only approved free-tier models are allowed.',
+            code: 'MODEL_NOT_ALLOWED',
+          });
+          return;
+        }
+      }
+
+      if (
+        provider === 'openrouter' &&
+        sanitizedParts.some((part) => part.inlineData?.mimeType === 'application/pdf')
+      ) {
+        res.status(400).json({
+          error: 'OpenRouter browser connection accepts image uploads rather than PDFs.',
+        });
+        return;
+      }
+
+      let decryptedKey = '';
+      try {
+        decryptedKey = decryptApiKey(
+          {
+            ciphertext: secretData.ciphertext,
+            iv: secretData.iv,
+            authTag: secretData.authTag,
+          },
+          masterKey,
+        );
+      } catch {
+        res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+        return;
+      }
+
+      const storedModel =
+        typeof secretData.model === 'string' && allowSet.has(secretData.model.trim())
+          ? secretData.model.trim()
+          : freePool[0];
+      const primaryModel = requestedModels[0] || storedModel;
+      const orderedModels = [
+        primaryModel,
+        ...freePool.filter((m) => m !== primaryModel),
+      ];
+
+      const result =
+        provider === 'openrouter'
+          ? await callOpenRouterWithKey(
+              decryptedKey,
+              orderedModels,
+              sanitizedParts,
+              temperature,
+              jsonResponse,
+            )
+          : await callGeminiWithKey(
+              decryptedKey,
+              orderedModels,
+              sanitizedParts,
+              temperature,
+              jsonResponse,
+            );
+
+      const connectionMethod = secretData.connectionMethod === 'oauth' ? 'oauth' : 'byok';
+      const keySlot =
+        provider === 'openrouter'
+          ? connectionMethod === 'oauth'
+            ? 'Server Encrypted OpenRouter OAuth'
+            : 'Server Encrypted OpenRouter BYOK'
+          : 'Server Encrypted Gemini BYOK';
+
+      res.status(200).json({
+        text: result.text,
+        model: result.model,
+        keySlot,
+      });
+    } catch (err) {
+      const msg = sanitizeErrorText(
+        err instanceof Error ? err.message : 'AI generation request failed.',
+      );
+      res.status(502).json({
+        error: msg || 'AI generation request failed.',
+        code: 'UPSTREAM_ERROR',
+      });
+    }
   } catch (err) {
     const msg = sanitizeErrorText(
-      err instanceof Error ? err.message : 'AI generation request failed.',
+      err instanceof Error ? err.message : 'Unexpected server error during AI generation.',
     );
-    res.status(502).json({
-      error: msg || 'AI generation request failed.',
-      code: 'UPSTREAM_ERROR',
+    res.status(500).json({
+      error: msg || 'Unexpected server error during AI generation.',
+      code: 'GENERATE_FAILED',
     });
   }
 }

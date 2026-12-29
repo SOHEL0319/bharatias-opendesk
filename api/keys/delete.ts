@@ -1,4 +1,4 @@
-import { cert, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -13,33 +13,81 @@ interface ApiResponse {
   json: (payload: Record<string, unknown>) => void;
 }
 
+function sanitizeErrorText(raw: string): string {
+  return raw
+    .replace(/-----BEGIN[^-]+PRIVATE KEY-----[\s\S]*?-----END[^-]+PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+    .replace(/AIza[0-9A-Za-z\-_]{16,}/g, '[REDACTED]')
+    .replace(/sk-[0-9A-Za-z\-_]{12,}/g, '[REDACTED]')
+    .replace(/Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
+    .replace(/([?&]key=)[^&\s"']+/gi, '$1[REDACTED]')
+    .trim();
+}
+
+function unwrapQuotedValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function getFirebaseAdminApp(): App {
-  const existing = getApps();
-  if (existing.length > 0) {
-    return existing[0];
+  if (getApps().length > 0) {
+    return getApp();
   }
 
-  const projectId = (
-    process.env.FIREBASE_PROJECT_ID ||
-    process.env.VITE_FIREBASE_PROJECT_ID ||
-    'bharatias-opendesk'
-  ).trim();
-
-  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '').trim();
+  const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
   if (rawJson) {
-    const jsonText = rawJson.startsWith('{')
-      ? rawJson
-      : Buffer.from(rawJson, 'base64').toString('utf8');
-    const parsed = JSON.parse(jsonText) as ServiceAccount;
+    let parsedRaw: unknown;
+    try {
+      const jsonText = rawJson.startsWith('{')
+        ? rawJson
+        : Buffer.from(rawJson, 'base64').toString('utf8');
+      parsedRaw = JSON.parse(jsonText);
+    } catch {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is malformed JSON.');
+    }
+
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object.');
+    }
+
+    const sa = parsedRaw as Record<string, unknown>;
+    const projectId = (
+      (typeof sa.project_id === 'string' && sa.project_id.trim()) ||
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
+    const clientEmail = typeof sa.client_email === 'string' ? sa.client_email.trim() : '';
+    const privateKeyRaw = typeof sa.private_key === 'string' ? sa.private_key : '';
+    const privateKey = privateKeyRaw.replace(/\\n/g, '\n').trim();
+
+    if (!clientEmail || !privateKey) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+    }
+
     return initializeApp({
-      credential: cert(parsed),
+      credential: cert({
+        projectId,
+        clientEmail,
+        privateKey,
+      }),
       projectId,
     });
   }
 
-  const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL ?? '').trim();
-  const privateKeyRaw = (process.env.FIREBASE_PRIVATE_KEY ?? '').trim();
+  const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
+  const privateKeyRaw = unwrapQuotedValue(process.env.FIREBASE_PRIVATE_KEY ?? '');
   if (clientEmail && privateKeyRaw) {
+    const projectId = (
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
     return initializeApp({
       credential: cert({
         projectId,
@@ -50,47 +98,59 @@ function getFirebaseAdminApp(): App {
     });
   }
 
-  return initializeApp({ projectId });
+  throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
 
-  if (req.method !== 'DELETE' && req.method !== 'POST') {
-    res.setHeader('Allow', 'DELETE, POST');
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
-
-  const rawAuth = req.headers.authorization;
-  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-  if (!match) {
-    res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
-    return;
-  }
-
-  let app: App;
   try {
-    app = getFirebaseAdminApp();
-  } catch {
-    res.status(503).json({ error: 'Server Firebase Admin configuration is unavailable.' });
-    return;
-  }
+    if (req.method !== 'DELETE' && req.method !== 'POST') {
+      res.setHeader('Allow', 'DELETE, POST');
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
 
-  let uid = '';
-  try {
-    const decoded = await getAuth(app).verifyIdToken(match[1].trim(), true);
-    uid = decoded.uid;
-  } catch {
-    res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
-    return;
-  }
+    const rawAuth = req.headers?.authorization;
+    const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (!match) {
+      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
+      return;
+    }
 
-  try {
+    let app: App;
+    try {
+      app = getFirebaseAdminApp();
+    } catch (err) {
+      res.status(500).json({
+        error: sanitizeErrorText(
+          err instanceof Error
+            ? err.message
+            : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+        ),
+        code: 'SERVER_CONFIG_ERROR',
+      });
+      return;
+    }
+
+    let uid = '';
+    try {
+      const decoded = await getAuth(app).verifyIdToken(match[1].trim());
+      uid = decoded.uid;
+    } catch {
+      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
+      return;
+    }
+
     await getFirestore(app).collection('user_secrets').doc(uid).delete();
     res.status(200).json({ connected: false, deleted: true });
-  } catch {
-    res.status(500).json({ error: 'Unable to delete encrypted key.' });
+  } catch (err) {
+    res.status(500).json({
+      error: sanitizeErrorText(
+        err instanceof Error ? err.message : 'Unable to delete encrypted key.',
+      ) || 'Unable to delete encrypted key.',
+      code: 'DELETE_KEY_FAILED',
+    });
   }
 }

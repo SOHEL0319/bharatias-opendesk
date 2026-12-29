@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { cert, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -34,6 +34,7 @@ const VALIDATION_TIMEOUT_MS = 10_000;
 
 function sanitizeErrorText(raw: string): string {
   return raw
+    .replace(/-----BEGIN[^-]+PRIVATE KEY-----[\s\S]*?-----END[^-]+PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
     .replace(/AIza[0-9A-Za-z\-_]{16,}/g, '[REDACTED]')
     .replace(/sk-[0-9A-Za-z\-_]{12,}/g, '[REDACTED]')
     .replace(/Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
@@ -41,33 +42,71 @@ function sanitizeErrorText(raw: string): string {
     .trim();
 }
 
+function unwrapQuotedValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function getFirebaseAdminApp(): App {
-  const existing = getApps();
-  if (existing.length > 0) {
-    return existing[0];
+  if (getApps().length > 0) {
+    return getApp();
   }
 
-  const projectId = (
-    process.env.FIREBASE_PROJECT_ID ||
-    process.env.VITE_FIREBASE_PROJECT_ID ||
-    'bharatias-opendesk'
-  ).trim();
-
-  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '').trim();
+  const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
   if (rawJson) {
-    const jsonText = rawJson.startsWith('{')
-      ? rawJson
-      : Buffer.from(rawJson, 'base64').toString('utf8');
-    const parsed = JSON.parse(jsonText) as ServiceAccount;
+    let parsedRaw: unknown;
+    try {
+      const jsonText = rawJson.startsWith('{')
+        ? rawJson
+        : Buffer.from(rawJson, 'base64').toString('utf8');
+      parsedRaw = JSON.parse(jsonText);
+    } catch {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is malformed JSON.');
+    }
+
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object.');
+    }
+
+    const sa = parsedRaw as Record<string, unknown>;
+    const projectId = (
+      (typeof sa.project_id === 'string' && sa.project_id.trim()) ||
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
+    const clientEmail = typeof sa.client_email === 'string' ? sa.client_email.trim() : '';
+    const privateKeyRaw = typeof sa.private_key === 'string' ? sa.private_key : '';
+    const privateKey = privateKeyRaw.replace(/\\n/g, '\n').trim();
+
+    if (!clientEmail || !privateKey) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+    }
+
     return initializeApp({
-      credential: cert(parsed),
+      credential: cert({
+        projectId,
+        clientEmail,
+        privateKey,
+      }),
       projectId,
     });
   }
 
-  const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL ?? '').trim();
-  const privateKeyRaw = (process.env.FIREBASE_PRIVATE_KEY ?? '').trim();
+  const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
+  const privateKeyRaw = unwrapQuotedValue(process.env.FIREBASE_PRIVATE_KEY ?? '');
   if (clientEmail && privateKeyRaw) {
+    const projectId = (
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
     return initializeApp({
       credential: cert({
         projectId,
@@ -78,13 +117,13 @@ function getFirebaseAdminApp(): App {
     });
   }
 
-  return initializeApp({ projectId });
+  throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
 }
 
 function getMasterEncryptionKey(): Buffer {
-  const raw = (process.env.KEY_ENCRYPTION_SECRET ?? '').trim();
+  const raw = unwrapQuotedValue(process.env.KEY_ENCRYPTION_SECRET ?? '');
   if (!raw) {
-    throw new Error('Server encryption secret (KEY_ENCRYPTION_SECRET) is not configured.');
+    throw new Error('Server configuration missing: KEY_ENCRYPTION_SECRET');
   }
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
     return Buffer.from(raw, 'hex');
@@ -94,7 +133,7 @@ function getMasterEncryptionKey(): Buffer {
     return maybeBase64;
   }
   if (raw.length < 32) {
-    throw new Error('KEY_ENCRYPTION_SECRET must be at least 32 characters.');
+    throw new Error('Server configuration invalid: KEY_ENCRYPTION_SECRET must be at least 32 characters.');
   }
   return crypto.createHash('sha256').update(raw, 'utf8').digest();
 }
@@ -135,6 +174,25 @@ function normalizeOpenRouterModel(raw: unknown): string {
     : OPENROUTER_FREE_MODELS[0];
 }
 
+function extractUpstreamErrorMessage(payload: unknown, fallback: string): string {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    const obj = payload as Record<string, unknown>;
+    if (typeof obj.error === 'string' && obj.error.trim()) {
+      return sanitizeErrorText(obj.error);
+    }
+    if (obj.error && typeof obj.error === 'object' && !Array.isArray(obj.error)) {
+      const nested = obj.error as Record<string, unknown>;
+      if (typeof nested.message === 'string' && nested.message.trim()) {
+        return sanitizeErrorText(nested.message);
+      }
+    }
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      return sanitizeErrorText(obj.message);
+    }
+  }
+  return sanitizeErrorText(fallback);
+}
+
 async function verifyGeminiKeyUpstream(
   apiKey: string,
   preferredModel: string,
@@ -172,12 +230,16 @@ async function verifyGeminiKeyUpstream(
         };
       }
 
-      const payload = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      const errText = sanitizeErrorText(
-        payload?.error?.message || `HTTP ${response.status} on ${model}`,
-      );
+      const rawText = await response.text();
+      let payload: unknown = null;
+      if (rawText.trim()) {
+        try {
+          payload = JSON.parse(rawText);
+        } catch {
+          payload = null;
+        }
+      }
+      const errText = extractUpstreamErrorMessage(payload, `HTTP ${response.status} on ${model}`);
       if (
         (response.status === 400 || response.status === 401 || response.status === 403) &&
         /api key not valid|invalid api key|permission denied/i.test(errText)
@@ -202,7 +264,7 @@ async function verifyGeminiKeyUpstream(
 async function exchangeOpenRouterPkce(
   code: string,
   codeVerifier: string,
-): Promise<{ ok: boolean; key?: string; error?: string }> {
+): Promise<{ ok: boolean; statusCode: number; key?: string; error?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), VALIDATION_TIMEOUT_MS);
   try {
@@ -216,24 +278,41 @@ async function exchangeOpenRouterPkce(
         code_challenge_method: 'S256',
       }),
     });
-    const data = (await response.json().catch(() => null)) as {
-      key?: string;
-      error?: string;
-    } | null;
-    if (!response.ok || typeof data?.key !== 'string' || data.key.trim().length < 16) {
+
+    const rawText = await response.text();
+    let parsed: Record<string, unknown> | null = null;
+    if (rawText.trim()) {
+      try {
+        const candidate = JSON.parse(rawText);
+        if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+          parsed = candidate as Record<string, unknown>;
+        }
+      } catch {
+        parsed = null;
+      }
+    }
+
+    const key = typeof parsed?.key === 'string' ? parsed.key.trim() : '';
+    if (!response.ok || key.length < 16) {
+      const mappedStatus = response.status === 401 || response.status === 403 ? 401 : 400;
+      const errMsg = extractUpstreamErrorMessage(
+        parsed,
+        `OpenRouter OAuth exchange rejected (HTTP ${response.status || 400}).`,
+      );
       return {
         ok: false,
-        error: sanitizeErrorText(
-          data?.error || `OpenRouter OAuth exchange failed (HTTP ${response.status}).`,
-        ),
+        statusCode: mappedStatus,
+        error: errMsg || 'OpenRouter OAuth exchange failed.',
       };
     }
-    return { ok: true, key: data.key.trim() };
+
+    return { ok: true, statusCode: 200, key };
   } catch (err) {
     return {
       ok: false,
+      statusCode: 400,
       error: sanitizeErrorText(
-        err instanceof Error ? err.message : 'OpenRouter OAuth exchange failed.',
+        err instanceof Error ? err.message : 'Unable to reach OpenRouter OAuth exchange.',
       ),
     };
   } finally {
@@ -244,121 +323,134 @@ async function exchangeOpenRouterPkce(
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
-
-  const rawAuth = req.headers.authorization;
-  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-  if (!match) {
-    res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
-    return;
-  }
-
-  let app: App;
   try {
-    app = getFirebaseAdminApp();
-  } catch {
-    res.status(503).json({ error: 'Server Firebase Admin configuration is unavailable.' });
-    return;
-  }
-
-  let uid = '';
-  try {
-    const decoded = await getAuth(app).verifyIdToken(match[1].trim(), true);
-    uid = decoded.uid;
-  } catch {
-    res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
-    return;
-  }
-
-  let masterKey: Buffer;
-  try {
-    masterKey = getMasterEncryptionKey();
-  } catch (err) {
-    res.status(503).json({
-      error: err instanceof Error ? err.message : 'Server encryption configuration error.',
-    });
-    return;
-  }
-
-  let body: Record<string, unknown>;
-  try {
-    if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-      res.status(413).json({ error: 'Request payload exceeds size limit.' });
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
+      res.status(405).json({ error: 'Method not allowed' });
       return;
     }
-    const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-      res.status(400).json({ error: 'Invalid JSON request body.' });
+
+    const rawAuth = req.headers?.authorization;
+    const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (!match) {
+      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
       return;
     }
-    if (
-      typeof req.body !== 'string' &&
-      Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
-    ) {
-      res.status(413).json({ error: 'Request payload exceeds size limit.' });
-      return;
-    }
-    body = rawBody as Record<string, unknown>;
-  } catch {
-    res.status(400).json({ error: 'Malformed JSON body.' });
-    return;
-  }
 
-  const provider = body.provider === 'openrouter' || body.provider === 'gemini' ? body.provider : null;
-  if (!provider) {
-    res.status(400).json({ error: 'Unsupported AI provider.' });
-    return;
-  }
-
-  const connectionMethod = body.connectionMethod === 'oauth' ? 'oauth' : 'byok';
-  let plainKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
-
-  if (provider === 'openrouter' && connectionMethod === 'oauth') {
-    const code = typeof body.code === 'string' ? body.code.trim() : '';
-    const codeVerifier = typeof body.codeVerifier === 'string' ? body.codeVerifier.trim() : '';
-    if (!code || !codeVerifier) {
-      res.status(400).json({ error: 'Missing OpenRouter OAuth authorization code or verifier.' });
-      return;
-    }
-    const exchanged = await exchangeOpenRouterPkce(code, codeVerifier);
-    if (!exchanged.ok || !exchanged.key) {
-      res.status(400).json({ error: exchanged.error || 'OpenRouter OAuth failed.' });
-      return;
-    }
-    plainKey = exchanged.key;
-  }
-
-  if (plainKey.length < 16 || plainKey.length > 512) {
-    res.status(400).json({ error: 'Invalid API key length.' });
-    return;
-  }
-
-  let validatedModel =
-    provider === 'openrouter'
-      ? normalizeOpenRouterModel(body.model)
-      : normalizeGeminiModel(body.model);
-
-  if (provider === 'gemini') {
-    if (!/^AIza[0-9A-Za-z\-_]{20,}$/.test(plainKey)) {
-      res.status(400).json({
-        error: 'Google AI Studio API keys start with "AIza..." and must be complete.',
+    let app: App;
+    try {
+      app = getFirebaseAdminApp();
+    } catch (err) {
+      res.status(500).json({
+        error: sanitizeErrorText(
+          err instanceof Error
+            ? err.message
+            : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+        ),
+        code: 'SERVER_CONFIG_ERROR',
       });
       return;
     }
-    const check = await verifyGeminiKeyUpstream(plainKey, validatedModel);
-    if (!check.ok) {
-      res.status(400).json({ error: check.message });
+
+    let uid = '';
+    try {
+      const decoded = await getAuth(app).verifyIdToken(match[1].trim());
+      uid = decoded.uid;
+    } catch {
+      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
       return;
     }
-    validatedModel = check.model;
-  }
 
-  try {
+    let masterKey: Buffer;
+    try {
+      masterKey = getMasterEncryptionKey();
+    } catch (err) {
+      res.status(500).json({
+        error: sanitizeErrorText(
+          err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET',
+        ),
+        code: 'SERVER_CONFIG_ERROR',
+      });
+      return;
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+        res.status(413).json({ error: 'Request payload exceeds size limit.' });
+        return;
+      }
+      const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+        res.status(400).json({ error: 'Invalid JSON request body.' });
+        return;
+      }
+      if (
+        typeof req.body !== 'string' &&
+        Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
+      ) {
+        res.status(413).json({ error: 'Request payload exceeds size limit.' });
+        return;
+      }
+      body = rawBody as Record<string, unknown>;
+    } catch {
+      res.status(400).json({ error: 'Malformed JSON body.' });
+      return;
+    }
+
+    const provider = body.provider === 'openrouter' || body.provider === 'gemini' ? body.provider : null;
+    if (!provider) {
+      res.status(400).json({ error: 'Unsupported AI provider.' });
+      return;
+    }
+
+    const connectionMethod = body.connectionMethod === 'oauth' ? 'oauth' : 'byok';
+    let plainKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+
+    if (provider === 'openrouter' && connectionMethod === 'oauth') {
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      const codeVerifier = typeof body.codeVerifier === 'string' ? body.codeVerifier.trim() : '';
+      if (!code || !codeVerifier) {
+        res.status(400).json({ error: 'Missing OpenRouter OAuth authorization code or verifier.' });
+        return;
+      }
+      const exchanged = await exchangeOpenRouterPkce(code, codeVerifier);
+      if (!exchanged.ok || !exchanged.key) {
+        res.status(exchanged.statusCode).json({
+          error: exchanged.error || 'OpenRouter OAuth exchange failed.',
+          code: 'OPENROUTER_OAUTH_ERROR',
+        });
+        return;
+      }
+      plainKey = exchanged.key;
+    }
+
+    if (plainKey.length < 16 || plainKey.length > 512) {
+      res.status(400).json({ error: 'Invalid API key length.' });
+      return;
+    }
+
+    let validatedModel =
+      provider === 'openrouter'
+        ? normalizeOpenRouterModel(body.model)
+        : normalizeGeminiModel(body.model);
+
+    if (provider === 'gemini') {
+      if (!/^AIza[0-9A-Za-z\-_]{20,}$/.test(plainKey)) {
+        res.status(400).json({
+          error: 'Google AI Studio API keys start with "AIza..." and must be complete.',
+        });
+        return;
+      }
+      const check = await verifyGeminiKeyUpstream(plainKey, validatedModel);
+      if (!check.ok) {
+        res.status(400).json({ error: check.message });
+        return;
+      }
+      validatedModel = check.model;
+    }
+
     const encrypted = encryptApiKey(plainKey, masterKey);
     const maskedKey = maskApiKey(plainKey);
     const updatedAt = new Date().toISOString();
@@ -390,6 +482,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const msg = sanitizeErrorText(
       err instanceof Error ? err.message : 'Unable to save encrypted key.',
     );
-    res.status(500).json({ error: msg || 'Unable to save encrypted key.' });
+    res.status(500).json({
+      error: msg || 'Unable to save encrypted key.',
+      code: 'SAVE_KEY_FAILED',
+    });
   }
 }

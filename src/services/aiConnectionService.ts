@@ -734,13 +734,27 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       }),
     });
 
-    const data = (await response.json().catch(() => null)) as {
+    const rawText = await response.text();
+    let data: {
       error?: string;
       connected?: boolean;
       maskedKey?: string;
       model?: string;
       updatedAt?: string;
-    } | null;
+    } | null = null;
+    if (rawText.trim()) {
+      try {
+        data = JSON.parse(rawText) as {
+          error?: string;
+          connected?: boolean;
+          maskedKey?: string;
+          model?: string;
+          updatedAt?: string;
+        };
+      } catch {
+        data = null;
+      }
+    }
 
     if (!response.ok || !data?.connected) {
       return {

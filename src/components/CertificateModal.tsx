@@ -319,13 +319,21 @@ export function CertificateModal({
 
   const safeLogoUrl = sanitizeAssetUrl(PRIMARY_LOGO_PATH);
 
-  const tierStripeStyles: Record<string, { bar: string; dot: string }> = {
-    gold: { bar: 'bg-amber-500', dot: 'bg-amber-500' },
-    platinum: { bar: 'bg-slate-400', dot: 'bg-slate-500' },
-    diamond: { bar: 'bg-sky-500', dot: 'bg-sky-500' },
-    heroic: { bar: 'bg-violet-500', dot: 'bg-violet-500' },
-    master: { bar: 'bg-indigo-600', dot: 'bg-indigo-600' },
-  };
+  const tierStripeStyles: Record<string, { bar: string; dot: string }> = partnerActive
+    ? {
+        gold: { bar: 'bg-gradient-to-r from-[#ff4d8d] via-[#f472b6] to-amber-300', dot: 'bg-amber-400' },
+        platinum: { bar: 'bg-gradient-to-r from-rose-300 via-pink-400 to-[#ff4d8d]', dot: 'bg-rose-400' },
+        diamond: { bar: 'bg-gradient-to-r from-[#f472b6] via-rose-400 to-pink-300', dot: 'bg-pink-400' },
+        heroic: { bar: 'bg-gradient-to-r from-[#ec4899] via-[#ff4d8d] to-rose-300', dot: 'bg-[#ff4d8d]' },
+        master: { bar: 'bg-gradient-to-r from-[#ff4d8d] via-rose-400 to-amber-300', dot: 'bg-rose-500' },
+      }
+    : {
+        gold: { bar: 'bg-amber-500', dot: 'bg-amber-500' },
+        platinum: { bar: 'bg-slate-400', dot: 'bg-slate-500' },
+        diamond: { bar: 'bg-sky-500', dot: 'bg-sky-500' },
+        heroic: { bar: 'bg-violet-500', dot: 'bg-violet-500' },
+        master: { bar: 'bg-indigo-600', dot: 'bg-indigo-600' },
+      };
 
   const modalNode = (
     <div
@@ -344,78 +352,104 @@ export function CertificateModal({
       <div
         className={`${
           isClosing ? 'animate-modal-exit' : 'animate-modal-enter'
-        } flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100`}
+        } flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden shadow-2xl ${
+          partnerActive
+            ? 'rounded-3xl border border-rose-200/75 bg-[#fff9fb] text-slate-900 dark:border-rose-500/25 dark:bg-slate-950 dark:text-slate-100'
+            : 'rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'
+        }`}
       >
-        {/* Clean PW White / Slate Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
-          <div className="min-w-0">
-            <p
-              className={`font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] ${
-                partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
-              }`}
-            >
-              {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : COMPANY_NAME}
-            </p>
-            <h2 className="font-editorial truncate text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
-              {partnerActive ? PARTNER_ACTION_LABELS.certificates : 'Rank Credentials & Grand Scholar Certificate'}
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {partnerActive && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/80 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
-                <Heart className="special-heartbeat-pulse h-3 w-3 fill-[#ff4d8d] text-[#ff4d8d]" />
-                <span>Always cheering for you</span>
-              </span>
-            )}
-            <span
-              className={`rounded-full border px-3 py-1 font-mono-code text-[11px] font-semibold tabular-nums ${
-                unlockedCount > 0
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                  : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {unlockedCount} / {certificates.length} Unlocked
-            </span>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setAdminPreviewAll((p) => !p)}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-                  adminPreviewAll
-                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+        <header
+          className={`flex items-start justify-between gap-3 border-b px-4 py-3.5 sm:items-center sm:px-6 ${
+            partnerActive
+              ? 'border-rose-200/70 bg-white/95 dark:border-rose-500/20 dark:bg-slate-900'
+              : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+          }`}
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <p
+                className={`font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] ${
+                  partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                <span>{adminPreviewAll ? 'Admin Preview: On' : 'Admin Preview'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close certificates modal"
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              <X className="h-4 w-4" strokeWidth={1.75} />
-            </button>
+                {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : COMPANY_NAME}
+              </p>
+              <h2 className="font-editorial truncate text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
+                {partnerActive ? PARTNER_ACTION_LABELS.certificates : 'Rank Credentials & Grand Scholar Certificate'}
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {partnerActive && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/80 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+                  <Heart className="special-heartbeat-pulse h-3 w-3 fill-[#ff4d8d] text-[#ff4d8d]" />
+                  <span>Always cheering for you</span>
+                </span>
+              )}
+              <span
+                className={`rounded-full border px-3 py-1 font-mono-code text-[11px] font-semibold tabular-nums ${
+                  unlockedCount > 0
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : partnerActive
+                      ? 'border-rose-200/75 bg-rose-50/70 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200'
+                      : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {unlockedCount} / {certificates.length} Unlocked
+              </span>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setAdminPreviewAll((p) => !p)}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                    adminPreviewAll
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                  <span>{adminPreviewAll ? 'Admin Preview: On' : 'Admin Preview'}</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close certificates modal"
+            className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center border transition ${
+              partnerActive
+                ? 'rounded-full border-rose-200/80 bg-white text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-slate-800 dark:text-rose-300'
+                : 'rounded-xl border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+            }`}
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         </header>
 
-        {/* Scrollable Body */}
-        <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-950 sm:p-6">
-          {/* 1. Grand Scholar Hero Card */}
+        <div
+          className={`flex-1 space-y-6 overflow-y-auto p-4 sm:p-6 ${
+            partnerActive ? 'bg-[#fff9fb] dark:bg-slate-950' : 'bg-slate-50 dark:bg-slate-950'
+          }`}
+        >
           <section
-            className={`anim-fade-up rounded-2xl p-5 text-white shadow-lg sm:p-7 ${
+            className={`anim-fade-up p-5 text-white shadow-lg sm:p-7 ${
               partnerActive
-                ? 'bg-gradient-to-br from-[#2a0f24] via-rose-950/90 to-slate-900 ring-1 ring-rose-400/25'
-                : 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900'
+                ? 'rounded-3xl bg-gradient-to-br from-[#2a0f24] via-rose-950/90 to-slate-900 ring-1 ring-rose-400/25'
+                : 'rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900'
             }`}
           >
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/20 px-3 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-200">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                      partnerActive
+                        ? 'border-rose-300/35 bg-rose-500/20 text-rose-100'
+                        : 'border-indigo-400/30 bg-indigo-500/20 text-indigo-200'
+                    }`}
+                  >
                     <Crown className="h-3.5 w-3.5 text-amber-300" strokeWidth={1.75} />
                     <span>{grandCert.badgeText}</span>
                   </span>
@@ -425,8 +459,11 @@ export function CertificateModal({
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono-code text-[10px] font-semibold tabular-nums text-slate-200">
-                      <Lock className="h-3 w-3 text-indigo-300" strokeWidth={1.75} /> {grandCert.completedLevels} /{' '}
-                      {grandCert.totalLevels} Levels
+                      <Lock
+                        className={`h-3 w-3 ${partnerActive ? 'text-rose-300' : 'text-indigo-300'}`}
+                        strokeWidth={1.75}
+                      />{' '}
+                      {grandCert.completedLevels} / {grandCert.totalLevels} Levels
                     </span>
                   )}
                 </div>
@@ -441,7 +478,11 @@ export function CertificateModal({
                 <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-white/15">
                   <div
                     style={{ width: `${grandCert.progressPercent}%` }}
-                    className="h-full rounded-full bg-indigo-400 transition-all duration-700 ease-out"
+                    className={`h-full rounded-full transition-all duration-700 ease-out ${
+                      partnerActive
+                        ? 'bg-gradient-to-r from-[#ff4d8d] via-[#f472b6] to-amber-300'
+                        : 'bg-indigo-400'
+                    }`}
                   />
                 </div>
               </div>
@@ -450,7 +491,11 @@ export function CertificateModal({
                 <button
                   type="button"
                   onClick={() => setPreviewCredentialId(grandCert.id)}
-                  className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/20 sm:flex-none"
+                  className={`btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 border px-4 text-xs font-semibold text-white hover:bg-white/20 sm:flex-none ${
+                    partnerActive
+                      ? 'rounded-full border-rose-200/35 bg-white/10'
+                      : 'rounded-xl border-white/20 bg-white/10'
+                  }`}
                 >
                   <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Preview</span>
@@ -461,7 +506,11 @@ export function CertificateModal({
                   onClick={() => {
                     void handlePdfDownload(grandCert);
                   }}
-                  className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className={`btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-4 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none ${
+                    partnerActive
+                      ? 'partner-hero-cta rounded-full'
+                      : 'rounded-xl bg-indigo-600 hover:bg-indigo-500'
+                  }`}
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>{downloadingId === 'grand-pdf' ? 'Preparing…' : 'Download'}</span>
@@ -470,10 +519,13 @@ export function CertificateModal({
             </div>
           </section>
 
-          {/* 2. 5 Clean PW-Style Tier Gallery Cards */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-mono-code text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <h3
+                className={`font-mono-code text-xs font-bold uppercase tracking-wider ${
+                  partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+                }`}
+              >
                 Per-Rank Mastery Credentials (5 Tiers)
               </h3>
               <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
@@ -485,19 +537,26 @@ export function CertificateModal({
               {rankCerts.map((cert) => {
                 const isPreviewing = previewCredentialId === cert.id;
                 const stripe = tierStripeStyles[cert.id] ?? {
-                  bar: 'bg-indigo-600',
-                  dot: 'bg-indigo-600',
+                  bar: partnerActive
+                    ? 'bg-gradient-to-r from-[#ff4d8d] via-[#f472b6] to-amber-300'
+                    : 'bg-indigo-600',
+                  dot: partnerActive ? 'bg-rose-400' : 'bg-indigo-600',
                 };
                 return (
                   <article
                     key={cert.id}
-                    className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 transition-all duration-200 hover:-translate-y-[2px] hover:shadow-md dark:bg-slate-900 ${
-                      isPreviewing
-                        ? 'border-indigo-500 ring-1 ring-indigo-500/40 shadow-sm dark:border-indigo-400'
-                        : 'border-slate-200/80 dark:border-slate-800'
+                    className={`relative flex min-w-0 flex-col justify-between overflow-hidden p-4 transition-all duration-200 hover:-translate-y-[2px] ${
+                      partnerActive
+                        ? isPreviewing
+                          ? 'partner-glass-card rounded-3xl border-rose-400 ring-1 ring-rose-400/40 shadow-md'
+                          : 'partner-glass-card rounded-3xl border-rose-200/60 hover:border-rose-300'
+                        : `rounded-2xl border bg-white hover:shadow-md dark:bg-slate-900 ${
+                            isPreviewing
+                              ? 'border-indigo-500 ring-1 ring-indigo-500/40 shadow-sm dark:border-indigo-400'
+                              : 'border-slate-200/80 dark:border-slate-800'
+                          }`
                     }`}
                   >
-                    {/* Crisp Subtle Tier Top Accent Strip */}
                     <span
                       aria-hidden="true"
                       className={`pointer-events-none absolute inset-x-0 top-0 h-1 ${stripe.bar}`}
@@ -514,7 +573,13 @@ export function CertificateModal({
                             <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} /> Unlocked
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono-code text-[10px] font-semibold tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-semibold tabular-nums ${
+                              partnerActive
+                                ? 'border-rose-200/75 bg-rose-50/70 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200'
+                                : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            }`}
+                          >
                             <Lock className="h-3 w-3" strokeWidth={1.75} /> {cert.completedLevels}/{cert.totalLevels}
                           </span>
                         )}
@@ -527,7 +592,11 @@ export function CertificateModal({
                         {cert.rangeLabel} · {cert.totalTopicsTarget} Topics
                       </p>
 
-                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={`mt-3 h-1.5 w-full overflow-hidden rounded-full ${
+                          partnerActive ? 'bg-rose-100/80 dark:bg-rose-950/50' : 'bg-slate-100 dark:bg-slate-800'
+                        }`}
+                      >
                         <div
                           style={{ width: `${cert.progressPercent}%` }}
                           className={`h-full rounded-full transition-all duration-700 ease-out ${stripe.bar}`}
@@ -539,7 +608,11 @@ export function CertificateModal({
                       <button
                         type="button"
                         onClick={() => setPreviewCredentialId(cert.id)}
-                        className="btn-press select-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className={`btn-press select-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 border px-3 text-xs font-semibold transition ${
+                          partnerActive
+                            ? 'rounded-full border-rose-200/85 bg-white/90 text-rose-700 hover:border-rose-300 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-zinc-900/80 dark:text-rose-200'
+                            : 'rounded-xl border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        }`}
                       >
                         <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                         <span>Preview</span>
@@ -550,7 +623,11 @@ export function CertificateModal({
                         onClick={() => {
                           void handlePdfDownload(cert);
                         }}
-                        className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+                        className={`btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-45 ${
+                          partnerActive
+                            ? 'rounded-full bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#f472b6] shadow-[0_6px_18px_rgba(255,77,141,0.22)]'
+                            : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+                        }`}
                       >
                         <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                         <span>{downloadingId === `${cert.id}-pdf` ? 'Preparing…' : 'Download'}</span>
@@ -579,17 +656,22 @@ export function CertificateModal({
               role="dialog"
               aria-modal="true"
               aria-label={`${toolbarTitle} Landscape Preview`}
-              className={`${
+              className={`${partnerActive ? 'partner-theme ' : ''}${
                 previewClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'
               } fixed inset-0 z-[10000] flex flex-col bg-slate-950/90 text-white backdrop-blur-sm`}
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) closePreview();
               }}
             >
-              {/* Compact Top Toolbar */}
               <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-950/95 px-4 py-3 sm:px-6">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+                  <span
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                      partnerActive
+                        ? 'border-rose-400/35 bg-rose-500/20 text-rose-300'
+                        : 'border-indigo-500/30 bg-indigo-500/15 text-indigo-300'
+                    }`}
+                  >
                     {previewCert.isGrandCertificate ? (
                       <Crown className="h-4 w-4 text-amber-300" strokeWidth={1.75} />
                     ) : (
@@ -620,7 +702,11 @@ export function CertificateModal({
                         ? 'Download PDF Certificate'
                         : 'Complete required levels to unlock Download'
                     }
-                    className="btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
+                    className={`btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-45 sm:px-4 ${
+                      partnerActive
+                        ? 'partner-hero-cta rounded-full'
+                        : 'rounded-xl bg-indigo-600 hover:bg-indigo-500'
+                    }`}
                   >
                     <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                     <span>

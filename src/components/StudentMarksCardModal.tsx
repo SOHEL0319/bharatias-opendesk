@@ -156,11 +156,20 @@ export function StudentMarksCardModal({
       <section
         aria-labelledby="marks-card-title"
         aria-modal="true"
-        className={`${isClosing ? 'animate-modal-exit' : 'animate-modal-enter'} my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50 shadow-2xl dark:border-slate-800 dark:bg-slate-950`}
+        className={`${isClosing ? 'animate-modal-exit' : 'animate-modal-enter'} my-0 flex max-h-[92dvh] w-full max-w-[1000px] flex-col overflow-hidden shadow-2xl ${
+          partnerActive
+            ? 'rounded-3xl border border-rose-200/75 bg-[#fff9fb] dark:border-rose-500/25 dark:bg-slate-950'
+            : 'rounded-2xl border border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-950'
+        }`}
         role="dialog"
       >
-        {/* Top Action Bar (Direct Downloads Only — No window.print) */}
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+        <div
+          className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6 ${
+            partnerActive
+              ? 'border-rose-200/70 bg-white/95 dark:border-rose-500/20 dark:bg-slate-900'
+              : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-3">
             <img
               src={sanitizeAssetUrl('/mrs-logo.png') ?? undefined}
@@ -205,7 +214,11 @@ export function StudentMarksCardModal({
               type="button"
               onClick={handleClose}
               aria-label="Close marks card"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center border transition ${
+                partnerActive
+                  ? 'rounded-full border-rose-200/80 bg-white text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-slate-800 dark:text-rose-300'
+                  : 'rounded-xl border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+              }`}
             >
               <X className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -260,13 +273,15 @@ export function StudentMarksCardModal({
                 )}
               </header>
 
-              {/* Aspirant & Enrollment Profile Block */}
               <section
                 aria-label="Aspirant and enrollment profile"
-                className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 sm:p-5"
+                className={`mt-5 rounded-2xl border p-4 sm:p-5 ${
+                  partnerActive
+                    ? 'border-rose-200/75 bg-rose-50/45'
+                    : 'border-slate-200/80 bg-slate-50/80'
+                }`}
               >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {/* Left Profile Summary */}
                   <div className="flex min-w-0 items-center gap-3.5">
                     {showAvatarImage ? (
                       <img
@@ -274,10 +289,18 @@ export function StudentMarksCardModal({
                         alt={resolvedAspirantName}
                         referrerPolicy="no-referrer"
                         onError={() => setFailedAvatarUrl(safeAvatarUrl)}
-                        className="h-12 w-12 shrink-0 rounded-full border-2 border-indigo-200 object-cover"
+                        className={`h-12 w-12 shrink-0 rounded-full border-2 object-cover ${
+                          partnerActive ? 'border-rose-200' : 'border-indigo-200'
+                        }`}
                       />
                     ) : (
-                      <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-indigo-200 bg-indigo-600 font-mono-code text-xs font-bold text-white">
+                      <span
+                        className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 font-mono-code text-xs font-bold text-white ${
+                          partnerActive
+                            ? 'border-rose-200 bg-gradient-to-br from-[#ff4d8d] to-[#f472b6]'
+                            : 'border-indigo-200 bg-indigo-600'
+                        }`}
+                      >
                         {avatarInitials}
                       </span>
                     )}
@@ -288,14 +311,19 @@ export function StudentMarksCardModal({
                       <p className="font-editorial truncate text-base font-bold text-slate-900">
                         {transcript.aspirantName}
                       </p>
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700">
+                      <span
+                        className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-bold ${
+                          partnerActive
+                            ? 'border-rose-200/80 bg-rose-50 text-rose-700'
+                            : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                        }`}
+                      >
                         <Award className="h-3 w-3 shrink-0" strokeWidth={1.75} />
                         <span>{transcript.rankLabel}</span>
                       </span>
                     </div>
                   </div>
 
-                  {/* Right Enrollment Metadata Grid */}
                   <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
                     <div className="min-w-0">
                       <p className="font-mono-code text-[9px] font-bold uppercase text-slate-500">
@@ -309,7 +337,11 @@ export function StudentMarksCardModal({
                       <p className="font-mono-code text-[9px] font-bold uppercase text-slate-500">
                         Target UPSC Year
                       </p>
-                      <p className="font-mono-code mt-0.5 font-bold text-indigo-600">
+                      <p
+                        className={`font-mono-code mt-0.5 font-bold ${
+                          partnerActive ? 'text-rose-600' : 'text-indigo-600'
+                        }`}
+                      >
                         CSE {transcript.targetUpscYear}
                       </p>
                     </div>
@@ -333,36 +365,42 @@ export function StudentMarksCardModal({
                 </div>
               </section>
 
-              {/* 4 Executive KPI Cards */}
               <section aria-label="Executive summary" className="mt-5">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   <KpiTile
                     label="Levels Completed"
                     value={`${transcript.completedCount} / 730`}
                     detail={`${transcript.readUnitCount} reading units cleared`}
+                    partnerActive={partnerActive}
                   />
                   <KpiTile
                     label="Prelims CBT Accuracy"
                     value={transcript.overallAccuracyLabel}
                     detail={`${transcript.attemptedCount} levels attempted`}
+                    partnerActive={partnerActive}
                   />
                   <KpiTile
                     label="Mains Evaluation Score"
                     value={transcript.mainsAvgLabel}
                     detail={`${transcript.mainsEvaluatedCount} graded submissions`}
+                    partnerActive={partnerActive}
                   />
                   <KpiTile
                     label="Academic Gate Status"
                     value={transcript.gateStatus}
                     detail={transcript.gateDetail}
                     status={transcript.gateStatus}
+                    partnerActive={partnerActive}
                   />
                 </div>
               </section>
 
-              {/* Detailed Subject & Level Marks Ledger Table */}
               <section className="mt-6">
-                <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-2.5">
+                <div
+                  className={`flex flex-wrap items-end justify-between gap-2 border-b pb-2.5 ${
+                    partnerActive ? 'border-rose-200/75' : 'border-slate-200'
+                  }`}
+                >
                   <div>
                     <h2 className="font-editorial text-base font-bold text-slate-900 sm:text-lg">
                       Subject &amp; Assessment Marks Ledger
@@ -371,31 +409,49 @@ export function StudentMarksCardModal({
                       Live aggregation across GS-I through GS-IV, Prelims Series, and Mains Drills
                     </p>
                   </div>
-                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase text-indigo-700">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase ${
+                      partnerActive
+                        ? 'border border-rose-200/80 bg-rose-50 text-rose-700'
+                        : 'bg-indigo-50 text-indigo-700'
+                    }`}
+                  >
                     8 Official Ledger Rows
                   </span>
                 </div>
 
-                <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200">
+                <div
+                  className={`mt-3 overflow-x-auto rounded-2xl border ${
+                    partnerActive
+                      ? 'border-rose-200/80 shadow-[0_6px_22px_rgba(244,114,182,0.08)]'
+                      : 'border-slate-200'
+                  }`}
+                >
                   <table className="w-full min-w-[660px] border-collapse text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-900 text-slate-100">
-                        <th className="px-3.5 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                      <tr
+                        className={
+                          partnerActive
+                            ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#f472b6] text-white [&>th:first-child]:rounded-tl-2xl [&>th:last-child]:rounded-tr-2xl'
+                            : 'bg-slate-900 text-slate-100'
+                        }
+                      >
+                        <th className="px-3.5 py-3 font-mono-code text-[10px] uppercase tracking-wider">
                           Subject / Track
                         </th>
-                        <th className="px-3.5 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                        <th className="px-3.5 py-3 font-mono-code text-[10px] uppercase tracking-wider">
                           Scope Completed
                         </th>
-                        <th className="px-3.5 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                        <th className="px-3.5 py-3 font-mono-code text-[10px] uppercase tracking-wider">
                           Attempts
                         </th>
-                        <th className="px-3.5 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                        <th className="px-3.5 py-3 font-mono-code text-[10px] uppercase tracking-wider">
                           Prelims Avg
                         </th>
-                        <th className="px-3.5 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                        <th className="px-3.5 py-3 font-mono-code text-[10px] uppercase tracking-wider">
                           Mains Rubric
                         </th>
-                        <th className="px-3.5 py-2.5 font-mono-code text-[10px] uppercase tracking-wider">
+                        <th className="px-3.5 py-3 font-mono-code text-[10px] uppercase tracking-wider">
                           Status
                         </th>
                       </tr>
@@ -405,16 +461,24 @@ export function StudentMarksCardModal({
                         <tr
                           key={row.subject}
                           className={
-                            row.isSummary
-                              ? 'border-t-2 border-indigo-600 bg-indigo-50/90 font-bold text-slate-900'
-                              : idx % 2 === 0
-                                ? 'border-b border-slate-200/80 bg-white'
-                                : 'border-b border-slate-200/80 bg-slate-50/70'
+                            partnerActive
+                              ? row.isSummary
+                                ? 'border-t-2 border-rose-400 bg-rose-50/90 font-bold text-slate-900'
+                                : 'border-b border-rose-100/90 odd:bg-rose-50/30 even:bg-white transition-colors hover:bg-rose-50/65'
+                              : row.isSummary
+                                ? 'border-t-2 border-indigo-600 bg-indigo-50/90 font-bold text-slate-900'
+                                : idx % 2 === 0
+                                  ? 'border-b border-slate-200/80 bg-white'
+                                  : 'border-b border-slate-200/80 bg-slate-50/70'
                           }
                         >
                           <td
                             className={`px-3.5 py-2.5 font-semibold ${
-                              row.isSummary ? 'text-indigo-700' : 'text-slate-900'
+                              row.isSummary
+                                ? partnerActive
+                                  ? 'text-rose-700'
+                                  : 'text-indigo-700'
+                                : 'text-slate-900'
                             }`}
                           >
                             {row.subject}
@@ -435,8 +499,12 @@ export function StudentMarksCardModal({
                                 row.status === 'QUALIFIED'
                                   ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
                                   : row.status === 'IN PROGRESS'
-                                    ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
-                                    : 'border border-slate-200 bg-slate-100 text-slate-600'
+                                    ? partnerActive
+                                      ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                                      : 'border border-indigo-200 bg-indigo-50 text-indigo-700'
+                                    : partnerActive
+                                      ? 'border border-rose-200/70 bg-rose-50/50 text-rose-600/85'
+                                      : 'border border-slate-200 bg-slate-100 text-slate-600'
                               }`}
                             >
                               {row.status === 'QUALIFIED' && (
@@ -491,14 +559,21 @@ export function StudentMarksCardModal({
                       className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5"
                     />
                   </div>
-                  <p className="font-mono-code text-[9px] font-bold uppercase tracking-widest text-indigo-600">
+                  <p
+                    className={`font-mono-code text-[9px] font-bold uppercase tracking-widest ${
+                      partnerActive ? 'text-rose-600' : 'text-indigo-600'
+                    }`}
+                  >
                     Official M.R.S. Seal · Verified
                   </p>
                 </div>
 
-                {/* Right: Digital Signature Only */}
                 <div className="flex flex-col items-center sm:items-end">
-                  <div className="inline-flex min-w-[180px] items-end justify-center border-b border-indigo-300 pb-1 sm:justify-end">
+                  <div
+                    className={`inline-flex min-w-[180px] items-end justify-center border-b pb-1 sm:justify-end ${
+                      partnerActive ? 'border-rose-300' : 'border-indigo-300'
+                    }`}
+                  >
                     <span className="font-editorial text-xl font-bold italic text-slate-900">
                       NS Sohel Mahiniyaz
                     </span>
@@ -528,14 +603,22 @@ function KpiTile({
   value,
   detail,
   status,
+  partnerActive = false,
 }: {
   label: string;
   value: string;
   detail: string;
   status?: 'QUALIFIED' | 'IN PROGRESS' | 'PENDING';
+  partnerActive?: boolean;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200/80 border-l-4 border-l-indigo-600 bg-white p-3 shadow-xs sm:p-4">
+    <div
+      className={`min-w-0 rounded-2xl border border-l-4 p-3 sm:p-4 ${
+        partnerActive
+          ? 'border-rose-200/75 border-l-rose-400 bg-gradient-to-br from-white to-rose-50/45 shadow-[0_4px_16px_rgba(244,114,182,0.08)]'
+          : 'border-slate-200/80 border-l-indigo-600 bg-white shadow-xs'
+      }`}
+    >
       <p className="min-h-[2.2em] font-mono-code text-[9px] font-bold uppercase leading-snug text-slate-500 sm:text-[10px]">
         {label}
       </p>
@@ -544,8 +627,12 @@ function KpiTile({
           status === 'QUALIFIED'
             ? 'text-emerald-700'
             : status === 'IN PROGRESS'
-              ? 'text-indigo-700'
-              : 'text-slate-900'
+              ? partnerActive
+                ? 'text-rose-700'
+                : 'text-indigo-700'
+              : partnerActive
+                ? 'text-rose-950'
+                : 'text-slate-900'
         }`}
       >
         {value}

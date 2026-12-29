@@ -20,6 +20,13 @@ const ROTATING_LOVE_NOTES = [
   'Close out the noise, breathe deeply, and trust your quiet brilliance — future Officer Mrs Naziya is shining brighter every day.',
 ];
 
+const ROTATING_SIGN_OFFS = [
+  '— Forever right beside you 💋',
+  '— Your quietest safe place 💋',
+  '— Still falling for you, every day 💋',
+  '— Counting every proud moment with you 💋',
+];
+
 function getTimeAwareGreeting(hour: number): {
   headline: string;
   badgeText: string;
@@ -126,6 +133,8 @@ export function SpecialWelcomeSurpriseModal({
     }
     return ROTATING_LOVE_NOTES[noteSeed % ROTATING_LOVE_NOTES.length];
   }, [customNote, noteSeed]);
+
+  const signOffLine = ROTATING_SIGN_OFFS[noteSeed % ROTATING_SIGN_OFFS.length];
 
   useEffect(() => {
     if (!open) return;
@@ -262,7 +271,7 @@ export function SpecialWelcomeSurpriseModal({
                 </button>
 
                 <span className="font-serif text-xs italic tracking-wide text-rose-200/90">
-                  — Always yours, NS Sohel
+                  {signOffLine}
                 </span>
               </div>
             </div>

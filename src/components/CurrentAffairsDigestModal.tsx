@@ -25,6 +25,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import {
   CurrentAffairsBrief,
   CurrentAffairsTag,
@@ -532,7 +533,11 @@ export function CurrentAffairsDigestModal({
                     aria-label="Refresh Daily Current Affairs"
                     className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-indigo-600 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-400"
                   >
-                    <RefreshCw className={`h-4 w-4 ${loadingLive ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+                    {partnerActive && loadingLive ? (
+                      <PartnerHeartbeatLoader compact />
+                    ) : (
+                      <RefreshCw className={`h-4 w-4 ${loadingLive ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+                    )}
                   </button>
                 )}
                 <button
@@ -612,12 +617,16 @@ export function CurrentAffairsDigestModal({
                       aria-label="Refresh Daily Current Affairs"
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500"
                     >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 ${
-                          loadingLive ? 'animate-spin' : ''
-                        }`}
-                        strokeWidth={1.75}
-                      />
+                      {partnerActive && loadingLive ? (
+                        <PartnerHeartbeatLoader compact />
+                      ) : (
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 ${
+                            loadingLive ? 'animate-spin' : ''
+                          }`}
+                          strokeWidth={1.75}
+                        />
+                      )}
                       <span>{loadingLive ? 'Updating…' : 'Refresh'}</span>
                     </button>
                   </>
@@ -867,12 +876,20 @@ export function CurrentAffairsDigestModal({
                   )}
                 </div>
 
-                {/* Live Sectioned Feed */}
                 {loadingLive && activePool.length === 0 ? (
-                  <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-10 text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                    <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
-                    <span>Verifying PIB, The Hindu, Indian Express, RBI, Down To Earth &amp; International RSS feeds…</span>
-                  </div>
+                  partnerActive ? (
+                    <div className="partner-glass-card flex items-center justify-center rounded-3xl border p-10">
+                      <PartnerHeartbeatLoader
+                        size="md"
+                        label="Gathering today's verified headlines for you, love…"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-10 text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                      <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+                      <span>Verifying PIB, The Hindu, Indian Express, RBI, Down To Earth &amp; International RSS feeds…</span>
+                    </div>
+                  )
                 ) : groupedSections.length === 0 ? (
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                     No articles matched your active date, category, examination, or publisher filters. Reset filters or click <strong>Refresh</strong>.
@@ -1121,7 +1138,11 @@ export function CurrentAffairsDigestModal({
                                         }`}
                                       >
                                         {isLoadingAi ? (
-                                          <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                                          partnerActive ? (
+                                            <PartnerHeartbeatLoader compact />
+                                          ) : (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                                          )
                                         ) : (
                                           <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
                                         )}

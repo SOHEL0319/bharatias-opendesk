@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AppUserState } from '../types/curriculum';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { StudyHeatmapCard } from './StudyHeatmapCard';
 import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
 import { computeSyllabusProgress } from '../utils/syllabusProgress';
@@ -399,10 +400,14 @@ export function ProgressAnalyticsView({
             title="Refreshes cached app assets without erasing your study progress"
             className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-60 lg:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <RefreshCw
-              className={`h-4 w-4 text-sky-600 dark:text-sky-400 ${clearingCache ? 'animate-spin' : ''}`}
-              strokeWidth={1.75}
-            />
+            {partnerActive && clearingCache ? (
+              <PartnerHeartbeatLoader compact />
+            ) : (
+              <RefreshCw
+                className={`h-4 w-4 text-sky-600 dark:text-sky-400 ${clearingCache ? 'animate-spin' : ''}`}
+                strokeWidth={1.75}
+              />
+            )}
             <span>{cacheCleared ? 'App Cache Cleared!' : 'Clear App Cache'}</span>
           </button>
         </div>
@@ -471,7 +476,11 @@ export function ProgressAnalyticsView({
             onClick={() => void handleClearAppCache()}
             className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
-            <RefreshCw className={`h-4 w-4 text-sky-600 ${clearingCache ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+            {partnerActive && clearingCache ? (
+              <PartnerHeartbeatLoader compact />
+            ) : (
+              <RefreshCw className={`h-4 w-4 text-sky-600 ${clearingCache ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+            )}
             <span>{cacheCleared ? 'Cleared!' : 'Clear App Cache'}</span>
           </button>
         </div>

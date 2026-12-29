@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, TrendingUp } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import {
   fetchIndiaMacroSnapshot,
   getCachedMacroBaseline,
@@ -11,6 +13,7 @@ interface IndiaMacroWidgetProps {
 }
 
 export function IndiaMacroWidget({ darkMode }: IndiaMacroWidgetProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [indicators, setIndicators] = useState<MacroIndicator[]>(() => getCachedMacroBaseline());
   const [loading, setLoading] = useState(false);
 
@@ -74,7 +77,11 @@ export function IndiaMacroWidget({ darkMode }: IndiaMacroWidgetProps) {
               : 'border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-50'
           }`}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          {partnerActive && loading ? (
+            <PartnerHeartbeatLoader compact />
+          ) : (
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          )}
           <span>{loading ? 'Syncing...' : 'Refresh Live'}</span>
         </button>
       </div>

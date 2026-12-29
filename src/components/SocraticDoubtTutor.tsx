@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import {
   BYOK_REQUIRED_MESSAGE,
@@ -19,6 +20,7 @@ import {
   getConnectedAI,
   isManagedPartnerAccount,
   subscribeAIConnectionChange,
+  syncConnectedAIStatus,
   triggerConnectAIModal,
 } from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
@@ -183,6 +185,7 @@ export function SocraticDoubtTutor({
     };
     syncConnection();
     void ensureConnectedAI();
+    void syncConnectedAIStatus();
     return subscribeAIConnectionChange(syncConnection);
   }, []);
 
@@ -432,7 +435,7 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                   {partnerActive ? 'Your Gentle Mentor' : 'Ask Your Mentor'}
                 </h2>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
                     partnerActive
                       ? mentorMode === 'live_ai'
                         ? 'border-rose-200/80 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200'
@@ -444,8 +447,12 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                 >
                   {mentorMode === 'live_ai' ? (
                     <>
-                      <Sparkles className="h-2.5 w-2.5" strokeWidth={1.75} />
-                      <span>{partnerActive ? 'Your Quiet Study Companion' : 'LIVE AI'}</span>
+                      {partnerActive ? (
+                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]" />
+                      ) : (
+                        <Sparkles className="h-2.5 w-2.5" strokeWidth={1.75} />
+                      )}
+                      <span>{partnerActive ? 'Online · Ready for you' : 'LIVE AI'}</span>
                     </>
                   ) : (
                     <>
@@ -455,9 +462,15 @@ ASPIRANT DOUBT: ${studentQuestion}`;
                   )}
                 </span>
               </div>
-              <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
+              <p
+                className={
+                  partnerActive
+                    ? 'mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-zinc-400'
+                    : 'truncate text-[11px] text-slate-500 dark:text-zinc-400'
+                }
+              >
                 {partnerActive
-                  ? `Level ${dayNumber} · ${unit.gsPaper} · Right here beside you, love`
+                  ? `Level ${dayNumber} · ${unit.gsPaper} · Beside you, love`
                   : `Level ${dayNumber} · ${unit.gsPaper} · ${isFoundation ? 'Foundation mode (10–12)' : unit.subject}`}
               </p>
             </div>
@@ -595,20 +608,18 @@ ASPIRANT DOUBT: ${studentQuestion}`;
             </article>
           ))}
           {busy && (
-            <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-zinc-300">
-              <LoaderCircle
-                className={`h-4 w-4 animate-spin ${
-                  partnerActive
-                    ? 'text-[#ff4d8d] dark:text-rose-300'
-                    : 'text-indigo-600 dark:text-indigo-400'
-                }`}
+            partnerActive ? (
+              <PartnerHeartbeatLoader
+                compact
+                label="Thinking through this chapter with you…"
+                className="text-xs font-semibold text-rose-700 dark:text-rose-200"
               />
-              <span>
-                {partnerActive
-                  ? 'Thinking through this chapter with you…'
-                  : 'Thinking through the topic…'}
-              </span>
-            </p>
+            ) : (
+              <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-zinc-300">
+                <LoaderCircle className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+                <span>Thinking through the topic…</span>
+              </p>
+            )
           )}
           {statusNotice && (
             <p

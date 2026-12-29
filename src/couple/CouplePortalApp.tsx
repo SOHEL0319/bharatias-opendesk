@@ -3,12 +3,8 @@ import { Award, BookOpen, Heart, LogOut, Moon, Sun } from 'lucide-react';
 import { getDayCurriculum } from '../data/curriculum730';
 import { useAppUserState } from '../hooks/useLocalStorageState';
 import { auth } from '../lib/firebase';
-import {
-  SpecialAtmosphere,
-  SpecialDrawerFloraBackdrop,
-  SpecialNavbarFloraAccent,
-  triggerSpecialHeartBurst,
-} from '../components/SpecialAtmosphere';
+import { SpecialAtmosphere, SpecialDrawerFloraBackdrop, SpecialNavbarFloraAccent, triggerSpecialHeartBurst } from '../components/SpecialAtmosphere';
+import { PartnerHeartbeatLoader } from '../components/PartnerHeartbeatLoader';
 import { SpecialLoveLetterModal } from '../components/SpecialLoveLetterModal';
 import {
   clearSpecialWelcomeSessionFlag,
@@ -122,12 +118,7 @@ export function CouplePortalApp() {
   if (authLoading && !studentProfile) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-[#09090b] px-4 text-zinc-100">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/15">
-          <Heart className="special-heartbeat-pulse h-7 w-7 fill-[#ff4d8d] text-[#ff4d8d]" />
-        </div>
-        <p className="mt-4 text-xs font-medium tracking-wide text-zinc-400">
-          Opening Our Private IAS Desk…
-        </p>
+        <PartnerHeartbeatLoader size="lg" label="Opening Our Private IAS Desk…" />
       </div>
     );
   }

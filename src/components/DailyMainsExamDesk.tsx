@@ -23,6 +23,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import {
   DailyMainsQuestionSpec,
   generateDailyMainsQuestions,
@@ -128,6 +130,7 @@ export function DailyMainsExamDesk({
   showFormatTabs = true,
   darkMode,
 }: DailyMainsExamDeskProps) {
+  const partnerActive = useSpecialPartnerMode();
   const submissionsStorageKey = `bharatias_mains_submissions_v1_${aspirantRollId || 'local'}`;
 
   const { tenMarker, fifteenMarker } = useMemo(
@@ -759,10 +762,14 @@ export function DailyMainsExamDesk({
                 Handwritten Answer Sheets ({sheets.length} / {MAX_PAGES} Pages)
               </p>
               {preparingFiles && (
-                <span className="inline-flex items-center gap-1 font-mono-code text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  <span>Optimizing...</span>
-                </span>
+                partnerActive ? (
+                  <PartnerHeartbeatLoader compact label="Optimizing..." className="font-mono-code text-[10px] font-bold text-[#ff4d8d] dark:text-rose-300" />
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-mono-code text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span>Optimizing...</span>
+                  </span>
+                )
               )}
             </div>
 
@@ -889,10 +896,14 @@ export function DailyMainsExamDesk({
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
               >
                 {evaluating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{evalStatus || 'Reviewing…'}</span>
-                  </>
+                  partnerActive ? (
+                    <PartnerHeartbeatLoader compact label={evalStatus || 'Reviewing…'} />
+                  ) : (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>{evalStatus || 'Reviewing…'}</span>
+                    </>
+                  )
                 ) : (
                   <>
                     <Sparkles className="h-4 w-4" strokeWidth={1.75} />

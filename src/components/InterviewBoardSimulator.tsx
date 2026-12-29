@@ -48,6 +48,7 @@ import { generateGeminiText } from '../services/geminiFreeTier';
 import { exportInterviewReportPdf } from '../utils/studyPdfExports';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 
 const INTERVIEW_REPORTS_STORAGE_PREFIX = 'bharatias_interview_reports_v1';
 const INTERVIEW_SESSION_STORAGE_PREFIX = 'bharatias_interview_session_v1';
@@ -2717,7 +2718,11 @@ Return ONLY valid JSON:
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-50"
             >
               {busy ? (
-                <LoaderCircle className="h-4 w-4 animate-spin" />
+                partnerActive ? (
+                  <PartnerHeartbeatLoader compact />
+                ) : (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                )
               ) : (
                 <Video className="h-4 w-4 text-white" />
               )}{' '}
@@ -3240,10 +3245,18 @@ Return ONLY valid JSON:
                         {/* Active Question Caption Box */}
                         <div className="rounded-xl border border-indigo-200/80 border-l-4 border-l-indigo-600 bg-indigo-50/40 p-4 dark:border-indigo-500/30 dark:border-l-indigo-400 dark:bg-indigo-500/10">
                           {busy ? (
-                            <div className="flex items-center gap-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-                              <LoaderCircle className="h-4 w-4 animate-spin" />
-                              <span>Panelist is reviewing your answer &amp; framing the next question…</span>
-                            </div>
+                            partnerActive ? (
+                              <PartnerHeartbeatLoader
+                                compact
+                                label="Reviewing your answer & framing the next question…"
+                                className="text-xs font-medium text-rose-700 dark:text-rose-200"
+                              />
+                            ) : (
+                              <div className="flex items-center gap-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                                <LoaderCircle className="h-4 w-4 animate-spin" />
+                                <span>Panelist is reviewing your answer &amp; framing the next question…</span>
+                              </div>
+                            )
                           ) : (
                             <p className="text-sm font-semibold leading-relaxed text-slate-900 dark:text-white sm:text-base">
                               {question}

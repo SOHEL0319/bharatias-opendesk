@@ -53,6 +53,7 @@ import { recordStudyActivity } from '../utils/studyStreak';
 import { exportCaseStudyPdf } from '../utils/studyPdfExports';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 
 interface CaseFilesViewProps {
   aspirantRollId: string;
@@ -819,7 +820,11 @@ export function CaseFilesView({
           className="btn-primary-lift btn-press inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
         >
           {submitting ? (
-            <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
+            partnerActive ? (
+              <PartnerHeartbeatLoader compact />
+            ) : (
+              <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
+            )
           ) : (
             <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           )}

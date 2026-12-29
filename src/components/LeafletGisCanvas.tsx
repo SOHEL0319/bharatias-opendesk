@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ArrowLeft, Layers, Loader2, LocateFixed, Tag, ZoomIn, ZoomOut } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { IndiaStateInfo } from '../data/indiaStatesData';
 import {
   getSovereignEntryById,
@@ -531,6 +533,7 @@ export function LeafletGisCanvas({
   onPinQuizMapClick,
   onTileFallbackChange,
 }: LeafletGisCanvasProps) {
+  const partnerActive = useSpecialPartnerMode();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
@@ -2316,13 +2319,18 @@ export function LeafletGisCanvas({
         </div>
       )}
 
-      {/* Loading / Error State */}
       {geoLoading && (
         <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-900/20 backdrop-blur-[1px]">
-          <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2.5 text-xs font-semibold shadow-lg">
-            <Loader2 className="w-4 h-4 animate-spin text-[#B45309]" />
-            Loading Real GeoJSON Boundaries...
-          </div>
+          {partnerActive ? (
+            <div className="partner-glass-card rounded-2xl border px-5 py-3 shadow-lg">
+              <PartnerHeartbeatLoader compact label="Opening Map Boundaries…" className="text-xs font-semibold text-rose-700 dark:text-rose-200" />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2.5 text-xs font-semibold shadow-lg">
+              <Loader2 className="w-4 h-4 animate-spin text-[#B45309]" />
+              Loading Real GeoJSON Boundaries...
+            </div>
+          )}
         </div>
       )}
 

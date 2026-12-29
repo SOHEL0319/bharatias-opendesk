@@ -2040,6 +2040,62 @@ textarea:focus-visible,
   animation: specialParticleFly var(--pd, 1150ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes partnerHeartbeat {
+  0%, 100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.18);
+  }
+  28% {
+    transform: scale(1.02);
+  }
+  42% {
+    transform: scale(1.14);
+  }
+  70% {
+    transform: scale(1);
+  }
+}
+
+@keyframes partnerHeartRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes partnerEcgSweep {
+  0% {
+    stroke-dashoffset: 260;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.partner-heartbeat-icon {
+  will-change: transform;
+  transform-origin: center;
+  animation: partnerHeartbeat 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.partner-heart-ring {
+  will-change: transform, opacity;
+  transform-origin: center;
+  animation: partnerHeartRing 1.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.partner-ecg-wave {
+  stroke-dasharray: 88 172;
+  will-change: stroke-dashoffset;
+  animation: partnerEcgSweep 1.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .special-float-heart,
   .special-float-blossom,
@@ -2059,8 +2115,18 @@ textarea:focus-visible,
   .special-coupon-shimmer,
   .special-orb-drift,
   .special-heartbeat-pulse,
-  .special-particle-fly {
+  .special-particle-fly,
+  .partner-heartbeat-icon {
     animation: none !important;
     transition: none !important;
+  }
+  .partner-heart-ring {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .partner-ecg-wave {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
   }
 }

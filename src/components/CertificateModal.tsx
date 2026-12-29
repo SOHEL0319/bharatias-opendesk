@@ -19,6 +19,7 @@ import {
 } from '../config/brandConfig';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { PARTNER_ACTION_LABELS } from '../utils/specialMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { AppUserState } from '../types/curriculum';
 import {
   buildScallopedSealPoints,
@@ -512,8 +513,14 @@ export function CertificateModal({
                       : 'rounded-xl bg-indigo-600 hover:bg-indigo-500'
                   }`}
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>{downloadingId === 'grand-pdf' ? 'Preparing…' : 'Download'}</span>
+                  {partnerActive && downloadingId === 'grand-pdf' ? (
+                    <PartnerHeartbeatLoader compact label="Preparing…" />
+                  ) : (
+                    <>
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>{downloadingId === 'grand-pdf' ? 'Preparing…' : 'Download'}</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -629,8 +636,14 @@ export function CertificateModal({
                             : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
                         }`}
                       >
-                        <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        <span>{downloadingId === `${cert.id}-pdf` ? 'Preparing…' : 'Download'}</span>
+                        {partnerActive && downloadingId === `${cert.id}-pdf` ? (
+                          <PartnerHeartbeatLoader compact label="Preparing…" />
+                        ) : (
+                          <>
+                            <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>{downloadingId === `${cert.id}-pdf` ? 'Preparing…' : 'Download'}</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </article>
@@ -708,10 +721,16 @@ export function CertificateModal({
                         : 'rounded-xl bg-indigo-600 hover:bg-indigo-500'
                     }`}
                   >
-                    <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    <span>
-                      {downloadingId === `${previewCert.id}-pdf` ? 'Preparing…' : 'Download'}
-                    </span>
+                    {partnerActive && downloadingId === `${previewCert.id}-pdf` ? (
+                      <PartnerHeartbeatLoader compact label="Preparing…" />
+                    ) : (
+                      <>
+                        <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                        <span>
+                          {downloadingId === `${previewCert.id}-pdf` ? 'Preparing…' : 'Download'}
+                        </span>
+                      </>
+                    )}
                   </button>
 
                   <button

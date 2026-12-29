@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { auth, isFirebaseConfigured, StudentProfile } from '../lib/firebase';
 import {
   flushQueuedLocalTickets,
@@ -501,10 +502,14 @@ export function StudentMailboxModal({
                         onClick={() => void runQueueFlush()}
                         className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                       >
-                        <RefreshCw
-                          className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`}
-                          strokeWidth={1.75}
-                        />
+                        {partnerActive && flushingQueue ? (
+                          <PartnerHeartbeatLoader compact />
+                        ) : (
+                          <RefreshCw
+                            className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`}
+                            strokeWidth={1.75}
+                          />
+                        )}
                         <span>{flushingQueue ? 'Syncing…' : 'Sync Queued Now'}</span>
                       </button>
                     )}
@@ -535,14 +540,16 @@ export function StudentMailboxModal({
               )}
 
               {myTicketsLoading ? (
-                <div className="flex items-center justify-center gap-2 py-12 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <LoaderCircle
-                    className={`h-4 w-4 animate-spin ${
-                      partnerActive ? 'text-[#ff4d8d]' : 'text-indigo-600 dark:text-indigo-400'
-                    }`}
-                  />
-                  <span>{partnerActive ? 'Opening your sent notes…' : 'Loading your support tickets…'}</span>
-                </div>
+                partnerActive ? (
+                  <div className="py-10">
+                    <PartnerHeartbeatLoader size="md" label="Opening your sent notes…" />
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center gap-2 py-12 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <LoaderCircle className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+                    <span>Loading your support tickets…</span>
+                  </div>
+                )
               ) : myTickets.length === 0 ? (
                 <div
                   className={`flex flex-col items-center justify-center border px-6 py-10 text-center ${
@@ -866,7 +873,11 @@ export function StudentMailboxModal({
                   }`}
                 >
                   {busy ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    partnerActive ? (
+                      <PartnerHeartbeatLoader compact />
+                    ) : (
+                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                    )
                   ) : partnerActive ? (
                     <Heart className="h-3.5 w-3.5 fill-white" strokeWidth={1.75} />
                   ) : (

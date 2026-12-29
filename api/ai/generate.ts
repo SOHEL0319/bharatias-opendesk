@@ -60,10 +60,10 @@ const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const JWK_ENDPOINT =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const PARTNER_GEMINI_FALLBACK_MODELS = [
-  ...GEMINI_FREE_MODELS,
   'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
   'gemini-2.0-flash',
+  'gemini-2.5-flash-lite',
+  ...GEMINI_FREE_MODELS,
 ] as const;
 const GROQ_FREE_MODELS = [
   'llama-3.3-70b-versatile',
@@ -491,6 +491,39 @@ async function callOpenRouterWithKey(
         lastError = sanitizeErrorText(
           data?.error?.message || `OpenRouter HTTP ${response.status} on ${model}`,
         );
+        if (response.status === 400 && systemInstruction && !hasMedia) {
+          const mergedPrompt = `${systemInstruction}\n\n${parts.map((p) => p.text ?? '').join('\n').trim()}`;
+          const retryRes = await fetch(OPENROUTER_CHAT_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+              'HTTP-Referer': 'https://bharatias-opendesk.vercel.app',
+              'X-Title': 'BharatIAS OpenDesk',
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model,
+              temperature,
+              messages: [{ role: 'user', content: mergedPrompt }],
+            }),
+          });
+          const retryData = (await retryRes.json().catch(() => null)) as {
+            choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+            model?: string;
+          } | null;
+          if (retryRes.ok) {
+            const retryRaw = retryData?.choices?.[0]?.message?.content;
+            const retryText = Array.isArray(retryRaw)
+              ? retryRaw.map((c) => c.text ?? '').join('\n').trim()
+              : typeof retryRaw === 'string'
+                ? retryRaw.trim()
+                : '';
+            if (retryText) {
+              return { text: retryText, model: retryData?.model || model };
+            }
+          }
+        }
         if (
           failFastOnRateLimit &&
           (response.status === 429 || response.status === 401 || response.status === 403 || response.status >= 500)
@@ -701,7 +734,8 @@ async function callPartnerFailoverPool(
   const rotated = [...eligible.slice(startIdx), ...eligible.slice(0, startIdx)];
 
   let lastError = 'All failover keys are temporarily busy.';
-  for (const entry of rotated) {
+  for (let i = 0; i < rotated.length; i += 1) {
+    const entry = rotated[i];
     try {
       if (entry.provider === 'gemini') {
         return await callGeminiWithKey(
@@ -738,8 +772,13 @@ async function callPartnerFailoverPool(
       );
     } catch (err) {
       lastError = sanitizeErrorText(err instanceof Error ? err.message : 'Failover retry');
+      console.error(
+        `[api/ai/generate] Partner key slot ${i + 1}/${rotated.length} (${entry.provider}) failed:`,
+        lastError,
+      );
     }
   }
+  console.error('[api/ai/generate] Partner pool exhausted:', lastError);
   throw new Error(lastError);
 }
 
@@ -796,7 +835,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       process.env.COUPLE_PARTNER_EMAIL,
       process.env.VITE_COUPLE_PARTNER_EMAIL,
     ]
-      .map((val) => unwrapQuotedValue(val ?? '').toLowerCase())
+      .map((val) => unwrapQuotedValue(val ?? '').trim().toLowerCase())
       .filter(Boolean);
 
     try {
@@ -826,6 +865,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     const partnerPool = isPartnerAccount ? getSpecialPartnerKeyPool() : [];
     const usesManagedPartnerPool = isPartnerAccount && partnerPool.length > 0;
+    if (isPartnerAccount && partnerPool.length === 0) {
+      console.error('[api/ai/generate] Partner authenticated cleanly but key pool is empty.');
+    }
 
     let masterKey: Buffer | null = null;
     if (!usesManagedPartnerPool) {

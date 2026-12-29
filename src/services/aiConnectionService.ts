@@ -926,24 +926,37 @@ export async function generateWithConnectedAI(params: {
     throw new ByokRequiredError(BYOK_REQUIRED_MESSAGE);
   }
 
-  const token = await getBearerToken();
+  let token = await getBearerToken();
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
   try {
-    const response = await fetch(API_AI_GENERATE_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        parts: params.parts,
-        temperature: params.temperature ?? 0.35,
-        jsonResponse: Boolean(params.jsonResponse),
-      }),
-    });
+    const postGenerate = (bearerToken: string) =>
+      fetch(API_AI_GENERATE_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          parts: params.parts,
+          temperature: params.temperature ?? 0.35,
+          jsonResponse: Boolean(params.jsonResponse),
+        }),
+      });
+
+    let response = await postGenerate(token);
+    if (response.status === 401) {
+      const activeUser = getActiveUser();
+      if (activeUser) {
+        try {
+          token = await activeUser.getIdToken(true);
+          response = await postGenerate(token);
+        } catch {
+        }
+      }
+    }
 
     const data = (await response.json().catch(() => null)) as {
       text?: string;

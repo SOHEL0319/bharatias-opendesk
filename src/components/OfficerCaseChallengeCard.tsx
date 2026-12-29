@@ -19,6 +19,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import type { CaseDifficulty, OfficerCaseStudy } from '../data/levelCaseStudies';
 import { generateGeminiText } from '../services/geminiFreeTier';
 import { WeeklySubjectCategory } from '../types/curriculum';
@@ -150,6 +152,7 @@ export function OfficerCaseChallengeCard({
   uid = null,
   aspirantRollId,
 }: OfficerCaseChallengeCardProps) {
+  const partnerActive = useSpecialPartnerMode();
   const storageKey = getStorageKey(uid, aspirantRollId);
   const [isOpen, setIsOpen] = useState(true);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -315,7 +318,15 @@ export function OfficerCaseChallengeCard({
     }
 
     if (!caseStudy) {
-      return (
+      return partnerActive ? (
+        <div className="py-6">
+          <PartnerHeartbeatLoader
+            compact
+            label={`Preparing Level ${levelNumber} scenario for you…`}
+            className="text-sm text-rose-200"
+          />
+        </div>
+      ) : (
         <div className="flex items-center gap-2.5 py-6 text-sm text-slate-300">
           <Loader2 className="h-4 w-4 animate-spin text-[#C9A962]" />
           <span>Preparing Level {levelNumber} real-world officer scenario…</span>
@@ -593,10 +604,14 @@ export function OfficerCaseChallengeCard({
               className="btn-luxury btn-gold-sweep inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#C9A962] bg-[#C9A962] px-4 py-2 text-xs font-extrabold text-[#090A0E] transition hover:bg-[#d8b874] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {evaluatingAi ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Reviewing Officer Plan…</span>
-                </>
+                partnerActive ? (
+                  <PartnerHeartbeatLoader compact label="Reviewing Your Plan…" />
+                ) : (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Reviewing Officer Plan…</span>
+                  </>
+                )
               ) : (
                 <>
                   <Send className="h-3.5 w-3.5" />

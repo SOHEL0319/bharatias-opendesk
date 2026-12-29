@@ -43,10 +43,11 @@ import {
   subscribeSpecialCornerContent,
 } from './services/specialCornerService';
 import {
-  CherryBlossomIcon,
   SpecialAtmosphere,
   triggerSpecialHeartBurst,
 } from './components/SpecialAtmosphere';
+import { PartnerHeartbeatLoader } from './components/PartnerHeartbeatLoader';
+import { isCouplePortalPath } from './couple/coupleAuth';
 import {
   SpecialPartnerProvider,
   useSpecialPartnerMode,
@@ -198,29 +199,9 @@ function ModuleLoadingFallback({
   const partnerActive = useSpecialPartnerMode();
   const displayLabel = partnerActive ? getPartnerLoadingLabel(label) : label;
 
-  const loaderGraphic = partnerActive ? (
-    <div className="relative flex h-14 w-14 items-center justify-center">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-full bg-[#ff4d8d]/20 blur-md motion-safe:animate-pulse"
-      />
-      <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-rose-300/60 bg-gradient-to-br from-rose-50 to-pink-50 text-[#ff4d8d] shadow-xs dark:border-rose-500/40 dark:from-rose-950/50 dark:to-pink-950/40">
-        <CherryBlossomIcon size={24} />
-      </span>
-    </div>
-  ) : (
-    <BrandedCrestSpinner size="md" />
-  );
-
   const progressTrack = (
     <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
-      <div
-        className={`splash-shimmer-bar h-full rounded-full ${
-          partnerActive
-            ? 'bg-gradient-to-r from-[#ff4d8d] via-pink-500 to-[#38bdf8]'
-            : 'bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600'
-        }`}
-      />
+      <div className="splash-shimmer-bar h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600" />
     </div>
   );
 
@@ -238,17 +219,17 @@ function ModuleLoadingFallback({
               : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
           }`}
         >
-          {loaderGraphic}
-          {progressTrack}
-          <span
-            className={`text-xs font-medium ${
-              partnerActive
-                ? 'text-rose-700 dark:text-rose-200'
-                : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {displayLabel}
-          </span>
+          {partnerActive ? (
+            <PartnerHeartbeatLoader size="md" label={displayLabel} />
+          ) : (
+            <>
+              <BrandedCrestSpinner size="md" />
+              {progressTrack}
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                {displayLabel}
+              </span>
+            </>
+          )}
         </div>
       </div>
     );
@@ -265,15 +246,17 @@ function ModuleLoadingFallback({
             : 'border-slate-200/80 bg-white text-slate-900'
       }`}
     >
-      {loaderGraphic}
-      {progressTrack}
-      <p
-        className={`text-xs font-medium ${
-          partnerActive ? 'text-rose-700 dark:text-rose-200' : 'text-slate-500 dark:text-slate-400'
-        }`}
-      >
-        {displayLabel}
-      </p>
+      {partnerActive ? (
+        <PartnerHeartbeatLoader size="md" label={displayLabel} />
+      ) : (
+        <>
+          <BrandedCrestSpinner size="md" />
+          {progressTrack}
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {displayLabel}
+          </p>
+        </>
+      )}
     </div>
   );
 }
@@ -698,10 +681,46 @@ export function App() {
     }
   }, [authLoading, studentProfile?.uid, isStrictPartnerAccount, isProfileIncomplete]);
 
+  useEffect(() => {
+    if (authLoading) return;
+    try {
+      if (studentProfile && isStrictPartnerAccount) {
+        window.localStorage.setItem('bharatias_partner_boot_hint_v1', '1');
+      } else {
+        window.localStorage.removeItem('bharatias_partner_boot_hint_v1');
+      }
+    } catch {
+    }
+  }, [authLoading, studentProfile, isStrictPartnerAccount]);
+
+  const partnerBootHint = (() => {
+    if (isCouplePortalPath()) return true;
+    try {
+      return window.localStorage.getItem('bharatias_partner_boot_hint_v1') === '1';
+    } catch {
+      return false;
+    }
+  })();
+
   const darkMode = state.darkMode;
 
-  // 1. Auth Loading Gate (Executive Branded Splash Screen)
   if (authLoading && !studentProfile) {
+    if (partnerBootHint) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 ${
+            darkMode
+              ? 'dark bg-[#09090b] text-rose-100'
+              : 'bg-gradient-to-b from-[#fff5f8] via-[#fffafc] to-white text-slate-900'
+          }`}
+        >
+          <PartnerHeartbeatLoader size="lg" label="Opening Mrs Naziya's Study Desk…" />
+        </div>
+      );
+    }
+
     return (
       <div
         role="status"

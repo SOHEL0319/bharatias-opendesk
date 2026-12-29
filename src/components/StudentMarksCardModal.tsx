@@ -8,6 +8,7 @@ import {
   COMPANY_NAME,
 } from '../config/brandConfig';
 import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
 import { AppUserState, StudentCadreProfile } from '../types/curriculum';
 import {
@@ -206,8 +207,14 @@ export function StudentMarksCardModal({
                   : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
               }`}
             >
-              <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>{downloadingPdf ? 'Preparing…' : 'Download'}</span>
+              {partnerActive && downloadingPdf ? (
+                <PartnerHeartbeatLoader compact label="Preparing…" />
+              ) : (
+                <>
+                  <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <span>{downloadingPdf ? 'Preparing…' : 'Download'}</span>
+                </>
+              )}
             </button>
 
             <button

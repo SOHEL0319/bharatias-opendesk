@@ -14,6 +14,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PartnerHeartbeatLoader } from './PartnerHeartbeatLoader';
 import { generateGeminiText } from '../services/geminiFreeTier';
 
 interface MainsWritingPadModalProps {
@@ -163,6 +165,7 @@ export function MainsWritingPadModal({
   initialPrompt,
   onClose,
 }: MainsWritingPadModalProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [mode, setMode] = useState<WordLimitMode>(150);
   const [promptText, setPromptText] = useState<string>(
     () => initialPrompt || SAMPLE_MAINS_PROMPTS[0].prompt,
@@ -447,7 +450,11 @@ export function MainsWritingPadModal({
                       className="btn-gold-sweep inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#1E293B] active:scale-[0.98] disabled:opacity-50"
                     >
                       {evaluating ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C9A962]" />
+                        partnerActive ? (
+                          <PartnerHeartbeatLoader compact />
+                        ) : (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C9A962]" />
+                        )
                       ) : (
                         <Sparkles className="h-3.5 w-3.5 text-[#C9A962]" />
                       )}

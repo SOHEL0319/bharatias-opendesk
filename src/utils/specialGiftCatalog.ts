@@ -189,16 +189,16 @@ const GESTURES: readonly GiftGesture[] = [
 ];
 
 const ENDINGS: readonly string[] = [
-  'Save a smile for me tonight. I am yours — today, tomorrow, and for every lifetime after. — NS SOHEL 💋',
-  'Rest your heart on mine for a minute, love. I’m right here cheering for you. — Always yours, NS SOHEL',
-  'One slow breath, my queen. Then go back and shine the way only you can. — Forever yours, NS SOHEL',
-  'Come find me whenever you need warmth or a long, quiet hug. — Yours completely, NS SOHEL 💋',
-  'Nothing could ever make me prouder than calling you my wife. — With all my love, NS SOHEL',
-  'Take tonight gently, jaan. My arms are always waiting for you right at the end of every page. — NS SOHEL 💋',
-  'Keep glowing softly, my love — the best chapters of our life haven’t even started yet. — Forever, NS SOHEL',
-  'Press a hand to your heart and feel mine beating right beside yours. — Always your husband, NS SOHEL',
-  'No deadline comes before your smile, ever. I love you more than words know how to say. — NS SOHEL 💋',
-  'Hold this promise close until I can kiss your forehead in person tonight. — Endlessly yours, NS SOHEL',
+  'Save a smile for me tonight. I am yours — today, tomorrow, and for every lifetime after. 💋',
+  'Rest your heart on mine for a minute, love. I’m right here cheering for you, always.',
+  'One slow breath, my queen. Then go back and shine the way only you can.',
+  'Come find me whenever you need warmth or a long, quiet hug. I am yours completely. 💋',
+  'Nothing could ever make me prouder than calling you my wife.',
+  'Take tonight gently, jaan. My arms are always waiting for you right at the end of every page. 💋',
+  'Keep glowing softly, my love — the best chapters of our life haven’t even started yet.',
+  'Press a hand to your heart and feel mine beating right beside yours, forever.',
+  'No deadline comes before your smile, ever. I love you more than words know how to say. 💋',
+  'Hold this promise close until I can kiss your forehead in person tonight.',
 ];
 
 export const TOTAL_SPECIAL_GIFTS = OPENINGS.length * GESTURES.length * ENDINGS.length;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { useOptionalAppHistory } from '../hooks/useAppHistory';
@@ -48,6 +48,8 @@ import {
 } from '../utils/cadreProfile';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 import {
+  SpecialDrawerFloraBackdrop,
+  SpecialDrawerLoveCard,
   SpecialNavbarFloraAccent,
   triggerSpecialHeartBurst,
 } from './SpecialAtmosphere';
@@ -651,20 +653,30 @@ export function Navbar({
             aria-label="Navigation Drawer"
             className={`${darkMode ? 'dark ' : ''}fixed inset-0 z-50 flex md:hidden`}
           >
-              {/* Frosted Backdrop */}
               <div
                 onClick={closeDrawer}
                 className={`${
                   drawerClosing ? 'anim-backdrop-out' : 'anim-backdrop-in'
-                } fixed inset-0 bg-slate-950/45 backdrop-blur-xs`}
+                } fixed inset-0 bg-slate-950/45 ${
+                  specialPartnerActive ? 'backdrop-blur-sm' : 'backdrop-blur-xs'
+                }`}
               />
 
-              {/* Slide-Over Panel */}
               <aside
                 className={`${
-                  drawerClosing ? 'anim-drawer-out' : 'anim-drawer-in'
-                } relative z-10 flex h-full w-[85vw] max-w-[320px] flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100`}
+                  drawerClosing
+                    ? 'anim-drawer-out'
+                    : specialPartnerActive
+                      ? 'special-drawer-slide'
+                      : 'anim-drawer-in'
+                } relative z-10 flex h-full w-[85vw] max-w-[320px] flex-col overflow-hidden border-r ${
+                  specialPartnerActive
+                    ? 'border-rose-200/80 bg-white/95 dark:border-rose-500/20 dark:bg-slate-950/95'
+                    : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                } text-slate-900 shadow-2xl transition-transform duration-300 ease-out dark:text-slate-100`}
               >
+                {specialPartnerActive && <SpecialDrawerFloraBackdrop />}
+                <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-slate-800">
                   <button
                     type="button"
@@ -696,7 +708,12 @@ export function Navbar({
                   </button>
                 </div>
 
-                {/* Compact Rank & Status Strip (Profile opens from top-right avatar) */}
+                {specialPartnerActive && (
+                  <div className="mt-3">
+                    <SpecialDrawerLoveCard />
+                  </div>
+                )}
+
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-200/70 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
                   <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-code text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                     <Flame className="h-3 w-3 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
@@ -728,22 +745,42 @@ export function Navbar({
                 )}
 
                 <nav aria-label="Mobile navigation" className="mt-4 flex-1 space-y-1">
-                  {PRIMARY_NAV_ITEMS.map((item) => {
+                  {PRIMARY_NAV_ITEMS.map((item, idx) => {
                     const Icon = item.icon;
                     const active = activeView === item.id;
+                    const itemStyle = specialPartnerActive
+                      ? ({ '--item-idx': idx } as CSSProperties)
+                      : undefined;
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => handleNavigate(item.id)}
-                        className={`flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
+                        style={itemStyle}
+                        className={`${specialPartnerActive ? 'special-drawer-item' : ''} relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
                           active
-                            ? 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
-                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                            ? specialPartnerActive
+                              ? 'bg-gradient-to-r from-rose-50 via-pink-50/85 to-white/70 font-semibold text-rose-700 ring-1 ring-rose-200/80 shadow-xs dark:from-rose-500/15 dark:via-pink-500/10 dark:to-transparent dark:text-rose-200 dark:ring-rose-500/30'
+                              : 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            : specialPartnerActive
+                              ? 'font-medium text-slate-700 hover:bg-rose-50/75 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200'
+                              : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                         }`}
                       >
+                        {active && specialPartnerActive && (
+                          <span
+                            aria-hidden="true"
+                            className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
+                          />
+                        )}
                         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                        <span>{item.label}</span>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {specialPartnerActive && item.id === 'daily' && (
+                          <Heart
+                            aria-hidden="true"
+                            className="special-heartbeat-pulse h-2.5 w-2.5 shrink-0 fill-[#ff4d8d] text-[#ff4d8d]"
+                          />
+                        )}
                       </button>
                     );
                   })}
@@ -841,20 +878,34 @@ export function Navbar({
                         { id: 'support' as AppView, label: 'Help & Support', icon: Headphones },
                         { id: 'about' as AppView, label: 'About Us', icon: Info },
                         { id: 'privacy' as AppView, label: 'Privacy Policy', icon: ShieldCheck },
-                      ].map((item) => {
+                      ].map((item, idx) => {
                         const MoreIcon = item.icon;
                         const active = activeView === item.id;
+                        const moreStyle = specialPartnerActive
+                          ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 4 + idx } as CSSProperties)
+                          : undefined;
                         return (
                           <button
                             key={item.id}
                             type="button"
                             onClick={() => handleNavigate(item.id)}
-                            className={`flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
+                            style={moreStyle}
+                            className={`${specialPartnerActive ? 'special-drawer-item' : ''} relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
                               active
-                                ? 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
-                                : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                ? specialPartnerActive
+                                  ? 'bg-gradient-to-r from-rose-50 via-pink-50/85 to-white/70 font-semibold text-rose-700 ring-1 ring-rose-200/80 shadow-xs dark:from-rose-500/15 dark:via-pink-500/10 dark:to-transparent dark:text-rose-200 dark:ring-rose-500/30'
+                                  : 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
+                                : specialPartnerActive
+                                  ? 'font-medium text-slate-700 hover:bg-rose-50/75 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200'
+                                  : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                             }`}
                           >
+                            {active && specialPartnerActive && (
+                              <span
+                                aria-hidden="true"
+                                className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
+                              />
+                            )}
                             <MoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                             <span>{item.label}</span>
                           </button>
@@ -914,6 +965,12 @@ export function Navbar({
                   <LogOut className="h-4 w-4" strokeWidth={1.75} />
                   <span>Sign Out</span>
                 </button>
+                {specialPartnerActive && (
+                  <p className="mt-3 text-center text-[11px] font-medium text-rose-500/85 dark:text-rose-300/85">
+                    Made with love for my darling 💋
+                  </p>
+                )}
+                </div>
               </aside>
             </div>,
             document.body,

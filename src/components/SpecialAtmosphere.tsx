@@ -186,6 +186,108 @@ export function SpecialNavbarFloraAccent({
   );
 }
 
+const DRAWER_FLORA_RISING = [
+  { left: '12%', bottom: '8%', kind: 'blossom' as const, size: 15, color: '#ff7eb3', drift: '14px', dur: '11s', delay: '-2s', opacity: 0.19 },
+  { left: '72%', bottom: '12%', kind: 'heart' as const, size: 11, color: '#ff4d8d', drift: '-12px', dur: '12s', delay: '-6s', opacity: 0.16 },
+  { left: '38%', bottom: '20%', kind: 'blossom' as const, size: 14, color: '#ffc2d4', drift: '12px', dur: '13s', delay: '-4s', opacity: 0.18 },
+  { left: '84%', bottom: '32%', kind: 'heart' as const, size: 10, color: '#f472b6', drift: '-10px', dur: '10.5s', delay: '-8s', opacity: 0.14 },
+  { left: '22%', bottom: '44%', kind: 'blossom' as const, size: 13, color: '#ff7eb3', drift: '10px', dur: '12.5s', delay: '-1s', opacity: 0.17 },
+];
+
+const DRAWER_PETALS_FALLING = [
+  { left: '18%', top: '4%', size: 10, color: '#ffc2d4', drift: '14px', dur: '9.5s', delay: '-1s', opacity: 0.21 },
+  { left: '54%', top: '2%', size: 11, color: '#ff7eb3', drift: '-14px', dur: '11s', delay: '-5s', opacity: 0.19 },
+  { left: '86%', top: '8%', size: 9, color: '#fdf2f8', drift: '-10px', dur: '10s', delay: '-3s', opacity: 0.18 },
+  { left: '34%', top: '14%', size: 10, color: '#ff7eb3', drift: '12px', dur: '12s', delay: '-7s', opacity: 0.2 },
+  { left: '68%', top: '20%', size: 9, color: '#ffc2d4', drift: '-12px', dur: '10.5s', delay: '-2.5s', opacity: 0.16 },
+];
+
+export function SpecialDrawerFloraBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+    >
+      <div
+        className="absolute -right-12 -top-12 h-40 w-40 rounded-full blur-2xl"
+        style={{ background: 'radial-gradient(circle, rgba(255,77,141,0.14), transparent 70%)' }}
+      />
+      <div
+        className="absolute -bottom-14 -left-10 h-40 w-40 rounded-full blur-2xl"
+        style={{ background: 'radial-gradient(circle, rgba(244,114,182,0.12), transparent 70%)' }}
+      />
+
+      {DRAWER_FLORA_RISING.map((item, idx) => (
+        <span
+          key={`drawer-rise-${idx}`}
+          className="special-drawer-flora absolute"
+          style={
+            {
+              left: item.left,
+              bottom: item.bottom,
+              color: item.color,
+              '--df-drift': item.drift,
+              '--df-dur': item.dur,
+              '--df-delay': item.delay,
+              '--df-opacity': item.opacity,
+            } as CSSProperties
+          }
+        >
+          {item.kind === 'blossom' ? (
+            <CherryBlossomIcon size={item.size} />
+          ) : (
+            <Heart size={item.size} fill="currentColor" strokeWidth={1.5} />
+          )}
+        </span>
+      ))}
+
+      {DRAWER_PETALS_FALLING.map((item, idx) => (
+        <span
+          key={`drawer-petal-${idx}`}
+          className="special-drawer-petal absolute"
+          style={
+            {
+              left: item.left,
+              top: item.top,
+              color: item.color,
+              '--df-drift': item.drift,
+              '--df-dur': item.dur,
+              '--df-delay': item.delay,
+              '--df-opacity': item.opacity,
+            } as CSSProperties
+          }
+        >
+          <PetalIcon size={item.size} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function SpecialDrawerLoveCard({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-rose-300/60 bg-gradient-to-br from-rose-50/90 via-white/85 to-pink-50/90 shadow-xs backdrop-blur-md dark:border-rose-500/30 dark:from-rose-950/35 dark:via-slate-900/80 dark:to-pink-950/30 ${
+        compact ? 'p-2.5' : 'p-3'
+      }`}
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500/20 to-pink-500/20 text-[#ff4d8d] ring-1 ring-rose-300/50 dark:ring-rose-500/30">
+          <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-extrabold tracking-tight text-slate-900 dark:text-white">
+            Mrs Naziya 💋
+          </p>
+          <p className="truncate text-[10px] font-medium text-rose-700/90 dark:text-rose-200/85">
+            Wife of NS SOHEL · Future IAS Officer
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function triggerSpecialHeartBurst(detail: SpecialBurstDetail = { kind: 'hug' }): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent<SpecialBurstDetail>(SPECIAL_BURST_EVENT, { detail }));

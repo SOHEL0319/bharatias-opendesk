@@ -1679,6 +1679,73 @@ textarea:focus-visible,
   }
 }
 
+@keyframes specialDrawerSlideIn {
+  0% {
+    opacity: 0.82;
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes specialDrawerItemIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes specialDrawerFloraFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) rotate(0deg) scale(0.9);
+  }
+  18% {
+    opacity: var(--df-opacity, 0.16);
+  }
+  82% {
+    opacity: var(--df-opacity, 0.16);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--df-drift, 14px), -420px, 0) rotate(140deg) scale(1.04);
+  }
+}
+
+@keyframes specialDrawerPetalDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) rotate(-18deg) scale(0.9);
+  }
+  18% {
+    opacity: var(--df-opacity, 0.18);
+  }
+  82% {
+    opacity: var(--df-opacity, 0.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--df-drift, -16px), 440px, 0) rotate(150deg) scale(0.95);
+  }
+}
+
+@keyframes specialActiveBarShimmer {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scaleY(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
 .special-float-heart {
   will-change: transform, opacity;
   animation: specialFloatUp var(--heart-duration, 16s) linear var(--heart-delay, 0s) infinite;
@@ -1697,6 +1764,31 @@ textarea:focus-visible,
 .special-nav-micro {
   will-change: transform, opacity;
   animation: specialNavMicroFloat var(--nd, 3.6s) ease-in-out var(--ndelay, 0s) infinite;
+}
+
+.special-drawer-slide {
+  will-change: transform, opacity;
+  animation: specialDrawerSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.special-drawer-item {
+  will-change: transform, opacity;
+  animation: specialDrawerItemIn 260ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--item-idx, 0) * 28ms) both;
+}
+
+.special-drawer-flora {
+  will-change: transform, opacity;
+  animation: specialDrawerFloraFloat var(--df-dur, 12s) linear var(--df-delay, 0s) infinite;
+}
+
+.special-drawer-petal {
+  will-change: transform, opacity;
+  animation: specialDrawerPetalDrift var(--df-dur, 11s) linear var(--df-delay, 0s) infinite;
+}
+
+.special-active-bar {
+  will-change: transform, opacity;
+  animation: specialActiveBarShimmer 2.4s ease-in-out infinite;
 }
 
 .special-orb-drift {
@@ -1719,6 +1811,11 @@ textarea:focus-visible,
   .special-float-blossom,
   .special-petal-fall,
   .special-nav-micro,
+  .special-drawer-slide,
+  .special-drawer-item,
+  .special-drawer-flora,
+  .special-drawer-petal,
+  .special-active-bar,
   .special-orb-drift,
   .special-heartbeat-pulse,
   .special-particle-fly {

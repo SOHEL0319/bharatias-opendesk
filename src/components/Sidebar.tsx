@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import {
   BarChart3,
   BookMarked,
@@ -10,6 +10,7 @@ import {
   Cpu,
   Gift,
   Headphones,
+  Heart,
   Info,
   Landmark,
   LayoutDashboard,
@@ -24,6 +25,10 @@ import {
 } from 'lucide-react';
 import { sanitizeAssetUrl } from '../utils/security';
 import { AppView } from './Navbar';
+import {
+  SpecialDrawerFloraBackdrop,
+  SpecialDrawerLoveCard,
+} from './SpecialAtmosphere';
 
 interface SidebarProps {
   activeView: AppView;
@@ -198,9 +203,12 @@ export function Sidebar({
     },
   ];
 
-  const renderNavButton = (item: SidebarNavItem) => {
+  const renderNavButton = (item: SidebarNavItem, itemIndex = 0) => {
     const Icon = item.icon;
     const isActive = Boolean(item.active);
+    const partnerItemStyle = specialPartnerActive
+      ? ({ '--item-idx': itemIndex } as CSSProperties)
+      : undefined;
 
     return (
       <button
@@ -209,20 +217,35 @@ export function Sidebar({
         onClick={item.onClick}
         title={collapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
-        className={`group relative flex min-h-[42px] w-full items-center rounded-xl text-left text-[13px] transition-colors duration-200 active:scale-[0.98] ${
+        style={partnerItemStyle}
+        className={`${specialPartnerActive ? 'special-drawer-item' : ''} group relative flex min-h-[42px] w-full items-center overflow-hidden rounded-xl text-left text-[13px] transition-colors duration-200 active:scale-[0.98] ${
           collapsed ? 'justify-center px-2' : 'gap-3 px-3'
         } ${
           isActive
-            ? 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
-            : 'font-medium text-slate-600 hover:bg-indigo-50/60 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300'
+            ? specialPartnerActive
+              ? 'bg-gradient-to-r from-rose-50 via-pink-50/85 to-white/70 font-semibold text-rose-700 ring-1 ring-rose-200/80 shadow-xs dark:from-rose-500/15 dark:via-pink-500/10 dark:to-transparent dark:text-rose-200 dark:ring-rose-500/30'
+              : 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
+            : specialPartnerActive
+              ? 'font-medium text-slate-600 hover:bg-rose-50/75 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200'
+              : 'font-medium text-slate-600 hover:bg-indigo-50/60 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300'
         }`}
       >
+        {isActive && specialPartnerActive && (
+          <span
+            aria-hidden="true"
+            className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
+          />
+        )}
         <span className="relative flex shrink-0 items-center justify-center">
           <Icon
             className={`h-4 w-4 transition-colors ${
               isActive
-                ? 'text-indigo-600 dark:text-indigo-300'
-                : 'text-slate-400 group-hover:text-indigo-600 dark:text-slate-400 dark:group-hover:text-indigo-300'
+                ? specialPartnerActive
+                  ? 'text-[#ff4d8d] dark:text-rose-300'
+                  : 'text-indigo-600 dark:text-indigo-300'
+                : specialPartnerActive
+                  ? 'text-slate-400 group-hover:text-[#ff4d8d] dark:text-slate-400 dark:group-hover:text-rose-300'
+                  : 'text-slate-400 group-hover:text-indigo-600 dark:text-slate-400 dark:group-hover:text-indigo-300'
             }`}
             strokeWidth={1.75}
           />
@@ -233,12 +256,18 @@ export function Sidebar({
             />
           )}
         </span>
-        {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+        {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+        {!collapsed && specialPartnerActive && item.id === 'daily' && (
+          <Heart
+            aria-hidden="true"
+            className="special-heartbeat-pulse h-2.5 w-2.5 shrink-0 fill-[#ff4d8d] text-[#ff4d8d]"
+          />
+        )}
       </button>
     );
   };
 
-  const renderGroup = (title: string, items: SidebarNavItem[]) => {
+  const renderGroup = (title: string, items: SidebarNavItem[], startIndex = 0) => {
     if (items.length === 0) return null;
     return (
       <div className="space-y-1">
@@ -249,7 +278,7 @@ export function Sidebar({
         ) : (
           <div className="mx-3 my-2 border-t border-slate-200/70 dark:border-slate-800" />
         )}
-        {items.map(renderNavButton)}
+        {items.map((item, idx) => renderNavButton(item, startIndex + idx))}
       </div>
     );
   };
@@ -257,10 +286,16 @@ export function Sidebar({
   return (
     <aside
       aria-label="Workspace Sidebar"
-      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white transition-[width] duration-200 ease-out md:flex dark:border-slate-800 dark:bg-slate-900 ${
+      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col overflow-hidden border-r ${
+        specialPartnerActive
+          ? 'border-rose-200/75 bg-white/95 dark:border-rose-500/20 dark:bg-slate-950/95'
+          : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+      } transition-[width] duration-200 ease-out md:flex ${
         collapsed ? 'w-[76px]' : 'w-64'
       }`}
     >
+      {specialPartnerActive && <SpecialDrawerFloraBackdrop />}
+      <div className="relative z-10 flex h-full flex-col">
       {/* Top Brand Block */}
       <div
         className={`flex h-16 shrink-0 items-center border-b border-slate-200/70 dark:border-slate-800 ${
@@ -313,14 +348,15 @@ export function Sidebar({
 
       {/* Scrollable Main Navigation Groups */}
       <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {renderGroup('STUDY', studyItems)}
-        {renderGroup('PRACTICE', practiceItems)}
-        {renderGroup('UPDATES', updateItems)}
+        {specialPartnerActive && !collapsed && <SpecialDrawerLoveCard compact />}
+        {renderGroup('STUDY', studyItems, 0)}
+        {renderGroup('PRACTICE', practiceItems, studyItems.length)}
+        {renderGroup('UPDATES', updateItems, studyItems.length + practiceItems.length)}
       </div>
 
       {/* Bottom MORE Group & Compact Admin Link */}
       <div className="shrink-0 space-y-2 border-t border-slate-200/70 px-3 py-3 dark:border-slate-800">
-        {renderGroup('MORE', moreItems)}
+        {renderGroup('MORE', moreItems, studyItems.length + practiceItems.length + updateItems.length)}
         {specialPartnerActive &&
           onOpenSpecialSurprise &&
           renderNavButton({
@@ -344,6 +380,12 @@ export function Sidebar({
             icon: Shield,
             onClick: onOpenAdmin,
           })}
+        {specialPartnerActive && !collapsed && (
+          <p className="pt-1 text-center text-[11px] font-medium text-rose-500/85 dark:text-rose-300/85">
+            Made with love for my darling 💋
+          </p>
+        )}
+      </div>
       </div>
     </aside>
   );

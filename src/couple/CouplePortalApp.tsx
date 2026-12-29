@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Award, BookOpen, Heart, LogOut, Moon, Sun } from 'lucide-react';
 import { getDayCurriculum } from '../data/curriculum730';
 import { useAppUserState } from '../hooks/useLocalStorageState';
 import { auth } from '../lib/firebase';
 import {
   SpecialAtmosphere,
+  SpecialDrawerFloraBackdrop,
   SpecialNavbarFloraAccent,
   triggerSpecialHeartBurst,
 } from '../components/SpecialAtmosphere';
@@ -158,8 +159,7 @@ export function CouplePortalApp() {
 
   const darkMode = coupleState.darkMode;
   const dayData = getDayCurriculum(state.currentDay);
-  const partnerGreetingName =
-    coupleRole === 'partner' ? 'Mrs Naziya' : studentProfile.displayName || 'Mrs Naziya';
+  const partnerGreetingName = 'Mrs Naziya 💋';
 
   const navItems: Array<{ id: CoupleTab; label: string; icon: typeof BookOpen }> = [
     { id: 'learn', label: 'Learn', icon: BookOpen },
@@ -180,30 +180,32 @@ export function CouplePortalApp() {
       {!isExamOpen && (
         <aside
           aria-label="Private Workspace Navigation"
-          className={`sticky top-0 z-20 hidden h-dvh w-64 shrink-0 flex-col border-r p-4 backdrop-blur-xl md:flex ${
+          className={`sticky top-0 z-20 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r backdrop-blur-xl md:flex ${
             darkMode
               ? 'border-white/10 bg-[#09090b]/85'
               : 'border-rose-200/70 bg-white/80'
           }`}
         >
-          <div className="flex items-center gap-3 px-2 py-2">
+          {coupleRole === 'partner' && <SpecialDrawerFloraBackdrop />}
+          <div className="relative z-10 flex h-full flex-col p-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-rose-300/60 bg-gradient-to-br from-rose-50/80 via-white/70 to-pink-50/80 px-2.5 py-2.5 backdrop-blur-md dark:border-rose-500/30 dark:from-rose-950/35 dark:via-zinc-900/80 dark:to-pink-950/30">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#ff4d8d]/40 bg-gradient-to-br from-[#ff4d8d]/20 to-[#38bdf8]/20 text-[#ff4d8d]">
-              <Heart className="h-5 w-5 fill-current" />
+              <Heart className="special-heartbeat-pulse h-5 w-5 fill-current" />
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold tracking-tight">
-                {coupleRole === 'partner' ? 'Mrs Naziya · IAS Desk' : 'Our IAS Desk'}
+                {coupleRole === 'partner' ? 'Mrs Naziya 💋' : 'Our IAS Desk'}
               </p>
-              <p className="truncate font-mono-code text-[10px] text-[#38bdf8]">
+              <p className="truncate text-[10px] font-medium text-rose-700/90 dark:text-rose-200/85">
                 {coupleRole === 'partner'
-                  ? `Wife of NS SOHEL · LVL ${String(state.currentDay).padStart(3, '0')}`
+                  ? 'Wife of NS SOHEL · Future IAS Officer'
                   : `LEVEL ${String(state.currentDay).padStart(3, '0')} / 730`}
               </p>
             </div>
           </div>
 
           <nav className="mt-6 flex-1 space-y-1.5">
-            {navItems.map((item) => {
+            {navItems.map((item, idx) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
@@ -211,14 +213,27 @@ export function CouplePortalApp() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-3.5 text-left text-sm font-semibold transition ${
+                  style={{ '--item-idx': idx } as CSSProperties}
+                  className={`special-drawer-item relative flex min-h-[44px] w-full items-center gap-3 overflow-hidden rounded-2xl px-3.5 text-left text-sm font-semibold transition active:scale-[0.98] ${
                     active
-                      ? 'bg-gradient-to-r from-[#ff4d8d]/20 to-[#38bdf8]/15 text-[#ff4d8d] ring-1 ring-[#ff4d8d]/35'
-                      : 'opacity-75 hover:bg-white/5 hover:opacity-100'
+                      ? 'bg-gradient-to-r from-[#ff4d8d]/20 via-pink-500/10 to-[#38bdf8]/15 text-[#ff4d8d] ring-1 ring-[#ff4d8d]/35'
+                      : 'opacity-75 hover:bg-rose-500/10 hover:opacity-100'
                   }`}
                 >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="special-active-bar absolute bottom-2 left-0 top-2 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
+                    />
+                  )}
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {item.id === 'learn' && (
+                    <Heart
+                      aria-hidden="true"
+                      className="special-heartbeat-pulse h-2.5 w-2.5 shrink-0 fill-[#ff4d8d] text-[#ff4d8d]"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -231,11 +246,17 @@ export function CouplePortalApp() {
               setShowWelcomeSurprise(false);
               void handleSignOut();
             }}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-current/15 bg-current/5 px-3 text-xs font-semibold opacity-80 transition hover:opacity-100"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-current/15 bg-current/5 px-3 text-xs font-semibold opacity-80 transition hover:opacity-100 active:scale-[0.98]"
           >
             <LogOut className="h-4 w-4" />
             <span>Sign Out</span>
           </button>
+          {coupleRole === 'partner' && (
+            <p className="mt-3 text-center text-[11px] font-medium text-rose-500/85 dark:text-rose-300/85">
+              Made with love for my darling 💋
+            </p>
+          )}
+          </div>
         </aside>
       )}
 
@@ -255,16 +276,16 @@ export function CouplePortalApp() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold tracking-tight sm:text-base">
-                    {coupleRole === 'partner' ? 'Mrs Naziya' : 'Our IAS Desk'}
+                    {coupleRole === 'partner' ? 'Mrs Naziya 💋' : 'Our IAS Desk'}
                   </p>
                   <p className="truncate font-mono-code text-[10px] opacity-70">
-                    {activeTab === 'learn'
-                      ? coupleRole === 'partner'
-                        ? `Wife of NS SOHEL · Level ${dayData.day}`
-                        : `Level ${dayData.day} · 3 Units`
-                      : activeTab === 'milestones'
-                        ? 'Love & Milestones'
-                        : 'Our Notes'}
+                    {coupleRole === 'partner'
+                      ? 'Wife of NS SOHEL'
+                      : activeTab === 'learn'
+                        ? `Level ${dayData.day} · 3 Units`
+                        : activeTab === 'milestones'
+                          ? 'Love & Milestones'
+                          : 'Our Notes'}
                   </p>
                 </div>
               </div>

@@ -51,6 +51,7 @@ import {
   hasShownSpecialWelcomeInSession,
   markSpecialWelcomeShownInSession,
 } from './components/SpecialWelcomeSurpriseModal';
+import { clearSpecialGiftSessionFlag } from './utils/specialGiftCatalog';
 
 const VisualMapsStudio = lazy(() =>
   import('./components/VisualMapsStudio').then((m) => ({ default: m.VisualMapsStudio })),
@@ -846,6 +847,7 @@ export function App() {
           }}
           onSignOut={() => {
             clearSpecialWelcomeSessionFlag(studentProfile.uid);
+            clearSpecialGiftSessionFlag(studentProfile.uid);
             setShowSpecialWelcome(false);
             clearPersistedModalState(studentProfile.uid);
             restoredRouteUidRef.current = null;
@@ -1447,6 +1449,7 @@ export function App() {
         <Suspense fallback={null}>
           <SpecialSurpriseDrawer
             open={showSpecialSurprise}
+            uid={studentProfile.uid}
             content={specialContent}
             onClose={() => setShowSpecialSurprise(false)}
           />

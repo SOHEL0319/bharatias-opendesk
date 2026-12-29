@@ -1746,6 +1746,17 @@ textarea:focus-visible,
   }
 }
 
+@keyframes specialCouponShimmer {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  }
+  55%, 100% {
+    opacity: 0;
+    transform: translate3d(220%, 0, 0) skewX(-18deg);
+  }
+}
+
 .special-float-heart {
   will-change: transform, opacity;
   animation: specialFloatUp var(--heart-duration, 16s) linear var(--heart-delay, 0s) infinite;
@@ -1791,6 +1802,11 @@ textarea:focus-visible,
   animation: specialActiveBarShimmer 2.4s ease-in-out infinite;
 }
 
+.special-coupon-shimmer {
+  will-change: transform, opacity;
+  animation: specialCouponShimmer 4.8s ease-in-out infinite;
+}
+
 .special-orb-drift {
   will-change: transform;
   animation: specialOrbFloat 14s ease-in-out infinite alternate;
@@ -1816,6 +1832,7 @@ textarea:focus-visible,
   .special-drawer-flora,
   .special-drawer-petal,
   .special-active-bar,
+  .special-coupon-shimmer,
   .special-orb-drift,
   .special-heartbeat-pulse,
   .special-particle-fly {

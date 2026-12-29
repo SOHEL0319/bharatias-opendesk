@@ -16,6 +16,7 @@ import {
   markSpecialWelcomeShownInSession,
   SpecialWelcomeSurpriseModal,
 } from '../components/SpecialWelcomeSurpriseModal';
+import { clearSpecialGiftSessionFlag } from '../utils/specialGiftCatalog';
 import { getCoupleRole } from './coupleAuth';
 import { CoupleLoginScreen } from './CoupleLoginScreen';
 import { CoupleMilestonesView } from './CoupleMilestonesView';
@@ -243,6 +244,7 @@ export function CouplePortalApp() {
             type="button"
             onClick={() => {
               clearSpecialWelcomeSessionFlag(studentProfile.uid);
+              clearSpecialGiftSessionFlag(studentProfile.uid);
               setShowWelcomeSurprise(false);
               void handleSignOut();
             }}
@@ -322,6 +324,7 @@ export function CouplePortalApp() {
                   type="button"
                   onClick={() => {
                     clearSpecialWelcomeSessionFlag(studentProfile.uid);
+                    clearSpecialGiftSessionFlag(studentProfile.uid);
                     setShowWelcomeSurprise(false);
                     void handleSignOut();
                   }}

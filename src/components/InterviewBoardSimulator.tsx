@@ -46,6 +46,8 @@ import {
 } from '../services/aiConnectionService';
 import { generateGeminiText } from '../services/geminiFreeTier';
 import { exportInterviewReportPdf } from '../utils/studyPdfExports';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
 
 const INTERVIEW_REPORTS_STORAGE_PREFIX = 'bharatias_interview_reports_v1';
 const INTERVIEW_SESSION_STORAGE_PREFIX = 'bharatias_interview_session_v1';
@@ -720,6 +722,7 @@ export function InterviewBoardSimulator({
   studentProfile,
   onOpenProfile,
 }: InterviewBoardSimulatorProps) {
+  const partnerActive = useSpecialPartnerMode();
   const progressCount = Math.min(
     730,
     Math.max(completedLevelsCount, unlocked || unlockedUpToDay > 730 ? 730 : 0),
@@ -2255,11 +2258,17 @@ Return ONLY valid JSON:
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <header
+        className={`flex flex-wrap items-start justify-between gap-4 border p-5 shadow-sm sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+            : 'rounded-2xl border-slate-200/70 bg-white dark:border-slate-800 dark:bg-slate-900'
+        }`}
+      >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              UPSC Personality Test Simulator
+              {partnerActive ? 'Warm Confidence · For Mrs Naziya 💋' : 'UPSC Personality Test Simulator'}
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${boardMode === 'live_ai'
@@ -2281,7 +2290,7 @@ Return ONLY valid JSON:
             </span>
           </div>
           <h2 className="font-editorial mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
-            AI Interview Board &amp; Practice Tracks
+            {partnerActive ? `${PARTNER_VIEW_TITLES.interview} & Practice Tracks` : 'AI Interview Board & Practice Tracks'}
           </h2>
           <p className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
             Your Student Cadre Dossier links automatically. Practice anytime across Easy, Mid, or Hard, and unlock the 9-turn Final Official Board after completing Levels 1–730 and Master 1–5.

@@ -48,6 +48,10 @@ import {
 } from '../utils/cadreProfile';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
 import {
+  PARTNER_ACTION_LABELS,
+  PARTNER_VIEW_TITLES,
+} from '../utils/specialMode';
+import {
   SpecialDrawerFloraBackdrop,
   SpecialDrawerLoveCard,
   SpecialNavbarFloraAccent,
@@ -291,7 +295,9 @@ export function Navbar({
   };
 
   const showConnectAi = Boolean(onOpenConnectAi) && !specialPartnerActive;
-  const pageTitle = VIEW_HEADER_TITLES[activeView] || 'Level Desk';
+  const pageTitle = specialPartnerActive
+    ? PARTNER_VIEW_TITLES[activeView] || 'My Study Desk'
+    : VIEW_HEADER_TITLES[activeView] || 'Level Desk';
 
   const userDropdown = (
     <div ref={userMenuRef} className="relative">
@@ -390,8 +396,8 @@ export function Navbar({
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              <Award className="h-4 w-4 text-[#B45309] dark:text-[#C9A962]" />
-              <span>Official Marks Card</span>
+              <Award className={`h-4 w-4 ${specialPartnerActive ? 'text-[#ff4d8d]' : 'text-[#B45309] dark:text-[#C9A962]'}`} />
+              <span>{specialPartnerActive ? PARTNER_ACTION_LABELS.marksCard : 'Official Marks Card'}</span>
             </button>
 
             {onOpenCertificates && (
@@ -404,8 +410,8 @@ export function Navbar({
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-                <span>Rank &amp; Grand Certificates</span>
+                <GraduationCap className={`h-4 w-4 ${specialPartnerActive ? 'text-[#ff4d8d]' : 'text-indigo-500 dark:text-indigo-400'}`} />
+                <span>{specialPartnerActive ? PARTNER_ACTION_LABELS.certificates : 'Rank & Grand Certificates'}</span>
               </button>
             )}
 
@@ -767,7 +773,9 @@ export function Navbar({
                           className={`h-4 w-4 shrink-0 ${specialPartnerActive ? 'special-nav-icon transition-transform duration-200' : ''}`}
                           strokeWidth={1.75}
                         />
-                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {specialPartnerActive ? PARTNER_VIEW_TITLES[item.id] : item.label}
+                        </span>
                         {specialPartnerActive && item.id === 'daily' && (
                           <Heart
                             aria-hidden="true"
@@ -800,7 +808,7 @@ export function Navbar({
                         }`}
                         strokeWidth={1.75}
                       />
-                      <span>Full Mock (100Q)</span>
+                      <span>{specialPartnerActive ? PARTNER_ACTION_LABELS.fullMock : 'Full Mock (100Q)'}</span>
                     </button>
                   )}
 
@@ -916,7 +924,7 @@ export function Navbar({
                       }`}
                       strokeWidth={1.75}
                     />
-                    <span>Official Marks Card</span>
+                    <span>{specialPartnerActive ? PARTNER_ACTION_LABELS.marksCard : 'Official Marks Card'}</span>
                   </button>
 
                   {onOpenCertificates && (
@@ -941,7 +949,7 @@ export function Navbar({
                         }`}
                         strokeWidth={1.75}
                       />
-                      <span>Rank &amp; Grand Certificates</span>
+                      <span>{specialPartnerActive ? PARTNER_ACTION_LABELS.certificates : 'Rank & Grand Certificates'}</span>
                     </button>
                   )}
 
@@ -997,7 +1005,7 @@ export function Navbar({
                               className={`h-4 w-4 shrink-0 ${specialPartnerActive ? 'special-nav-icon transition-transform duration-200' : ''}`}
                               strokeWidth={1.75}
                             />
-                            <span>{item.label}</span>
+                            <span>{specialPartnerActive ? PARTNER_VIEW_TITLES[item.id] : item.label}</span>
                           </button>
                         );
                       })}

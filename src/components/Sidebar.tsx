@@ -24,6 +24,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { sanitizeAssetUrl } from '../utils/security';
+import {
+  PARTNER_ACTION_LABELS,
+  PARTNER_VIEW_TITLES,
+} from '../utils/specialMode';
 import { AppView } from './Navbar';
 import {
   SpecialDrawerFloraBackdrop,
@@ -74,42 +78,42 @@ export function Sidebar({
   const studyItems: SidebarNavItem[] = [
     {
       id: 'daily',
-      label: 'Level Desk',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.daily : 'Level Desk',
       icon: LayoutDashboard,
       active: activeView === 'daily',
       onClick: () => onNavigate('daily'),
     },
     {
       id: 'roadmap',
-      label: '730-Level Map',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.roadmap : '730-Level Map',
       icon: CalendarDays,
       active: activeView === 'roadmap',
       onClick: () => onNavigate('roadmap'),
     },
     {
       id: 'maps',
-      label: 'Visual Maps',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.maps : 'Visual Maps',
       icon: Compass,
       active: activeView === 'maps',
       onClick: () => onNavigate('maps'),
     },
     {
       id: 'library',
-      label: 'Open Library',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.library : 'Open Library',
       icon: BookMarked,
       active: activeView === 'library',
       onClick: () => onNavigate('library'),
     },
     {
       id: 'research',
-      label: 'Policy Hub',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.research : 'Policy Hub',
       icon: Landmark,
       active: activeView === 'research',
       onClick: () => onNavigate('research'),
     },
     {
       id: 'progress',
-      label: 'My Progress',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.progress : 'My Progress',
       icon: BarChart3,
       active: activeView === 'progress',
       onClick: () => onNavigate('progress'),
@@ -119,21 +123,21 @@ export function Sidebar({
   const practiceItems: SidebarNavItem[] = [
     {
       id: 'mains',
-      label: 'Mains Pad',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.mains : 'Mains Pad',
       icon: PenTool,
       active: activeView === 'mains',
       onClick: () => onNavigate('mains'),
     },
     {
       id: 'cases',
-      label: 'Case Files',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.cases : 'Case Files',
       icon: Briefcase,
       active: activeView === 'cases',
       onClick: () => onNavigate('cases'),
     },
     {
       id: 'interview',
-      label: 'Interview Board',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.interview : 'Interview Board',
       icon: ClipboardList,
       active: activeView === 'interview',
       onClick: () => onNavigate('interview'),
@@ -142,7 +146,7 @@ export function Sidebar({
       ? [
           {
             id: 'full_mock',
-            label: 'Full Mock (100Q)',
+            label: specialPartnerActive ? PARTNER_ACTION_LABELS.fullMock : 'Full Mock (100Q)',
             icon: ClipboardCheck,
             onClick: onOpenFullMock,
           },
@@ -175,7 +179,7 @@ export function Sidebar({
       : []),
     {
       id: 'refer',
-      label: 'Share',
+      label: specialPartnerActive ? PARTNER_VIEW_TITLES.refer : 'Share',
       icon: Share2,
       active: activeView === 'refer',
       onClick: () => onNavigate('refer'),

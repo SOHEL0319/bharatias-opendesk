@@ -23,7 +23,9 @@ import {
 } from '../data/policyHubData';
 import { RESEARCH_DIGEST_PROVENANCE, RESEARCH_PAPERS } from '../data/researchPapers';
 import rawGeneratedResearchPapers from '../data/generatedResearchPapers.json';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { sanitizeHttpsUrl } from '../utils/security';
+import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
 
 interface GeneratedOpenAccessPaper {
   id: string;
@@ -67,6 +69,7 @@ function getDomainBadgeClass(domain: string): string {
 }
 
 export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [search, setSearch] = useState('');
   const [domainFilter, setDomainFilter] = useState<'All' | PolicyDomain>('All');
   const [gsFilter, setGsFilter] = useState<string>('ALL');
@@ -183,20 +186,34 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
 
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
-      <section className="relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <section
+        className={`relative min-w-0 overflow-hidden border p-5 shadow-sm sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+            : 'rounded-2xl border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+        }`}
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-1 ${
+            partnerActive
+              ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+              : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500'
+          }`}
         />
 
         {/* Mobile Compact Header (< sm): Title + Resource Count Chip Only */}
         <div className="flex items-center justify-between gap-3 pt-0.5 sm:hidden">
           <div className="min-w-0">
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Governance &amp; Law
+            <p
+              className={`font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
+              {partnerActive ? 'For Mrs Naziya 💋' : 'Governance & Law'}
             </p>
             <h2 className="font-editorial mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              Research &amp; Policy Hub
+              {partnerActive ? PARTNER_VIEW_TITLES.research : 'Research & Policy Hub'}
             </h2>
           </div>
           <span className="shrink-0 rounded-xl border border-indigo-200/80 bg-indigo-50 px-3 py-1.5 font-mono-code text-xs font-bold tabular-nums text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
@@ -224,7 +241,9 @@ export function ResearchPapersHub({ highlightedPaperId }: ResearchPapersHubProps
               </span>
             </div>
             <h2 className="font-editorial mt-2.5 break-words text-xl font-bold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-              Research &amp; Policy Hub · Governance, Law &amp; National Security
+              {partnerActive
+                ? `${PARTNER_VIEW_TITLES.research} · Governance, Law & National Security`
+                : 'Research & Policy Hub · Governance, Law & National Security'}
             </h2>
             <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Cleanly separates <strong className="text-indigo-700 dark:text-indigo-300">Curated Core Foundations</strong> (statutory briefs &amp; commission digests) from <strong className="text-emerald-700 dark:text-emerald-300">Live Policy Feeds</strong> (direct official government portals &amp; open-access research).

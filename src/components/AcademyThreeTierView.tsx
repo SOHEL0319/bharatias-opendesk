@@ -12,7 +12,9 @@ import {
   Table2,
   Zap,
 } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { AcademyUnitEnrichment, RotationSubjectUnit } from '../types/curriculum';
+import { PARTNER_ACTION_LABELS } from '../utils/specialMode';
 import { buildDeepUpscNotes } from '../utils/deepUpscNotes';
 import { getCachedAcademyEnrichment, loadAcademyEnrichmentForUnit } from '../utils/academyEnrichmentLoader';
 
@@ -49,6 +51,7 @@ export function AcademyThreeTierView({
   showSubheadingChecklist = true,
   onAskMentor,
 }: AcademyThreeTierViewProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [enrichment, setEnrichment] = useState<AcademyUnitEnrichment | undefined>(() =>
     getCachedAcademyEnrichment(unit.unitId),
   );
@@ -677,11 +680,23 @@ export function AcademyThreeTierView({
           <div
             className={`mt-3 rounded-xl border px-4 py-3 text-sm leading-relaxed ${
               isCorrect
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
-                : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
+                ? partnerActive
+                  ? 'border-rose-300 bg-rose-50/80 text-rose-950 dark:border-rose-500/35 dark:bg-rose-950/30 dark:text-rose-100'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
+                : partnerActive
+                  ? 'border-rose-200/80 bg-white text-slate-700 dark:border-rose-500/25 dark:bg-zinc-900/90 dark:text-zinc-200'
+                  : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
             }`}
           >
-            <strong>{isCorrect ? 'Correct! ' : 'Verify Concept: '}</strong>
+            <strong>
+              {isCorrect
+                ? partnerActive
+                  ? `${PARTNER_ACTION_LABELS.rightAnswerNote} `
+                  : 'Correct! '
+                : partnerActive
+                  ? `${PARTNER_ACTION_LABELS.wrongAnswerNote} `
+                  : 'Verify Concept: '}
+            </strong>
             {sc.explanation}
           </div>
         )}

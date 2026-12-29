@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "npx firebase deploy --only hosting": "bharatias-opendesk"
+  },
+  "targets": {},
+  "etags": {}
+}

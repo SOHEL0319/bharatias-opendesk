@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
-import { Award, CheckCircle2, Download, X } from 'lucide-react';
+import { Award, CheckCircle2, Download, Heart, X } from 'lucide-react';
 import {
   BRAND_PHILOSOPHY,
   BRAND_TAGLINE,
   COMPANY_NAME,
 } from '../config/brandConfig';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { getRankForLevel, MASTER_RANK_META } from '../data/rankSystem';
 import { AppUserState, StudentCadreProfile } from '../types/curriculum';
 import {
@@ -22,6 +23,7 @@ import {
   StoredMainsSubmission,
 } from '../utils/marksCardGenerator';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
+import { PARTNER_ACTION_LABELS } from '../utils/specialMode';
 
 interface StudentMarksCardModalProps {
   userState: AppUserState;
@@ -51,6 +53,7 @@ export function StudentMarksCardModal({
   cadre,
   onClose,
 }: StudentMarksCardModalProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const { isClosing, requestClose } = useAnimatedPresence(true, 190);
@@ -166,11 +169,15 @@ export function StudentMarksCardModal({
               className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-black object-contain p-0.5 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700"
             />
             <div className="min-w-0">
-              <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                BharatIAS OpenDesk · M.R.S. Official Academic Credential
+              <p
+                className={`font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                  partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+                }`}
+              >
+                {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : 'BharatIAS OpenDesk · M.R.S. Official Academic Credential'}
               </p>
               <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                Student Marks Card &amp; Transcript
+                {partnerActive ? PARTNER_ACTION_LABELS.marksCard : 'Student Marks Card & Transcript'}
               </p>
             </div>
           </div>
@@ -182,7 +189,11 @@ export function StudentMarksCardModal({
               onClick={() => {
                 void handleDownloadPdf();
               }}
-              className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 sm:flex-none"
+              className={`btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-4 text-xs font-semibold text-white shadow-xs disabled:opacity-60 sm:flex-none ${
+                partnerActive
+                  ? 'partner-hero-cta rounded-full'
+                  : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+              }`}
             >
               <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{downloadingPdf ? 'Preparing…' : 'Download'}</span>
@@ -205,7 +216,11 @@ export function StudentMarksCardModal({
             {/* Top Executive Indigo-to-Emerald Accent Bar */}
             <div
               aria-hidden="true"
-              className="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500"
+              className={`h-1.5 w-full ${
+                partnerActive
+                  ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-amber-400'
+                  : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500'
+              }`}
             />
 
             <div className="px-4 py-6 sm:px-8 sm:py-8">
@@ -219,8 +234,12 @@ export function StudentMarksCardModal({
                     event.currentTarget.style.display = 'none';
                   }}
                 />
-                <p className="mt-2.5 font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-600 sm:text-xs">
-                  BHARATIAS OPENDESK
+                <p
+                  className={`mt-2.5 font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] sm:text-xs ${
+                    partnerActive ? 'text-rose-600' : 'text-indigo-600'
+                  }`}
+                >
+                  {partnerActive ? 'ALWAYS CHEERING FOR YOU · MRS NAZIYA 💋' : 'BHARATIAS OPENDESK'}
                 </p>
                 <p className="mt-0.5 font-mono-code text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                   {COMPANY_NAME}
@@ -229,8 +248,14 @@ export function StudentMarksCardModal({
                   id="marks-card-title"
                   className="font-editorial mt-2 text-xl font-bold tracking-tight text-slate-900 sm:text-3xl"
                 >
-                  Official Student Marks Card &amp; Transcript
+                  {partnerActive ? PARTNER_ACTION_LABELS.marksCard : 'Official Student Marks Card & Transcript'}
                 </h1>
+                {partnerActive && (
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700">
+                    <Heart className="special-heartbeat-pulse h-3 w-3 fill-[#ff4d8d] text-[#ff4d8d]" />
+                    <span>Every point earned with grace and steady dedication</span>
+                  </span>
+                )}
               </header>
 
               {/* Aspirant & Enrollment Profile Block */}

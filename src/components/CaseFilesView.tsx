@@ -51,6 +51,8 @@ import {
 import { sanitizeHttpsUrl } from '../utils/security';
 import { recordStudyActivity } from '../utils/studyStreak';
 import { exportCaseStudyPdf } from '../utils/studyPdfExports';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
 
 interface CaseFilesViewProps {
   aspirantRollId: string;
@@ -154,6 +156,7 @@ export function CaseFilesView({
   uid = null,
   darkMode,
 }: CaseFilesViewProps) {
+  const partnerActive = useSpecialPartnerMode();
   const scope = uid || aspirantRollId || 'local';
   const casesBankKey = `bharatias_mystery350_progress_v1_${scope}`;
 
@@ -1144,21 +1147,33 @@ export function CaseFilesView({
     <div className="space-y-6">
       {/* Top PW-Style Case Files Banner */}
       <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`border p-5 shadow-sm sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+            : darkMode
+              ? 'rounded-2xl border-slate-800 bg-slate-900'
+              : 'rounded-2xl border-slate-200/70 bg-white'
         }`}
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                partnerActive
+                  ? 'bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15 dark:text-rose-300'
+                  : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
+              }`}
+            >
               <Briefcase className="h-5 w-5" strokeWidth={1.75} />
             </div>
             <div>
               <p className="hidden font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:block dark:text-slate-400">
-                Progressive Investigating-Officer Simulation Bank
+                {partnerActive ? 'Thoughtful Judgement · For Mrs Naziya 💋' : 'Progressive Investigating-Officer Simulation Bank'}
               </p>
               <h2 className="font-editorial text-lg font-bold tracking-tight text-[#0F172A] sm:mt-1 sm:text-2xl dark:text-white">
-                Case Files · {TOTAL_MYSTERY_CASES} Real-World Mystery Cases
+                {partnerActive
+                  ? `${PARTNER_VIEW_TITLES.cases} · ${TOTAL_MYSTERY_CASES} Real-World Cases`
+                  : `Case Files · ${TOTAL_MYSTERY_CASES} Real-World Mystery Cases`}
               </h2>
               <p className="mt-1 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-400">
                 Ascend from Foundation field anomalies to Intermediate cyber-cartels, Advanced public-order crimes, and Apex inter-agency mysteries. Deduce the core crime, ignore decoy red herrings, and unlock the true case archive.
@@ -1178,7 +1193,11 @@ export function CaseFilesView({
             <button
               type="button"
               onClick={handleDownloadCaseBrief}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+              className={`inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition ${
+                partnerActive
+                  ? 'partner-hero-cta rounded-full'
+                  : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+              }`}
             >
               <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>Download</span>

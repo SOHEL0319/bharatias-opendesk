@@ -17,14 +17,15 @@ import {
   X,
 } from 'lucide-react';
 import { DAY_CURRICULUM } from '../data/curriculum730';
-import {
-  getLevelExamSpec,
-  getRankForLevel,
-  MASTER_LEVEL_SPECS,
-} from '../data/rankSystem';
+import { getLevelExamSpec, getRankForLevel, MASTER_LEVEL_SPECS } from '../data/rankSystem';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { AppUserState } from '../types/curriculum';
 import { EarlyStarterTrackBanner } from './EarlyStarterTrackBanner';
 import { exportProgressReportPdf } from '../utils/studyPdfExports';
+import {
+  PARTNER_ACTION_LABELS,
+  PARTNER_VIEW_TITLES,
+} from '../utils/specialMode';
 import {
   DAILY_STUDY_HOUR_OPTIONS,
   DailyStudyHoursOption,
@@ -70,6 +71,7 @@ export function Roadmap730({
   isSchoolFoundationMode,
   onToggleSchoolFoundationMode,
 }: Roadmap730Props) {
+  const partnerActive = useSpecialPartnerMode();
   const [phaseFilter, setPhaseFilter] = useState<number>(1);
   const [search, setSearch] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
@@ -219,23 +221,43 @@ export function Roadmap730({
         onToggle={onToggleSchoolFoundationMode}
       />
 
-      <section className="relative rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <section
+        className={`relative border p-5 shadow-sm sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+            : 'rounded-2xl border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+        }`}
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-indigo-600 via-violet-500 to-emerald-500"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-2xl ${
+            partnerActive
+              ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+              : 'bg-gradient-to-r from-indigo-600 via-violet-500 to-emerald-500'
+          }`}
         />
 
         <div className="flex items-start justify-between gap-3 pt-1">
           <div className="min-w-0 flex-1">
-            <p className="hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 sm:flex dark:text-indigo-400">
+            <p
+              className={`hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider sm:flex ${
+                partnerActive
+                  ? 'text-[#ff4d8d] dark:text-rose-300'
+                  : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
               <Sparkles className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              <span>5-Rank UPSC Mastery Progression</span>
+              <span>
+                {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : '5-Rank UPSC Mastery Progression'}
+              </span>
             </p>
             <h2 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:mt-1.5 sm:text-2xl dark:text-white">
-              Level 1 to Level 730 Mastery Roadmap
+              {partnerActive ? PARTNER_VIEW_TITLES.roadmap : 'Level 1 to Level 730 Mastery Roadmap'}
             </h2>
             <p className="mt-1 hidden text-xs leading-relaxed text-slate-500 lg:block dark:text-slate-400">
-              Gold (1–180) • Platinum (181–420) • Diamond (421–570) • Heroic (571–730) • Master 1–5 unlocked after Level 730 • Clear ≥65% Gate to advance.
+              {partnerActive
+                ? 'One gentle step each day from Gold to Master — every cleared level brings your dream closer, Mrs Naziya.'
+                : 'Gold (1–180) • Platinum (181–420) • Diamond (421–570) • Heroic (571–730) • Master 1–5 unlocked after Level 730 • Clear ≥65% Gate to advance.'}
             </p>
           </div>
 

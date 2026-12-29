@@ -1881,6 +1881,36 @@ textarea:focus-visible,
   animation: specialSectionShimmer 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.partner-theme {
+  --partner-rose: #ff4d8d;
+  --partner-magenta: #ec4899;
+  --partner-sky: #38bdf8;
+}
+
+.partner-glass-card {
+  border-radius: 1.5rem;
+  border-color: rgba(251, 113, 133, 0.28);
+  box-shadow:
+    0 8px 28px -12px rgba(255, 77, 141, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.dark .partner-glass-card {
+  border-color: rgba(244, 63, 94, 0.22);
+  box-shadow:
+    0 10px 30px -12px rgba(255, 77, 141, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.partner-hero-cta {
+  background: linear-gradient(125deg, #ff4d8d 0%, #ec4899 52%, #6366f1 100%);
+  box-shadow: 0 8px 20px -6px rgba(236, 72, 153, 0.42);
+}
+
+.partner-hero-cta:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
 .special-drawer-flora {
   will-change: transform, opacity;
   animation: specialDrawerFloraFloat var(--df-dur, 12s) linear var(--df-delay, 0s) infinite;

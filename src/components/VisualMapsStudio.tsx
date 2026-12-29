@@ -18,6 +18,8 @@ import {
   INDIA_STATES_AND_UTS,
   IndiaStateInfo,
 } from '../data/indiaStatesData';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
 import {
   AtlasLeaderOverride,
   fetchAtlasLeaderOverrides,
@@ -99,6 +101,7 @@ function mapLayerIdToTab(layer?: MapLayerId): { tab: StudioTab; eraId?: Historic
 }
 
 export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: VisualMapsStudioProps) {
+  const partnerActive = useSpecialPartnerMode();
   const initialMapped = mapLayerIdToTab(initialLayer);
   const [activeTab, setActiveTab] = useState<StudioTab>(initialMapped.tab);
   const [baseLayer, setBaseLayer] = useState<MapBaseLayerId>('political');
@@ -467,15 +470,23 @@ export function VisualMapsStudio({ initialLayer, activeTaskPrompt, darkMode }: V
   return (
     <div className="space-y-4">
       {/* Executive Atlas Command Header */}
-      <div className={`rounded-2xl border p-4 shadow-xs sm:p-5 ${cardBg}`}>
+      <div className={`border p-4 shadow-xs sm:p-5 ${partnerActive ? 'partner-glass-card rounded-3xl ' : 'rounded-2xl '}${cardBg}`}>
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30 text-[11px] font-mono-code font-semibold uppercase tracking-wider">
-                LBSNAA GIS ATLAS
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-mono-code font-semibold uppercase tracking-wider ${
+                  partnerActive
+                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30'
+                    : 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30'
+                }`}
+              >
+                {partnerActive ? 'FOR MRS NAZIYA' : 'LBSNAA GIS ATLAS'}
               </span>
               <h2 className="font-editorial text-lg font-bold tracking-tight">
-                Interactive GeoJSON Cartography & Prelims Mapping Studio
+                {partnerActive
+                  ? `${PARTNER_VIEW_TITLES.maps} · Interactive Cartography Studio`
+                  : 'Interactive GeoJSON Cartography & Prelims Mapping Studio'}
               </h2>
             </div>
             <p className={`text-xs mt-1 ${mutedText}`}>

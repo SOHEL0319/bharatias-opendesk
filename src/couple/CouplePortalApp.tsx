@@ -17,6 +17,7 @@ import {
   SpecialWelcomeSurpriseModal,
 } from '../components/SpecialWelcomeSurpriseModal';
 import { clearSpecialGiftSessionFlag } from '../utils/specialGiftCatalog';
+import { SpecialPartnerProvider } from '../hooks/useSpecialPartnerMode';
 import { getCoupleRole } from './coupleAuth';
 import { CoupleLoginScreen } from './CoupleLoginScreen';
 import { CoupleMilestonesView } from './CoupleMilestonesView';
@@ -169,6 +170,7 @@ export function CouplePortalApp() {
   ];
 
   return (
+    <SpecialPartnerProvider active={coupleRole === 'partner'}>
     <div
       className={`flex min-h-dvh overflow-x-clip transition-colors ${
         darkMode
@@ -523,5 +525,6 @@ export function CouplePortalApp() {
         onClose={() => setProudTrophy(null)}
       />
     </div>
+    </SpecialPartnerProvider>
   );
 }

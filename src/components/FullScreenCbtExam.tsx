@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Heart,
   Info,
   Maximize2,
   MinusCircle,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { getWeeklyRotationForDay } from '../data/weeklyRotationEngine';
 import { getDayCurriculum } from '../data/curriculum730';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { MalpracticeLogEntry, QuizQuestion } from '../types/curriculum';
 import { recordIncorrectMcq } from '../services/mistakeVaultService';
 import {
@@ -28,6 +30,7 @@ import {
   saveJustClearedCelebration,
 } from '../utils/levelGreetings';
 import { sanitizeAssetUrl, sanitizeHttpsUrl } from '../utils/security';
+import { getPartnerScoreBanner } from '../utils/specialMode';
 
 export function enterBrowserFullscreen(): void {
   if (typeof document !== 'undefined' && !document.fullscreenElement) {
@@ -173,6 +176,7 @@ export function FullScreenCbtExam({
   const [visitedQuestions, setVisitedQuestions] = useState<Record<number, boolean>>(
     () => initialVisitedQuestions ?? { 0: true },
   );
+  const partnerActive = useSpecialPartnerMode();
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const safeStudentPhotoUrl =
     sanitizeAssetUrl(studentPhotoUrl) ?? sanitizeHttpsUrl(studentPhotoUrl);
@@ -1160,7 +1164,11 @@ export function FullScreenCbtExam({
               }`}
             >
               {/* Candidate Avatar & Aspirant Roll ID Header */}
-              <div className="flex items-center gap-3 rounded-t-xl border-b border-indigo-500/20 bg-gradient-to-r from-indigo-600 to-indigo-700 px-4 py-3 text-white">
+              <div className={`flex items-center gap-3 rounded-t-xl border-b px-4 py-3 text-white ${
+                partnerActive
+                  ? 'border-rose-400/30 bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-indigo-600'
+                  : 'border-indigo-500/20 bg-gradient-to-r from-indigo-600 to-indigo-700'
+              }`}>
                 {showStudentPhoto ? (
                   <img
                     src={safeStudentPhotoUrl ?? undefined}
@@ -1490,6 +1498,22 @@ export function FullScreenCbtExam({
                   </div>
                 </div>
               </div>
+
+              {partnerActive && !scorecard.terminatedByMalpractice && (
+                <div className="mt-3.5 flex items-start gap-3 rounded-2xl border border-rose-300/60 bg-gradient-to-br from-rose-50/90 via-white to-pink-50/80 p-4 dark:border-rose-500/30 dark:from-rose-950/35 dark:via-zinc-900/90 dark:to-pink-950/25">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[#ff4d8d] dark:bg-rose-500/20">
+                    <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                      For Mrs Naziya 💋
+                    </p>
+                    <p className="mt-0.5 text-sm font-medium leading-relaxed text-slate-800 dark:text-zinc-100">
+                      {getPartnerScoreBanner(scorecardProgressPercent, scorecard.passed)}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* 2. Concise IAS Officer Dispatch */}
               {scorecard.passed && levelGreeting && (

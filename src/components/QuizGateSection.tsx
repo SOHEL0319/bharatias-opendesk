@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Award, CheckCircle2, Play, ShieldCheck, Trophy } from 'lucide-react';
 import { buildAssessmentQuestions } from '../data/quizzes/questionSelector';
 import { getLevelExamSpec } from '../data/rankSystem';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { MalpracticeLogEntry, QuizQuestion, RotationSubjectUnit } from '../types/curriculum';
 import { recordStudyActivity } from '../utils/studyStreak';
 import { evaluateDayQuiz, normalizeScoreOutOf30, PASS_THRESHOLD_PERCENT } from '../utils/unlockGate';
@@ -113,6 +114,7 @@ export function QuizGateSection({
   streakCount = 1,
   darkMode,
 }: QuizGateSectionProps) {
+  const partnerActive = useSpecialPartnerMode();
   const examSpec = useMemo(
     () => getLevelExamSpec(dayNumber, masterLevel),
     [dayNumber, masterLevel]
@@ -579,10 +581,22 @@ export function QuizGateSection({
     const isBossOrMaster = examSpec.kind !== 'DAILY_30Q';
 
     return (
-      <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-4 md:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 border-t-4 border-t-indigo-600 shadow-xs">
+      <section
+        className={`flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-4 md:p-5 border border-t-4 shadow-xs ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90 border-rose-200/80 dark:border-rose-500/25 border-t-[#ff4d8d]'
+            : 'rounded-2xl bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 border-t-indigo-600'
+        }`}
+      >
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                partnerActive
+                  ? 'border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
+                  : 'border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+              }`}
+            >
               {rank.id === 'master' || isBossOrMaster ? (
                 <Trophy className="h-3.5 w-3.5 shrink-0" />
               ) : (
@@ -632,10 +646,20 @@ export function QuizGateSection({
         <button
           type="button"
           onClick={handleLaunch}
-          className="btn-primary-lift btn-press inline-flex min-h-[48px] w-full md:w-auto md:shrink-0 items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold text-white shadow-sm"
+          className={`btn-primary-lift btn-press relative inline-flex min-h-[48px] w-full md:w-auto md:shrink-0 items-center justify-center gap-2 overflow-hidden px-5 py-3 text-sm font-semibold text-white shadow-sm ${
+            partnerActive
+              ? 'partner-hero-cta rounded-full'
+              : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+          }`}
         >
-          <Play className="h-4 w-4 shrink-0 fill-current" />
-          <span>Start Prelims Gate →</span>
+          {partnerActive && (
+            <span
+              aria-hidden="true"
+              className="special-coupon-shimmer pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+            />
+          )}
+          <Play className="relative z-10 h-4 w-4 shrink-0 fill-current" />
+          <span className="relative z-10">Start Prelims Gate →</span>
         </button>
       </section>
     );

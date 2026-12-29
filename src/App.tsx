@@ -43,9 +43,15 @@ import {
   subscribeSpecialCornerContent,
 } from './services/specialCornerService';
 import {
+  CherryBlossomIcon,
   SpecialAtmosphere,
   triggerSpecialHeartBurst,
 } from './components/SpecialAtmosphere';
+import {
+  SpecialPartnerProvider,
+  useSpecialPartnerMode,
+} from './hooks/useSpecialPartnerMode';
+import { getPartnerLoadingLabel } from './utils/specialMode';
 import {
   clearSpecialWelcomeSessionFlag,
   hasShownSpecialWelcomeInSession,
@@ -189,6 +195,35 @@ function ModuleLoadingFallback({
   darkMode: boolean;
   modal?: boolean;
 }) {
+  const partnerActive = useSpecialPartnerMode();
+  const displayLabel = partnerActive ? getPartnerLoadingLabel(label) : label;
+
+  const loaderGraphic = partnerActive ? (
+    <div className="relative flex h-14 w-14 items-center justify-center">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-full bg-[#ff4d8d]/20 blur-md motion-safe:animate-pulse"
+      />
+      <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-rose-300/60 bg-gradient-to-br from-rose-50 to-pink-50 text-[#ff4d8d] shadow-xs dark:border-rose-500/40 dark:from-rose-950/50 dark:to-pink-950/40">
+        <CherryBlossomIcon size={24} />
+      </span>
+    </div>
+  ) : (
+    <BrandedCrestSpinner size="md" />
+  );
+
+  const progressTrack = (
+    <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+      <div
+        className={`splash-shimmer-bar h-full rounded-full ${
+          partnerActive
+            ? 'bg-gradient-to-r from-[#ff4d8d] via-pink-500 to-[#38bdf8]'
+            : 'bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600'
+        }`}
+      />
+    </div>
+  );
+
   if (modal) {
     return (
       <div
@@ -196,12 +231,24 @@ function ModuleLoadingFallback({
           darkMode ? 'dark' : ''
         }`}
       >
-        <div className="anim-modal-in flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-6 py-5 text-center shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-          <BrandedCrestSpinner size="md" />
-          <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
-            <div className="splash-shimmer-bar h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600" />
-          </div>
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</span>
+        <div
+          className={`anim-modal-in flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl border px-6 py-5 text-center shadow-2xl ${
+            partnerActive
+              ? 'border-rose-200/75 bg-white/95 dark:border-rose-500/25 dark:bg-slate-950/95'
+              : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+          }`}
+        >
+          {loaderGraphic}
+          {progressTrack}
+          <span
+            className={`text-xs font-medium ${
+              partnerActive
+                ? 'text-rose-700 dark:text-rose-200'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            {displayLabel}
+          </span>
         </div>
       </div>
     );
@@ -209,16 +256,24 @@ function ModuleLoadingFallback({
   return (
     <div
       className={`anim-page-enter flex min-h-[280px] flex-col items-center justify-center gap-3.5 rounded-2xl border p-8 shadow-xs ${
-        darkMode
-          ? 'border-slate-800 bg-slate-900 text-slate-200'
-          : 'border-slate-200/80 bg-white text-slate-900'
+        partnerActive
+          ? darkMode
+            ? 'border-rose-500/20 bg-zinc-950/85 text-zinc-100'
+            : 'border-rose-200/70 bg-white/90 text-slate-900'
+          : darkMode
+            ? 'border-slate-800 bg-slate-900 text-slate-200'
+            : 'border-slate-200/80 bg-white text-slate-900'
       }`}
     >
-      <BrandedCrestSpinner size="md" />
-      <div className="h-1 w-36 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
-        <div className="splash-shimmer-bar h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-indigo-600" />
-      </div>
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      {loaderGraphic}
+      {progressTrack}
+      <p
+        className={`text-xs font-medium ${
+          partnerActive ? 'text-rose-700 dark:text-rose-200' : 'text-slate-500 dark:text-slate-400'
+        }`}
+      >
+        {displayLabel}
+      </p>
     </div>
   );
 }
@@ -748,14 +803,27 @@ export function App() {
     activeView === 'daily'
       ? state.activeMasterLevel
         ? `Master ${state.activeMasterLevel} / 5`
-        : `Level ${String(state.currentDay).padStart(3, '0')} / 730`
-      : `${currentRank.shortLabel} Workspace`;
+        : specialPartnerActive
+          ? `Day ${state.currentDay} of 730 · For Mrs Naziya`
+          : `Level ${String(state.currentDay).padStart(3, '0')} / 730`
+      : specialPartnerActive
+        ? `${currentRank.shortLabel} · Mrs Naziya 💋`
+        : `${currentRank.shortLabel} Workspace`;
 
   return (
+    <SpecialPartnerProvider active={specialPartnerActive}>
     <AppHistoryProvider controller={appHistory}>
     <div
       className={`flex min-h-screen overflow-x-clip transition-colors ${
-        darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'
+        specialPartnerActive ? 'partner-theme ' : ''
+      }${
+        specialPartnerActive
+          ? darkMode
+            ? 'dark bg-[#09090b] text-zinc-100'
+            : 'bg-gradient-to-b from-[#fff5f8] via-[#fffafc] to-[#f8fbff] text-[#0F172A]'
+          : darkMode
+            ? 'dark bg-slate-950 text-slate-100'
+            : 'bg-[#F8FAFC] text-[#0F172A]'
       }`}
     >
       {!isExamOpen && (
@@ -986,7 +1054,6 @@ export function App() {
             isSchoolFoundationMode={isSchoolFoundationMode}
             academicStage={studentProfile.cadre.academicStage}
             specialPartnerActive={specialPartnerActive}
-            specialDailyGreeting={specialContent.dailyGreeting}
             onOpenSpecialSurprise={() => setShowSpecialSurprise(true)}
           />
         )}
@@ -1518,6 +1585,7 @@ export function App() {
       </div>
     </div>
     </AppHistoryProvider>
+    </SpecialPartnerProvider>
   );
 }
 

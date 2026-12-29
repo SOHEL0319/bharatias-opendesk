@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Download,
   Flame,
+  Heart,
   RefreshCw,
   Target,
   TrendingUp,
@@ -12,11 +13,17 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AppUserState } from '../types/curriculum';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { StudyHeatmapCard } from './StudyHeatmapCard';
 import { SubjectSyllabusPieTracker } from './SubjectSyllabusPieTracker';
 import { computeSyllabusProgress } from '../utils/syllabusProgress';
 import { exportAnalyticsSummaryPdf } from '../utils/studyPdfExports';
 import { getStudyHeatmapSummary } from '../utils/studyStreak';
+import {
+  getPartnerStreakMilestoneMessage,
+  PARTNER_ACTION_LABELS,
+  PARTNER_VIEW_TITLES,
+} from '../utils/specialMode';
 
 interface ProgressAnalyticsViewProps {
   uid?: string | null;
@@ -43,6 +50,7 @@ export function ProgressAnalyticsView({
   onOpenMarksCard,
   onOpenCertificates,
 }: ProgressAnalyticsViewProps) {
+  const partnerActive = useSpecialPartnerMode();
   const activityScope = uid?.trim() || rollId || 'local';
   const [reportFeedback, setReportFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [reportDownloaded, setReportDownloaded] = useState(false);
@@ -118,6 +126,11 @@ export function ProgressAnalyticsView({
     };
   }, [userState, activityScope]);
 
+  const partnerStreakMilestone = useMemo(
+    () => (partnerActive ? getPartnerStreakMilestoneMessage(weeklySummary.streakDays) : null),
+    [partnerActive, weeklySummary.streakDays],
+  );
+
   const handleClearAppCache = async () => {
     if (clearingCache) return;
     setClearingCache(true);
@@ -166,39 +179,75 @@ export function ProgressAnalyticsView({
     <div className="space-y-4 lg:space-y-6">
       {/* Header & Academic Summary + 2x2 KPIs */}
       <section
-        className={`rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/80 bg-white'
+        className={`border p-4 shadow-xs transition-all hover:shadow-md sm:p-6 ${
+          partnerActive
+            ? darkMode
+              ? 'partner-glass-card rounded-3xl bg-zinc-950/90'
+              : 'partner-glass-card rounded-3xl bg-white/95'
+            : darkMode
+              ? 'rounded-2xl border-slate-800 bg-slate-900'
+              : 'rounded-2xl border-slate-200/80 bg-white'
         }`}
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 sm:h-11 sm:w-11 dark:bg-indigo-500/15 dark:text-indigo-300">
-              <BarChart3 className="h-5 w-5" strokeWidth={1.75} />
+            <div
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${
+                partnerActive
+                  ? 'bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15 dark:text-rose-300'
+                  : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
+              }`}
+            >
+              {partnerActive ? (
+                <Heart className="special-heartbeat-pulse h-5 w-5 fill-current" strokeWidth={1.75} />
+              ) : (
+                <BarChart3 className="h-5 w-5" strokeWidth={1.75} />
+              )}
             </div>
             <div className="min-w-0">
               <p className="font-mono-code truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {displayName} · {rollId}
+                {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : `${displayName} · ${rollId}`}
               </p>
               <h2 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-                My Progress
+                {partnerActive ? PARTNER_VIEW_TITLES.progress : 'My Progress'}
               </h2>
               <p className="mt-0.5 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-300">
-                Track syllabus mastery across all 730 levels, review your 12-week study consistency heatmap, and download your official Marks Card.
+                {partnerActive
+                  ? 'Every quiet study session, cleared level, and streak milestone — crafted with pride for Mrs Naziya.'
+                  : 'Track syllabus mastery across all 730 levels, review your 12-week study consistency heatmap, and download your official Marks Card.'}
               </p>
             </div>
           </div>
 
           <span
             className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border px-3 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
-              isOnline
-                ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+              partnerActive
+                ? 'border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
+                : isOnline
+                  ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
             }`}
           >
             {isOnline ? <Wifi className="h-3.5 w-3.5" strokeWidth={1.75} /> : <WifiOff className="h-3.5 w-3.5" strokeWidth={1.75} />}
-            <span>{isOnline ? 'Updated today' : 'Offline mode'}</span>
+            <span>{partnerActive ? 'Always cheering for you' : isOnline ? 'Updated today' : 'Offline mode'}</span>
           </span>
         </div>
+
+        {partnerActive && partnerStreakMilestone && (
+          <div className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-300/60 bg-gradient-to-br from-rose-50/90 via-white to-amber-50/60 p-3.5 dark:border-rose-500/30 dark:from-rose-950/35 dark:via-zinc-900/90 dark:to-amber-950/20">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[#ff4d8d] dark:bg-rose-500/20">
+              <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-rose-700 dark:text-rose-200">
+                {partnerStreakMilestone.title}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-700 dark:text-zinc-200">
+                {partnerStreakMilestone.body}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Slim Overall Progress Bar */}
         <div className="mt-4 space-y-1.5">
@@ -206,13 +255,21 @@ export function ProgressAnalyticsView({
             <span className="font-medium text-slate-600 dark:text-slate-300">
               Overall Syllabus Mastery
             </span>
-            <span className="font-mono-code font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+            <span
+              className={`font-mono-code font-bold tabular-nums ${
+                partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
               {weeklySummary.overallPct} · {weeklySummary.clearedLevels}/730
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
+              className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+                partnerActive
+                  ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+                  : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500'
+              }`}
               style={{
                 width: `${Math.max(3, Math.round((weeklySummary.clearedLevels / Math.max(1, weeklySummary.totalLevels)) * 100))}%`,
               }}
@@ -280,10 +337,14 @@ export function ProgressAnalyticsView({
           <button
             type="button"
             onClick={onOpenMarksCard}
-            className="btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 sm:flex-none"
+            className={`btn-primary-lift btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-4 text-xs font-semibold text-white shadow-xs sm:flex-none ${
+              partnerActive
+                ? 'partner-hero-cta rounded-full'
+                : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+            }`}
           >
             <Award className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span>Official Marks Card</span>
+            <span>{partnerActive ? PARTNER_ACTION_LABELS.marksCard : 'Official Marks Card'}</span>
           </button>
 
           {onOpenCertificates && (
@@ -292,8 +353,8 @@ export function ProgressAnalyticsView({
               onClick={onOpenCertificates}
               className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>Rank Certificates</span>
+              <Award className={`h-4 w-4 shrink-0 ${partnerActive ? 'text-[#ff4d8d]' : 'text-indigo-600 dark:text-indigo-400'}`} strokeWidth={1.75} />
+              <span>{partnerActive ? PARTNER_ACTION_LABELS.certificates : 'Rank Certificates'}</span>
             </button>
           )}
 

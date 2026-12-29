@@ -16,10 +16,12 @@ import {
 } from 'lucide-react';
 import { LIBRARY_BOOKS, LibraryBookEntry, LibraryLayerCategory } from '../data/libraryBooks';
 import type { LibraryBookThreeTierPackage } from '../data/libraryCorePillars';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { TopicOverride } from '../services/topicOverrideService';
 import type { NotesExportTab } from '../utils/downloadNotes';
 import { exportLibraryBookPdf } from '../utils/studyPdfExports';
 import { sanitizeHttpsUrl } from '../utils/security';
+import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
 
 interface LibraryVaultProps {
   bookChecklist: Record<string, boolean>;
@@ -146,6 +148,7 @@ export function LibraryVault({
   darkMode,
   topicOverrides = {},
 }: LibraryVaultProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [partFilter, setPartFilter] = useState<LibraryPartId>('all');
   const [tierFilter, setTierFilter] = useState<LibraryTierId>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -315,20 +318,34 @@ export function LibraryVault({
   return (
     <div className="min-w-0 space-y-5 overflow-x-hidden">
       {/* Header + 100% Free Access Guarantee + Quick-Select Controls */}
-      <section className="relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <section
+        className={`relative min-w-0 overflow-hidden border p-5 shadow-sm sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+            : 'rounded-2xl border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+        }`}
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-1 ${
+            partnerActive
+              ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+              : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500'
+          }`}
         />
 
         {/* Mobile Compact Header Row (< sm): Title + Progress Chip Only */}
         <div className="flex items-center justify-between gap-3 pt-1 sm:hidden">
           <div className="min-w-0">
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Free Open-Access UPSC
+            <p
+              className={`font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
+              {partnerActive ? 'For Mrs Naziya 💋' : 'Free Open-Access UPSC'}
             </p>
             <h2 className="font-editorial mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              Open Library
+              {partnerActive ? PARTNER_VIEW_TITLES.library : 'Open Library'}
             </h2>
           </div>
           <span className="shrink-0 rounded-xl border border-indigo-200/80 bg-indigo-50 px-3 py-1.5 font-mono-code text-xs font-bold tabular-nums text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
@@ -346,7 +363,9 @@ export function LibraryVault({
               </span>
             </span>
             <h2 className="font-editorial mt-3 break-words text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-              NCERT Foundation (Classes 6–12) + Standard UPSC References
+              {partnerActive
+                ? `${PARTNER_VIEW_TITLES.library} · NCERTs & UPSC Classics`
+                : 'NCERT Foundation (Classes 6–12) + Standard UPSC References'}
             </h2>
             <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Jump straight to any UPSC paper, NCERT module, or government archive below—every resource includes built-in revision notes and free official links.

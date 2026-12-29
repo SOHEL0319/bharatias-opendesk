@@ -12,7 +12,9 @@ import {
   TOTAL_MAINS_BANK_QUESTIONS,
 } from '../data/mainsQuestions750';
 import { DailyMainsExamDesk } from './DailyMainsExamDesk';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { recordStudyActivity } from '../utils/studyStreak';
+import { PARTNER_VIEW_TITLES } from '../utils/specialMode';
 
 export type MainsPadTab = 'evaluator' | 'bank750';
 
@@ -57,6 +59,7 @@ export function MainsPadView({
   onMarkEvaluatorCompleted,
   darkMode,
 }: MainsPadViewProps) {
+  const partnerActive = useSpecialPartnerMode();
   const scope = uid || aspirantRollId || 'local';
   const mainsBankKey = `bharatias_mains750_progress_v1_${scope}`;
   const bankDraftsKey = `bharatias_mains750_drafts_v1_${scope}`;
@@ -141,17 +144,21 @@ export function MainsPadView({
     <div className="space-y-6">
       {/* Top PW-Style Header + Clean 2-Tab Bar */}
       <section
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+        className={`border p-5 shadow-sm sm:p-6 ${
+          partnerActive
+            ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+            : darkMode
+              ? 'rounded-2xl border-slate-800 bg-slate-900'
+              : 'rounded-2xl border-slate-200/70 bg-white'
         }`}
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="hidden font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:block dark:text-slate-400">
-              Open-Access UPSC Mains Answer Writing Desk
+              {partnerActive ? 'Graceful Structure · For Mrs Naziya 💋' : 'Open-Access UPSC Mains Answer Writing Desk'}
             </p>
             <h2 className="font-editorial text-lg font-bold tracking-tight text-[#0F172A] sm:mt-1 sm:text-2xl dark:text-white">
-              Mains Pad
+              {partnerActive ? PARTNER_VIEW_TITLES.mains : 'Mains Pad'}
             </h2>
             <p className="mt-1 hidden max-w-2xl text-sm text-slate-600 lg:block dark:text-slate-400">
               Zero level-locking: practice structured A4 UPSC Mains answer sheets against a live bell timer and work sequentially through 750 graded Mains questions.

@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Compass,
   Download,
+  Droplets,
   ExternalLink,
   FileText,
   Gift,
@@ -55,6 +56,10 @@ import {
 } from '../utils/sessionResumeStore';
 import { QuizGateSection } from './QuizGateSection';
 import { triggerSpecialHeartBurst } from './SpecialAtmosphere';
+import {
+  getNextPartnerCelebrationNote,
+  PARTNER_ACTION_LABELS,
+} from '../utils/specialMode';
 import { IndiaMacroWidget } from './IndiaMacroWidget';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
 import { SubjectQuickExamCheck } from './SubjectQuickExamCheck';
@@ -164,7 +169,6 @@ interface DailyWorkspaceProps {
   isAdmin?: boolean;
   onEditTopicOverride?: (selection: { levelId: string; topicId: string; topicTitle: string }) => void;
   specialPartnerActive?: boolean;
-  specialDailyGreeting?: string;
   onOpenSpecialSurprise?: () => void;
 }
 
@@ -226,7 +230,6 @@ export function DailyWorkspace({
   isAdmin = false,
   onEditTopicOverride,
   specialPartnerActive = false,
-  specialDailyGreeting = '',
   onOpenSpecialSurprise,
 }: DailyWorkspaceProps) {
   const bulletsStorageKey = `bharatias_checked_bullets_v1_${aspirantRollId || 'local'}`;
@@ -234,7 +237,9 @@ export function DailyWorkspace({
   const readUnitsStorageKey = `bharatias_read_units_v1_${aspirantRollId || 'local'}`;
   const spacedRevisionStorageKey = getSpacedRevisionStorageKey(aspirantRollId || 'local');
 
-  const [dismissedSpecialGreeting, setDismissedSpecialGreeting] = useState<string | null>(null);
+  const [dismissedSurpriseBanner, setDismissedSurpriseBanner] = useState(false);
+  const [showBreakWhisper, setShowBreakWhisper] = useState(false);
+  const [breakWhisperDismissed, setBreakWhisperDismissed] = useState(false);
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
   const [expandedPodcastId, setExpandedPodcastId] = useState<string | null>(null);
   const {
@@ -263,6 +268,14 @@ export function DailyWorkspace({
   const [topicOverrides, setTopicOverrides] = useState<Record<string, TopicOverride>>({});
   const [viewedVideos, setViewedVideos] = useState<Record<string, boolean>>({});
   const [examActive, setExamActive] = useState(false);
+
+  useEffect(() => {
+    if (!specialPartnerActive || examActive || breakWhisperDismissed) return;
+    const timer = window.setTimeout(() => {
+      setShowBreakWhisper(true);
+    }, 20 * 60 * 1000);
+    return () => window.clearTimeout(timer);
+  }, [specialPartnerActive, examActive, breakWhisperDismissed]);
   const [focusReader, setFocusReader] = useState<{
     unitIndex: number;
     mode: AcademyReadingTab | 'summary' | 'textbook';
@@ -852,60 +865,98 @@ export function DailyWorkspace({
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
         className="anim-level-enter mx-auto flex w-full max-w-3xl flex-col gap-3.5 md:max-w-5xl md:gap-4 md:px-6 lg:max-w-6xl lg:px-8"
       >
-      {!examActive &&
-        specialPartnerActive &&
-        specialDailyGreeting &&
-        dismissedSpecialGreeting !== specialDailyGreeting && (
-          <div
-            role="status"
-            className="flex items-start justify-between gap-3 rounded-2xl border border-rose-500/20 bg-zinc-950/95 p-4 text-zinc-100 shadow-lg backdrop-blur-xl"
-          >
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-[#ff4d8d] ring-1 ring-rose-500/25">
-                <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs leading-relaxed text-zinc-100 sm:text-[13px]">
-                  {specialDailyGreeting}
-                </p>
-                {onOpenSpecialSurprise && (
-                  <button
-                    type="button"
-                    onClick={onOpenSpecialSurprise}
-                    className="mt-2.5 inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25 active:scale-95"
-                  >
-                    <Gift className="h-3.5 w-3.5 text-[#ff7eb3]" />
-                    <span>Open Surprises</span>
-                  </button>
-                )}
-              </div>
-            </div>
+      {!examActive && specialPartnerActive && !dismissedSurpriseBanner && (
+        <div
+          role="region"
+          aria-label="Surprise Corner"
+          className="relative flex items-center justify-between gap-2.5 overflow-hidden rounded-2xl border border-rose-400/25 bg-gradient-to-r from-[#1a0b16]/95 via-zinc-950/95 to-[#0b1622]/95 px-4 py-3 text-zinc-100 shadow-lg backdrop-blur-xl"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-6 -top-8 h-24 w-24 rounded-full blur-2xl"
+            style={{ background: 'radial-gradient(circle, rgba(255,77,141,0.28), transparent 70%)' }}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-8 left-12 h-20 w-20 rounded-full blur-2xl"
+            style={{ background: 'radial-gradient(circle, rgba(56,189,248,0.2), transparent 70%)' }}
+          />
 
+          <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-400/35 bg-gradient-to-br from-[#ff4d8d]/25 to-[#38bdf8]/20 text-[#ff7eb3] shadow-xs">
+              <Gift className="special-heartbeat-pulse h-[18px] w-[18px]" strokeWidth={1.85} />
+              <Heart
+                aria-hidden="true"
+                className="special-heartbeat-pulse absolute -bottom-1 -right-1 h-3 w-3 fill-[#ff4d8d] text-[#ff4d8d]"
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-white sm:text-sm">
+                A little surprise awaits you 💋
+              </p>
+              <p className="truncate text-[11px] font-medium text-rose-200/85">
+                Tap to open today&apos;s love note
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+            {onOpenSpecialSurprise && (
+              <button
+                type="button"
+                onClick={onOpenSpecialSurprise}
+                className="relative inline-flex min-h-[34px] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:opacity-95 active:scale-95"
+              >
+                <span
+                  aria-hidden="true"
+                  className="special-coupon-shimmer pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                />
+                <Sparkles className="relative z-10 h-3 w-3 shrink-0" />
+                <span className="relative z-10">Open Surprises</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setDismissedSpecialGreeting(specialDailyGreeting)}
-              aria-label="Dismiss daily note"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
+              onClick={() => setDismissedSurpriseBanner(true)}
+              aria-label="Dismiss surprise banner"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
-        )}
+        </div>
+      )}
 
       {!examActive && (
           <section
-            className={`relative w-full overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 md:p-6 ${
-              darkMode ? 'border-white/10 bg-zinc-900' : 'border-slate-200 bg-white'
+            className={`relative w-full overflow-hidden border p-4 shadow-xs sm:p-5 md:p-6 ${
+              specialPartnerActive
+                ? darkMode
+                  ? 'partner-glass-card rounded-3xl bg-zinc-950/90'
+                  : 'partner-glass-card rounded-3xl bg-white/95'
+                : darkMode
+                  ? 'rounded-2xl border-white/10 bg-zinc-900'
+                  : 'rounded-2xl border-slate-200 bg-white'
             }`}
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500"
+              className={`pointer-events-none absolute inset-x-0 top-0 h-1 ${
+                specialPartnerActive
+                  ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+                  : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500'
+              }`}
             />
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 rounded-full border border-indigo-200/70 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <span
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono-code text-[11px] font-bold ${
+                    specialPartnerActive
+                      ? 'border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
+                      : 'border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                  }`}
+                >
                   {activeMasterLevel ? `Master ${activeMasterLevel}` : `Level ${dayData.day}`}
                 </span>
                 <span className="truncate font-mono-code text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
@@ -929,6 +980,11 @@ export function DailyWorkspace({
 
             <div className="mt-2.5 md:mt-3 md:flex md:items-center md:justify-between md:gap-6">
               <div className="min-w-0 flex-1">
+                {specialPartnerActive && (
+                  <p className="mb-1 text-[11px] font-medium text-rose-600 dark:text-rose-300">
+                    {PARTNER_ACTION_LABELS.studyDeskSubtitle}
+                  </p>
+                )}
                 <h2 className="truncate font-sans text-lg font-bold leading-snug text-[#0F172A] dark:text-zinc-100 sm:text-xl">
                   {activeMasterLevel ? activeExamSpec.title : dayData.topicTitle}
                 </h2>
@@ -940,7 +996,13 @@ export function DailyWorkspace({
                         ? `${activeExamSpec.questionCount}Q Full-Syllabus Simulation`
                         : `${completedRotationUnitsCount} / ${totalRotationUnitsCount} Units Complete`}
                     </span>
-                    <span className="font-mono-code font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                    <span
+                      className={`font-mono-code font-bold tabular-nums ${
+                        specialPartnerActive
+                          ? 'text-[#ff4d8d] dark:text-rose-300'
+                          : 'text-indigo-600 dark:text-indigo-400'
+                      }`}
+                    >
                       {activeMasterLevel
                         ? `${progress.bestScorePercent || 0}%`
                         : `${totalRotationUnitsCount > 0 ? Math.round((completedRotationUnitsCount / totalRotationUnitsCount) * 100) : 0}%`}
@@ -948,7 +1010,11 @@ export function DailyWorkspace({
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-[width] duration-500 ease-out"
+                      className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+                        specialPartnerActive
+                          ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+                          : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500'
+                      }`}
                       style={{
                         width: `${
                           activeMasterLevel
@@ -972,14 +1038,24 @@ export function DailyWorkspace({
                     scrollToQuizGate();
                   }
                 }}
-                className="btn-primary-lift btn-press mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 md:mt-0 md:w-auto md:min-w-[220px] md:shrink-0"
+                className={`btn-primary-lift btn-press relative mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden px-5 py-3 text-sm font-semibold text-white shadow-xs transition md:mt-0 md:w-auto md:min-w-[220px] md:shrink-0 ${
+                  specialPartnerActive
+                    ? 'partner-hero-cta rounded-full'
+                    : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                <span>
+                {specialPartnerActive && (
+                  <span
+                    aria-hidden="true"
+                    className="special-coupon-shimmer pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                  />
+                )}
+                <span className="relative z-10">
                   {!activeMasterLevel && firstIncompleteUnitIndex !== -1 && totalRotationUnitsCount > 0
                     ? 'Resume Reading'
                     : 'Start Level Quiz'}
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} />
+                <ArrowRight className="relative z-10 h-4 w-4 shrink-0" strokeWidth={2} />
               </button>
             </div>
 
@@ -1071,14 +1147,18 @@ export function DailyWorkspace({
                 className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-2xs transition active:scale-[0.99] ${
                   isUnitComplete
                     ? 'border-emerald-200/80 bg-white hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-zinc-900'
-                    : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:hover:border-indigo-500/40'
+                    : specialPartnerActive
+                      ? 'border-rose-200/75 bg-white hover:border-rose-300 dark:border-rose-500/20 dark:bg-zinc-950/90 dark:hover:border-rose-500/40'
+                      : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-zinc-900 dark:hover:border-indigo-500/40'
                 }`}
               >
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                     isUnitComplete
                       ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                      : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
+                      : specialPartnerActive
+                        ? 'bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15 dark:text-rose-300'
+                        : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
                   }`}
                 >
                   {isUnitComplete ? (
@@ -1106,7 +1186,13 @@ export function DailyWorkspace({
                   </div>
                 </div>
 
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                    specialPartnerActive
+                      ? 'bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15 dark:text-rose-300'
+                      : 'bg-indigo-50/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
+                  }`}
+                >
                   {isUnitComplete ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
                   ) : (
@@ -1700,7 +1786,7 @@ export function DailyWorkspace({
                   if (specialPartnerActive && !isUnitRead) {
                     triggerSpecialHeartBurst({
                       kind: 'unit',
-                      message: 'One step closer, my love — so proud of you',
+                      message: getNextPartnerCelebrationNote(dayData.day + idx),
                     });
                   }
                 } else {
@@ -2237,7 +2323,7 @@ export function DailyWorkspace({
                 if (specialPartnerActive) {
                   triggerSpecialHeartBurst({
                     kind: 'unit',
-                    message: 'One step closer, my love — so proud of you',
+                    message: getNextPartnerCelebrationNote(dayData.day + focusReader.unitIndex),
                   });
                 }
               } else {
@@ -2300,6 +2386,32 @@ export function DailyWorkspace({
             }}
           />
         </Suspense>
+      )}
+
+      {specialPartnerActive && showBreakWhisper && !breakWhisperDismissed && !examActive && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-modal-enter fixed bottom-36 right-4 z-[9996] flex max-w-xs items-start gap-2.5 rounded-2xl border border-rose-300/60 bg-white/95 p-3.5 text-xs shadow-xl backdrop-blur-md md:bottom-16 dark:border-rose-500/30 dark:bg-zinc-950/95"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15">
+            <Droplets className="special-heartbeat-pulse h-4 w-4" />
+          </span>
+          <p className="flex-1 leading-relaxed text-slate-700 dark:text-zinc-200">
+            {PARTNER_ACTION_LABELS.breakWhisper}
+          </p>
+          <button
+            type="button"
+            aria-label="Dismiss break reminder"
+            onClick={() => {
+              setBreakWhisperDismissed(true);
+              setShowBreakWhisper(false);
+            }}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       )}
 
       {downloadToast && (

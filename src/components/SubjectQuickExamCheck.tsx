@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronDown, ClipboardCheck, HelpCircle, PenTool, RotateCcw, XCircle } from 'lucide-react';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { RotationSubjectUnit } from '../types/curriculum';
+import { PARTNER_ACTION_LABELS } from '../utils/specialMode';
 import { buildDeepUpscNotes } from '../utils/deepUpscNotes';
 import { buildQuickPrelimsStatementMcqs } from '../utils/quickExamCheck';
 
@@ -39,6 +41,7 @@ export function SubjectQuickExamCheck({
   aspirantRollId,
   darkMode,
 }: SubjectQuickExamCheckProps) {
+  const partnerActive = useSpecialPartnerMode();
   const unitKey = `${dayNumber}-${unit.subject}`;
   const storageKey = `bharatias_qec_mains_v1_${aspirantRollId || 'local'}`;
 
@@ -275,11 +278,24 @@ export function SubjectQuickExamCheck({
                       <div
                         className={`mt-2.5 rounded-lg border px-3 py-2 break-words text-xs leading-relaxed ${
                           isCorrect
-                            ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200'
-                            : 'border-rose-200 bg-rose-50/80 text-rose-950 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
+                            ? partnerActive
+                              ? 'border-rose-300 bg-rose-50/80 text-rose-950 dark:border-rose-500/35 dark:bg-rose-950/30 dark:text-rose-100'
+                              : 'border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200'
+                            : partnerActive
+                              ? 'border-rose-200/80 bg-white text-slate-700 dark:border-rose-500/25 dark:bg-zinc-900/90 dark:text-zinc-200'
+                              : 'border-rose-200 bg-rose-50/80 text-rose-950 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
                         }`}
                       >
-                        <strong>{isCorrect ? 'Correct ✓' : 'Incorrect ✕'}</strong> — {mcq.trapExplanation}
+                        <strong>
+                          {isCorrect
+                            ? partnerActive
+                              ? PARTNER_ACTION_LABELS.rightAnswerNote
+                              : 'Correct ✓'
+                            : partnerActive
+                              ? PARTNER_ACTION_LABELS.wrongAnswerNote
+                              : 'Incorrect ✕'}
+                        </strong>{' '}
+                        — {mcq.trapExplanation}
                       </div>
                     )}
                   </div>

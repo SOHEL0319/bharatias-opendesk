@@ -7,6 +7,7 @@ import {
   Crown,
   Download,
   Eye,
+  Heart,
   Lock,
   ShieldCheck,
   X,
@@ -16,6 +17,8 @@ import {
   BRAND_TAGLINE,
   COMPANY_NAME,
 } from '../config/brandConfig';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
+import { PARTNER_ACTION_LABELS } from '../utils/specialMode';
 import { AppUserState } from '../types/curriculum';
 import {
   buildScallopedSealPoints,
@@ -211,6 +214,7 @@ export function CertificateModal({
   darkMode = false,
   onClose,
 }: CertificateModalProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [adminPreviewAll, setAdminPreviewAll] = useState(false);
   const [previewCredentialId, setPreviewCredentialId] = useState<CertificateTierId | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -343,15 +347,25 @@ export function CertificateModal({
         {/* Clean PW White / Slate Header */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
           <div className="min-w-0">
-            <p className="font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-400">
-              {COMPANY_NAME}
+            <p
+              className={`font-mono-code text-[10px] font-bold uppercase tracking-[0.2em] ${
+                partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
+              {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : COMPANY_NAME}
             </p>
             <h2 className="font-editorial truncate text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
-              Rank Credentials &amp; Grand Scholar Certificate
+              {partnerActive ? PARTNER_ACTION_LABELS.certificates : 'Rank Credentials & Grand Scholar Certificate'}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {partnerActive && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/80 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+                <Heart className="special-heartbeat-pulse h-3 w-3 fill-[#ff4d8d] text-[#ff4d8d]" />
+                <span>Always cheering for you</span>
+              </span>
+            )}
             <span
               className={`rounded-full border px-3 py-1 font-mono-code text-[11px] font-semibold tabular-nums ${
                 unlockedCount > 0
@@ -389,7 +403,13 @@ export function CertificateModal({
         {/* Scrollable Body */}
         <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-950 sm:p-6">
           {/* 1. Grand Scholar Hero Card */}
-          <section className="anim-fade-up rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 text-white shadow-lg sm:p-7">
+          <section
+            className={`anim-fade-up rounded-2xl p-5 text-white shadow-lg sm:p-7 ${
+              partnerActive
+                ? 'bg-gradient-to-br from-[#2a0f24] via-rose-950/90 to-slate-900 ring-1 ring-rose-400/25'
+                : 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900'
+            }`}
+          >
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">

@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Clock,
   Flag,
+  Heart,
   LayoutGrid,
   Maximize2,
   Pause,
@@ -18,9 +19,14 @@ import {
   X,
 } from 'lucide-react';
 import { buildFullLength100QPrelimsMock } from '../data/quizzes/questionSelector';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { enterBrowserFullscreen, exitBrowserFullscreen } from './FullScreenCbtExam';
 import { QuizQuestion } from '../types/curriculum';
 import { isBookmarked, toggleBookmark } from '../utils/bookmarksStore';
+import {
+  getPartnerScoreBanner,
+  PARTNER_ACTION_LABELS,
+} from '../utils/specialMode';
 import { recordStudyActivity } from '../utils/studyStreak';
 import {
   clearFullMockDraft,
@@ -101,6 +107,7 @@ export function FullMockExamModal({
   darkMode = false,
   onClose,
 }: FullMockExamModalProps) {
+  const partnerActive = useSpecialPartnerMode();
   const initialDraft = useMemo(() => (open ? loadFullMockDraft(scope) : null), [open, scope]);
   const [attemptSeed, setAttemptSeed] = useState(() => initialDraft?.attemptSeed ?? 0);
   const questions = useMemo<QuizQuestion[]>(
@@ -559,9 +566,17 @@ export function FullMockExamModal({
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                  partnerActive
+                    ? 'border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                }`}
+              >
                 <ClipboardCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                <span>Full GS Prelims Mock · {questions.length} Qs</span>
+                <span>
+                  {partnerActive ? `${PARTNER_ACTION_LABELS.fullMock} · ${questions.length} Qs` : `Full GS Prelims Mock · ${questions.length} Qs`}
+                </span>
               </span>
               <span className="hidden font-mono-code text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:inline">
                 +2.0 / -0.66 · 200 Marks
@@ -995,9 +1010,15 @@ export function FullMockExamModal({
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-code text-[10px] font-bold uppercase tracking-wider ${
+                      partnerActive
+                        ? 'border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
+                        : 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300'
+                    }`}
+                  >
                     <Award className="h-3 w-3" strokeWidth={1.75} />
-                    <span>UPSC CS(P) Mock Scorecard</span>
+                    <span>{partnerActive ? PARTNER_ACTION_LABELS.marksCard : 'UPSC CS(P) Mock Scorecard'}</span>
                   </span>
                   <h3 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
                     {scoreSummary.netScore} / {scoreSummary.maxMarks} Marks
@@ -1026,6 +1047,20 @@ export function FullMockExamModal({
                   </button>
                 </div>
               </div>
+
+              {partnerActive && (
+                <div className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-300/60 bg-gradient-to-br from-rose-50/90 via-white to-pink-50/80 p-4 dark:border-rose-500/30 dark:from-rose-950/35 dark:via-zinc-900/90 dark:to-pink-950/25">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[#ff4d8d] dark:bg-rose-500/20">
+                    <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" />
+                  </span>
+                  <p className="text-sm font-medium leading-relaxed text-slate-800 dark:text-zinc-100">
+                    {getPartnerScoreBanner(
+                      scoreSummary.accuracyPercent,
+                      scoreSummary.accuracyPercent >= 50,
+                    )}
+                  </p>
+                </div>
+              )}
 
               <div className="mt-4 grid grid-cols-3 gap-3">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center dark:border-emerald-800/60 dark:bg-emerald-950/30">

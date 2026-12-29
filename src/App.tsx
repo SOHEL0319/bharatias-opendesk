@@ -976,8 +976,6 @@ export function App() {
             isSchoolFoundationMode={isSchoolFoundationMode}
             academicStage={studentProfile.cadre.academicStage}
             specialPartnerActive={specialPartnerActive}
-            specialDailyGreeting={specialContent.dailyGreeting}
-            onOpenSpecialSurprise={() => setShowSpecialSurprise(true)}
           />
         )}
 
@@ -1469,7 +1467,7 @@ export function App() {
         <Suspense fallback={null}>
           <SpecialWelcomeSurpriseModal
             open={showSpecialWelcome}
-            displayName={studentProfile.displayName}
+            displayName="Mrs Naziya 💋"
             customNote={specialContent.dailyGreeting}
             onClose={() => setShowSpecialWelcome(false)}
           />

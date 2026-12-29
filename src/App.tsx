@@ -978,6 +978,8 @@ export function App() {
             isSchoolFoundationMode={isSchoolFoundationMode}
             academicStage={studentProfile.cadre.academicStage}
             specialPartnerActive={specialPartnerActive}
+            specialDailyGreeting={specialContent.dailyGreeting}
+            onOpenSpecialSurprise={() => setShowSpecialSurprise(true)}
           />
         )}
 

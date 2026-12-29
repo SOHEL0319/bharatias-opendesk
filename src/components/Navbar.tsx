@@ -549,23 +549,6 @@ export function Navbar({
             </button>
           )}
 
-          {specialPartnerActive && onOpenSpecialSurprise && (
-            <button
-              type="button"
-              onClick={onOpenSpecialSurprise}
-              aria-label="Open Surprise Drawer"
-              title="Open When... Surprise Drawer"
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#38bdf8]/40 bg-gradient-to-br from-[#ff4d8d]/15 to-[#38bdf8]/15 text-[#ff4d8d] shadow-xs transition hover:opacity-90 active:scale-95 dark:text-[#7dd3fc]"
-            >
-              <SpecialNavbarFloraAccent variant="cyan" />
-              <Gift className="h-4 w-4 shrink-0" strokeWidth={1.9} />
-              <span
-                aria-hidden="true"
-                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff4d8d] ring-2 ring-white dark:ring-slate-900"
-              />
-            </button>
-          )}
-
           {specialAdminActive && onOpenSpecialStudio && (
             <button
               type="button"

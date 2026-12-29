@@ -15,6 +15,8 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Gift,
+  Heart,
   Lock,
   Maximize2,
   Newspaper,
@@ -162,6 +164,8 @@ interface DailyWorkspaceProps {
   isAdmin?: boolean;
   onEditTopicOverride?: (selection: { levelId: string; topicId: string; topicTitle: string }) => void;
   specialPartnerActive?: boolean;
+  specialDailyGreeting?: string;
+  onOpenSpecialSurprise?: () => void;
 }
 
 function countWords(text: string): number {
@@ -222,12 +226,15 @@ export function DailyWorkspace({
   isAdmin = false,
   onEditTopicOverride,
   specialPartnerActive = false,
+  specialDailyGreeting = '',
+  onOpenSpecialSurprise,
 }: DailyWorkspaceProps) {
   const bulletsStorageKey = `bharatias_checked_bullets_v1_${aspirantRollId || 'local'}`;
   const subheadingsStorageKey = `bharatias_checked_subheadings_v1_${aspirantRollId || 'local'}`;
   const readUnitsStorageKey = `bharatias_read_units_v1_${aspirantRollId || 'local'}`;
   const spacedRevisionStorageKey = getSpacedRevisionStorageKey(aspirantRollId || 'local');
 
+  const [dismissedSpecialGreeting, setDismissedSpecialGreeting] = useState<string | null>(null);
   const [activePodcasts, setActivePodcasts] = useState<IasPodcast[]>([]);
   const [expandedPodcastId, setExpandedPodcastId] = useState<string | null>(null);
   const {
@@ -845,6 +852,46 @@ export function DailyWorkspace({
         key={activeMasterLevel ? `master-${activeMasterLevel}` : `day-${dayData.day}`}
         className="anim-level-enter mx-auto flex w-full max-w-3xl flex-col gap-3.5 md:max-w-5xl md:gap-4 md:px-6 lg:max-w-6xl lg:px-8"
       >
+      {!examActive &&
+        specialPartnerActive &&
+        specialDailyGreeting &&
+        dismissedSpecialGreeting !== specialDailyGreeting && (
+          <div
+            role="status"
+            className="flex items-start justify-between gap-3 rounded-2xl border border-rose-500/20 bg-zinc-950/95 p-4 text-zinc-100 shadow-lg backdrop-blur-xl"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-[#ff4d8d] ring-1 ring-rose-500/25">
+                <Heart className="special-heartbeat-pulse h-4 w-4 fill-current" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs leading-relaxed text-zinc-100 sm:text-[13px]">
+                  {specialDailyGreeting}
+                </p>
+                {onOpenSpecialSurprise && (
+                  <button
+                    type="button"
+                    onClick={onOpenSpecialSurprise}
+                    className="mt-2.5 inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25 active:scale-95"
+                  >
+                    <Gift className="h-3.5 w-3.5 text-[#ff7eb3]" />
+                    <span>Open Surprises</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDismissedSpecialGreeting(specialDailyGreeting)}
+              aria-label="Dismiss daily note"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
       {!examActive && (
           <section
             className={`relative w-full overflow-hidden rounded-2xl border p-4 shadow-xs sm:p-5 md:p-6 ${

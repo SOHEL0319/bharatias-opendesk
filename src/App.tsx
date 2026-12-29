@@ -876,8 +876,16 @@ export function App() {
               ? `daily-${state.activeMasterLevel ? `m${state.activeMasterLevel}` : state.currentDay}`
               : activeView
           }
-          className="animate-page-enter"
+          className={specialPartnerActive ? 'special-section-enter relative' : 'animate-page-enter'}
         >
+        {specialPartnerActive && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none relative mb-1.5 h-0.5 w-full overflow-hidden rounded-full"
+          >
+            <span className="special-section-shimmer block h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#ff7eb3]/75 to-transparent" />
+          </div>
+        )}
         {activeView === 'daily' && (
           <DailyWorkspace
             dayData={dayData}

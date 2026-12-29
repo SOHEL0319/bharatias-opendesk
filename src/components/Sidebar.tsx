@@ -218,7 +218,7 @@ export function Sidebar({
         title={collapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
         style={partnerItemStyle}
-        className={`${specialPartnerActive ? 'special-drawer-item' : ''} group relative flex min-h-[42px] w-full items-center overflow-hidden rounded-xl text-left text-[13px] transition-colors duration-200 active:scale-[0.98] ${
+        className={`${specialPartnerActive ? 'special-drawer-item special-nav-row' : ''} group relative flex min-h-[42px] w-full items-center overflow-hidden rounded-xl text-left text-[13px] transition-colors duration-200 active:scale-[0.98] ${
           collapsed ? 'justify-center px-2' : 'gap-3 px-3'
         } ${
           isActive
@@ -226,19 +226,25 @@ export function Sidebar({
               ? 'bg-gradient-to-r from-rose-50 via-pink-50/85 to-white/70 font-semibold text-rose-700 ring-1 ring-rose-200/80 shadow-xs dark:from-rose-500/15 dark:via-pink-500/10 dark:to-transparent dark:text-rose-200 dark:ring-rose-500/30'
               : 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
             : specialPartnerActive
-              ? 'font-medium text-slate-600 hover:bg-rose-50/75 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200'
+              ? 'font-medium text-slate-600 hover:bg-rose-50/80 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
               : 'font-medium text-slate-600 hover:bg-indigo-50/60 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300'
         }`}
       >
         {isActive && specialPartnerActive && (
-          <span
-            aria-hidden="true"
-            className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
-          />
+          <>
+            <span
+              aria-hidden="true"
+              className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 via-pink-500 to-fuchsia-500"
+            />
+            <span
+              aria-hidden="true"
+              className="special-active-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-rose-300/20 to-transparent"
+            />
+          </>
         )}
         <span className="relative flex shrink-0 items-center justify-center">
           <Icon
-            className={`h-4 w-4 transition-colors ${
+            className={`h-4 w-4 transition-all ${specialPartnerActive ? 'special-nav-icon' : ''} ${
               isActive
                 ? specialPartnerActive
                   ? 'text-[#ff4d8d] dark:text-rose-300'
@@ -252,7 +258,9 @@ export function Sidebar({
           {item.badgeDot && (
             <span
               aria-hidden="true"
-              className="live-beacon absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+              className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900 ${
+                specialPartnerActive ? 'special-live-halo' : 'live-beacon'
+              }`}
             />
           )}
         </span>
@@ -272,7 +280,10 @@ export function Sidebar({
     return (
       <div className="space-y-1">
         {!collapsed ? (
-          <p className="px-3 pb-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          <p
+            style={specialPartnerActive ? ({ '--item-idx': startIndex } as CSSProperties) : undefined}
+            className={`${specialPartnerActive ? 'special-drawer-item' : ''} px-3 pb-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500`}
+          >
             {title}
           </p>
         ) : (

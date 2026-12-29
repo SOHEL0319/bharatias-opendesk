@@ -738,25 +738,35 @@ export function Navbar({
                       <button
                         key={item.id}
                         type="button"
+                        aria-current={active ? 'page' : undefined}
                         onClick={() => handleNavigate(item.id)}
                         style={itemStyle}
-                        className={`${specialPartnerActive ? 'special-drawer-item' : ''} relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
+                        className={`${specialPartnerActive ? 'special-drawer-item special-nav-row group' : ''} relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
                           active
                             ? specialPartnerActive
                               ? 'bg-gradient-to-r from-rose-50 via-pink-50/85 to-white/70 font-semibold text-rose-700 ring-1 ring-rose-200/80 shadow-xs dark:from-rose-500/15 dark:via-pink-500/10 dark:to-transparent dark:text-rose-200 dark:ring-rose-500/30'
                               : 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
                             : specialPartnerActive
-                              ? 'font-medium text-slate-700 hover:bg-rose-50/75 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200'
+                              ? 'font-medium text-slate-700 hover:bg-rose-50/80 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
                               : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                         }`}
                       >
                         {active && specialPartnerActive && (
-                          <span
-                            aria-hidden="true"
-                            className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
-                          />
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 via-pink-500 to-fuchsia-500"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="special-active-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-rose-300/20 to-transparent"
+                            />
+                          </>
                         )}
-                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${specialPartnerActive ? 'special-nav-icon transition-transform duration-200' : ''}`}
+                          strokeWidth={1.75}
+                        />
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {specialPartnerActive && item.id === 'daily' && (
                           <Heart
@@ -775,83 +785,170 @@ export function Navbar({
                         onOpenFullMock();
                         setDrawerOpen(false);
                       }}
-              className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <ClipboardCheck className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span>Full Mock (100Q)</span>
-            </button>
-          )}
+                      style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length } as CSSProperties) : undefined}
+                      className={`${
+                        specialPartnerActive
+                          ? 'special-drawer-item special-nav-row hover:bg-rose-50/80 hover:text-rose-700 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
+                          : 'btn-press hover:bg-slate-100 dark:hover:bg-slate-800'
+                      } flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 active:scale-[0.98] dark:text-slate-300`}
+                    >
+                      <ClipboardCheck
+                        className={`h-4 w-4 shrink-0 ${
+                          specialPartnerActive
+                            ? 'special-nav-icon text-[#ff4d8d] dark:text-rose-300'
+                            : 'text-indigo-600 dark:text-indigo-400'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <span>Full Mock (100Q)</span>
+                    </button>
+                  )}
 
-          {onOpenLiveNews && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenLiveNews();
-                setDrawerOpen(false);
-              }}
-              className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <Newspaper className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-              <span className="flex-1">Live Current Affairs</span>
-              <span
-                aria-hidden="true"
-                className="live-beacon h-2 w-2 shrink-0 rounded-full bg-emerald-500"
-              />
-            </button>
-          )}
+                  {onOpenLiveNews && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenLiveNews();
+                        setDrawerOpen(false);
+                      }}
+                      style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 1 } as CSSProperties) : undefined}
+                      className={`${
+                        specialPartnerActive
+                          ? 'special-drawer-item special-nav-row hover:bg-rose-50/80 hover:text-rose-700 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
+                          : 'btn-press hover:bg-slate-100 dark:hover:bg-slate-800'
+                      } flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 active:scale-[0.98] dark:text-slate-300`}
+                    >
+                      <Newspaper
+                        className={`h-4 w-4 shrink-0 ${
+                          specialPartnerActive
+                            ? 'special-nav-icon text-[#ff4d8d] dark:text-rose-300'
+                            : 'text-indigo-600 dark:text-indigo-400'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <span className="flex-1">Live Current Affairs</span>
+                      <span
+                        aria-hidden="true"
+                        className={`relative h-2 w-2 shrink-0 rounded-full bg-emerald-500 ${
+                          specialPartnerActive ? 'special-live-halo' : 'live-beacon'
+                        }`}
+                      />
+                    </button>
+                  )}
 
-          {showConnectAi && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenConnectAi?.();
-                setDrawerOpen(false);
-              }}
-              className="btn-press flex h-10 w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <span className="flex items-center gap-2.5">
-                <Cpu className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-                <span>Connect AI</span>
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
-                  connectedAi
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                }`}
-              >
-                {connectedAi ? 'Active' : 'BYOK'}
-              </span>
-            </button>
-          )}
+                  {onOpenSaved && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenSaved();
+                        setDrawerOpen(false);
+                      }}
+                      style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 2 } as CSSProperties) : undefined}
+                      className={`${
+                        specialPartnerActive
+                          ? 'special-drawer-item special-nav-row hover:bg-rose-50/80 hover:text-rose-700 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
+                          : 'btn-press hover:bg-slate-100 dark:hover:bg-slate-800'
+                      } flex h-10 w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 active:scale-[0.98] dark:text-slate-300`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Bookmark
+                          className={`h-4 w-4 shrink-0 ${
+                            specialPartnerActive
+                              ? 'special-nav-icon text-[#ff4d8d] dark:text-rose-300'
+                              : 'text-[#B45309] dark:text-[#C9A962]'
+                          }`}
+                          strokeWidth={1.75}
+                        />
+                        <span>Saved Bookmarks</span>
+                      </span>
+                      {savedBookmarksCount > 0 && (
+                        <span className="rounded-full bg-rose-50 px-2 py-0.5 font-mono-code text-[10px] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                          {savedBookmarksCount}
+                        </span>
+                      )}
+                    </button>
+                  )}
 
-          <button
-            type="button"
-            onClick={() => {
-              onOpenMarksCard();
-              setDrawerOpen(false);
-            }}
-            className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <Award className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
-            <span>Official Marks Card</span>
-          </button>
+                  {showConnectAi && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenConnectAi?.();
+                        setDrawerOpen(false);
+                      }}
+                      style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 3 } as CSSProperties) : undefined}
+                      className={`${specialPartnerActive ? 'special-drawer-item special-nav-row' : 'btn-press'} flex h-10 w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-slate-800`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Cpu className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                        <span>Connect AI</span>
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono-code text-[9px] font-bold uppercase ${
+                          connectedAi
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {connectedAi ? 'Active' : 'BYOK'}
+                      </span>
+                    </button>
+                  )}
 
-          {onOpenCertificates && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenCertificates();
-                setDrawerOpen(false);
-              }}
-              className="btn-press flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-                      <GraduationCap className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenMarksCard();
+                      setDrawerOpen(false);
+                    }}
+                    style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 4 } as CSSProperties) : undefined}
+                    className={`${
+                      specialPartnerActive
+                        ? 'special-drawer-item special-nav-row hover:bg-rose-50/80 hover:text-rose-700 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
+                        : 'btn-press hover:bg-slate-100 dark:hover:bg-slate-800'
+                    } flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 active:scale-[0.98] dark:text-slate-300`}
+                  >
+                    <Award
+                      className={`h-4 w-4 shrink-0 ${
+                        specialPartnerActive
+                          ? 'special-nav-icon text-[#ff4d8d] dark:text-rose-300'
+                          : 'text-indigo-600 dark:text-indigo-400'
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                    <span>Official Marks Card</span>
+                  </button>
+
+                  {onOpenCertificates && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenCertificates();
+                        setDrawerOpen(false);
+                      }}
+                      style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 5 } as CSSProperties) : undefined}
+                      className={`${
+                        specialPartnerActive
+                          ? 'special-drawer-item special-nav-row hover:bg-rose-50/80 hover:text-rose-700 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
+                          : 'btn-press hover:bg-slate-100 dark:hover:bg-slate-800'
+                      } flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-slate-700 active:scale-[0.98] dark:text-slate-300`}
+                    >
+                      <GraduationCap
+                        className={`h-4 w-4 shrink-0 ${
+                          specialPartnerActive
+                            ? 'special-nav-icon text-[#ff4d8d] dark:text-rose-300'
+                            : 'text-indigo-600 dark:text-indigo-400'
+                        }`}
+                        strokeWidth={1.75}
+                      />
                       <span>Rank &amp; Grand Certificates</span>
                     </button>
                   )}
 
-                  <div className="pt-3">
+                  <div
+                    style={specialPartnerActive ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 6 } as CSSProperties) : undefined}
+                    className={`${specialPartnerActive ? 'special-drawer-item' : ''} pt-3`}
+                  >
                     <p className="px-3 pb-1.5 font-mono-code text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       MORE
                     </p>
@@ -865,31 +962,41 @@ export function Navbar({
                         const MoreIcon = item.icon;
                         const active = activeView === item.id;
                         const moreStyle = specialPartnerActive
-                          ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 4 + idx } as CSSProperties)
+                          ? ({ '--item-idx': PRIMARY_NAV_ITEMS.length + 7 + idx } as CSSProperties)
                           : undefined;
                         return (
                           <button
                             key={item.id}
                             type="button"
+                            aria-current={active ? 'page' : undefined}
                             onClick={() => handleNavigate(item.id)}
                             style={moreStyle}
-                            className={`${specialPartnerActive ? 'special-drawer-item' : ''} relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
+                            className={`${specialPartnerActive ? 'special-drawer-item special-nav-row group' : ''} relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm transition active:scale-[0.98] ${
                               active
                                 ? specialPartnerActive
                                   ? 'bg-gradient-to-r from-rose-50 via-pink-50/85 to-white/70 font-semibold text-rose-700 ring-1 ring-rose-200/80 shadow-xs dark:from-rose-500/15 dark:via-pink-500/10 dark:to-transparent dark:text-rose-200 dark:ring-rose-500/30'
                                   : 'border-l-2 border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
                                 : specialPartnerActive
-                                  ? 'font-medium text-slate-700 hover:bg-rose-50/75 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200'
+                                  ? 'font-medium text-slate-700 hover:bg-rose-50/80 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-500/12 dark:hover:text-rose-200'
                                   : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                             }`}
                           >
                             {active && specialPartnerActive && (
-                              <span
-                                aria-hidden="true"
-                                className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
-                              />
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="special-active-bar absolute bottom-1.5 left-0 top-1.5 w-1 rounded-full bg-gradient-to-b from-rose-400 via-pink-500 to-fuchsia-500"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="special-active-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-rose-300/20 to-transparent"
+                                />
+                              </>
                             )}
-                            <MoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                            <MoreIcon
+                              className={`h-4 w-4 shrink-0 ${specialPartnerActive ? 'special-nav-icon transition-transform duration-200' : ''}`}
+                              strokeWidth={1.75}
+                            />
                             <span>{item.label}</span>
                           </button>
                         );
@@ -901,9 +1008,10 @@ export function Navbar({
                             onOpenSpecialSurprise();
                             setDrawerOpen(false);
                           }}
-                          className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-[#ff4d8d] transition hover:bg-[#ff4d8d]/10 active:scale-[0.98]"
+                          style={{ '--item-idx': PRIMARY_NAV_ITEMS.length + 11 } as CSSProperties}
+                          className="special-drawer-item special-nav-row flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-[#ff4d8d] transition hover:bg-[#ff4d8d]/10 active:scale-[0.98]"
                         >
-                          <Gift className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                          <Gift className="special-nav-icon h-4 w-4 shrink-0" strokeWidth={1.75} />
                           <span>Open When Surprises</span>
                         </button>
                       )}

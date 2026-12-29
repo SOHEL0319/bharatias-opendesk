@@ -213,21 +213,28 @@ export function CouplePortalApp() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setActiveTab(item.id)}
                   style={{ '--item-idx': idx } as CSSProperties}
-                  className={`special-drawer-item relative flex min-h-[44px] w-full items-center gap-3 overflow-hidden rounded-2xl px-3.5 text-left text-sm font-semibold transition active:scale-[0.98] ${
+                  className={`special-drawer-item special-nav-row group relative flex min-h-[44px] w-full items-center gap-3 overflow-hidden rounded-2xl px-3.5 text-left text-sm font-semibold transition active:scale-[0.98] ${
                     active
                       ? 'bg-gradient-to-r from-[#ff4d8d]/20 via-pink-500/10 to-[#38bdf8]/15 text-[#ff4d8d] ring-1 ring-[#ff4d8d]/35'
                       : 'opacity-75 hover:bg-rose-500/10 hover:opacity-100'
                   }`}
                 >
                   {active && (
-                    <span
-                      aria-hidden="true"
-                      className="special-active-bar absolute bottom-2 left-0 top-2 w-1 rounded-full bg-gradient-to-b from-rose-400 to-pink-500"
-                    />
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="special-active-bar absolute bottom-2 left-0 top-2 w-1 rounded-full bg-gradient-to-b from-rose-400 via-pink-500 to-fuchsia-500"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="special-active-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-rose-300/20 to-transparent"
+                      />
+                    </>
                   )}
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="special-nav-icon h-4 w-4 shrink-0" />
                   <span className="flex-1 truncate">{item.label}</span>
                   {item.id === 'learn' && (
                     <Heart
@@ -344,6 +351,13 @@ export function CouplePortalApp() {
         )}
 
         <main className="flex-1 px-4 pt-5 sm:px-6">
+          <div key={activeTab} className="special-section-enter relative">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none relative mb-1.5 h-0.5 w-full overflow-hidden rounded-full"
+            >
+              <span className="special-section-shimmer block h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#ff7eb3]/75 to-transparent" />
+            </div>
           {activeTab === 'learn' && (
             <CoupleStudyView
               dayData={dayData}
@@ -449,6 +463,7 @@ export function CouplePortalApp() {
           {activeTab === 'notes' && (
             <CoupleNotesVaultView coupleState={coupleState} darkMode={darkMode} />
           )}
+          </div>
         </main>
 
         {!isExamOpen && (

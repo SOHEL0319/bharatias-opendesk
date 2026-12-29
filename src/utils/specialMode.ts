@@ -27,10 +27,10 @@ export const PARTNER_VIEW_TITLES: Record<PartnerViewKey, string> = {
   interview: 'Mock Interview Suite',
   mains: 'Mains Writing Desk',
   cases: 'Ethics & Case Stories',
-  refer: 'Share the Journey',
-  support: 'Help & Support',
+  refer: 'Our Secret Link',
+  support: 'Always Here For You',
   about: 'About Us',
-  privacy: 'Privacy Policy',
+  privacy: 'Our Sacred Promises',
 };
 
 export const PARTNER_ACTION_LABELS = {

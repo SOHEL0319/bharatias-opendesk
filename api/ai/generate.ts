@@ -5,7 +5,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 interface ApiRequest {
   method?: string;
-  headers: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
 }
 
@@ -13,6 +13,16 @@ interface ApiResponse {
   status: (code: number) => ApiResponse;
   setHeader: (name: string, value: string) => void;
   json: (payload: Record<string, unknown>) => void;
+  end?: () => void;
+}
+
+interface JwkKey {
+  kid?: string;
+  kty: string;
+  n?: string;
+  e?: string;
+  alg?: string;
+  use?: string;
 }
 
 interface SanitizedPart {
@@ -46,6 +56,19 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const JWK_ENDPOINT =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const PARTNER_GEMINI_FALLBACK_MODELS = [
+  ...GEMINI_FREE_MODELS,
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+] as const;
+const GROQ_FREE_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+] as const;
 const SHORT_WINDOW_MS = 60_000;
 const SHORT_WINDOW_LIMIT = 20;
 const HOUR_WINDOW_MS = 3_600_000;
@@ -59,6 +82,7 @@ const PARTNER_LOVE_SYSTEM_PROMPT =
   'You are assisting Mrs Naziya (Wife of NS SOHEL), a deeply loved UPSC Civil Services aspirant aiming to become an IAS Officer in English medium. Maintain 100% strict UPSC factual accuracy (constitutional Articles, Acts, economics data, and Prelims traps) at all times. Use a warm, deeply affectionate, playful, and deeply encouraging tone: greet her warmly ("Hey Mrs Naziya, welcome back love", "So proud of you for showing up today"), celebrate her progress, turn tricky concepts into joyful memorable explanations, gently reassure her with kindness if anything is wrong without ever sounding harsh, and close open-ended answers with a brief sweet note of encouragement. When JSON output is explicitly requested by the user prompt, output strictly valid JSON matching the exact requested keys and embed the affectionate, encouraging warmth inside the natural-language string fields.';
 
 const uidRateLog = new Map<string, number[]>();
+let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
 let partnerPoolCursor = 0;
 
 function sanitizeErrorText(raw: string): string {
@@ -66,9 +90,126 @@ function sanitizeErrorText(raw: string): string {
     .replace(/-----BEGIN[^-]+PRIVATE KEY-----[\s\S]*?-----END[^-]+PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
     .replace(/AIza[0-9A-Za-z\-_]{16,}/g, '[REDACTED]')
     .replace(/sk-[0-9A-Za-z\-_]{12,}/g, '[REDACTED]')
+    .replace(/gsk_[0-9A-Za-z\-_]{12,}/g, '[REDACTED]')
     .replace(/Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
     .replace(/([?&]key=)[^&\s"']+/gi, '$1[REDACTED]')
     .trim();
+}
+
+function sendError(
+  res: ApiResponse,
+  statusCode: number,
+  error: string,
+  code: string,
+): void {
+  res.status(statusCode).json({ ok: false, error: sanitizeErrorText(error), code });
+}
+
+function parseBase64UrlJson<T>(segment: string): T {
+  const padded =
+    segment.replace(/-/g, '+').replace(/_/g, '/') +
+    '='.repeat((4 - (segment.length % 4)) % 4);
+  return JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as T;
+}
+
+async function fetchSecureTokenJwks(): Promise<JwkKey[]> {
+  const now = Date.now();
+  if (cachedJwks && cachedJwks.expiresAt > now) {
+    return cachedJwks.keys;
+  }
+  const res = await fetch(JWK_ENDPOINT);
+  if (!res.ok) {
+    throw new Error(`Unable to fetch Google JWKs (${res.status})`);
+  }
+  const payload = (await res.json()) as { keys?: JwkKey[] };
+  const keys = Array.isArray(payload.keys) ? payload.keys : [];
+  if (keys.length === 0) {
+    throw new Error('Google JWKs response contained zero keys');
+  }
+  const cacheHeader = res.headers.get('cache-control') ?? '';
+  const maxAgeMatch = /max-age=(\d+)/i.exec(cacheHeader);
+  const ttlMs = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) * 1000 : 3_600_000;
+  cachedJwks = { keys, expiresAt: now + ttlMs };
+  return keys;
+}
+
+async function verifyFirebaseTokenViaJwk(idToken: string): Promise<{
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}> {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) {
+    throw new Error('Malformed Firebase ID token');
+  }
+  const [headerSeg, payloadSeg, sigSeg] = parts;
+  const header = parseBase64UrlJson<{ alg?: string; kid?: string }>(headerSeg);
+  const claims = parseBase64UrlJson<{
+    iss?: string;
+    aud?: string;
+    sub?: string;
+    exp?: number;
+    iat?: number;
+    email?: string;
+    email_verified?: boolean;
+  }>(payloadSeg);
+
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw new Error('Invalid Firebase token algorithm or key ID');
+  }
+
+  const projectId = (
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.VITE_FIREBASE_PROJECT_ID ||
+    'bharatias-opendesk'
+  ).trim();
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  if (claims.aud !== projectId) {
+    throw new Error('Token audience mismatch');
+  }
+  if (claims.iss !== `https://securetoken.google.com/${projectId}`) {
+    throw new Error('Token issuer mismatch');
+  }
+  if (typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 128) {
+    throw new Error('Missing token subject');
+  }
+  if (typeof claims.exp !== 'number' || claims.exp <= nowSec) {
+    throw new Error('Firebase ID token expired');
+  }
+  if (typeof claims.iat !== 'number' || claims.iat > nowSec + 300) {
+    throw new Error('Invalid token issued-at timestamp');
+  }
+
+  const jwks = await fetchSecureTokenJwks();
+  const matchingKey = jwks.find((k) => k.kid === header.kid);
+  if (!matchingKey) {
+    throw new Error('Matching Google public key not found');
+  }
+
+  const publicKey = crypto.createPublicKey({
+    key: matchingKey as unknown as JsonWebKey,
+    format: 'jwk',
+  });
+  const signatureBytes = Buffer.from(
+    sigSeg.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (sigSeg.length % 4)) % 4),
+    'base64',
+  );
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${headerSeg}.${payloadSeg}`, 'utf8'),
+    publicKey,
+    signatureBytes,
+  );
+  if (!verified) {
+    throw new Error('Invalid Firebase ID token signature');
+  }
+
+  return {
+    uid: claims.sub,
+    email: typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '',
+    emailVerified: claims.email_verified === true,
+  };
 }
 
 function unwrapQuotedValue(raw: string): string {
@@ -384,8 +525,87 @@ async function callOpenRouterWithKey(
 }
 
 interface PartnerKeyEntry {
-  provider: 'gemini' | 'openrouter';
+  provider: 'gemini' | 'openrouter' | 'groq';
   key: string;
+}
+
+function isUsableApiKey(raw: string): boolean {
+  const clean = unwrapQuotedValue(raw);
+  if (clean.length < 16) return false;
+  if (/^(key_project_|your_|placeholder|changeme|example)/i.test(clean)) return false;
+  return true;
+}
+
+async function callGroqWithKey(
+  apiKey: string,
+  orderedModels: string[],
+  parts: SanitizedPart[],
+  temperature: number,
+  jsonResponse: boolean,
+  systemInstruction?: string,
+  timeoutMs: number = PARTNER_ATTEMPT_TIMEOUT_MS,
+): Promise<{ text: string; model: string }> {
+  const userText = parts.map((p) => p.text ?? '').join('\n').trim();
+  if (!userText) {
+    throw new Error('Groq text prompt is empty.');
+  }
+  const messages = systemInstruction
+    ? [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userText },
+      ]
+    : [{ role: 'user', content: userText }];
+
+  let lastError = 'Groq upstream failed.';
+  for (const model of orderedModels) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(GROQ_CHAT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature,
+          ...(jsonResponse ? { response_format: { type: 'json_object' } } : {}),
+          messages,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        model?: string;
+        error?: { message?: string };
+      } | null;
+      if (!response.ok) {
+        lastError = sanitizeErrorText(
+          data?.error?.message || `Groq HTTP ${response.status} on ${model}`,
+        );
+        if (response.status === 429 || response.status === 401 || response.status === 403 || response.status >= 500) {
+          throw new Error(lastError);
+        }
+        continue;
+      }
+      const text = typeof data?.choices?.[0]?.message?.content === 'string'
+        ? data.choices[0].message.content.trim()
+        : '';
+      if (text) {
+        return { text, model: data?.model || model };
+      }
+      lastError = `${model}: empty response`;
+    } catch (err) {
+      lastError = sanitizeErrorText(err instanceof Error ? err.message : 'Network error');
+      if (/abort|timeout|network|429|401|403|HTTP 5/i.test(lastError)) {
+        throw new Error(lastError);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(lastError);
 }
 
 function getSpecialPartnerKeyPool(): PartnerKeyEntry[] {
@@ -421,14 +641,34 @@ function getSpecialPartnerKeyPool(): PartnerKeyEntry[] {
     if (val) candidates.push(val);
   }
 
+  const fallbackPoolEnvs = [
+    process.env.GEMINI_API_KEYS,
+    process.env.GEMINI_API_KEY,
+    process.env.OPENROUTER_API_KEY,
+    process.env.GROQ_API_KEY,
+    process.env.VITE_GEMINI_API_KEYS,
+    process.env.VITE_GEMINI_API_KEY,
+  ];
+  for (const rawFallback of fallbackPoolEnvs) {
+    const val = unwrapQuotedValue(rawFallback ?? '');
+    if (val) {
+      candidates.push(...val.split(/[,\n;]+/));
+    }
+  }
+
   const seen = new Set<string>();
   const pool: PartnerKeyEntry[] = [];
   for (const rawItem of candidates) {
     const clean = unwrapQuotedValue(rawItem);
-    if (clean.length < 16 || seen.has(clean)) continue;
+    if (!isUsableApiKey(clean) || seen.has(clean)) continue;
     seen.add(clean);
+    const provider: PartnerKeyEntry['provider'] = clean.startsWith('AIza')
+      ? 'gemini'
+      : clean.startsWith('gsk_')
+        ? 'groq'
+        : 'openrouter';
     pool.push({
-      provider: clean.startsWith('AIza') ? 'gemini' : 'openrouter',
+      provider,
       key: clean,
     });
   }
@@ -441,8 +681,13 @@ async function callPartnerFailoverPool(
   temperature: number,
   jsonResponse: boolean,
 ): Promise<{ text: string; model: string }> {
+  const hasMedia = parts.some((part) => Boolean(part.inlineData));
   const hasPdf = parts.some((part) => part.inlineData?.mimeType === 'application/pdf');
-  const eligible = hasPdf ? pool.filter((entry) => entry.provider === 'gemini') : pool;
+  const eligible = pool.filter((entry) => {
+    if (hasPdf) return entry.provider === 'gemini';
+    if (hasMedia && entry.provider === 'groq') return false;
+    return true;
+  });
   if (eligible.length === 0) {
     throw new Error(
       hasPdf
@@ -461,13 +706,24 @@ async function callPartnerFailoverPool(
       if (entry.provider === 'gemini') {
         return await callGeminiWithKey(
           entry.key,
-          [...GEMINI_FREE_MODELS],
+          [...PARTNER_GEMINI_FALLBACK_MODELS],
           parts,
           temperature,
           jsonResponse,
           PARTNER_LOVE_SYSTEM_PROMPT,
           PARTNER_ATTEMPT_TIMEOUT_MS,
           true,
+        );
+      }
+      if (entry.provider === 'groq') {
+        return await callGroqWithKey(
+          entry.key,
+          [...GROQ_FREE_MODELS],
+          parts,
+          temperature,
+          jsonResponse,
+          PARTNER_LOVE_SYSTEM_PROMPT,
+          PARTNER_ATTEMPT_TIMEOUT_MS,
         );
       }
       return await callOpenRouterWithKey(
@@ -489,11 +745,23 @@ async function callPartnerFailoverPool(
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, no-cache, private');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   try {
+    if (req.method === 'OPTIONS') {
+      const preflightRes = res.status(204);
+      if (typeof preflightRes.end === 'function') {
+        preflightRes.end();
+      } else {
+        preflightRes.json({ ok: true });
+      }
+      return;
+    }
+
     if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST');
-      res.status(405).json({ error: 'Method not allowed' });
+      res.setHeader('Allow', 'POST, OPTIONS');
+      sendError(res, 405, 'Method not allowed', 'METHOD_NOT_ALLOWED');
       return;
     }
 
@@ -501,47 +769,58 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
     if (!match) {
-      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.', code: 'AUTH_REQUIRED' });
+      sendError(res, 401, 'Unauthorized: Missing Bearer Firebase ID token.', 'AUTH_REQUIRED');
       return;
     }
 
-    let app: App;
+    let adminApp: App | null = null;
+    let adminConfigError: string | null = null;
     try {
-      app = getFirebaseAdminApp();
+      adminApp = getFirebaseAdminApp();
     } catch (err) {
-      res.status(500).json({
-        error: sanitizeErrorText(
-          err instanceof Error
-            ? err.message
-            : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
-        ),
-        code: 'SERVER_CONFIG_ERROR',
-      });
-      return;
+      adminConfigError = sanitizeErrorText(
+        err instanceof Error
+          ? err.message
+          : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+      );
+      console.error('[api/ai/generate] Firebase Admin init skipped:', adminConfigError);
     }
 
     let uid = '';
     let isPartnerAccount = false;
+    const privilegedEmails = [
+      process.env.SPECIAL_PARTNER_EMAIL,
+      process.env.VITE_SPECIAL_PARTNER_EMAIL,
+      process.env.COUPLE_ADMIN_EMAIL,
+      process.env.VITE_COUPLE_ADMIN_EMAIL,
+      process.env.COUPLE_PARTNER_EMAIL,
+      process.env.VITE_COUPLE_PARTNER_EMAIL,
+    ]
+      .map((val) => unwrapQuotedValue(val ?? '').toLowerCase())
+      .filter(Boolean);
+
     try {
-      const decoded = await getAuth(app).verifyIdToken(match[1].trim());
-      uid = decoded.uid;
-      const privilegedEmails = [
-        process.env.SPECIAL_PARTNER_EMAIL,
-        process.env.VITE_SPECIAL_PARTNER_EMAIL,
-        process.env.COUPLE_ADMIN_EMAIL,
-        process.env.VITE_COUPLE_ADMIN_EMAIL,
-        process.env.COUPLE_PARTNER_EMAIL,
-        process.env.VITE_COUPLE_PARTNER_EMAIL,
-      ]
-        .map((val) => unwrapQuotedValue(val ?? '').toLowerCase())
-        .filter(Boolean);
-      const decodedEmail =
-        typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
-      isPartnerAccount = Boolean(
-        decodedEmail && decoded.email_verified === true && privilegedEmails.includes(decodedEmail),
+      if (adminApp) {
+        const decoded = await getAuth(adminApp).verifyIdToken(match[1].trim());
+        uid = decoded.uid;
+        const decodedEmail =
+          typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
+        isPartnerAccount = Boolean(
+          decodedEmail && decoded.email_verified === true && privilegedEmails.includes(decodedEmail),
+        );
+      } else {
+        const verified = await verifyFirebaseTokenViaJwk(match[1].trim());
+        uid = verified.uid;
+        isPartnerAccount = Boolean(
+          verified.email && verified.emailVerified && privilegedEmails.includes(verified.email),
+        );
+      }
+    } catch (authErr) {
+      console.error(
+        '[api/ai/generate] Auth check failed:',
+        sanitizeErrorText(authErr instanceof Error ? authErr.message : 'Invalid token'),
       );
-    } catch {
-      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
+      sendError(res, 401, 'Unauthorized: Invalid or expired Firebase ID token.', 'INVALID_TOKEN');
       return;
     }
 
@@ -550,22 +829,41 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     let masterKey: Buffer | null = null;
     if (!usesManagedPartnerPool) {
+      if (!adminApp) {
+        if (isPartnerAccount) {
+          sendError(
+            res,
+            503,
+            'Your mentor is taking a brief pause. Please check your server AI keys.',
+            'PARTNER_POOL_UNAVAILABLE',
+          );
+          return;
+        }
+        sendError(
+          res,
+          503,
+          adminConfigError || 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+          'SERVER_CONFIG_ERROR',
+        );
+        return;
+      }
+
       try {
         masterKey = getMasterEncryptionKey();
       } catch (err) {
         if (isPartnerAccount) {
-          res.status(503).json({
-            error: 'Your mentor is taking a brief pause. Please try again in a moment.',
-            code: 'PARTNER_POOL_UNAVAILABLE',
-          });
+          sendError(
+            res,
+            503,
+            'Your mentor is taking a brief pause. Please try again in a moment.',
+            'PARTNER_POOL_UNAVAILABLE',
+          );
           return;
         }
-        res.status(500).json({
-          error: sanitizeErrorText(
-            err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET',
-          ),
-          code: 'SERVER_CONFIG_ERROR',
-        });
+        const cfgErr =
+          err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET';
+        console.error('[api/ai/generate] Master encryption key error:', sanitizeErrorText(cfgErr));
+        sendError(res, 503, cfgErr, 'SERVER_CONFIG_ERROR');
         return;
       }
     }
@@ -573,40 +871,46 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const limitCheck = checkRateLimit(uid);
     if (!limitCheck.allowed) {
       res.setHeader('Retry-After', String(limitCheck.retryAfterSec ?? 60));
-      res.status(429).json({
-        error: 'Rate limit exceeded. Please wait briefly before sending another AI request.',
-        code: 'RATE_LIMITED',
-      });
+      sendError(
+        res,
+        429,
+        'Rate limit exceeded. Please wait briefly before sending another AI request.',
+        'RATE_LIMITED',
+      );
       return;
     }
 
     let body: Record<string, unknown>;
     try {
+      if (req.body === undefined || req.body === null || req.body === '') {
+        sendError(res, 400, 'Request body is required.', 'INVALID_BODY');
+        return;
+      }
       if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-        res.status(413).json({ error: 'Payload exceeds server size cap.' });
+        sendError(res, 413, 'Payload exceeds server size cap.', 'PAYLOAD_TOO_LARGE');
         return;
       }
       const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
       if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-        res.status(400).json({ error: 'Invalid JSON request body.' });
+        sendError(res, 400, 'Invalid JSON request body.', 'INVALID_BODY');
         return;
       }
       if (
         typeof req.body !== 'string' &&
         Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
       ) {
-        res.status(413).json({ error: 'Payload exceeds server size cap.' });
+        sendError(res, 413, 'Payload exceeds server size cap.', 'PAYLOAD_TOO_LARGE');
         return;
       }
       body = rawBody as Record<string, unknown>;
     } catch {
-      res.status(400).json({ error: 'Malformed JSON body.' });
+      sendError(res, 400, 'Malformed JSON body.', 'INVALID_BODY');
       return;
     }
 
     const rawParts = Array.isArray(body.parts) ? body.parts : [];
     if (rawParts.length === 0 || rawParts.length > 6) {
-      res.status(400).json({ error: 'Request must include 1 to 6 content parts.' });
+      sendError(res, 400, 'Request must include 1 to 6 content parts.', 'INVALID_PARTS');
       return;
     }
 
@@ -627,7 +931,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     if (sanitizedParts.length === 0) {
-      res.status(400).json({ error: 'No valid text or media parts provided.' });
+      sendError(res, 400, 'No valid text or media parts provided.', 'INVALID_PARTS');
       return;
     }
 
@@ -656,6 +960,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           jsonResponse,
         );
         res.status(200).json({
+          ok: true,
           text: result.text,
           model: result.model,
           keySlot: 'VIP · Auto-Failover',
@@ -663,16 +968,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         return;
       }
 
-      const secretSnap = await getFirestore(app).collection('user_secrets').doc(uid).get();
+      if (!adminApp) {
+        sendError(res, 403, BYOK_REQUIRED_MESSAGE, 'BYOK_REQUIRED');
+        return;
+      }
+
+      const secretSnap = await getFirestore(adminApp).collection('user_secrets').doc(uid).get();
       if (!secretSnap.exists) {
         if (isPartnerAccount) {
-          res.status(503).json({
-            error: 'Your mentor pool is being refreshed right now. Please try again shortly.',
-            code: 'PARTNER_POOL_UNAVAILABLE',
-          });
+          sendError(
+            res,
+            503,
+            'Your mentor pool is being refreshed right now. Please try again shortly.',
+            'PARTNER_POOL_UNAVAILABLE',
+          );
           return;
         }
-        res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+        sendError(res, 403, BYOK_REQUIRED_MESSAGE, 'BYOK_REQUIRED');
         return;
       }
 
@@ -691,7 +1003,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         typeof secretData?.iv !== 'string' ||
         typeof secretData?.authTag !== 'string'
       ) {
-        res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+        sendError(res, 403, BYOK_REQUIRED_MESSAGE, 'BYOK_REQUIRED');
         return;
       }
 
@@ -700,10 +1012,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
       for (const requested of requestedModels) {
         if (!allowSet.has(requested)) {
-          res.status(400).json({
-            error: 'Requested model is not permitted. Only approved free-tier models are allowed.',
-            code: 'MODEL_NOT_ALLOWED',
-          });
+          sendError(
+            res,
+            400,
+            'Requested model is not permitted. Only approved free-tier models are allowed.',
+            'MODEL_NOT_ALLOWED',
+          );
           return;
         }
       }
@@ -712,9 +1026,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         provider === 'openrouter' &&
         sanitizedParts.some((part) => part.inlineData?.mimeType === 'application/pdf')
       ) {
-        res.status(400).json({
-          error: 'OpenRouter browser connection accepts image uploads rather than PDFs.',
-        });
+        sendError(
+          res,
+          400,
+          'OpenRouter browser connection accepts image uploads rather than PDFs.',
+          'UNSUPPORTED_MEDIA',
+        );
         return;
       }
 
@@ -729,7 +1046,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           masterKey,
         );
       } catch {
-        res.status(403).json({ error: BYOK_REQUIRED_MESSAGE, code: 'BYOK_REQUIRED' });
+        sendError(res, 403, BYOK_REQUIRED_MESSAGE, 'BYOK_REQUIRED');
         return;
       }
 
@@ -771,6 +1088,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           : 'Server Encrypted Gemini BYOK';
 
       res.status(200).json({
+        ok: true,
         text: result.text,
         model: result.model,
         keySlot,
@@ -779,18 +1097,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       const msg = sanitizeErrorText(
         err instanceof Error ? err.message : 'AI generation request failed.',
       );
-      res.status(502).json({
-        error: msg || 'AI generation request failed.',
-        code: 'UPSTREAM_ERROR',
-      });
+      console.error('[api/ai/generate] Upstream error:', msg);
+      sendError(res, 502, msg || 'AI generation request failed.', 'UPSTREAM_ERROR');
     }
   } catch (err) {
     const msg = sanitizeErrorText(
       err instanceof Error ? err.message : 'Unexpected server error during AI generation.',
     );
-    res.status(500).json({
-      error: msg || 'Unexpected server error during AI generation.',
-      code: 'GENERATE_FAILED',
-    });
+    console.error('[api/ai/generate] Unhandled handler error:', msg);
+    sendError(res, 500, msg || 'Unexpected server error during AI generation.', 'GENERATE_FAILED');
   }
 }

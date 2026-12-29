@@ -1628,9 +1628,59 @@ textarea:focus-visible,
   }
 }
 
+@keyframes specialBlossomDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) rotate(0deg) scale(0.88);
+  }
+  16% {
+    opacity: var(--petal-opacity, 0.18);
+  }
+  50% {
+    transform: translate3d(calc(var(--petal-drift, 28px) * 0.6), -52vh, 0) rotate(95deg) scale(1);
+  }
+  84% {
+    opacity: var(--petal-opacity, 0.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--petal-drift, 28px), -110vh, 0) rotate(190deg) scale(0.95);
+  }
+}
+
+@keyframes specialPetalFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -24px, 0) rotate(-25deg) scale(0.9);
+  }
+  15% {
+    opacity: var(--petal-opacity, 0.2);
+  }
+  50% {
+    transform: translate3d(var(--petal-sway, 34px), 52vh, 0) rotate(90deg) scale(1.04);
+  }
+  85% {
+    opacity: var(--petal-opacity, 0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--petal-sway, 34px) * -0.4), 108vh, 0) rotate(210deg) scale(0.92);
+  }
+}
+
 .special-float-heart {
   will-change: transform, opacity;
   animation: specialFloatUp var(--heart-duration, 16s) linear var(--heart-delay, 0s) infinite;
+}
+
+.special-float-blossom {
+  will-change: transform, opacity;
+  animation: specialBlossomDrift var(--petal-duration, 22s) linear var(--petal-delay, 0s) infinite;
+}
+
+.special-petal-fall {
+  will-change: transform, opacity;
+  animation: specialPetalFall var(--petal-duration, 19s) linear var(--petal-delay, 0s) infinite;
 }
 
 .special-orb-drift {
@@ -1650,6 +1700,8 @@ textarea:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .special-float-heart,
+  .special-float-blossom,
+  .special-petal-fall,
   .special-orb-drift,
   .special-heartbeat-pulse,
   .special-particle-fly {

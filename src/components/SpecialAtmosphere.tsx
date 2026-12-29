@@ -21,23 +21,101 @@ interface BurstParticle {
   pd: number;
   size: number;
   color: string;
-  shape: 'heart' | 'spark';
+  shape: 'heart' | 'petal' | 'blossom' | 'spark';
 }
 
 const SPECIAL_BURST_EVENT = 'bharatias:special-burst';
 
 const AMBIENT_HEARTS = [
-  { left: '6%', size: 16, delay: '0s', duration: '18s', drift: '14px', opacity: 0.09, color: '#ff4d8d' },
-  { left: '16%', size: 12, delay: '-5s', duration: '21s', drift: '-16px', opacity: 0.07, color: '#38bdf8' },
-  { left: '28%', size: 18, delay: '-9s', duration: '19s', drift: '18px', opacity: 0.08, color: '#ff4d8d' },
-  { left: '41%', size: 13, delay: '-3s', duration: '23s', drift: '-12px', opacity: 0.07, color: '#f472b6' },
-  { left: '56%', size: 15, delay: '-11s', duration: '20s', drift: '16px', opacity: 0.08, color: '#38bdf8' },
-  { left: '69%', size: 14, delay: '-7s', duration: '17s', drift: '-14px', opacity: 0.09, color: '#ff4d8d' },
-  { left: '81%', size: 17, delay: '-2s', duration: '22s', drift: '12px', opacity: 0.07, color: '#38bdf8' },
-  { left: '91%', size: 12, delay: '-14s', duration: '18s', drift: '-18px', opacity: 0.09, color: '#ff4d8d' },
+  { left: '8%', size: 15, delay: '0s', duration: '19s', drift: '14px', opacity: 0.14, color: '#ff4d8d', desktopOnly: false },
+  { left: '24%', size: 12, delay: '-6s', duration: '22s', drift: '-14px', opacity: 0.12, color: '#38bdf8', desktopOnly: true },
+  { left: '44%', size: 14, delay: '-11s', duration: '20s', drift: '16px', opacity: 0.13, color: '#ff4d8d', desktopOnly: false },
+  { left: '68%', size: 13, delay: '-4s', duration: '21s', drift: '-16px', opacity: 0.12, color: '#38bdf8', desktopOnly: true },
+  { left: '86%', size: 15, delay: '-9s', duration: '18s', drift: '12px', opacity: 0.15, color: '#ff4d8d', desktopOnly: false },
 ];
 
-const BURST_PALETTE = ['#ff4d8d', '#fb7185', '#38bdf8', '#f59e0b', '#f472b6'];
+const AMBIENT_BLOSSOMS = [
+  { left: '14%', size: 18, delay: '-2s', duration: '24s', drift: '28px', opacity: 0.18, color: '#ff7eb3', desktopOnly: false },
+  { left: '34%', size: 15, delay: '-10s', duration: '26s', drift: '-26px', opacity: 0.16, color: '#ffc2d4', desktopOnly: true },
+  { left: '54%', size: 19, delay: '-5s', duration: '23s', drift: '30px', opacity: 0.18, color: '#fdf2f8', desktopOnly: false },
+  { left: '76%', size: 16, delay: '-14s', duration: '25s', drift: '-24px', opacity: 0.17, color: '#ff7eb3', desktopOnly: true },
+  { left: '92%', size: 17, delay: '-8s', duration: '22s', drift: '-22px', opacity: 0.19, color: '#ffc2d4', desktopOnly: false },
+];
+
+const AMBIENT_PETALS = [
+  { left: '11%', size: 13, delay: '-1s', duration: '17s', sway: '32px', opacity: 0.22, color: '#ffc2d4', desktopOnly: false },
+  { left: '29%', size: 11, delay: '-7s', duration: '20s', sway: '-28px', opacity: 0.2, color: '#ff7eb3', desktopOnly: true },
+  { left: '49%', size: 12, delay: '-12s', duration: '18s', sway: '30px', opacity: 0.21, color: '#fdf2f8', desktopOnly: false },
+  { left: '63%', size: 13, delay: '-4s', duration: '21s', sway: '-32px', opacity: 0.19, color: '#ffc2d4', desktopOnly: true },
+  { left: '81%', size: 12, delay: '-9s', duration: '19s', sway: '26px', opacity: 0.22, color: '#ff7eb3', desktopOnly: false },
+  { left: '94%', size: 11, delay: '-15s', duration: '17s', sway: '-24px', opacity: 0.2, color: '#fdf2f8', desktopOnly: true },
+];
+
+const BURST_PALETTE = [
+  '#ff4d8d',
+  '#ff7eb3',
+  '#ffc2d4',
+  '#fdf2f8',
+  '#38bdf8',
+  '#f59e0b',
+];
+
+function CherryBlossomIcon({ size }: { size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2.2C13.6 4.1 13.9 7.3 12 9.4C10.1 7.3 10.4 4.1 12 2.2Z"
+        fill="currentColor"
+        fillOpacity="0.92"
+      />
+      <path
+        d="M21.3 8.9C19.9 11 16.9 12.2 14.3 11.1C15.5 8.7 18.6 7.9 21.3 8.9Z"
+        fill="currentColor"
+        fillOpacity="0.9"
+      />
+      <path
+        d="M17.8 20.1C15.3 19.6 13.1 17 13.3 14.2C15.9 14.5 17.8 17.2 17.8 20.1Z"
+        fill="currentColor"
+        fillOpacity="0.92"
+      />
+      <path
+        d="M6.2 20.1C6.2 17.2 8.1 14.5 10.7 14.2C10.9 17 8.7 19.6 6.2 20.1Z"
+        fill="currentColor"
+        fillOpacity="0.9"
+      />
+      <path
+        d="M2.7 8.9C5.4 7.9 8.5 8.7 9.7 11.1C7.1 12.2 4.1 11 2.7 8.9Z"
+        fill="currentColor"
+        fillOpacity="0.92"
+      />
+      <circle cx="12" cy="12" r="2.1" fill="#fde047" fillOpacity="0.88" />
+    </svg>
+  );
+}
+
+function PetalIcon({ size }: { size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M10 2C13.6 5.2 15.6 9.8 14 14C12.8 16.9 11.2 18 10 18C8.8 18 7.2 16.9 6 14C4.4 9.8 6.4 5.2 10 2Z"
+        fill="currentColor"
+        fillOpacity="0.92"
+      />
+    </svg>
+  );
+}
 
 export function triggerSpecialHeartBurst(detail: SpecialBurstDetail = { kind: 'hug' }): void {
   if (typeof window === 'undefined') return;
@@ -62,10 +140,22 @@ export function SpecialAtmosphere({ active }: { active: boolean }) {
     const onBurst = (event: Event) => {
       const custom = event as CustomEvent<SpecialBurstDetail>;
       const detail = custom.detail ?? { kind: 'hug' };
-      const count = detail.kind === 'quiz' ? 28 : detail.kind === 'unit' ? 18 : 14;
       const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
       const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
-      const defaultX = detail.kind === 'quiz' ? vw * 0.5 : vw * 0.5;
+      const compactMobile = vw < 768;
+      const count =
+        detail.kind === 'quiz'
+          ? compactMobile
+            ? 20
+            : 30
+          : detail.kind === 'unit'
+            ? compactMobile
+              ? 12
+              : 18
+            : compactMobile
+              ? 10
+              : 14;
+      const defaultX = vw * 0.5;
       const defaultY = detail.kind === 'quiz' ? vh * 0.42 : vh * 0.25;
       const originX = typeof detail.originX === 'number' ? detail.originX : defaultX;
       const originY = typeof detail.originY === 'number' ? detail.originY : defaultY;
@@ -74,24 +164,37 @@ export function SpecialAtmosphere({ active }: { active: boolean }) {
         const angle =
           detail.kind === 'quiz'
             ? (Math.PI * 2 * idx) / count + (Math.random() - 0.5) * 0.35
-            : -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+            : -Math.PI / 2 + (Math.random() - 0.5) * 2.15;
         const speed =
           detail.kind === 'quiz' ? 95 + Math.random() * 145 : 70 + Math.random() * 105;
+
+        const mod = idx % 4;
+        const shape: BurstParticle['shape'] =
+          mod === 0
+            ? 'heart'
+            : mod === 1
+              ? 'petal'
+              : mod === 2
+                ? 'blossom'
+                : detail.kind === 'quiz'
+                  ? 'spark'
+                  : 'petal';
+
         return {
           id: Date.now() * 1000 + idCounter++,
           x: originX + (Math.random() - 0.5) * 24,
           y: originY + (Math.random() - 0.5) * 18,
           px: Math.round(Math.cos(angle) * speed),
           py: Math.round(Math.sin(angle) * speed - (detail.kind === 'quiz' ? 30 : 10)),
-          pr: Math.round((Math.random() - 0.5) * 110),
-          pd: detail.kind === 'quiz' ? 1350 : 1050,
+          pr: Math.round((Math.random() - 0.5) * 140),
+          pd: detail.kind === 'quiz' ? 1380 : 1080,
           size: idx % 3 === 0 ? 18 : 14,
           color: BURST_PALETTE[idx % BURST_PALETTE.length],
-          shape: detail.kind === 'quiz' && idx % 3 === 1 ? 'spark' : 'heart',
+          shape,
         };
       });
 
-      setParticles((prev) => [...prev.slice(-60), ...batch]);
+      setParticles((prev) => [...prev.slice(-48), ...batch]);
       const removeIds = new Set(batch.map((p) => p.id));
       const cleanupTimer = window.setTimeout(() => {
         setParticles((prev) => prev.filter((p) => !removeIds.has(p.id)));
@@ -126,12 +229,13 @@ export function SpecialAtmosphere({ active }: { active: boolean }) {
       >
         <div
           className="special-orb-drift absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(255,77,141,0.12), transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(255,77,141,0.14), transparent 70%)' }}
         />
         <div
           className="special-orb-drift absolute -bottom-24 -left-24 h-80 w-80 rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(56,189,248,0.11), transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(56,189,248,0.12), transparent 70%)' }}
         />
+
         {AMBIENT_HEARTS.map((item, idx) => {
           const style: CSSProperties = {
             left: item.left,
@@ -144,15 +248,53 @@ export function SpecialAtmosphere({ active }: { active: boolean }) {
           } as CSSProperties;
           return (
             <span
-              key={idx}
-              className="special-float-heart absolute"
+              key={`heart-${idx}`}
+              className={`special-float-heart absolute ${item.desktopOnly ? 'hidden md:inline-flex' : 'inline-flex'}`}
               style={style}
             >
-              <Heart
-                size={item.size}
-                fill="currentColor"
-                strokeWidth={1.5}
-              />
+              <Heart size={item.size} fill="currentColor" strokeWidth={1.5} />
+            </span>
+          );
+        })}
+
+        {AMBIENT_BLOSSOMS.map((item, idx) => {
+          const style: CSSProperties = {
+            left: item.left,
+            bottom: '-30px',
+            color: item.color,
+            '--petal-delay': item.delay,
+            '--petal-duration': item.duration,
+            '--petal-drift': item.drift,
+            '--petal-opacity': item.opacity,
+          } as CSSProperties;
+          return (
+            <span
+              key={`blossom-${idx}`}
+              className={`special-float-blossom absolute ${item.desktopOnly ? 'hidden md:inline-flex' : 'inline-flex'}`}
+              style={style}
+            >
+              <CherryBlossomIcon size={item.size} />
+            </span>
+          );
+        })}
+
+        {AMBIENT_PETALS.map((item, idx) => {
+          const style: CSSProperties = {
+            left: item.left,
+            top: '-24px',
+            color: item.color,
+            '--petal-delay': item.delay,
+            '--petal-duration': item.duration,
+            '--petal-sway': item.sway,
+            '--petal-opacity': item.opacity,
+          } as CSSProperties;
+          return (
+            <span
+              key={`petal-${idx}`}
+              className={`special-petal-fall absolute ${item.desktopOnly ? 'hidden md:inline-flex' : 'inline-flex'}`}
+              style={style}
+            >
+              <PetalIcon size={item.size} />
             </span>
           );
         })}
@@ -181,6 +323,10 @@ export function SpecialAtmosphere({ active }: { active: boolean }) {
               >
                 {particle.shape === 'heart' ? (
                   <Heart size={particle.size} fill="currentColor" />
+                ) : particle.shape === 'blossom' ? (
+                  <CherryBlossomIcon size={particle.size} />
+                ) : particle.shape === 'petal' ? (
+                  <PetalIcon size={particle.size} />
                 ) : (
                   <Sparkles size={particle.size} />
                 )}

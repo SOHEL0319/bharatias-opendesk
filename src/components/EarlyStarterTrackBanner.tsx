@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, ChevronDown, ChevronUp, GraduationCap } from 'lucide-react';
 import { useOptionalAppHistory } from '../hooks/useAppHistory';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 
 interface EarlyStarterTrackBannerProps {
   enabled: boolean;
@@ -9,6 +10,7 @@ interface EarlyStarterTrackBannerProps {
 }
 
 export function EarlyStarterTrackBanner({ enabled, completedGoldLevels, onToggle }: EarlyStarterTrackBannerProps) {
+  const partnerActive = useSpecialPartnerMode();
   const [showScheduleDetails, setShowScheduleDetails] = useState(false);
   const appHistory = useOptionalAppHistory();
 
@@ -36,10 +38,22 @@ export function EarlyStarterTrackBanner({ enabled, completedGoldLevels, onToggle
   const dateLabel = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' }).format(targetDate);
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+    <section
+      className={`flex flex-wrap items-center justify-between gap-3 border p-4 shadow-xs ${
+        partnerActive
+          ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+          : 'rounded-2xl border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+      }`}
+    >
       <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 p-2.5 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+          <span
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2.5 ${
+              partnerActive
+                ? 'bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15 dark:text-rose-300'
+                : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+            }`}
+          >
             <GraduationCap className="h-5 w-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">

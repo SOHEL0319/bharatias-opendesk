@@ -761,6 +761,8 @@ export function FullScreenCbtExam({
       aria-modal="true"
       aria-label={examTitle}
       className={`anim-exam-curtain fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden select-none ${
+        partnerActive ? 'partner-theme ' : ''
+      }${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >

@@ -558,6 +558,8 @@ export function FullMockExamModal({
       aria-modal="true"
       aria-label="Full-Length 100Q Prelims Mock Examination"
       className={`fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden transition-colors ${
+        partnerActive ? 'partner-theme ' : ''
+      }${
         darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
@@ -638,7 +640,11 @@ export function FullMockExamModal({
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition active:scale-[0.98] ${
+                    partnerActive
+                      ? 'partner-hero-cta rounded-2xl'
+                      : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+                  }`}
                 >
                   <span>Submit Paper</span>
                 </button>
@@ -667,7 +673,11 @@ export function FullMockExamModal({
               {/* Slim Top Progress Bar (1% -> 100%) */}
               <div className="h-1 w-full shrink-0 bg-slate-100 dark:bg-slate-800">
                 <div
-                  className="h-full bg-indigo-600 transition-all duration-300 dark:bg-indigo-400"
+                  className={`h-full transition-all duration-300 ${
+                    partnerActive
+                      ? 'bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#38bdf8]'
+                      : 'bg-indigo-600 dark:bg-indigo-400'
+                  }`}
                   style={{ width: `${cardPositionPercent}%` }}
                 />
               </div>
@@ -675,7 +685,11 @@ export function FullMockExamModal({
               {/* Card Metadata Header */}
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2.5 dark:border-slate-800 sm:px-6 sm:py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-indigo-600 px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-white">
+                  <span
+                    className={`px-2.5 py-1 font-mono-code text-[10px] font-bold uppercase tracking-wider text-white ${
+                      partnerActive ? 'partner-hero-cta rounded-2xl' : 'rounded-md bg-indigo-600'
+                    }`}
+                  >
                     QUESTION {currentIdx + 1} / {questions.length}
                   </span>
                   <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono-code text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -747,7 +761,13 @@ export function FullMockExamModal({
                           key={sIdx}
                           className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-100 sm:text-[15px]"
                         >
-                          <span className="mt-0.5 shrink-0 font-mono-code text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                          <span
+                            className={`mt-0.5 shrink-0 font-mono-code text-xs font-bold ${
+                              partnerActive
+                                ? 'text-[#ff4d8d] dark:text-rose-300'
+                                : 'text-indigo-600 dark:text-indigo-400'
+                            }`}
+                          >
                             {seg.label}
                           </span>
                           <span>{seg.text}</span>
@@ -864,7 +884,11 @@ export function FullMockExamModal({
                   <button
                     type="button"
                     onClick={advanceToNextOrSubmit}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] sm:px-4"
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs font-semibold text-white shadow-xs transition active:scale-[0.98] sm:px-4 ${
+                      partnerActive
+                        ? 'partner-hero-cta rounded-2xl'
+                        : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
+                    }`}
                   >
                     <span>
                       {currentIdx < questions.length - 1

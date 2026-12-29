@@ -333,6 +333,8 @@ export function CertificateModal({
       aria-modal="true"
       aria-label="Rank Credentials and Grand Scholar Certificate"
       className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} ${
+        partnerActive ? 'partner-theme ' : ''
+      }${
         darkMode ? 'dark' : ''
       } fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
       onMouseDown={(event) => {

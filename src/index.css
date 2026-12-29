@@ -1884,31 +1884,125 @@ textarea:focus-visible,
 .partner-theme {
   --partner-rose: #ff4d8d;
   --partner-magenta: #ec4899;
+  --partner-petal: #f472b6;
   --partner-sky: #38bdf8;
 }
 
 .partner-glass-card {
   border-radius: 1.5rem;
-  border-color: rgba(251, 113, 133, 0.28);
+  border-color: rgba(244, 114, 182, 0.35);
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
   box-shadow:
-    0 8px 28px -12px rgba(255, 77, 141, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    0 8px 28px rgba(244, 114, 182, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
-.dark .partner-glass-card {
-  border-color: rgba(244, 63, 94, 0.22);
+.dark .partner-glass-card,
+.dark.partner-theme .partner-glass-card {
+  border-color: rgba(244, 63, 94, 0.24);
+  background-color: rgba(15, 11, 18, 0.88);
   box-shadow:
-    0 10px 30px -12px rgba(255, 77, 141, 0.18),
+    0 10px 30px rgba(255, 77, 141, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .partner-hero-cta {
-  background: linear-gradient(125deg, #ff4d8d 0%, #ec4899 52%, #6366f1 100%);
-  box-shadow: 0 8px 20px -6px rgba(236, 72, 153, 0.42);
+  background: linear-gradient(125deg, #ff4d8d 0%, #ec4899 52%, #f472b6 100%);
+  box-shadow: 0 6px 20px rgba(255, 77, 141, 0.24);
 }
 
 .partner-hero-cta:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.partner-theme .bg-indigo-600,
+.partner-theme .bg-indigo-500 {
+  background-image: linear-gradient(135deg, #ff4d8d 0%, #ec4899 55%, #f472b6 100%) !important;
+  border-color: rgba(236, 72, 153, 0.55) !important;
+  box-shadow: 0 6px 18px rgba(255, 77, 141, 0.2);
+}
+
+.partner-theme .hover\:bg-indigo-700:hover,
+.partner-theme .hover\:bg-indigo-600:hover {
   filter: brightness(1.05);
+}
+
+.partner-theme .bg-indigo-50,
+.partner-theme .bg-indigo-100,
+.partner-theme .bg-indigo-50\/90,
+.partner-theme .bg-indigo-50\/80,
+.partner-theme .bg-indigo-50\/70,
+.partner-theme .bg-indigo-50\/60,
+.partner-theme .bg-indigo-50\/50,
+.partner-theme .bg-indigo-50\/40,
+.partner-theme .bg-indigo-50\/35 {
+  background-color: rgba(255, 241, 245, 0.92) !important;
+}
+
+.dark.partner-theme .bg-indigo-50,
+.dark.partner-theme .bg-indigo-100,
+.dark.partner-theme .bg-indigo-500\/15,
+.dark.partner-theme .bg-indigo-500\/20,
+.dark.partner-theme .bg-indigo-500\/10,
+.dark.partner-theme .bg-indigo-950\/30,
+.dark.partner-theme .bg-indigo-950\/40,
+.dark.partner-theme .bg-indigo-950\/50,
+.dark .partner-theme .bg-indigo-500\/15,
+.dark .partner-theme .bg-indigo-500\/20,
+.dark .partner-theme .bg-indigo-950\/30 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+.partner-theme .text-indigo-600,
+.partner-theme .text-indigo-700,
+.partner-theme .text-indigo-800 {
+  color: #be185d !important;
+}
+
+.dark.partner-theme .text-indigo-200,
+.dark.partner-theme .text-indigo-300,
+.dark.partner-theme .text-indigo-400,
+.dark .partner-theme .text-indigo-200,
+.dark .partner-theme .text-indigo-300,
+.dark .partner-theme .text-indigo-400 {
+  color: #f9a8d4 !important;
+}
+
+.partner-theme .border-indigo-200,
+.partner-theme .border-indigo-300,
+.partner-theme .border-indigo-400,
+.partner-theme .border-indigo-500,
+.partner-theme .border-indigo-600,
+.partner-theme .border-indigo-200\/70,
+.partner-theme .border-indigo-200\/80,
+.partner-theme .border-indigo-200\/90 {
+  border-color: rgba(244, 114, 182, 0.42) !important;
+}
+
+.dark.partner-theme .border-indigo-400,
+.dark.partner-theme .border-indigo-500\/30,
+.dark.partner-theme .border-indigo-500\/40,
+.dark .partner-theme .border-indigo-500\/30,
+.dark .partner-theme .border-indigo-500\/40 {
+  border-color: rgba(244, 63, 94, 0.34) !important;
+}
+
+.partner-theme .border-l-indigo-500,
+.partner-theme .border-l-indigo-600 {
+  border-left-color: #ec4899 !important;
+}
+
+.partner-theme .hover\:border-indigo-300:hover,
+.partner-theme .hover\:border-indigo-200:hover {
+  border-color: rgba(244, 114, 182, 0.65) !important;
+}
+
+.partner-theme .hover\:bg-indigo-50:hover,
+.partner-theme .hover\:bg-indigo-50\/50:hover,
+.partner-theme .hover\:bg-indigo-50\/40:hover,
+.partner-theme .hover\:bg-indigo-50\/60:hover {
+  background-color: rgba(255, 228, 238, 0.72) !important;
 }
 
 .special-drawer-flora {

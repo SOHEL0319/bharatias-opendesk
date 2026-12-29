@@ -145,7 +145,9 @@ export function StudentMarksCardModal({
 
   return createPortal(
     <div
-      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
+      className={`${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'} ${
+        partnerActive ? 'partner-theme ' : ''
+      }fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5`}
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) handleClose();

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AcademicStage, RotationSubjectUnit } from '../types/curriculum';
 import { matchPyqs } from '../data/pyqMatcher';
+import { useSpecialPartnerMode } from '../hooks/useSpecialPartnerMode';
 import { AcademyThreeTierView, AcademyReadingTab } from './AcademyThreeTierView';
 import { SocraticDoubtTutor } from './SocraticDoubtTutor';
 import { resolveDirectYouTubeWatchUrl, sanitizeHttpsUrl } from '../utils/security';
@@ -92,6 +93,7 @@ export function SubjectFocusReaderModal({
   onEditTopicOverride,
   uid = null,
 }: SubjectFocusReaderModalProps) {
+  const partnerActive = useSpecialPartnerMode();
   const isFoundationCadre = isSchoolFoundationMode || academicStage === 'class-10-12';
   const [unitIndex, setUnitIndex] = useState(initialUnitIndex);
   const [activeTab, setActiveTab] = useState<AcademyReadingTab>(() => normalizeInitialTab(initialMode));
@@ -195,7 +197,7 @@ export function SubjectFocusReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${unit.subject} Distraction-Free Study Reader`}
-      className={`${darkMode ? 'dark ' : ''}animate-page-enter fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden ${
+      className={`${darkMode ? 'dark ' : ''}${partnerActive ? 'partner-theme ' : ''}animate-page-enter fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden ${
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >

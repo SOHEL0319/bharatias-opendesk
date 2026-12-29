@@ -1398,7 +1398,11 @@ export function CaseFilesView({
           return (
             <section
               key={step.id}
-              className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+              className={`overflow-hidden border shadow-xs ${
+                partnerActive
+                  ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
+                  : 'rounded-2xl border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+              }`}
             >
               <button
                 type="button"
@@ -1410,8 +1414,12 @@ export function CaseFilesView({
                   <span
                     className={`rounded-lg px-2 py-0.5 font-mono-code text-[11px] font-bold ${
                       isOpen
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        ? partnerActive
+                          ? 'partner-hero-cta text-white'
+                          : 'bg-indigo-600 text-white'
+                        : partnerActive
+                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     {step.stepNum}
@@ -1433,16 +1441,20 @@ export function CaseFilesView({
                   {step.id === 'scenario' && (
                     <>
                       <div className="space-y-1">
-                        <p className="font-mono-code text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                        <p
+                          className={`font-mono-code text-[10px] font-bold uppercase ${
+                            partnerActive ? 'text-rose-600 dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+                          }`}
+                        >
                           {activeCase.roleAssigned} · {activeCase.ladderTier}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3 w-3 text-indigo-500" />
+                            <MapPin className={`h-3 w-3 ${partnerActive ? 'text-[#ff4d8d]' : 'text-indigo-500'}`} />
                             {activeCase.incidentLocation}
                           </span>
                           <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-indigo-500" />
+                            <Clock className={`h-3 w-3 ${partnerActive ? 'text-[#ff4d8d]' : 'text-indigo-500'}`} />
                             {activeCase.incidentWindow}
                           </span>
                         </div>
@@ -1453,14 +1465,26 @@ export function CaseFilesView({
                       <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                         {activeCase.mysteryBrief}
                       </p>
-                      <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                      <div
+                        className={`space-y-2 rounded-2xl border p-3 ${
+                          partnerActive
+                            ? 'border-rose-200/70 bg-rose-50/45 dark:border-rose-500/20 dark:bg-rose-950/15'
+                            : 'border-slate-200/80 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/50'
+                        }`}
+                      >
                         <p className="font-mono-code text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                           Chronological Timeline
                         </p>
                         <ul className="space-y-1.5 text-xs">
                           {activeCase.incidentTimeline.map((item) => (
                             <li key={item.time} className="flex items-start gap-2">
-                              <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                              <span
+                                className={`shrink-0 rounded px-1.5 py-0.5 font-mono-code text-[10px] font-bold ${
+                                  partnerActive
+                                    ? 'bg-rose-100/80 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200'
+                                    : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                                }`}
+                              >
                                 {item.time}
                               </span>
                               <span className="text-slate-700 dark:text-slate-300">{item.event}</span>

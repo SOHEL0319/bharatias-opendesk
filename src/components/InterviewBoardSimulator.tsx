@@ -2259,15 +2259,19 @@ Return ONLY valid JSON:
   return (
     <div className="space-y-6">
       <header
-        className={`flex flex-wrap items-start justify-between gap-4 border p-5 shadow-sm sm:p-6 ${
+        className={`flex flex-wrap items-start justify-between gap-4 border px-5 pb-5 pt-6 shadow-sm sm:p-6 ${
           partnerActive
             ? 'partner-glass-card rounded-3xl bg-white dark:bg-zinc-950/90'
             : 'rounded-2xl border-slate-200/70 bg-white dark:border-slate-800 dark:bg-slate-900'
         }`}
       >
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 pt-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span
+              className={`font-mono-code text-[11px] font-semibold uppercase tracking-wider ${
+                partnerActive ? 'text-rose-600 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
               {partnerActive ? 'Warm Confidence · For Mrs Naziya 💋' : 'UPSC Personality Test Simulator'}
             </span>
             <span
@@ -2289,7 +2293,7 @@ Return ONLY valid JSON:
               )}
             </span>
           </div>
-          <h2 className="font-editorial mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
+          <h2 className="font-editorial mt-2 text-xl font-bold leading-snug tracking-tight text-[#0F172A] dark:text-white sm:text-2xl">
             {partnerActive ? `${PARTNER_VIEW_TITLES.interview} & Practice Tracks` : 'AI Interview Board & Practice Tracks'}
           </h2>
           <p className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
@@ -2387,11 +2391,17 @@ Return ONLY valid JSON:
                 const iconToneClass = isCardLocked
                   ? 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
                   : isSelected
-                    ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                    ? partnerActive
+                      ? 'partner-hero-cta text-white'
+                      : 'bg-indigo-600 text-white dark:bg-indigo-500'
                     : diff.id === 'easy'
-                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'
+                      ? partnerActive
+                        ? 'bg-rose-50 text-[#ff4d8d] dark:bg-rose-500/15 dark:text-rose-300'
+                        : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'
                       : diff.id === 'mid'
-                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
+                        ? partnerActive
+                          ? 'bg-pink-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                          : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
                         : diff.id === 'hard'
                           ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
                           : 'bg-amber-50 text-[#B45309] dark:bg-amber-950/50 dark:text-[#C9A962]';
@@ -2413,7 +2423,9 @@ Return ONLY valid JSON:
                     className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 sm:p-5 ${isCardLocked
                       ? 'cursor-not-allowed border-slate-200/70 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60'
                       : isSelected
-                        ? 'border-indigo-500 bg-indigo-50/40 shadow-md ring-2 ring-indigo-500/20 hover:-translate-y-0.5 active:scale-[0.98] dark:border-indigo-400 dark:bg-indigo-950/25'
+                        ? partnerActive
+                          ? 'border-rose-300 bg-rose-50/45 shadow-md ring-2 ring-rose-300/35 hover:-translate-y-0.5 active:scale-[0.98] dark:border-rose-400/50 dark:bg-rose-950/25'
+                          : 'border-indigo-500 bg-indigo-50/40 shadow-md ring-2 ring-indigo-500/20 hover:-translate-y-0.5 active:scale-[0.98] dark:border-indigo-400 dark:bg-indigo-950/25'
                         : 'border-slate-200/70 bg-white shadow-sm hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
                       }`}
                   >

@@ -205,7 +205,13 @@ export function ProgressAnalyticsView({
               )}
             </div>
             <div className="min-w-0">
-              <p className="font-mono-code truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p
+                className={`font-mono-code text-[11px] font-semibold uppercase tracking-wider ${
+                  partnerActive
+                    ? 'whitespace-normal break-words text-rose-600 dark:text-rose-300'
+                    : 'truncate text-slate-500 dark:text-slate-400'
+                }`}
+              >
                 {partnerActive ? PARTNER_ACTION_LABELS.alwaysCheeringSeal : `${displayName} · ${rollId}`}
               </p>
               <h2 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
@@ -279,9 +285,20 @@ export function ProgressAnalyticsView({
 
         {/* 4 Compact 2x2 KPI Tiles */}
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <div
+            className={`rounded-2xl border p-3.5 ${
+              partnerActive
+                ? 'border-rose-200/70 bg-rose-50/45 dark:border-rose-500/20 dark:bg-rose-950/15'
+                : 'border-slate-200/70 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/60'
+            }`}
+          >
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <TrendingUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <TrendingUp
+                className={`h-3.5 w-3.5 ${
+                  partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+                }`}
+                strokeWidth={1.75}
+              />
               <span>Levels</span>
             </div>
             <p className="mt-1.5 font-mono-code text-base font-extrabold text-[#0F172A] dark:text-white">
@@ -318,12 +335,29 @@ export function ProgressAnalyticsView({
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+          <div
+            className={`rounded-2xl border p-3.5 ${
+              partnerActive
+                ? 'border-rose-200/70 bg-rose-50/45 dark:border-rose-500/20 dark:bg-rose-950/15'
+                : 'border-slate-200/70 bg-slate-50/70 dark:border-zinc-800 dark:bg-zinc-950/60'
+            }`}
+          >
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              <Award className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} />
+              <Award
+                className={`h-3.5 w-3.5 ${
+                  partnerActive ? 'text-amber-600 dark:text-rose-300' : 'text-indigo-600 dark:text-indigo-400'
+                }`}
+                strokeWidth={1.75}
+              />
               <span>Rank</span>
             </div>
-            <p className="mt-1.5 truncate font-mono-code text-base font-extrabold text-indigo-700 dark:text-indigo-300">
+            <p
+              className={`mt-1.5 truncate font-mono-code text-base font-extrabold ${
+                partnerActive
+                  ? 'text-rose-700 dark:text-rose-200'
+                  : 'text-indigo-700 dark:text-indigo-300'
+              }`}
+            >
               {rankName}
             </p>
             <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">

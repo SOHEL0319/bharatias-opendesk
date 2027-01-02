@@ -4,13 +4,14 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 interface ApiRequest {
   method?: string;
-  headers: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 interface ApiResponse {
   status: (code: number) => ApiResponse;
   setHeader: (name: string, value: string) => void;
   json: (payload: Record<string, unknown>) => void;
+  end?: () => void;
 }
 
 function sanitizeErrorText(raw: string): string {
@@ -103,11 +104,23 @@ function getFirebaseAdminApp(): App {
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, no-cache, private');
+  res.setHeader('Access-Control-Allow-Methods', 'DELETE, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   try {
+    if (req.method === 'OPTIONS') {
+      const preflightRes = res.status(204);
+      if (typeof preflightRes.end === 'function') {
+        preflightRes.end();
+      } else {
+        preflightRes.json({ ok: true });
+      }
+      return;
+    }
+
     if (req.method !== 'DELETE' && req.method !== 'POST') {
-      res.setHeader('Allow', 'DELETE, POST');
-      res.status(405).json({ error: 'Method not allowed' });
+      res.setHeader('Allow', 'DELETE, POST, OPTIONS');
+      res.status(405).json({ ok: false, error: 'Method not allowed', code: 'METHOD_NOT_ALLOWED' });
       return;
     }
 
@@ -115,7 +128,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
     if (!match) {
-      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
+      res.status(401).json({ ok: false, error: 'Unauthorized: Missing Bearer Firebase ID token.', code: 'AUTH_REQUIRED' });
       return;
     }
 
@@ -123,12 +136,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     try {
       app = getFirebaseAdminApp();
     } catch (err) {
-      res.status(500).json({
-        error: sanitizeErrorText(
-          err instanceof Error
-            ? err.message
-            : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
-        ),
+      const cfgErr = sanitizeErrorText(
+        err instanceof Error
+          ? err.message
+          : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+      );
+      console.error('[api/keys/delete] Firebase Admin init failed:', cfgErr);
+      res.status(503).json({
+        ok: false,
+        error: cfgErr,
         code: 'SERVER_CONFIG_ERROR',
       });
       return;
@@ -139,17 +155,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       const decoded = await getAuth(app).verifyIdToken(match[1].trim());
       uid = decoded.uid;
     } catch {
-      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
+      res.status(401).json({ ok: false, error: 'Unauthorized: Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
       return;
     }
 
     await getFirestore(app).collection('user_secrets').doc(uid).delete();
-    res.status(200).json({ connected: false, deleted: true });
+    res.status(200).json({ ok: true, connected: false, deleted: true });
   } catch (err) {
+    const msg = sanitizeErrorText(
+      err instanceof Error ? err.message : 'Unable to delete encrypted key.',
+    );
+    console.error('[api/keys/delete] Error:', msg);
     res.status(500).json({
-      error: sanitizeErrorText(
-        err instanceof Error ? err.message : 'Unable to delete encrypted key.',
-      ) || 'Unable to delete encrypted key.',
+      ok: false,
+      error: msg || 'Unable to delete encrypted key.',
       code: 'DELETE_KEY_FAILED',
     });
   }

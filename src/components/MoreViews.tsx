@@ -134,160 +134,193 @@ export function ReferEarnView({ studentProfile, darkMode }: ReferEarnViewProps) 
 
   return (
     <div className="space-y-6">
-      <section
-        className={`p-5 sm:p-6 ${
-          partnerActive
-            ? 'partner-glass-card rounded-3xl border'
-            : `rounded-2xl border shadow-sm ${
-                darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
-              }`
-        }`}
-      >
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center ${
-                partnerActive
-                  ? 'rounded-2xl border border-rose-200/80 bg-rose-50 text-[#ff4d8d] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300'
-                  : 'rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
-              }`}
-            >
-              {partnerActive ? (
-                <Heart className="special-heartbeat-pulse h-5 w-5 fill-[#ff4d8d] text-[#ff4d8d]" strokeWidth={1.75} />
-              ) : (
-                <Share2 className="h-5 w-5" strokeWidth={1.75} />
-              )}
+      {partnerActive ? (
+        <section className="partner-glass-card rounded-3xl border p-5 sm:p-7">
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-rose-200/80 bg-rose-50 text-[#ff4d8d] shadow-[0_0_24px_rgba(255,77,141,0.18)] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300">
+              <Heart className="special-heartbeat-pulse h-6 w-6 fill-[#ff4d8d] text-[#ff4d8d]" strokeWidth={1.75} />
             </div>
-            <div>
-              <p
-                className={`font-mono-code text-[11px] font-semibold uppercase tracking-wider ${
-                  partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {partnerActive ? 'MILES APART, HEARTS TOGETHER' : 'Open-Access Aspirant Share'}
+
+            <span className="mt-3.5 inline-flex items-center rounded-full border border-rose-200/70 bg-rose-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+              Miles Apart, Hearts Together
+            </span>
+
+            <h2 className="mt-2.5 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
+              Share Our Little World
+            </h2>
+
+            <div className="mt-4 w-full rounded-2xl border border-rose-200/65 bg-gradient-to-br from-rose-50/55 via-white/90 to-pink-50/55 px-4 py-4 shadow-xs dark:border-rose-500/20 dark:from-rose-950/25 dark:via-zinc-900/85 dark:to-pink-950/20 sm:px-6 sm:py-5">
+              <p className="mx-auto max-w-md text-center text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
+                Distance may measure the miles between our hands, my love, but it can never measure how close you live inside my chest. I built this quiet little corner so that even when we are looking up at different skies, you always have a piece of my heart right beside your books. Whenever you miss me a little extra, keep this link close—every chapter you read brings us closer to the day distance becomes zero.
               </p>
-              <h2 className="mt-1 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
-                {partnerActive ? 'Share Our Little World' : 'Share BharatIAS OpenDesk'}
-              </h2>
-              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {partnerActive
-                  ? 'Distance may measure the miles between our hands, my love, but it can never measure how close you live inside my chest. I built this quiet little corner so that even when we are looking up at different skies, you always have a piece of my heart right beside your books. Whenever you miss me a little extra, keep this link close—every chapter you read brings us closer to the day distance becomes zero.'
-                  : 'Share BharatIAS OpenDesk with fellow UPSC aspirants so everyone can study free across all 730 curriculum levels, 750 Mains questions, 350 mystery cases, and Visual Maps at zero cost.'}
-              </p>
+            </div>
+
+            <div className="mt-4 grid w-full grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-rose-200/60 bg-gradient-to-br from-white/95 to-rose-50/75 px-3 py-3.5 text-center shadow-xs dark:border-rose-500/25 dark:from-zinc-900/90 dark:to-rose-950/30">
+                <p className="inline-flex items-center justify-center gap-1 font-mono-code text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                  <Heart className="h-3 w-3 fill-[#ff4d8d] text-[#ff4d8d]" strokeWidth={1.75} />
+                  <span>Promises Kept</span>
+                </p>
+                <p className="mt-1 font-mono-code text-lg font-bold text-[#be185d] dark:text-rose-200">
+                  &infin;
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-rose-200/60 bg-gradient-to-br from-white/95 to-rose-50/75 px-3 py-3.5 text-center shadow-xs dark:border-rose-500/25 dark:from-zinc-900/90 dark:to-rose-950/30">
+                <p className="inline-flex items-center justify-center gap-1 font-mono-code text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                  <Sparkles className="h-3 w-3 text-[#ff4d8d]" strokeWidth={1.75} />
+                  <span>Distance</span>
+                </p>
+                <p className="mt-1 text-sm font-bold text-[#be185d] dark:text-rose-200 sm:text-base">
+                  Zero in heart
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <div
-              className={`px-4 py-2.5 text-center ${
-                partnerActive
-                  ? 'rounded-2xl border border-rose-200/80 bg-rose-50/75 shadow-xs dark:border-rose-500/30 dark:bg-rose-500/15'
-                  : 'rounded-xl border border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-950'
-              }`}
-            >
+          <div className="mt-5 rounded-3xl border border-rose-200/70 bg-rose-50/40 p-4 text-center dark:border-rose-500/25 dark:bg-rose-950/20 sm:p-5">
+            <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+              OUR PRIVATE CORNER LINK
+            </p>
+            <div className="mt-3 w-full">
               <p
-                className={`font-mono-code text-[10px] font-semibold uppercase ${
-                  partnerActive ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'
-                }`}
+                title={inviteUrl}
+                aria-label="Our private BharatIAS corner link"
+                className="w-full truncate rounded-2xl border border-rose-200/70 bg-white px-4 py-3 text-center text-xs font-medium text-rose-700 shadow-xs sm:text-sm dark:border-rose-500/30 dark:bg-zinc-900 dark:text-rose-200"
               >
-                {partnerActive ? 'Promises Kept' : 'Invites Shared'}
+                {inviteUrl}
               </p>
-              {partnerActive ? (
-                <p className="mt-0.5 inline-flex items-center justify-center gap-1.5 font-mono-code text-lg font-bold text-[#be185d] dark:text-rose-200">
-                  <Heart className="special-heartbeat-pulse h-4 w-4 fill-[#ff4d8d] text-[#ff4d8d]" />
-                  <span>&infin;</span>
+            </div>
+            <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-center">
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff4d8d] via-[#ec4899] to-[#f472b6] px-5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(255,77,141,0.24)] transition hover:brightness-105 active:scale-[0.98] sm:w-auto sm:flex-1"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-white" strokeWidth={1.75} />
+                    <span>Link Copied, Love</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Copy Our Link</span>
+                  </>
+                )}
+              </button>
+
+              <a
+                href={whatsappShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  setStats((prev) => ({
+                    ...prev,
+                    invitesShared: prev.invitesShared + 1,
+                  }))
+                }
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-200/85 bg-white/95 px-5 text-xs font-bold text-rose-700 shadow-xs transition hover:border-rose-300 hover:bg-rose-50 active:scale-[0.98] dark:border-rose-500/30 dark:bg-zinc-900 dark:text-rose-200 sm:w-auto sm:flex-1"
+              >
+                <MessageCircle className="h-4 w-4 text-[#ff4d8d] dark:text-rose-300" strokeWidth={1.75} />
+                <span>Send Me a Smile on WhatsApp</span>
+                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </a>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section
+          className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+            darkMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200/70 bg-white'
+          }`}
+        >
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <Share2 className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <div>
+                <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Open-Access Aspirant Share
                 </p>
-              ) : (
+                <h2 className="mt-1 font-sans text-xl font-bold tracking-tight text-[#0F172A] dark:text-zinc-100 sm:text-2xl">
+                  Share BharatIAS OpenDesk
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  Share BharatIAS OpenDesk with fellow UPSC aspirants so everyone can study free across all 730 curriculum levels, 750 Mains questions, 350 mystery cases, and Visual Maps at zero cost.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-3">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-2 text-center dark:border-slate-800 dark:bg-slate-950">
+                <p className="font-mono-code text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                  Invites Shared
+                </p>
                 <p className="font-mono-code text-lg font-bold text-[#0F172A] dark:text-white">
                   {stats.invitesShared}
                 </p>
-              )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div
-          className={`mt-6 rounded-2xl border p-4 ${
-            partnerActive
-              ? 'border-rose-200/75 bg-rose-50/55 dark:border-rose-500/25 dark:bg-rose-950/20'
-              : 'border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/60'
-          }`}
-        >
-          <p
-            className={`font-mono-code text-[11px] font-semibold uppercase tracking-wider ${
-              partnerActive ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            {partnerActive ? 'OUR PRIVATE CORNER LINK' : `Your Personal Invite Link (Code: ${refCode})`}
-          </p>
-          <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <input
-              type="text"
-              readOnly
-              value={inviteUrl}
-              aria-label={
-                partnerActive
-                  ? 'Our private BharatIAS corner link'
-                  : 'Your personal BharatIAS OpenDesk invite link'
-              }
-              onFocus={(e) => e.currentTarget.select()}
-              className={`min-h-[44px] flex-1 rounded-xl border px-3.5 font-mono-code text-xs font-medium focus:outline-none ${
-                partnerActive
-                  ? 'border-rose-200/80 bg-white/95 text-[#0F172A] dark:border-rose-500/30 dark:bg-zinc-900 dark:text-rose-100'
-                  : darkMode
+          <div className="mt-6 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+            <p className="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Your Personal Invite Link (Code: {refCode})
+            </p>
+            <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                readOnly
+                value={inviteUrl}
+                aria-label="Your personal BharatIAS OpenDesk invite link"
+                onFocus={(e) => e.currentTarget.select()}
+                className={`min-h-[44px] flex-1 rounded-xl border px-3.5 font-mono-code text-xs font-medium focus:outline-none ${
+                  darkMode
                     ? 'border-slate-700 bg-slate-900 text-slate-200'
                     : 'border-slate-200 bg-white text-[#0F172A]'
-              }`}
-            />
-
-            <button
-              type="button"
-              onClick={() => void handleCopyLink()}
-              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-4 text-xs font-semibold text-white shadow-xs transition active:scale-[0.98] ${
-                partnerActive
-                  ? 'partner-hero-cta rounded-2xl'
-                  : 'rounded-xl bg-indigo-600 hover:bg-indigo-700'
-              }`}
-            >
-              {copied ? (
-                <>
-                  <Check className={`h-4 w-4 ${partnerActive ? 'text-white' : 'text-emerald-400'}`} strokeWidth={1.75} />
-                  <span>{partnerActive ? 'Link Copied, Love' : 'Link Copied'}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4" strokeWidth={1.75} />
-                  <span>{partnerActive ? 'Copy Our Link' : 'Copy Link'}</span>
-                </>
-              )}
-            </button>
-
-            <a
-              href={whatsappShareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                setStats((prev) => ({
-                  ...prev,
-                  invitesShared: prev.invitesShared + 1,
-                }))
-              }
-              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-4 text-xs font-bold shadow-xs transition active:scale-[0.98] ${
-                partnerActive
-                  ? 'rounded-2xl border border-rose-200/85 bg-white/95 text-rose-700 hover:border-rose-300 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-zinc-900 dark:text-rose-200'
-                  : 'rounded-xl border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
-              }`}
-            >
-              <MessageCircle
-                className={`h-4 w-4 ${partnerActive ? 'text-[#ff4d8d] dark:text-rose-300' : ''}`}
-                strokeWidth={1.75}
+                }`}
               />
-              <span>{partnerActive ? 'Send Me a Smile on WhatsApp' : 'Share on WhatsApp'}</span>
-              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
-            </a>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-400" strokeWidth={1.75} />
+                    <span>Link Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Copy Link</span>
+                  </>
+                )}
+              </button>
+
+              <a
+                href={whatsappShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  setStats((prev) => ({
+                    ...prev,
+                    invitesShared: prev.invitesShared + 1,
+                  }))
+                }
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.98]"
+              >
+                <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+                <span>Share on WhatsApp</span>
+                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </a>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {sharePillars.map((item) => {

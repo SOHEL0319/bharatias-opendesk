@@ -518,31 +518,46 @@ export async function saveConnectedAI(config: {
     throw new Error('Sign in with your Google student account before saving an AI key.');
   }
 
-  const token = await getBearerToken();
+  let token = await getBearerToken();
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
   try {
-    const response = await fetch(API_KEY_SAVE_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        provider: config.provider,
-        connectionMethod: config.connectionMethod,
-        apiKey: config.apiKey.trim(),
-        model:
-          config.provider === 'openrouter'
-            ? normalizeFreeOpenRouterModel(config.model)
-            : normalizeFreeGeminiModel(config.model),
-      }),
-    });
+    const postSave = (bearerToken: string) =>
+      fetch(API_KEY_SAVE_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          provider: config.provider,
+          connectionMethod: config.connectionMethod,
+          apiKey: config.apiKey.trim(),
+          model:
+            config.provider === 'openrouter'
+              ? normalizeFreeOpenRouterModel(config.model)
+              : normalizeFreeGeminiModel(config.model),
+        }),
+      });
 
-    const data = (await response.json().catch(() => null)) as {
+    let response = await postSave(token);
+    if (response.status === 401) {
+      const activeUser = getActiveUser();
+      if (activeUser) {
+        try {
+          token = await activeUser.getIdToken(true);
+          response = await postSave(token);
+        } catch {
+        }
+      }
+    }
+
+    const rawText = await response.text();
+    let data: {
       error?: string;
+      message?: string;
       connected?: boolean;
       ownerUid?: string;
       provider?: ConnectedAIProvider;
@@ -551,11 +566,36 @@ export async function saveConnectedAI(config: {
       maskedKey?: string;
       connectedAt?: string;
       updatedAt?: string;
-    } | null;
+    } | null = null;
+    if (rawText.trim()) {
+      try {
+        data = JSON.parse(rawText) as {
+          error?: string;
+          message?: string;
+          connected?: boolean;
+          ownerUid?: string;
+          provider?: ConnectedAIProvider;
+          connectionMethod?: ConnectionMethod;
+          model?: string;
+          maskedKey?: string;
+          connectedAt?: string;
+          updatedAt?: string;
+        };
+      } catch {
+        data = null;
+      }
+    }
 
     if (!response.ok || !data?.connected || !data.provider) {
+      const fallbackText =
+        rawText.trim() && !rawText.trim().startsWith('<') ? rawText.trim().slice(0, 220) : '';
       throw new Error(
-        redactSecret(data?.error || `Unable to verify & save key (HTTP ${response.status}).`),
+        redactSecret(
+          data?.error ||
+            data?.message ||
+            fallbackText ||
+            `Unable to verify & save key (HTTP ${response.status}).`,
+        ),
       );
     }
 
@@ -744,18 +784,22 @@ export async function startOpenRouterOAuth(preferredFreeModel?: string): Promise
   }
   const { verifier, challenge } = await createPkcePair();
   const callbackUrl = `${window.location.origin}${window.location.pathname}`;
+  const pkcePayload = JSON.stringify({
+    verifier,
+    createdAt: Date.now(),
+  });
+  const pendingModel = normalizeFreeOpenRouterModel(preferredFreeModel);
 
-  window.sessionStorage.setItem(
-    OPENROUTER_PKCE_SESSION_KEY,
-    JSON.stringify({
-      verifier,
-      createdAt: Date.now(),
-    }),
-  );
-  window.sessionStorage.setItem(
-    OPENROUTER_PENDING_MODEL_SESSION_KEY,
-    normalizeFreeOpenRouterModel(preferredFreeModel),
-  );
+  try {
+    window.sessionStorage.setItem(OPENROUTER_PKCE_SESSION_KEY, pkcePayload);
+    window.sessionStorage.setItem(OPENROUTER_PENDING_MODEL_SESSION_KEY, pendingModel);
+  } catch {
+  }
+  try {
+    window.localStorage.setItem(OPENROUTER_PKCE_SESSION_KEY, pkcePayload);
+    window.localStorage.setItem(OPENROUTER_PENDING_MODEL_SESSION_KEY, pendingModel);
+  } catch {
+  }
 
   const authUrl = `${OPENROUTER_AUTH_URL}?callback_url=${encodeURIComponent(
     callbackUrl,
@@ -772,22 +816,46 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
   const code = url.searchParams.get('code');
   if (!code) return { status: 'none' };
 
-  const storedRaw = window.sessionStorage.getItem(OPENROUTER_PKCE_SESSION_KEY);
+  let storedRaw: string | null = null;
+  let pendingModelRaw: string | undefined;
+  try {
+    storedRaw = window.sessionStorage.getItem(OPENROUTER_PKCE_SESSION_KEY);
+    pendingModelRaw =
+      window.sessionStorage.getItem(OPENROUTER_PENDING_MODEL_SESSION_KEY) ?? undefined;
+  } catch {
+  }
+  if (!storedRaw) {
+    try {
+      storedRaw = window.localStorage.getItem(OPENROUTER_PKCE_SESSION_KEY);
+      if (!pendingModelRaw) {
+        pendingModelRaw =
+          window.localStorage.getItem(OPENROUTER_PENDING_MODEL_SESSION_KEY) ?? undefined;
+      }
+    } catch {
+    }
+  }
   if (!storedRaw) return { status: 'none' };
 
   let verifier = '';
   try {
-    const parsed = JSON.parse(storedRaw) as { verifier?: string };
-    verifier = parsed.verifier ?? '';
+    const parsed = JSON.parse(storedRaw) as { verifier?: string; createdAt?: number };
+    const isFresh =
+      typeof parsed.createdAt !== 'number' || Date.now() - parsed.createdAt <= 15 * 60_000;
+    verifier = isFresh ? (parsed.verifier ?? '') : '';
   } catch {
     verifier = '';
   } finally {
-    window.sessionStorage.removeItem(OPENROUTER_PKCE_SESSION_KEY);
+    try {
+      window.sessionStorage.removeItem(OPENROUTER_PKCE_SESSION_KEY);
+      window.sessionStorage.removeItem(OPENROUTER_PENDING_MODEL_SESSION_KEY);
+    } catch {
+    }
+    try {
+      window.localStorage.removeItem(OPENROUTER_PKCE_SESSION_KEY);
+      window.localStorage.removeItem(OPENROUTER_PENDING_MODEL_SESSION_KEY);
+    } catch {
+    }
   }
-
-  const pendingModelRaw =
-    window.sessionStorage.getItem(OPENROUTER_PENDING_MODEL_SESSION_KEY) ?? undefined;
-  window.sessionStorage.removeItem(OPENROUTER_PENDING_MODEL_SESSION_KEY);
 
   url.searchParams.delete('code');
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
@@ -808,26 +876,38 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
   }
 
   try {
-    const token = await activeUser.getIdToken();
+    let token = await activeUser.getIdToken();
     const model = normalizeFreeOpenRouterModel(pendingModelRaw);
-    const response = await fetch(API_KEY_SAVE_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        provider: 'openrouter',
-        connectionMethod: 'oauth',
-        code,
-        codeVerifier: verifier,
-        model,
-      }),
-    });
+    const postExchange = (bearerToken: string) =>
+      fetch(API_KEY_SAVE_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+        },
+        body: JSON.stringify({
+          provider: 'openrouter',
+          connectionMethod: 'oauth',
+          code,
+          codeVerifier: verifier,
+          codeChallengeMethod: 'S256',
+          model,
+        }),
+      });
+
+    let response = await postExchange(token);
+    if (response.status === 401) {
+      try {
+        token = await activeUser.getIdToken(true);
+        response = await postExchange(token);
+      } catch {
+      }
+    }
 
     const rawText = await response.text();
     let data: {
       error?: string;
+      message?: string;
       connected?: boolean;
       maskedKey?: string;
       model?: string;
@@ -838,6 +918,7 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
       try {
         data = JSON.parse(rawText) as {
           error?: string;
+          message?: string;
           connected?: boolean;
           maskedKey?: string;
           model?: string;
@@ -850,10 +931,15 @@ export async function completeOpenRouterOAuthCallbackIfPresent(): Promise<{
     }
 
     if (!response.ok || !data?.connected) {
+      const fallbackText =
+        rawText.trim() && !rawText.trim().startsWith('<') ? rawText.trim().slice(0, 220) : '';
       return {
         status: 'error',
         message: redactSecret(
-          data?.error || `OpenRouter OAuth exchange failed (HTTP ${response.status}).`,
+          data?.error ||
+            data?.message ||
+            fallbackText ||
+            `OpenRouter OAuth exchange failed (HTTP ${response.status}).`,
         ),
       };
     }

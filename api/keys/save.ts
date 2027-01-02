@@ -5,7 +5,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 interface ApiRequest {
   method?: string;
-  headers: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
 }
 
@@ -13,6 +13,14 @@ interface ApiResponse {
   status: (code: number) => ApiResponse;
   setHeader: (name: string, value: string) => void;
   json: (payload: Record<string, unknown>) => void;
+  end?: () => void;
+}
+
+interface JwkKey {
+  kid?: string;
+  kty: string;
+  n?: string;
+  e?: string;
 }
 
 const GEMINI_FREE_MODELS = [
@@ -29,8 +37,11 @@ const OPENROUTER_FREE_MODELS = [
 ] as const;
 
 const OPENROUTER_KEY_EXCHANGE_URL = 'https://openrouter.ai/api/v1/auth/keys';
+const JWK_ENDPOINT =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const MAX_BODY_BYTES = 32 * 1024;
 const VALIDATION_TIMEOUT_MS = 10_000;
+let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
 
 function sanitizeErrorText(raw: string): string {
   return raw
@@ -40,6 +51,89 @@ function sanitizeErrorText(raw: string): string {
     .replace(/Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
     .replace(/([?&]key=)[^&\s"']+/gi, '$1[REDACTED]')
     .trim();
+}
+
+function sendError(
+  res: ApiResponse,
+  statusCode: number,
+  error: string,
+  code: string,
+): void {
+  res.status(statusCode).json({
+    ok: false,
+    error: sanitizeErrorText(error),
+    code,
+  });
+}
+
+function parseBase64UrlJson<T>(segment: string): T {
+  const padded =
+    segment.replace(/-/g, '+').replace(/_/g, '/') +
+    '='.repeat((4 - (segment.length % 4)) % 4);
+  return JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as T;
+}
+
+async function fetchSecureTokenJwks(): Promise<JwkKey[]> {
+  const now = Date.now();
+  if (cachedJwks && cachedJwks.expiresAt > now) {
+    return cachedJwks.keys;
+  }
+  const res = await fetch(JWK_ENDPOINT);
+  if (!res.ok) {
+    throw new Error(`Unable to fetch Google JWKs (${res.status})`);
+  }
+  const payload = (await res.json()) as { keys?: JwkKey[] };
+  const keys = Array.isArray(payload.keys) ? payload.keys : [];
+  if (keys.length === 0) {
+    throw new Error('Google JWKs response contained zero keys');
+  }
+  cachedJwks = { keys, expiresAt: now + 3_600_000 };
+  return keys;
+}
+
+async function verifyFirebaseTokenViaJwk(idToken: string): Promise<{ uid: string }> {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('Malformed Firebase ID token');
+  const [headerSeg, payloadSeg, sigSeg] = parts;
+  const header = parseBase64UrlJson<{ alg?: string; kid?: string }>(headerSeg);
+  const claims = parseBase64UrlJson<{
+    iss?: string;
+    aud?: string;
+    sub?: string;
+    exp?: number;
+  }>(payloadSeg);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Invalid token algorithm');
+  const projectId = (
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.VITE_FIREBASE_PROJECT_ID ||
+    'bharatias-opendesk'
+  ).trim();
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (claims.aud !== projectId || claims.iss !== `https://securetoken.google.com/${projectId}`) {
+    throw new Error('Token project mismatch');
+  }
+  if (typeof claims.sub !== 'string' || !claims.sub || typeof claims.exp !== 'number' || claims.exp <= nowSec) {
+    throw new Error('Token expired or missing subject');
+  }
+  const jwks = await fetchSecureTokenJwks();
+  const matchingKey = jwks.find((k) => k.kid === header.kid);
+  if (!matchingKey) throw new Error('Matching public key not found');
+  const publicKey = crypto.createPublicKey({
+    key: matchingKey as unknown as JsonWebKey,
+    format: 'jwk',
+  });
+  const signatureBytes = Buffer.from(
+    sigSeg.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (sigSeg.length % 4)) % 4),
+    'base64',
+  );
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${headerSeg}.${payloadSeg}`, 'utf8'),
+    publicKey,
+    signatureBytes,
+  );
+  if (!verified) throw new Error('Invalid token signature');
+  return { uid: claims.sub };
 }
 
 function unwrapQuotedValue(raw: string): string {
@@ -264,18 +358,22 @@ async function verifyGeminiKeyUpstream(
 async function exchangeOpenRouterPkce(
   code: string,
   codeVerifier: string,
+  challengeMethod: 'S256' | 'plain' = 'S256',
 ): Promise<{ ok: boolean; statusCode: number; key?: string; error?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), VALIDATION_TIMEOUT_MS);
   try {
     const response = await fetch(OPENROUTER_KEY_EXCHANGE_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
       signal: controller.signal,
       body: JSON.stringify({
         code,
         code_verifier: codeVerifier,
-        code_challenge_method: 'S256',
+        code_challenge_method: challengeMethod,
       }),
     });
 
@@ -294,10 +392,19 @@ async function exchangeOpenRouterPkce(
 
     const key = typeof parsed?.key === 'string' ? parsed.key.trim() : '';
     if (!response.ok || key.length < 16) {
-      const mappedStatus = response.status === 401 || response.status === 403 ? 401 : 400;
+      const mappedStatus =
+        response.status === 401 || response.status === 403
+          ? 401
+          : response.status >= 500
+            ? 502
+            : 400;
       const errMsg = extractUpstreamErrorMessage(
         parsed,
-        `OpenRouter OAuth exchange rejected (HTTP ${response.status || 400}).`,
+        rawText.trim() || `OpenRouter OAuth exchange rejected (HTTP ${response.status || 400}).`,
+      );
+      console.error(
+        `[api/keys/save] OpenRouter PKCE exchange failed (HTTP ${response.status}):`,
+        errMsg,
       );
       return {
         ok: false,
@@ -308,12 +415,14 @@ async function exchangeOpenRouterPkce(
 
     return { ok: true, statusCode: 200, key };
   } catch (err) {
+    const errMsg = sanitizeErrorText(
+      err instanceof Error ? err.message : 'Unable to reach OpenRouter OAuth exchange.',
+    );
+    console.error('[api/keys/save] OpenRouter PKCE network error:', errMsg);
     return {
       ok: false,
-      statusCode: 400,
-      error: sanitizeErrorText(
-        err instanceof Error ? err.message : 'Unable to reach OpenRouter OAuth exchange.',
-      ),
+      statusCode: 502,
+      error: errMsg,
     };
   } finally {
     clearTimeout(timer);
@@ -322,11 +431,23 @@ async function exchangeOpenRouterPkce(
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, no-cache, private');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   try {
+    if (req.method === 'OPTIONS') {
+      const preflightRes = res.status(204);
+      if (typeof preflightRes.end === 'function') {
+        preflightRes.end();
+      } else {
+        preflightRes.json({ ok: true });
+      }
+      return;
+    }
+
     if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST');
-      res.status(405).json({ error: 'Method not allowed' });
+      res.setHeader('Allow', 'POST, OPTIONS');
+      sendError(res, 405, 'Method not allowed', 'METHOD_NOT_ALLOWED');
       return;
     }
 
@@ -334,74 +455,72 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
     if (!match) {
-      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
+      sendError(res, 401, 'Unauthorized: Missing Bearer Firebase ID token.', 'AUTH_REQUIRED');
       return;
     }
 
-    let app: App;
+    let adminApp: App | null = null;
+    let adminConfigError: string | null = null;
     try {
-      app = getFirebaseAdminApp();
+      adminApp = getFirebaseAdminApp();
     } catch (err) {
-      res.status(500).json({
-        error: sanitizeErrorText(
-          err instanceof Error
-            ? err.message
-            : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
-        ),
-        code: 'SERVER_CONFIG_ERROR',
-      });
-      return;
+      adminConfigError = sanitizeErrorText(
+        err instanceof Error
+          ? err.message
+          : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
+      );
+      console.error('[api/keys/save] Firebase Admin init failed:', adminConfigError);
     }
 
     let uid = '';
     try {
-      const decoded = await getAuth(app).verifyIdToken(match[1].trim());
-      uid = decoded.uid;
-    } catch {
-      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
-      return;
-    }
-
-    let masterKey: Buffer;
-    try {
-      masterKey = getMasterEncryptionKey();
-    } catch (err) {
-      res.status(500).json({
-        error: sanitizeErrorText(
-          err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET',
-        ),
-        code: 'SERVER_CONFIG_ERROR',
-      });
+      if (adminApp) {
+        const decoded = await getAuth(adminApp).verifyIdToken(match[1].trim());
+        uid = decoded.uid;
+      } else {
+        const verified = await verifyFirebaseTokenViaJwk(match[1].trim());
+        uid = verified.uid;
+      }
+    } catch (authErr) {
+      console.error(
+        '[api/keys/save] Auth verification failed:',
+        sanitizeErrorText(authErr instanceof Error ? authErr.message : 'Invalid token'),
+      );
+      sendError(res, 401, 'Unauthorized: Invalid or expired Firebase ID token.', 'INVALID_TOKEN');
       return;
     }
 
     let body: Record<string, unknown>;
     try {
+      if (req.body === undefined || req.body === null || req.body === '') {
+        sendError(res, 400, 'Request body is required.', 'INVALID_BODY');
+        return;
+      }
       if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-        res.status(413).json({ error: 'Request payload exceeds size limit.' });
+        sendError(res, 413, 'Request payload exceeds size limit.', 'PAYLOAD_TOO_LARGE');
         return;
       }
       const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
       if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-        res.status(400).json({ error: 'Invalid JSON request body.' });
+        sendError(res, 400, 'Invalid JSON request body.', 'INVALID_BODY');
         return;
       }
       if (
         typeof req.body !== 'string' &&
         Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
       ) {
-        res.status(413).json({ error: 'Request payload exceeds size limit.' });
+        sendError(res, 413, 'Request payload exceeds size limit.', 'PAYLOAD_TOO_LARGE');
         return;
       }
       body = rawBody as Record<string, unknown>;
     } catch {
-      res.status(400).json({ error: 'Malformed JSON body.' });
+      sendError(res, 400, 'Malformed JSON body.', 'INVALID_BODY');
       return;
     }
 
     const provider = body.provider === 'openrouter' || body.provider === 'gemini' ? body.provider : null;
     if (!provider) {
-      res.status(400).json({ error: 'Unsupported AI provider.' });
+      sendError(res, 400, 'Unsupported AI provider.', 'INVALID_BODY');
       return;
     }
 
@@ -410,24 +529,79 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     if (provider === 'openrouter' && connectionMethod === 'oauth') {
       const code = typeof body.code === 'string' ? body.code.trim() : '';
-      const codeVerifier = typeof body.codeVerifier === 'string' ? body.codeVerifier.trim() : '';
+      const rawVerifier =
+        typeof body.codeVerifier === 'string'
+          ? body.codeVerifier
+          : typeof body.code_verifier === 'string'
+            ? body.code_verifier
+            : '';
+      const codeVerifier = rawVerifier.trim();
+      const rawMethod =
+        typeof body.codeChallengeMethod === 'string'
+          ? body.codeChallengeMethod
+          : typeof body.code_challenge_method === 'string'
+            ? body.code_challenge_method
+            : 'S256';
+      const challengeMethod = rawMethod.trim() === 'plain' ? 'plain' : 'S256';
       if (!code || !codeVerifier) {
-        res.status(400).json({ error: 'Missing OpenRouter OAuth authorization code or verifier.' });
+        sendError(
+          res,
+          400,
+          'Missing OpenRouter OAuth authorization code or PKCE verifier.',
+          'INVALID_BODY',
+        );
         return;
       }
-      const exchanged = await exchangeOpenRouterPkce(code, codeVerifier);
+      if (!adminApp || !process.env.KEY_ENCRYPTION_SECRET?.trim()) {
+        const missingName = !adminApp
+          ? adminConfigError || 'FIREBASE_SERVICE_ACCOUNT_JSON'
+          : 'KEY_ENCRYPTION_SECRET';
+        console.error('[api/keys/save] Encrypted storage unavailable before exchange:', missingName);
+        sendError(
+          res,
+          503,
+          `Server encrypted key storage is not configured on Vercel (${missingName}). Please set FIREBASE_SERVICE_ACCOUNT_JSON and KEY_ENCRYPTION_SECRET in Vercel Project Settings.`,
+          'SERVER_CONFIG_ERROR',
+        );
+        return;
+      }
+      const exchanged = await exchangeOpenRouterPkce(code, codeVerifier, challengeMethod);
       if (!exchanged.ok || !exchanged.key) {
-        res.status(exchanged.statusCode).json({
-          error: exchanged.error || 'OpenRouter OAuth exchange failed.',
-          code: 'OPENROUTER_OAUTH_ERROR',
-        });
+        sendError(
+          res,
+          exchanged.statusCode,
+          exchanged.error || 'OpenRouter OAuth exchange failed.',
+          'OPENROUTER_OAUTH_ERROR',
+        );
         return;
       }
       plainKey = exchanged.key;
     }
 
+    if (!adminApp) {
+      sendError(
+        res,
+        503,
+        adminConfigError ||
+          'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON. Add it in Vercel Settings -> Environment Variables.',
+        'SERVER_CONFIG_ERROR',
+      );
+      return;
+    }
+
+    let masterKey: Buffer;
+    try {
+      masterKey = getMasterEncryptionKey();
+    } catch (err) {
+      const cfgErr =
+        err instanceof Error ? err.message : 'Server configuration missing: KEY_ENCRYPTION_SECRET';
+      console.error('[api/keys/save] Master encryption key error:', sanitizeErrorText(cfgErr));
+      sendError(res, 503, cfgErr, 'SERVER_CONFIG_ERROR');
+      return;
+    }
+
     if (plainKey.length < 16 || plainKey.length > 512) {
-      res.status(400).json({ error: 'Invalid API key length.' });
+      sendError(res, 400, 'Invalid API key length.', 'INVALID_KEY');
       return;
     }
 
@@ -438,14 +612,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     if (provider === 'gemini') {
       if (!/^AIza[0-9A-Za-z\-_]{20,}$/.test(plainKey)) {
-        res.status(400).json({
-          error: 'Google AI Studio API keys start with "AIza..." and must be complete.',
-        });
+        sendError(
+          res,
+          400,
+          'Google AI Studio API keys start with "AIza..." and must be complete.',
+          'INVALID_KEY',
+        );
         return;
       }
       const check = await verifyGeminiKeyUpstream(plainKey, validatedModel);
       if (!check.ok) {
-        res.status(400).json({ error: check.message });
+        sendError(res, 400, check.message, 'KEY_VALIDATION_FAILED');
         return;
       }
       validatedModel = check.model;
@@ -454,45 +631,58 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const encrypted = encryptApiKey(plainKey, masterKey);
     const maskedKey = maskApiKey(plainKey);
     const updatedAt = new Date().toISOString();
-    const secretDocRef = getFirestore(app).collection('user_secrets').doc(uid);
-    const existingSnap = await secretDocRef.get();
-    const existingData = existingSnap.exists
-      ? (existingSnap.data() as Record<string, unknown> | undefined)
-      : undefined;
-    const connectedAt =
-      typeof existingData?.connectedAt === 'string' && existingData.connectedAt.trim()
-        ? existingData.connectedAt.trim()
-        : updatedAt;
 
-    await secretDocRef.set({
-      ciphertext: encrypted.ciphertext,
-      iv: encrypted.iv,
-      authTag: encrypted.authTag,
-      provider,
-      connectionMethod,
-      model: validatedModel,
-      maskedKey,
-      connectedAt,
-      updatedAt,
-    });
+    try {
+      const secretDocRef = getFirestore(adminApp).collection('user_secrets').doc(uid);
+      const existingSnap = await secretDocRef.get();
+      const existingData = existingSnap.exists
+        ? (existingSnap.data() as Record<string, unknown> | undefined)
+        : undefined;
+      const connectedAt =
+        typeof existingData?.connectedAt === 'string' && existingData.connectedAt.trim()
+          ? existingData.connectedAt.trim()
+          : updatedAt;
 
-    res.status(200).json({
-      connected: true,
-      ownerUid: uid,
-      provider,
-      connectionMethod,
-      model: validatedModel,
-      maskedKey,
-      connectedAt,
-      updatedAt,
-    });
+      await secretDocRef.set({
+        ciphertext: encrypted.ciphertext,
+        iv: encrypted.iv,
+        authTag: encrypted.authTag,
+        provider,
+        connectionMethod,
+        model: validatedModel,
+        maskedKey,
+        connectedAt,
+        updatedAt,
+      });
+
+      res.status(200).json({
+        ok: true,
+        connected: true,
+        ownerUid: uid,
+        provider,
+        connectionMethod,
+        model: validatedModel,
+        maskedKey,
+        connectedAt,
+        updatedAt,
+      });
+    } catch (fsErr) {
+      const fsMsg = sanitizeErrorText(
+        fsErr instanceof Error ? fsErr.message : 'Unable to save encrypted key to Firestore.',
+      );
+      console.error('[api/keys/save] Firestore write failed:', fsMsg);
+      sendError(
+        res,
+        503,
+        `Encrypted key store failed (${fsMsg}). Verify FIREBASE_SERVICE_ACCOUNT_JSON permissions.`,
+        'FIRESTORE_WRITE_FAILED',
+      );
+    }
   } catch (err) {
     const msg = sanitizeErrorText(
       err instanceof Error ? err.message : 'Unable to save encrypted key.',
     );
-    res.status(500).json({
-      error: msg || 'Unable to save encrypted key.',
-      code: 'SAVE_KEY_FAILED',
-    });
+    console.error('[api/keys/save] Unhandled handler error:', msg);
+    sendError(res, 500, msg || 'Unable to save encrypted key.', 'SAVE_KEY_FAILED');
   }
 }

@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
-import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import type { App } from 'firebase-admin/app';
 
 interface ApiRequest {
   method?: string;
@@ -23,6 +21,12 @@ interface JwkKey {
   e?: string;
 }
 
+interface ServiceAccountCreds {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+}
+
 const GEMINI_FREE_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
@@ -39,9 +43,11 @@ const OPENROUTER_FREE_MODELS = [
 const OPENROUTER_KEY_EXCHANGE_URL = 'https://openrouter.ai/api/v1/auth/keys';
 const JWK_ENDPOINT =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const MAX_BODY_BYTES = 32 * 1024;
 const VALIDATION_TIMEOUT_MS = 10_000;
 let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
+let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
 
 function sanitizeErrorText(raw: string): string {
   return raw
@@ -66,11 +72,112 @@ function sendError(
   });
 }
 
+function unwrapQuotedValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function parseServiceAccountCredentials(): ServiceAccountCreds {
+  const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
+  if (rawJson) {
+    let parsedRaw: unknown;
+    try {
+      const jsonText = rawJson.startsWith('{')
+        ? rawJson
+        : Buffer.from(rawJson, 'base64').toString('utf8');
+      parsedRaw = JSON.parse(jsonText);
+    } catch {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is malformed JSON.');
+    }
+
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object.');
+    }
+
+    const sa = parsedRaw as Record<string, unknown>;
+    const projectId = (
+      (typeof sa.project_id === 'string' && sa.project_id.trim()) ||
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
+    const clientEmail = typeof sa.client_email === 'string' ? sa.client_email.trim() : '';
+    const privateKeyRaw = typeof sa.private_key === 'string' ? sa.private_key : '';
+    const privateKey = privateKeyRaw.replace(/\\n/g, '\n').trim();
+
+    if (!clientEmail || !privateKey) {
+      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+    }
+
+    return { projectId, clientEmail, privateKey };
+  }
+
+  const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
+  const privateKeyRaw = unwrapQuotedValue(process.env.FIREBASE_PRIVATE_KEY ?? '');
+  if (clientEmail && privateKeyRaw) {
+    const projectId = (
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'bharatias-opendesk'
+    ).trim();
+    return {
+      projectId,
+      clientEmail,
+      privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
+    };
+  }
+
+  throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
+}
+
+async function getFirebaseAdminContext(creds: ServiceAccountCreds): Promise<{
+  app: App;
+  verifyIdToken: (token: string) => Promise<{ uid: string }>;
+  getFirestore: () => Promise<typeof import('firebase-admin/firestore').getFirestore>;
+}> {
+  const { cert, getApp, getApps, initializeApp } = await import('firebase-admin/app');
+  const { getAuth } = await import('firebase-admin/auth');
+  const app =
+    getApps().length > 0
+      ? getApp()
+      : initializeApp({
+          credential: cert({
+            projectId: creds.projectId,
+            clientEmail: creds.clientEmail,
+            privateKey: creds.privateKey,
+          }),
+          projectId: creds.projectId,
+        });
+
+  return {
+    app,
+    verifyIdToken: async (token: string) => {
+      const decoded = await getAuth(app).verifyIdToken(token);
+      return { uid: decoded.uid };
+    },
+    getFirestore: async () => {
+      const mod = await import('firebase-admin/firestore');
+      return mod.getFirestore;
+    },
+  };
+}
+
 function parseBase64UrlJson<T>(segment: string): T {
   const padded =
     segment.replace(/-/g, '+').replace(/_/g, '/') +
     '='.repeat((4 - (segment.length % 4)) % 4);
   return JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as T;
+}
+
+function encodeBase64Url(input: Buffer | string): string {
+  const buf = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 async function fetchSecureTokenJwks(): Promise<JwkKey[]> {
@@ -136,82 +243,94 @@ async function verifyFirebaseTokenViaJwk(idToken: string): Promise<{ uid: string
   return { uid: claims.sub };
 }
 
-function unwrapQuotedValue(raw: string): string {
-  const trimmed = raw.trim();
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("'") && trimmed.endsWith("'"))
-  ) {
-    return trimmed.slice(1, -1).trim();
+async function getGoogleDatastoreToken(creds: ServiceAccountCreds): Promise<string> {
+  const nowMs = Date.now();
+  if (cachedGoogleAccessToken && cachedGoogleAccessToken.expiresAt > nowMs + 60_000) {
+    return cachedGoogleAccessToken.token;
   }
-  return trimmed;
+  const iat = Math.floor(nowMs / 1000);
+  const exp = iat + 3600;
+  const headerB64 = encodeBase64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claimB64 = encodeBase64Url(
+    JSON.stringify({
+      iss: creds.clientEmail,
+      scope: 'https://www.googleapis.com/auth/datastore',
+      aud: OAUTH_TOKEN_URL,
+      iat,
+      exp,
+    }),
+  );
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${headerB64}.${claimB64}`);
+  const sigB64 = encodeBase64Url(signer.sign(creds.privateKey));
+  const assertion = `${headerB64}.${claimB64}.${sigB64}`;
+
+  const tokenRes = await fetch(OAUTH_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(assertion)}`,
+  });
+  const tokenJson = (await tokenRes.json().catch(() => null)) as {
+    access_token?: string;
+    expires_in?: number;
+    error_description?: string;
+  } | null;
+  if (!tokenRes.ok || !tokenJson?.access_token) {
+    throw new Error(tokenJson?.error_description || `OAuth service-account token failed (${tokenRes.status})`);
+  }
+  cachedGoogleAccessToken = {
+    token: tokenJson.access_token,
+    expiresAt: nowMs + (tokenJson.expires_in ?? 3600) * 1000,
+  };
+  return tokenJson.access_token;
 }
 
-function getFirebaseAdminApp(): App {
-  if (getApps().length > 0) {
-    return getApp();
+async function saveSecretViaFirestoreRest(
+  creds: ServiceAccountCreds,
+  uid: string,
+  fields: Record<string, string>,
+  fallbackUpdatedAt: string,
+): Promise<{ connectedAt: string }> {
+  const accessToken = await getGoogleDatastoreToken(creds);
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    creds.projectId,
+  )}/databases/(default)/documents/user_secrets/${encodeURIComponent(uid)}`;
+
+  let connectedAt = fallbackUpdatedAt;
+  const existingRes = await fetch(docUrl, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (existingRes.ok) {
+    const existingDoc = (await existingRes.json().catch(() => null)) as {
+      fields?: Record<string, { stringValue?: string }>;
+    } | null;
+    const prevConnectedAt = existingDoc?.fields?.connectedAt?.stringValue?.trim();
+    if (prevConnectedAt) {
+      connectedAt = prevConnectedAt;
+    }
   }
 
-  const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
-  if (rawJson) {
-    let parsedRaw: unknown;
-    try {
-      const jsonText = rawJson.startsWith('{')
-        ? rawJson
-        : Buffer.from(rawJson, 'base64').toString('utf8');
-      parsedRaw = JSON.parse(jsonText);
-    } catch {
-      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is malformed JSON.');
-    }
-
-    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
-      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object.');
-    }
-
-    const sa = parsedRaw as Record<string, unknown>;
-    const projectId = (
-      (typeof sa.project_id === 'string' && sa.project_id.trim()) ||
-      process.env.FIREBASE_PROJECT_ID ||
-      process.env.VITE_FIREBASE_PROJECT_ID ||
-      'bharatias-opendesk'
-    ).trim();
-    const clientEmail = typeof sa.client_email === 'string' ? sa.client_email.trim() : '';
-    const privateKeyRaw = typeof sa.private_key === 'string' ? sa.private_key : '';
-    const privateKey = privateKeyRaw.replace(/\\n/g, '\n').trim();
-
-    if (!clientEmail || !privateKey) {
-      throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
-    }
-
-    return initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey,
-      }),
-      projectId,
-    });
+  const allStringFields: Record<string, { stringValue: string }> = {
+    connectedAt: { stringValue: connectedAt },
+  };
+  for (const [k, v] of Object.entries(fields)) {
+    allStringFields[k] = { stringValue: v };
   }
 
-  const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
-  const privateKeyRaw = unwrapQuotedValue(process.env.FIREBASE_PRIVATE_KEY ?? '');
-  if (clientEmail && privateKeyRaw) {
-    const projectId = (
-      process.env.FIREBASE_PROJECT_ID ||
-      process.env.VITE_FIREBASE_PROJECT_ID ||
-      'bharatias-opendesk'
-    ).trim();
-    return initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
-      }),
-      projectId,
-    });
+  const patchRes = await fetch(docUrl, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ fields: allStringFields }),
+  });
+  if (!patchRes.ok) {
+    const errBody = (await patchRes.text().catch(() => '')).trim();
+    throw new Error(`Firestore REST PATCH failed (${patchRes.status}): ${errBody.slice(0, 180)}`);
   }
-
-  throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
+  return { connectedAt };
 }
 
 function getMasterEncryptionKey(): Buffer {
@@ -459,23 +578,35 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    let adminApp: App | null = null;
-    let adminConfigError: string | null = null;
+    let serviceCreds: ServiceAccountCreds | null = null;
+    let serviceCredsError: string | null = null;
     try {
-      adminApp = getFirebaseAdminApp();
+      serviceCreds = parseServiceAccountCredentials();
     } catch (err) {
-      adminConfigError = sanitizeErrorText(
+      serviceCredsError = sanitizeErrorText(
         err instanceof Error
           ? err.message
           : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
       );
-      console.error('[api/keys/save] Firebase Admin init failed:', adminConfigError);
+      console.error('[api/keys/save] Service account parse error:', serviceCredsError);
+    }
+
+    let adminCtx: Awaited<ReturnType<typeof getFirebaseAdminContext>> | null = null;
+    if (serviceCreds) {
+      try {
+        adminCtx = await getFirebaseAdminContext(serviceCreds);
+      } catch (err) {
+        console.error(
+          '[api/keys/save] Firebase Admin lazy load fallback to REST:',
+          sanitizeErrorText(err instanceof Error ? err.message : 'Admin SDK unavailable'),
+        );
+      }
     }
 
     let uid = '';
     try {
-      if (adminApp) {
-        const decoded = await getAuth(adminApp).verifyIdToken(match[1].trim());
+      if (adminCtx) {
+        const decoded = await adminCtx.verifyIdToken(match[1].trim());
         uid = decoded.uid;
       } else {
         const verified = await verifyFirebaseTokenViaJwk(match[1].trim());
@@ -496,17 +627,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         sendError(res, 400, 'Request body is required.', 'INVALID_BODY');
         return;
       }
-      if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+      const rawSource = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body;
+      if (typeof rawSource === 'string' && Buffer.byteLength(rawSource, 'utf8') > MAX_BODY_BYTES) {
         sendError(res, 413, 'Request payload exceeds size limit.', 'PAYLOAD_TOO_LARGE');
         return;
       }
-      const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      const rawBody = typeof rawSource === 'string' ? JSON.parse(rawSource) : rawSource;
       if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
         sendError(res, 400, 'Invalid JSON request body.', 'INVALID_BODY');
         return;
       }
       if (
-        typeof req.body !== 'string' &&
+        typeof rawSource !== 'string' &&
         Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
       ) {
         sendError(res, 413, 'Request payload exceeds size limit.', 'PAYLOAD_TOO_LARGE');
@@ -552,9 +684,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         );
         return;
       }
-      if (!adminApp || !process.env.KEY_ENCRYPTION_SECRET?.trim()) {
-        const missingName = !adminApp
-          ? adminConfigError || 'FIREBASE_SERVICE_ACCOUNT_JSON'
+      if (!serviceCreds || !process.env.KEY_ENCRYPTION_SECRET?.trim()) {
+        const missingName = !serviceCreds
+          ? serviceCredsError || 'FIREBASE_SERVICE_ACCOUNT_JSON'
           : 'KEY_ENCRYPTION_SECRET';
         console.error('[api/keys/save] Encrypted storage unavailable before exchange:', missingName);
         sendError(
@@ -578,11 +710,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       plainKey = exchanged.key;
     }
 
-    if (!adminApp) {
+    if (!serviceCreds) {
       sendError(
         res,
         503,
-        adminConfigError ||
+        serviceCredsError ||
           'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON. Add it in Vercel Settings -> Environment Variables.',
         'SERVER_CONFIG_ERROR',
       );
@@ -633,27 +765,59 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const updatedAt = new Date().toISOString();
 
     try {
-      const secretDocRef = getFirestore(adminApp).collection('user_secrets').doc(uid);
-      const existingSnap = await secretDocRef.get();
-      const existingData = existingSnap.exists
-        ? (existingSnap.data() as Record<string, unknown> | undefined)
-        : undefined;
-      const connectedAt =
-        typeof existingData?.connectedAt === 'string' && existingData.connectedAt.trim()
-          ? existingData.connectedAt.trim()
-          : updatedAt;
+      let connectedAt = updatedAt;
+      let storedViaAdmin = false;
+      if (adminCtx) {
+        try {
+          const getFs = await adminCtx.getFirestore();
+          const secretDocRef = getFs(adminCtx.app).collection('user_secrets').doc(uid);
+          const existingSnap = await secretDocRef.get();
+          const existingData = existingSnap.exists
+            ? (existingSnap.data() as Record<string, unknown> | undefined)
+            : undefined;
+          connectedAt =
+            typeof existingData?.connectedAt === 'string' && existingData.connectedAt.trim()
+              ? existingData.connectedAt.trim()
+              : updatedAt;
 
-      await secretDocRef.set({
-        ciphertext: encrypted.ciphertext,
-        iv: encrypted.iv,
-        authTag: encrypted.authTag,
-        provider,
-        connectionMethod,
-        model: validatedModel,
-        maskedKey,
-        connectedAt,
-        updatedAt,
-      });
+          await secretDocRef.set({
+            ciphertext: encrypted.ciphertext,
+            iv: encrypted.iv,
+            authTag: encrypted.authTag,
+            provider,
+            connectionMethod,
+            model: validatedModel,
+            maskedKey,
+            connectedAt,
+            updatedAt,
+          });
+          storedViaAdmin = true;
+        } catch (adminFsErr) {
+          console.error(
+            '[api/keys/save] Admin Firestore write fallback to REST:',
+            sanitizeErrorText(adminFsErr instanceof Error ? adminFsErr.message : 'Admin Firestore error'),
+          );
+        }
+      }
+
+      if (!storedViaAdmin) {
+        const restRes = await saveSecretViaFirestoreRest(
+          serviceCreds,
+          uid,
+          {
+            ciphertext: encrypted.ciphertext,
+            iv: encrypted.iv,
+            authTag: encrypted.authTag,
+            provider,
+            connectionMethod,
+            model: validatedModel,
+            maskedKey,
+            updatedAt,
+          },
+          updatedAt,
+        );
+        connectedAt = restRes.connectedAt;
+      }
 
       res.status(200).json({
         ok: true,

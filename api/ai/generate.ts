@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
-import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import type { App } from 'firebase-admin/app';
 
 interface ApiRequest {
   method?: string;
@@ -55,10 +53,17 @@ const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
 ]);
 
+interface ServiceAccountCreds {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+}
+
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const JWK_ENDPOINT =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const PARTNER_GEMINI_FALLBACK_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.0-flash',
@@ -83,6 +88,7 @@ const PARTNER_LOVE_SYSTEM_PROMPT =
 
 const uidRateLog = new Map<string, number[]>();
 let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
+let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
 let partnerPoolCursor = 0;
 
 function sanitizeErrorText(raw: string): string {
@@ -103,6 +109,11 @@ function sendError(
   code: string,
 ): void {
   res.status(statusCode).json({ ok: false, error: sanitizeErrorText(error), code });
+}
+
+function encodeBase64Url(input: Buffer | string): string {
+  const buf = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 function parseBase64UrlJson<T>(segment: string): T {
@@ -223,11 +234,7 @@ function unwrapQuotedValue(raw: string): string {
   return trimmed;
 }
 
-function getFirebaseAdminApp(): App {
-  if (getApps().length > 0) {
-    return getApp();
-  }
-
+function parseServiceAccountCredentials(): ServiceAccountCreds {
   const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
   if (rawJson) {
     let parsedRaw: unknown;
@@ -259,14 +266,7 @@ function getFirebaseAdminApp(): App {
       throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
     }
 
-    return initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey,
-      }),
-      projectId,
-    });
+    return { projectId, clientEmail, privateKey };
   }
 
   const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
@@ -277,17 +277,115 @@ function getFirebaseAdminApp(): App {
       process.env.VITE_FIREBASE_PROJECT_ID ||
       'bharatias-opendesk'
     ).trim();
-    return initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
-      }),
+    return {
       projectId,
-    });
+      clientEmail,
+      privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
+    };
   }
 
   throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
+}
+
+async function getFirebaseAdminContext(creds: ServiceAccountCreds): Promise<{
+  app: App;
+  verifyIdToken: (token: string) => Promise<{ uid: string; email: string; emailVerified: boolean }>;
+  getFirestore: () => Promise<typeof import('firebase-admin/firestore').getFirestore>;
+}> {
+  const { cert, getApp, getApps, initializeApp } = await import('firebase-admin/app');
+  const { getAuth } = await import('firebase-admin/auth');
+  const app =
+    getApps().length > 0
+      ? getApp()
+      : initializeApp({
+          credential: cert({
+            projectId: creds.projectId,
+            clientEmail: creds.clientEmail,
+            privateKey: creds.privateKey,
+          }),
+          projectId: creds.projectId,
+        });
+
+  return {
+    app,
+    verifyIdToken: async (token: string) => {
+      const decoded = await getAuth(app).verifyIdToken(token);
+      return {
+        uid: decoded.uid,
+        email: typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '',
+        emailVerified: decoded.email_verified === true,
+      };
+    },
+    getFirestore: async () => {
+      const mod = await import('firebase-admin/firestore');
+      return mod.getFirestore;
+    },
+  };
+}
+
+async function getSecretViaFirestoreRest(
+  creds: ServiceAccountCreds,
+  uid: string,
+): Promise<Record<string, unknown> | null> {
+  const nowMs = Date.now();
+  let accessToken = '';
+  if (cachedGoogleAccessToken && cachedGoogleAccessToken.expiresAt > nowMs + 60_000) {
+    accessToken = cachedGoogleAccessToken.token;
+  } else {
+    const iat = Math.floor(nowMs / 1000);
+    const headerB64 = encodeBase64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const claimB64 = encodeBase64Url(
+      JSON.stringify({
+        iss: creds.clientEmail,
+        scope: 'https://www.googleapis.com/auth/datastore',
+        aud: OAUTH_TOKEN_URL,
+        iat,
+        exp: iat + 3600,
+      }),
+    );
+    const signer = crypto.createSign('RSA-SHA256');
+    signer.update(`${headerB64}.${claimB64}`);
+    const assertion = `${headerB64}.${claimB64}.${encodeBase64Url(signer.sign(creds.privateKey))}`;
+
+    const tokenRes = await fetch(OAUTH_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(assertion)}`,
+    });
+    const tokenJson = (await tokenRes.json().catch(() => null)) as {
+      access_token?: string;
+      expires_in?: number;
+    } | null;
+    if (!tokenRes.ok || !tokenJson?.access_token) {
+      throw new Error(`Service account OAuth failed (${tokenRes.status})`);
+    }
+    accessToken = tokenJson.access_token;
+    cachedGoogleAccessToken = {
+      token: accessToken,
+      expiresAt: nowMs + (tokenJson.expires_in ?? 3600) * 1000,
+    };
+  }
+
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    creds.projectId,
+  )}/databases/(default)/documents/user_secrets/${encodeURIComponent(uid)}`;
+  const res = await fetch(docUrl, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Firestore REST GET failed (${res.status})`);
+  const payload = (await res.json().catch(() => null)) as {
+    fields?: Record<string, { stringValue?: string }>;
+  } | null;
+  if (!payload?.fields) return null;
+  const result: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(payload.fields)) {
+    if (typeof field?.stringValue === 'string') {
+      result[key] = field.stringValue;
+    }
+  }
+  return result;
 }
 
 function getMasterEncryptionKey(): Buffer {
@@ -812,17 +910,29 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    let adminApp: App | null = null;
+    let serviceCreds: ServiceAccountCreds | null = null;
     let adminConfigError: string | null = null;
     try {
-      adminApp = getFirebaseAdminApp();
+      serviceCreds = parseServiceAccountCredentials();
     } catch (err) {
       adminConfigError = sanitizeErrorText(
         err instanceof Error
           ? err.message
           : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
       );
-      console.error('[api/ai/generate] Firebase Admin init skipped:', adminConfigError);
+      console.error('[api/ai/generate] Service account parse skipped:', adminConfigError);
+    }
+
+    let adminCtx: Awaited<ReturnType<typeof getFirebaseAdminContext>> | null = null;
+    if (serviceCreds) {
+      try {
+        adminCtx = await getFirebaseAdminContext(serviceCreds);
+      } catch (err) {
+        console.error(
+          '[api/ai/generate] Firebase Admin lazy load fallback to REST:',
+          sanitizeErrorText(err instanceof Error ? err.message : 'Admin SDK unavailable'),
+        );
+      }
     }
 
     let uid = '';
@@ -839,13 +949,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       .filter(Boolean);
 
     try {
-      if (adminApp) {
-        const decoded = await getAuth(adminApp).verifyIdToken(match[1].trim());
+      if (adminCtx) {
+        const decoded = await adminCtx.verifyIdToken(match[1].trim());
         uid = decoded.uid;
-        const decodedEmail =
-          typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
         isPartnerAccount = Boolean(
-          decodedEmail && decoded.email_verified === true && privilegedEmails.includes(decodedEmail),
+          decoded.email && decoded.emailVerified && privilegedEmails.includes(decoded.email),
         );
       } else {
         const verified = await verifyFirebaseTokenViaJwk(match[1].trim());
@@ -871,7 +979,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     let masterKey: Buffer | null = null;
     if (!usesManagedPartnerPool) {
-      if (!adminApp) {
+      if (!serviceCreds) {
         if (isPartnerAccount) {
           sendError(
             res,
@@ -928,17 +1036,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         sendError(res, 400, 'Request body is required.', 'INVALID_BODY');
         return;
       }
-      if (typeof req.body === 'string' && Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+      const rawSource = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body;
+      if (typeof rawSource === 'string' && Buffer.byteLength(rawSource, 'utf8') > MAX_BODY_BYTES) {
         sendError(res, 413, 'Payload exceeds server size cap.', 'PAYLOAD_TOO_LARGE');
         return;
       }
-      const rawBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      const rawBody = typeof rawSource === 'string' ? JSON.parse(rawSource) : rawSource;
       if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
         sendError(res, 400, 'Invalid JSON request body.', 'INVALID_BODY');
         return;
       }
       if (
-        typeof req.body !== 'string' &&
+        typeof rawSource !== 'string' &&
         Buffer.byteLength(JSON.stringify(rawBody), 'utf8') > MAX_BODY_BYTES
       ) {
         sendError(res, 413, 'Payload exceeds server size cap.', 'PAYLOAD_TOO_LARGE');
@@ -1010,13 +1119,35 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         return;
       }
 
-      if (!adminApp) {
+      if (!serviceCreds) {
         sendError(res, 403, BYOK_REQUIRED_MESSAGE, 'BYOK_REQUIRED');
         return;
       }
 
-      const secretSnap = await getFirestore(adminApp).collection('user_secrets').doc(uid).get();
-      if (!secretSnap.exists) {
+      let secretData: Record<string, unknown> | undefined;
+      let loadedViaAdmin = false;
+      if (adminCtx) {
+        try {
+          const getFs = await adminCtx.getFirestore();
+          const secretSnap = await getFs(adminCtx.app).collection('user_secrets').doc(uid).get();
+          secretData = secretSnap.exists
+            ? (secretSnap.data() as Record<string, unknown> | undefined)
+            : undefined;
+          loadedViaAdmin = true;
+        } catch (adminErr) {
+          console.error(
+            '[api/ai/generate] Admin Firestore read fallback to REST:',
+            sanitizeErrorText(adminErr instanceof Error ? adminErr.message : 'Admin read failed'),
+          );
+        }
+      }
+
+      if (!loadedViaAdmin) {
+        const restSecret = await getSecretViaFirestoreRest(serviceCreds, uid);
+        secretData = restSecret ?? undefined;
+      }
+
+      if (!secretData) {
         if (isPartnerAccount) {
           sendError(
             res,
@@ -1029,8 +1160,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         sendError(res, 403, BYOK_REQUIRED_MESSAGE, 'BYOK_REQUIRED');
         return;
       }
-
-      const secretData = secretSnap.data() as Record<string, unknown> | undefined;
       const provider =
         secretData?.provider === 'openrouter'
           ? 'openrouter'

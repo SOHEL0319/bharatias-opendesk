@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
-import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import type { App } from 'firebase-admin/app';
 
 interface ApiRequest {
   method?: string;
@@ -12,6 +10,7 @@ interface ApiResponse {
   status: (code: number) => ApiResponse;
   setHeader: (name: string, value: string) => void;
   json: (payload: Record<string, unknown>) => void;
+  end?: () => void;
 }
 
 interface JwkKey {
@@ -21,9 +20,17 @@ interface JwkKey {
   e?: string;
 }
 
+interface ServiceAccountCreds {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+}
+
 const JWK_ENDPOINT =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
+let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
 
 function sanitizeErrorText(raw: string): string {
   return raw
@@ -46,11 +53,7 @@ function unwrapQuotedValue(raw: string): string {
   return trimmed;
 }
 
-function getFirebaseAdminApp(): App {
-  if (getApps().length > 0) {
-    return getApp();
-  }
-
+function parseServiceAccountCredentials(): ServiceAccountCreds {
   const rawJson = unwrapQuotedValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '');
   if (rawJson) {
     let parsedRaw: unknown;
@@ -82,14 +85,7 @@ function getFirebaseAdminApp(): App {
       throw new Error('Server configuration invalid: FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
     }
 
-    return initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey,
-      }),
-      projectId,
-    });
+    return { projectId, clientEmail, privateKey };
   }
 
   const clientEmail = unwrapQuotedValue(process.env.FIREBASE_CLIENT_EMAIL ?? '');
@@ -100,17 +96,50 @@ function getFirebaseAdminApp(): App {
       process.env.VITE_FIREBASE_PROJECT_ID ||
       'bharatias-opendesk'
     ).trim();
-    return initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
-      }),
+    return {
       projectId,
-    });
+      clientEmail,
+      privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
+    };
   }
 
   throw new Error('Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON');
+}
+
+async function getFirebaseAdminContext(creds: ServiceAccountCreds): Promise<{
+  app: App;
+  verifyIdToken: (token: string) => Promise<{ uid: string; email: string; emailVerified: boolean }>;
+  getFirestore: () => Promise<typeof import('firebase-admin/firestore').getFirestore>;
+}> {
+  const { cert, getApp, getApps, initializeApp } = await import('firebase-admin/app');
+  const { getAuth } = await import('firebase-admin/auth');
+  const app =
+    getApps().length > 0
+      ? getApp()
+      : initializeApp({
+          credential: cert({
+            projectId: creds.projectId,
+            clientEmail: creds.clientEmail,
+            privateKey: creds.privateKey,
+          }),
+          projectId: creds.projectId,
+        });
+
+  return {
+    app,
+    verifyIdToken: async (token: string) => {
+      const decoded = await getAuth(app).verifyIdToken(token);
+      return {
+        uid: decoded.uid,
+        email: typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '',
+        emailVerified: decoded.email_verified === true,
+      };
+    },
+    getFirestore: async () => {
+      const mod = await import('firebase-admin/firestore');
+      return mod.getFirestore;
+    },
+  };
 }
 
 function parseBase64UrlJson<T>(segment: string): T {
@@ -120,22 +149,9 @@ function parseBase64UrlJson<T>(segment: string): T {
   return JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as T;
 }
 
-async function fetchSecureTokenJwks(): Promise<JwkKey[]> {
-  const now = Date.now();
-  if (cachedJwks && cachedJwks.expiresAt > now) {
-    return cachedJwks.keys;
-  }
-  const res = await fetch(JWK_ENDPOINT);
-  if (!res.ok) {
-    throw new Error(`Unable to fetch Google JWKs (${res.status})`);
-  }
-  const payload = (await res.json()) as { keys?: JwkKey[] };
-  const keys = Array.isArray(payload.keys) ? payload.keys : [];
-  if (keys.length === 0) {
-    throw new Error('Google JWKs response contained zero keys');
-  }
-  cachedJwks = { keys, expiresAt: now + 3_600_000 };
-  return keys;
+function encodeBase64Url(input: Buffer | string): string {
+  const buf = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 async function verifyFirebaseTokenViaJwk(idToken: string): Promise<{
@@ -168,7 +184,18 @@ async function verifyFirebaseTokenViaJwk(idToken: string): Promise<{
   if (typeof claims.sub !== 'string' || !claims.sub || typeof claims.exp !== 'number' || claims.exp <= nowSec) {
     throw new Error('Token expired or missing subject');
   }
-  const jwks = await fetchSecureTokenJwks();
+  const now = Date.now();
+  let jwks: JwkKey[];
+  if (cachedJwks && cachedJwks.expiresAt > now) {
+    jwks = cachedJwks.keys;
+  } else {
+    const res = await fetch(JWK_ENDPOINT);
+    if (!res.ok) throw new Error(`Unable to fetch Google JWKs (${res.status})`);
+    const payload = (await res.json()) as { keys?: JwkKey[] };
+    jwks = Array.isArray(payload.keys) ? payload.keys : [];
+    if (jwks.length === 0) throw new Error('Google JWKs response contained zero keys');
+    cachedJwks = { keys: jwks, expiresAt: now + 3_600_000 };
+  }
   const matchingKey = jwks.find((k) => k.kid === header.kid);
   if (!matchingKey) throw new Error('Matching public key not found');
   const publicKey = crypto.createPublicKey({
@@ -191,6 +218,71 @@ async function verifyFirebaseTokenViaJwk(idToken: string): Promise<{
     email: typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '',
     emailVerified: claims.email_verified === true,
   };
+}
+
+async function getSecretViaFirestoreRest(
+  creds: ServiceAccountCreds,
+  uid: string,
+): Promise<Record<string, unknown> | null> {
+  const nowMs = Date.now();
+  let accessToken = '';
+  if (cachedGoogleAccessToken && cachedGoogleAccessToken.expiresAt > nowMs + 60_000) {
+    accessToken = cachedGoogleAccessToken.token;
+  } else {
+    const iat = Math.floor(nowMs / 1000);
+    const headerB64 = encodeBase64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const claimB64 = encodeBase64Url(
+      JSON.stringify({
+        iss: creds.clientEmail,
+        scope: 'https://www.googleapis.com/auth/datastore',
+        aud: OAUTH_TOKEN_URL,
+        iat,
+        exp: iat + 3600,
+      }),
+    );
+    const signer = crypto.createSign('RSA-SHA256');
+    signer.update(`${headerB64}.${claimB64}`);
+    const assertion = `${headerB64}.${claimB64}.${encodeBase64Url(signer.sign(creds.privateKey))}`;
+
+    const tokenRes = await fetch(OAUTH_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(assertion)}`,
+    });
+    const tokenJson = (await tokenRes.json().catch(() => null)) as {
+      access_token?: string;
+      expires_in?: number;
+    } | null;
+    if (!tokenRes.ok || !tokenJson?.access_token) {
+      throw new Error(`Service account OAuth failed (${tokenRes.status})`);
+    }
+    accessToken = tokenJson.access_token;
+    cachedGoogleAccessToken = {
+      token: accessToken,
+      expiresAt: nowMs + (tokenJson.expires_in ?? 3600) * 1000,
+    };
+  }
+
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    creds.projectId,
+  )}/databases/(default)/documents/user_secrets/${encodeURIComponent(uid)}`;
+  const res = await fetch(docUrl, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Firestore REST GET failed (${res.status})`);
+  const payload = (await res.json().catch(() => null)) as {
+    fields?: Record<string, { stringValue?: string }>;
+  } | null;
+  if (!payload?.fields) return null;
+  const result: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(payload.fields)) {
+    if (typeof field?.stringValue === 'string') {
+      result[key] = field.stringValue;
+    }
+  }
+  return result;
 }
 
 function countPartnerPoolKeys(): number {
@@ -228,11 +320,23 @@ function countPartnerPoolKeys(): number {
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, no-cache, private');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   try {
+    if (req.method === 'OPTIONS') {
+      const preflightRes = res.status(204);
+      if (typeof preflightRes.end === 'function') {
+        preflightRes.end();
+      } else {
+        preflightRes.json({ ok: true });
+      }
+      return;
+    }
+
     if (req.method !== 'GET') {
-      res.setHeader('Allow', 'GET');
-      res.status(405).json({ error: 'Method not allowed' });
+      res.setHeader('Allow', 'GET, OPTIONS');
+      res.status(405).json({ ok: false, error: 'Method not allowed' });
       return;
     }
 
@@ -240,20 +344,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth ?? '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
     if (!match) {
-      res.status(401).json({ error: 'Unauthorized: Missing Bearer Firebase ID token.' });
+      res.status(401).json({ ok: false, error: 'Unauthorized: Missing Bearer Firebase ID token.' });
       return;
     }
 
-    let app: App | null = null;
+    let serviceCreds: ServiceAccountCreds | null = null;
     let adminConfigError: string | null = null;
     try {
-      app = getFirebaseAdminApp();
+      serviceCreds = parseServiceAccountCredentials();
     } catch (err) {
       adminConfigError = sanitizeErrorText(
         err instanceof Error
           ? err.message
           : 'Server configuration missing: FIREBASE_SERVICE_ACCOUNT_JSON',
       );
+    }
+
+    let adminCtx: Awaited<ReturnType<typeof getFirebaseAdminContext>> | null = null;
+    if (serviceCreds) {
+      try {
+        adminCtx = await getFirebaseAdminContext(serviceCreds);
+      } catch (err) {
+        console.error(
+          '[api/keys/status] Firebase Admin lazy load fallback to REST:',
+          sanitizeErrorText(err instanceof Error ? err.message : 'Admin SDK unavailable'),
+        );
+      }
     }
 
     let uid = '';
@@ -270,13 +386,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       .filter(Boolean);
 
     try {
-      if (app) {
-        const decoded = await getAuth(app).verifyIdToken(match[1].trim());
+      if (adminCtx) {
+        const decoded = await adminCtx.verifyIdToken(match[1].trim());
         uid = decoded.uid;
-        const decodedEmail =
-          typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
         isPartnerAccount = Boolean(
-          decodedEmail && decoded.email_verified === true && privilegedEmails.includes(decodedEmail),
+          decoded.email && decoded.emailVerified && privilegedEmails.includes(decoded.email),
         );
       } else {
         const verified = await verifyFirebaseTokenViaJwk(match[1].trim());
@@ -286,7 +400,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         );
       }
     } catch {
-      res.status(401).json({ error: 'Unauthorized: Invalid or expired Firebase ID token.' });
+      res.status(401).json({ ok: false, error: 'Unauthorized: Invalid or expired Firebase ID token.' });
       return;
     }
 
@@ -294,6 +408,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       const poolCount = countPartnerPoolKeys();
       const nowIso = new Date().toISOString();
       res.status(200).json({
+        ok: true,
         connected: poolCount > 0,
         managed: true,
         online: poolCount > 0,
@@ -309,34 +424,53 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    if (!app) {
+    if (!serviceCreds) {
       res.status(200).json({
+        ok: true,
         connected: false,
         reason: adminConfigError || 'Server configuration missing',
       });
       return;
     }
 
-    const snap = await getFirestore(app).collection('user_secrets').doc(uid).get();
-    if (!snap.exists) {
-      res.status(200).json({ connected: false });
+    let data: Record<string, unknown> | null = null;
+    let loadedViaAdmin = false;
+    if (adminCtx) {
+      try {
+        const getFs = await adminCtx.getFirestore();
+        const snap = await getFs(adminCtx.app).collection('user_secrets').doc(uid).get();
+        data = snap.exists ? ((snap.data() as Record<string, unknown>) ?? null) : null;
+        loadedViaAdmin = true;
+      } catch (adminErr) {
+        console.error(
+          '[api/keys/status] Admin Firestore read fallback to REST:',
+          sanitizeErrorText(adminErr instanceof Error ? adminErr.message : 'Admin read failed'),
+        );
+      }
+    }
+
+    if (!loadedViaAdmin) {
+      data = await getSecretViaFirestoreRest(serviceCreds, uid);
+    }
+
+    if (!data) {
+      res.status(200).json({ ok: true, connected: false });
       return;
     }
 
-    const data = snap.data() as Record<string, unknown> | undefined;
     const provider =
-      data?.provider === 'openrouter'
+      data.provider === 'openrouter'
         ? 'openrouter'
-        : data?.provider === 'gemini'
+        : data.provider === 'gemini'
           ? 'gemini'
           : null;
     if (
       !provider ||
-      typeof data?.ciphertext !== 'string' ||
-      typeof data?.iv !== 'string' ||
-      typeof data?.authTag !== 'string'
+      typeof data.ciphertext !== 'string' ||
+      typeof data.iv !== 'string' ||
+      typeof data.authTag !== 'string'
     ) {
-      res.status(200).json({ connected: false });
+      res.status(200).json({ ok: true, connected: false });
       return;
     }
 
@@ -347,6 +481,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       typeof data.connectedAt === 'string' && data.connectedAt ? data.connectedAt : updatedAt;
 
     res.status(200).json({
+      ok: true,
       connected: true,
       ownerUid: uid,
       provider,
@@ -358,6 +493,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     });
   } catch (err) {
     res.status(500).json({
+      ok: false,
       error: sanitizeErrorText(
         err instanceof Error ? err.message : 'Unable to check key status.',
       ) || 'Unable to check key status.',
